@@ -1,0 +1,224 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chop Chop Chaos</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#1d1420">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap">
+<style>
+/* Layout: one full-bleed canvas stage; menus float as sticker-style cards over the kitchen; thumb controls pinned to the lower corners. */
+:root {
+  --ink: #2b1d2e;
+  --cream: #fff4e0;
+  --tomato: #ef4b3f;
+  --mustard: #ffc23d;
+  --mint: #8fdcc8;
+  --night: #1d1420;
+  --chip-off: #b9aab0;
+  --stat-bg: #fbe3c4;
+  --font-display: 'Lilita One', 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif;
+  --font-body: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--night); color: var(--cream); font-family: var(--font-body); overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+#stage { position: fixed; inset: 0; overflow: hidden; }
+#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#safe { position: fixed; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.overlay {
+  position: absolute; inset: 0; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 2.2vh, 18px);
+  padding-block: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  overflow-y: auto; text-align: center;
+}
+.scrim { background: radial-gradient(ellipse at center, rgba(29, 20, 32, 0.3), rgba(29, 20, 32, 0.84)); }
+.logo { margin: 0; font-family: var(--font-display); font-weight: 400; line-height: 0.9; text-wrap: balance; }
+.logo .l1 {
+  display: block; font-size: clamp(30px, min(8vw, 11vh), 64px); color: var(--cream); letter-spacing: 0.02em;
+  text-shadow: 3px 0 0 var(--ink), -3px 0 0 var(--ink), 0 3px 0 var(--ink), 0 -3px 0 var(--ink), 2px 2px 0 var(--ink), -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 0 7px 0 var(--ink);
+}
+.logo .l2 {
+  display: block; font-size: clamp(56px, min(17vw, 22vh), 140px); color: var(--mustard); transform: rotate(-4deg); margin-top: 0.04em;
+  text-shadow: 5px 0 0 var(--ink), -5px 0 0 var(--ink), 0 5px 0 var(--ink), 0 -5px 0 var(--ink), 4px 4px 0 var(--ink), -4px -4px 0 var(--ink), 4px -4px 0 var(--ink), -4px 4px 0 var(--ink), 0 12px 0 var(--ink), 4px 12px 0 var(--ink), -4px 12px 0 var(--ink);
+}
+.logo .l2 em { font-style: normal; color: var(--tomato); }
+.tag { margin: 0; font-weight: 900; font-size: clamp(14px, 2.5vh, 19px); max-width: 34ch; line-height: 1.3; text-shadow: 0 2px 0 var(--ink); text-wrap: balance; }
+.hint { margin: 0; font-size: 13px; font-weight: 800; max-width: 52ch; opacity: 0.9; line-height: 1.35; text-shadow: 0 2px 0 var(--ink); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.btn {
+  font-family: var(--font-display); font-size: clamp(20px, 3.6vh, 28px); letter-spacing: 0.04em; color: var(--cream);
+  background: var(--tomato); border: 4px solid var(--ink); border-radius: 18px; padding: 0.4em 1.4em 0.46em;
+  box-shadow: 0 6px 0 var(--ink); cursor: pointer; transition: transform 0.08s, box-shadow 0.08s;
+}
+.btn:hover { filter: brightness(1.06); }
+.btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ink); }
+.btn.big { font-size: clamp(28px, 5.4vh, 44px); padding: 0.28em 1.8em 0.36em; }
+.btn.alt { background: var(--mint); color: var(--ink); }
+.btn:focus-visible, .chip:focus-visible, .card:focus-visible, .pausebtn:focus-visible { outline: 4px solid var(--mustard); outline-offset: 3px; }
+.chip { font-family: var(--font-body); font-weight: 900; font-size: 14px; color: var(--ink); background: var(--cream); border: 3px solid var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; box-shadow: 0 3px 0 var(--ink); }
+.chip[aria-pressed="false"] { background: var(--chip-off); }
+.panel {
+  background: var(--cream); color: var(--ink); border: 4px solid var(--ink); border-radius: 24px; box-shadow: 0 8px 0 var(--ink);
+  padding: clamp(14px, 3vh, 26px) clamp(16px, 4vw, 30px); width: min(440px, 100%); box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 12px; align-items: center;
+}
+.panel h2 { font-family: var(--font-display); font-weight: 400; font-size: clamp(30px, 6vh, 44px); margin: 0; line-height: 1; color: var(--tomato); text-shadow: 0 3px 0 var(--ink); text-wrap: balance; }
+.panel p { margin: 0; font-weight: 800; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; margin: 0; }
+.stats div { background: var(--stat-bg); border: 3px solid var(--ink); border-radius: 14px; padding: 6px 8px; }
+.stats dt { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.7; }
+.stats dd { margin: 0; font-family: var(--font-display); font-size: 24px; font-variant-numeric: tabular-nums; }
+.cards { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; width: min(720px, 100%); }
+.card {
+  flex: 1 1 150px; max-width: 220px; min-width: 0; background: var(--cream); color: var(--ink); border: 4px solid var(--ink);
+  border-radius: 20px; box-shadow: 0 6px 0 var(--ink); padding: 8px 10px 12px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: var(--font-body); transition: transform 0.12s;
+}
+.card:hover { transform: translateY(-4px) rotate(-1deg); }
+.card:active { transform: translateY(2px); box-shadow: 0 3px 0 var(--ink); }
+.card canvas { width: 100%; max-width: 160px; height: auto; aspect-ratio: 4 / 3; }
+.card b { font-family: var(--font-display); font-weight: 400; font-size: 20px; line-height: 1.05; }
+.card span { font-size: 13px; font-weight: 800; line-height: 1.25; opacity: 0.85; }
+@media (max-height: 440px) { .card canvas { max-width: 104px; } .card b { font-size: 17px; } .card span { font-size: 12px; } .logo .l2 { font-size: clamp(48px, 20vh, 96px); } }
+#touch { position: absolute; inset: 0; pointer-events: none; }
+.tbtn {
+  position: absolute; pointer-events: auto; touch-action: none; border: 4px solid var(--ink); border-radius: 50%;
+  font-family: var(--font-display); color: var(--ink); box-shadow: 0 5px 0 var(--ink); display: grid; place-items: center; padding: 0;
+  -webkit-user-select: none; user-select: none; opacity: 0.92;
+}
+.tbtn.down { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+#btn-fire { width: 96px; height: 96px; right: calc(22px + env(safe-area-inset-right, 0px)); bottom: calc(24px + env(safe-area-inset-bottom, 0px)); background: var(--tomato); color: var(--cream); font-size: 22px; }
+#btn-dash { width: 68px; height: 68px; right: calc(134px + env(safe-area-inset-right, 0px)); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: conic-gradient(var(--mint) calc(var(--cd, 1) * 360deg), #6d6470 0); font-size: 16px; }
+#btn-swap { width: 58px; height: 58px; right: calc(40px + env(safe-area-inset-right, 0px)); bottom: calc(134px + env(safe-area-inset-bottom, 0px)); background: var(--mustard); font-size: 14px; }
+#btn-ult { width: 72px; height: 72px; right: calc(26px + env(safe-area-inset-right, 0px)); bottom: calc(206px + env(safe-area-inset-bottom, 0px)); background: conic-gradient(var(--ultc, var(--mustard)) calc(var(--ult, 0) * 360deg), #6d6470 0); color: var(--cream); font-size: 17px; text-shadow: 0 2px 0 var(--ink); }
+#btn-ult.ready { animation: ultpulse 0.8s ease-in-out infinite; }
+@keyframes ultpulse { 0%, 100% { box-shadow: 0 5px 0 var(--ink), 0 0 0 0 rgba(255, 223, 90, 0.7); } 50% { box-shadow: 0 5px 0 var(--ink), 0 0 0 10px rgba(255, 223, 90, 0); } }
+.chars { display: flex; gap: 10px; overflow-x: auto; max-width: 100%; padding: 8px 6px 12px; scroll-snap-type: x mandatory; }
+.ccard {
+  flex: 0 0 auto; width: clamp(92px, 15vw, 136px); scroll-snap-align: center; background: var(--cream); color: var(--ink);
+  border: 4px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); padding: 6px 6px 8px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: var(--font-body); transition: transform 0.12s;
+}
+.ccard[aria-pressed="true"] { transform: translateY(-5px); box-shadow: 0 5px 0 var(--ink), 0 0 0 4px var(--sel, var(--mustard)); }
+.ccard canvas { width: 100%; height: auto; aspect-ratio: 8 / 7; }
+.ccard b { font-family: var(--font-display); font-weight: 400; font-size: 17px; line-height: 1; }
+.cinfo { width: min(640px, 100%); align-items: stretch; text-align: left; gap: 7px; }
+.cinfo p { font-weight: 700; font-size: 14px; line-height: 1.35; }
+.cinfo em { font-style: normal; font-weight: 900; text-transform: uppercase; letter-spacing: 0.06em; font-size: 12px; color: var(--tomato); }
+.cname { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.cname b { font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: 1; text-shadow: 0 2px 0 var(--ink); }
+.cname span { font-weight: 900; font-size: 13px; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.06em; }
+.ctags { display: flex; gap: 6px; flex-wrap: wrap; }
+.ctags span { background: var(--stat-bg); border: 2px solid var(--ink); border-radius: 999px; padding: 2px 10px; font-weight: 900; font-size: 12px; }
+@media (max-height: 470px) { #ov-chars .logo .l1 { font-size: 24px; } .ccard { width: 84px; } .ccard b { font-size: 14px; } .cinfo { padding: 8px 12px; gap: 4px; } .cinfo p { font-size: 12px; } .cname b { font-size: 22px; } }
+.starbadge { font-family: var(--font-display); font-size: 18px; color: var(--mustard); background: rgba(24, 16, 28, 0.85); border: 3px solid var(--ink); border-radius: 999px; padding: 4px 14px; box-shadow: 0 3px 0 var(--ink); }
+.ccard .lock { font-weight: 900; font-size: 10px; letter-spacing: 0.08em; background: var(--ink); color: var(--cream); border-radius: 999px; padding: 1px 8px; display: none; }
+.ccard.locked .lock { display: inline-block; }
+.ccard.locked canvas { filter: grayscale(1) brightness(0.55); }
+.cinfo .locknote em { color: var(--ink); }
+.btn.off { filter: grayscale(0.85) brightness(0.85); }
+.ups { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; width: min(820px, 100%); }
+.upcard { background: var(--cream); color: var(--ink); border: 4px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; text-align: left; min-width: 0; }
+.upcard b { font-family: var(--font-display); font-weight: 400; font-size: 20px; line-height: 1.05; }
+.upcard span { font-weight: 700; font-size: 13px; line-height: 1.3; }
+.upcard .chip { align-self: flex-start; }
+.upcard .chip:disabled { opacity: 0.55; cursor: default; }
+.pips { display: flex; gap: 5px; }
+.pips i { width: 16px; height: 8px; border-radius: 4px; border: 2px solid var(--ink); background: var(--chip-off); }
+.pips i.on { background: var(--mustard); }
+.reward { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.reward b { font-family: var(--font-display); font-weight: 400; font-size: 30px; color: #d99a1a; text-shadow: 0 2px 0 var(--ink); }
+.reward span { font-weight: 800; font-size: 12px; opacity: 0.85; }
+.reward .unlock { font-family: var(--font-display); font-weight: 400; font-size: 18px; opacity: 1; text-shadow: 0 2px 0 var(--ink); }
+#btn-act { width: 92px; height: 48px; border-radius: 16px; right: calc(122px + env(safe-area-inset-right, 0px)); bottom: calc(104px + env(safe-area-inset-bottom, 0px)); background: var(--cream); font-size: 15px; }
+.pausebtn {
+  position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
+  width: 44px; height: 44px; border-radius: 14px; border: 3px solid var(--ink); background: var(--cream); color: var(--ink);
+  font-family: var(--font-display); font-size: 18px; box-shadow: 0 3px 0 var(--ink); cursor: pointer; padding: 0;
+}
+@media (prefers-reduced-motion: reduce) { .card:hover, .card:active, .ccard[aria-pressed="true"] { transform: none; } .btn, .card, .ccard { transition: none; } #btn-ult.ready { animation: none; } }
+</style>
+
+<div id="stage">
+  <canvas id="game" aria-label="Chop Chop Chaos game area"></canvas>
+  <div id="touch" hidden>
+    <button id="btn-fire" class="tbtn" type="button" aria-label="Fire">FIRE</button>
+    <button id="btn-dash" class="tbtn" type="button" aria-label="Dash">DASH</button>
+    <button id="btn-swap" class="tbtn" type="button" aria-label="Swap weapon">SWAP</button>
+    <button id="btn-act" class="tbtn" type="button" aria-label="Pick up or buy" hidden>TAKE</button>
+    <button id="btn-ult" class="tbtn" type="button" aria-label="Ultimate">ULT</button>
+  </div>
+  <button id="btn-pause" class="pausebtn" type="button" aria-label="Pause" hidden>II</button>
+
+  <section id="ov-title" class="overlay scrim" aria-label="Main menu">
+    <h1 class="logo"><span class="l1">Chop Chop</span><span class="l2">CHA<em>O</em>S!</span></h1>
+    <p class="tag">The dinner rush has gone rogue. Grab your ketchup and fight your way through three kitchens.</p>
+    <button id="btn-play" class="btn big" type="button">PLAY</button>
+    <div class="row">
+      <span class="starbadge" id="title-stars">&#9733; 0</span>
+      <button id="btn-upgrades" class="chip" type="button">Kitchen Upgrades</button>
+    </div>
+    <div class="row">
+      <button id="chip-music" class="chip" type="button" aria-pressed="true">Music on</button>
+      <button id="chip-sfx" class="chip" type="button" aria-pressed="true">Sound on</button>
+    </div>
+    <p class="hint" id="title-hint"></p>
+    <p class="hint" id="title-best"></p>
+  </section>
+
+  <section id="ov-chars" class="overlay scrim" aria-label="Pick your chef" hidden>
+    <h2 class="logo"><span class="l1">Pick your chef</span></h2>
+    <p class="tag" id="chars-stars"></p>
+    <div class="chars" id="chars"></div>
+    <div class="panel cinfo" id="cinfo"></div>
+    <div class="row">
+      <button id="btn-back" class="btn alt" type="button">Back</button>
+      <button id="btn-start" class="btn big" type="button">COOK!</button>
+    </div>
+  </section>
+
+  <section id="ov-upgrades" class="overlay scrim" aria-label="Kitchen upgrades" hidden>
+    <h2 class="logo"><span class="l1">Kitchen Upgrades</span></h2>
+    <p class="tag" id="up-stars"></p>
+    <div class="ups" id="ups"></div>
+    <button id="btn-up-back" class="btn alt" type="button">Back</button>
+  </section>
+
+  <section id="ov-pause" class="overlay scrim" aria-label="Paused" hidden>
+    <div class="panel">
+      <h2>Paused</h2>
+      <div class="row">
+        <button id="chip-music2" class="chip" type="button" aria-pressed="true">Music on</button>
+        <button id="chip-sfx2" class="chip" type="button" aria-pressed="true">Sound on</button>
+      </div>
+      <div class="row">
+        <button id="btn-resume" class="btn" type="button">Resume</button>
+        <button id="btn-quit" class="btn alt" type="button">Quit to menu</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="ov-recipe" class="overlay scrim" aria-label="Chef's Special" hidden>
+    <h2 class="logo"><span class="l1">Chef's Special</span></h2>
+    <p class="tag">Pick one dish. It's on the house.</p>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section id="ov-end" class="overlay scrim" aria-label="Run over" hidden>
+    <div class="panel">
+      <h2 id="end-title">You got cooked!</h2>
+      <p id="end-sub"></p>
+      <dl class="stats" id="end-stats"></dl>
+      <div class="reward" id="end-reward"></div>
+      <div class="row">
+        <button id="btn-again" class="btn" type="button">Cook again</button>
+        <button id="btn-menu" class="btn alt" type="button">Menu</button>
+      </div>
+    </div>
+  </section>
+  <div id="safe" aria-hidden="true"></div>
+</div>
+<!--SCRIPTS-->

@@ -1,0 +1,4 @@
+# local tool settings (contain machine paths)
+.claude/
+node_modules/
+*.log
