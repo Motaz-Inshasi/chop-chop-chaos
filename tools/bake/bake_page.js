@@ -114,7 +114,18 @@ window.BAKE = (() => {
     sheet('prop_crate', 1, 56, 60, 28, 56, c => drawProp(c, { tx: -0.5, ty: -1, kind: 'crate', flash: 0, hp: 3 }));
     sheet('prop_sack', 1, 56, 60, 28, 56, c => drawProp(c, { tx: -0.5, ty: -1, kind: 'sack', flash: 0, hp: 3 }));
     sheet('cloche', 1, 90, 90, 45, 80, c => drawCloche(c, { x: 0, y: 0, open: false, t: 0 }, 0));
-    sheet('pot', 6, 70, 80, 35, 70, (c, i) => drawPot(c, { x: 0, y: 0, t: 5, max: 9, recoil: i === 0 ? 1 : 0 }, i * 0.1), 10);
+    sheet('pot', 6, 70, 80, 35, 70, (c, i) => drawPot(c, { x: 0, y: 0, t: 0, max: 9, recoil: i === 0 ? 1 : 0 }, i * 0.1), 10);
+  }
+  function extras() {
+    // the vending machine keeps its "SNACK-O-MAT" sign, so text drawing is switched back on for it
+    const q = window.otext; window.otext = saved.otext;
+    sheet('vendor', 3, 160, 180, 80, 170, (c, i) => drawVendor(c, { x: 0, y: 0, say: '', sayT: i === 2 ? 1 : 0 }, i === 1 ? Math.asin(0.97) / 1.7 : 0), 1);
+    window.otext = q;
+    sheet('shop_stand', 1, 64, 52, 32, 24, c => drawShopItem(c, { x: 0, y: 0, kind: 'item', id: 'heal', price: 0, sold: true }, 0, true));
+    sheet('cloche_open', 1, 90, 90, 45, 80, c => drawCloche(c, { x: 0, y: 0, open: true, t: 1 }, 1));
+    sheet('hatch', 1, 100, 70, 50, 35, c => drawHatch(c, { x: 0, y: 0, t: 2 }, 2));
+    for (const id of Object.keys(CHARS)) sheet('ult_' + id, 1, 56, 56, 28, 28, c => drawUltIcon(c, id));
+    for (const rc of RECIPES) sheet('dish_' + rc.id, 1, 160, 120, 0, 0, c => drawDish(c, rc.id));
   }
   function tiles() {
     const seq = vals => { let i = 0; return () => vals[i++ % vals.length]; };
@@ -173,7 +184,7 @@ window.BAKE = (() => {
     return res;
   }
   return {
-    art() { quiet(true); try { chefs(); weapons(); enemies(); bosses(); bullets(); pickups(); tiles(); } finally { quiet(false); } return { count: Object.keys(out).length }; },
+    art() { quiet(true); try { chefs(); weapons(); enemies(); bosses(); bullets(); pickups(); extras(); tiles(); } finally { quiet(false); } return { count: Object.keys(out).length }; },
     take(names) { const r = {}; for (const n of names) r[n] = out[n]; return r; },
     names: () => Object.keys(out),
     manifest: () => man,

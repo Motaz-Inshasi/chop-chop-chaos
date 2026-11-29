@@ -87,7 +87,12 @@ func my_pid() -> int:
 func send(data: Array, reliable = true) -> void:
 	if peer_id == 0: return
 	var smp = multiplayer as SceneMultiplayer
-	smp.send_bytes(var_to_bytes(data), peer_id, MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED, 0)
+	var raw = var_to_bytes(data)
+	# Snapshots are 4-10 KB raw; deflate cuts them ~3x so fewer fragments get lost on a hotspot.
+	# shortcut: busy fights still send 2-3 KB (2-3 fragments); quantize positions in the snapshot if hotspot co-op stutters.
+	var packed = raw.compress(FileAccess.COMPRESSION_DEFLATE)
+	assert(packed.decompress_dynamic(1 << 20, FileAccess.COMPRESSION_DEFLATE) == raw)
+	smp.send_bytes(packed, peer_id, MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED, 0)
 
 func _process(delta: float) -> void:
 	if _ask:
@@ -148,5 +153,7 @@ func stop_soon() -> void:
 	call_deferred("stop")
 
 func _on_packet(_id: int, bytes: PackedByteArray) -> void:
-	var v = bytes_to_var(bytes)
+	var raw = bytes.decompress_dynamic(1 << 20, FileAccess.COMPRESSION_DEFLATE)  # 1 MB cap: never inflate a hostile packet unbounded
+	if raw.is_empty(): return
+	var v = bytes_to_var(raw)
 	if v is Array: packet.emit(v)

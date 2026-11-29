@@ -1,6 +1,6 @@
 class_name D
 extends RefCounted
-## Game tables, ported from the web version (src/game.js).
+## Game tables, ported from the web version (src/game.js and src/world.js).
 
 const TILE = 48.0
 const RW = 19
@@ -12,6 +12,7 @@ const T_WALL = 1
 const T_COUNTER = 2
 const T_PROP = 3
 const T_DOOR = 4
+const T_BLOCK = 5
 
 const RARITY = [
 	{"name": "Common", "col": Color("#c9c2cc"), "price": 12},
@@ -20,52 +21,136 @@ const RARITY = [
 	{"name": "Epic", "col": Color("#c06bff"), "price": 62},
 	{"name": "Legendary", "col": Color("#ffb52e"), "price": 95},
 ]
+const SPRINKLES = ["#ef4b3f", "#ffc23d", "#7fd0ff", "#8fdcc8", "#ff8ad8", "#b48cff"]
 
-# Weapons in the trial build (the ones whose behaviours are ported so far).
 const WEAPONS = {
+	# Common
 	"ketchup": {"name": "Ketchup Blaster", "tier": 0, "rate": 7.0, "dmg": 1.0, "speed": 560.0, "spread": 0.07, "count": 1, "life": 0.9, "kind": "blob", "col": "#e8392f", "r": 6.0, "sfx": "squirt", "kick": 3.0, "trait": "Reliable rapid squirts."},
 	"mustard": {"name": "Mustard Squirter", "tier": 0, "rate": 4.0, "dmg": 1.8, "speed": 520.0, "spread": 0.05, "count": 1, "life": 0.9, "kind": "blob", "col": "#ffcf2e", "r": 7.5, "sfx": "squirt", "kick": 4.0, "trait": "Thicker, slower, punchier."},
 	"fork": {"name": "Fork Flinger", "tier": 0, "rate": 2.6, "dmg": 1.7, "speed": 640.0, "spread": 0.03, "count": 3, "fan": 0.24, "life": 0.85, "kind": "fork", "col": "#dfe5ec", "r": 6.0, "sfx": "tink", "kick": 5.0, "trait": "Three forks in a fan."},
 	"pepper": {"name": "Pepper Mill Shotgun", "tier": 0, "rate": 1.5, "dmg": 1.0, "speed": 660.0, "spread": 0.06, "count": 7, "fan": 0.6, "life": 0.34, "kind": "pellet", "col": "#3a2a2a", "r": 4.0, "sfx": "crack", "kick": 9.0, "shake": 3.0, "trait": "Close-range spice blast."},
 	"cream": {"name": "Cream Piper", "tier": 0, "rate": 8.0, "dmg": 0.8, "speed": 560.0, "spread": 0.1, "count": 1, "life": 0.85, "kind": "blob", "col": "#fff3e6", "r": 6.0, "sfx": "squirt", "kick": 2.0, "trait": "Quick puffs of whipped cream."},
 	"cleaver": {"name": "Cleaver Toss", "tier": 0, "rate": 1.8, "dmg": 2.6, "speed": 520.0, "spread": 0.03, "count": 1, "life": 0.8, "kind": "cleaver", "col": "#cfd8e3", "r": 10.0, "pierce": 1, "sfx": "whir", "kick": 6.0, "trait": "Heavy spinning cleavers. Pierces 1 veggie."},
-	"cheese": {"name": "Cheese Wheel", "tier": 1, "rate": 1.15, "dmg": 3.5, "speed": 400.0, "spread": 0.0, "count": 1, "life": 2.4, "kind": "wheel", "col": "#ffd23d", "r": 13.0, "pierce": 99, "bounce": 2, "sfx": "bonk", "kick": 7.0, "trait": "Bounces off walls and rolls through crowds."},
+	# Uncommon
+	"cheese": {"name": "Cheese Wheel", "tier": 1, "rate": 1.15, "dmg": 3.5, "speed": 400.0, "spread": 0.0, "count": 1, "life": 2.4, "kind": "wheel", "skin": "cheese", "col": "#ffd23d", "r": 13.0, "pierce": 99, "bounce": 2, "sfx": "bonk", "kick": 7.0, "trait": "Bounces off walls and rolls through crowds."},
 	"egg": {"name": "Egg Grenade", "tier": 1, "rate": 1.3, "dmg": 2.0, "speed": 380.0, "spread": 0.03, "count": 1, "life": 0.9, "kind": "egg", "col": "#ffd23d", "r": 8.0, "explode": {"r": 72.0, "dmg": 3.0}, "sfx": "pop", "kick": 6.0, "trait": "Cracks into an explosive yolk splash."},
 	"chopstick": {"name": "Chopstick Darts", "tier": 1, "rate": 3.5, "dmg": 1.6, "speed": 900.0, "spread": 0.02, "count": 2, "fan": 0.07, "life": 0.7, "kind": "dart", "col": "#d9a066", "r": 4.0, "pierce": 2, "sfx": "tink", "kick": 3.0, "trait": "Lightning fast. Pierces 2 veggies."},
 	"peas": {"name": "Frozen Pea Gatling", "tier": 1, "rate": 12.0, "dmg": 0.55, "speed": 600.0, "spread": 0.14, "count": 1, "life": 0.8, "kind": "pea", "col": "#8fe06a", "r": 4.0, "slow": 1.5, "sfx": "pip", "kick": 2.0, "trait": "Every pea chills its target."},
+	# Rare
+	"flamer": {"name": "Hot Sauce Flamer", "tier": 2, "rate": 16.0, "dmg": 0.45, "speed": 380.0, "spread": 0.22, "count": 1, "life": 0.38, "kind": "flame", "col": "#ff6a2a", "r": 8.0, "pierce": 99, "burn": {"dps": 1.6, "t": 2.5}, "sfx": "fwoosh", "kick": 1.0, "trait": "Short range. Sets veggies ablaze."},
+	"pizza": {"name": "Pizza Cutter Boomerang", "tier": 2, "rate": 1.4, "dmg": 2.6, "speed": 560.0, "spread": 0.0, "count": 1, "life": 1.1, "kind": "wheel", "skin": "pizza", "col": "#ffb04a", "r": 12.0, "pierce": 99, "boomerang": true, "sfx": "whir", "kick": 4.0, "trait": "Slices out and comes back for seconds."},
 	"corn": {"name": "Corn Cob Minigun", "tier": 2, "rate": 15.0, "dmg": 0.75, "speed": 700.0, "spread": 0.18, "count": 1, "life": 0.75, "kind": "kernel", "col": "#ffe27a", "r": 4.5, "crit": 0.1, "sfx": "pip", "kick": 2.0, "trait": "Kernels at blistering speed. 10% crits."},
 	"honey": {"name": "Honey Dipper", "tier": 2, "rate": 3.0, "dmg": 1.6, "speed": 420.0, "spread": 0.05, "count": 2, "fan": 0.3, "life": 1.4, "kind": "honey", "col": "#ffb52e", "r": 7.0, "homing": 4.5, "slow": 1.0, "sfx": "squirt", "kick": 3.0, "trait": "Sticky homing drops that slow."},
+	# Epic
 	"melon": {"name": "Watermelon Seed Storm", "tier": 3, "rate": 2.2, "dmg": 1.3, "speed": 650.0, "spread": 0.04, "count": 9, "fan": 0.9, "life": 0.7, "kind": "seed", "col": "#2a1a1a", "r": 4.0, "crit": 0.2, "sfx": "tink", "kick": 6.0, "trait": "A wide fan of seeds. 20% crits."},
+	"whisk": {"name": "Electric Whisk", "tier": 3, "rate": 2.5, "dmg": 2.2, "speed": 620.0, "spread": 0.03, "count": 1, "life": 0.9, "kind": "spark", "col": "#7fe8ff", "r": 7.0, "chain": {"n": 3, "r": 170.0, "mul": 0.75}, "sfx": "zap", "kick": 4.0, "trait": "Zaps arc between up to 3 more veggies."},
 	"popper": {"name": "Popcorn Popper", "tier": 3, "rate": 2.0, "dmg": 2.0, "speed": 480.0, "spread": 0.05, "count": 1, "life": 0.6, "kind": "kernel", "col": "#fff3c4", "r": 8.0, "split": {"n": 6, "dmg": 1.0, "speed": 420.0, "life": 0.4, "r": 4.5, "kind": "kernel", "col": "#fff3c4"}, "sfx": "pop", "kick": 5.0, "trait": "Pops into a burst of popcorn."},
+	"baguette": {"name": "Baguette Railgun", "tier": 3, "rate": 0.9, "dmg": 12.0, "speed": 1500.0, "spread": 0.0, "count": 1, "life": 0.7, "kind": "baguette", "col": "#e9b46a", "r": 9.0, "pierce": 99, "sfx": "rail", "kick": 14.0, "shake": 6.0, "trait": "One crusty shot through everything."},
+	# Legendary
 	"ladle": {"name": "Golden Ladle Cannon", "tier": 4, "rate": 1.6, "dmg": 4.0, "speed": 520.0, "spread": 0.03, "count": 1, "life": 0.8, "kind": "orb", "col": "#ffd23d", "r": 11.0, "explode": {"r": 92.0, "dmg": 4.0}, "split": {"n": 6, "dmg": 1.2, "speed": 380.0, "life": 0.45, "r": 5.0, "kind": "blob", "col": "#ffd23d"}, "sfx": "bonk", "kick": 8.0, "shake": 3.0, "trait": "Golden soup bombs that burst and splash."},
+	"dragon": {"name": "Dragon Chili Breath", "tier": 4, "rate": 18.0, "dmg": 0.8, "speed": 470.0, "spread": 0.3, "count": 1, "life": 0.5, "kind": "flame", "col": "#ff3d6e", "r": 11.0, "pierce": 99, "burn": {"dps": 3.0, "t": 3.0}, "sfx": "fwoosh", "kick": 1.0, "trait": "A roaring torrent of spice. Burns hard."},
+	"blender": {"name": "Bottomless Blender", "tier": 4, "rate": 0.7, "dmg": 0.0, "speed": 170.0, "spread": 0.0, "count": 1, "life": 2.8, "kind": "vortex", "col": "#b48cff", "r": 16.0, "pierce": 99, "vortex": {"r": 150.0, "pull": 230.0, "tick": 0.2, "dmg": 1.4}, "explode": {"r": 110.0, "dmg": 6.0}, "sfx": "whir", "kick": 6.0, "trait": "A vortex that drags veggies in, then bursts."},
+	"sprinkle": {"name": "Rainbow Sprinkle Storm", "tier": 4, "rate": 9.0, "dmg": 1.1, "speed": 560.0, "spread": 0.1, "count": 2, "fan": 0.25, "life": 1.3, "kind": "sprinkle", "col": "#ff8ad8", "r": 5.0, "homing": 6.0, "crit": 0.15, "sfx": "pip", "kick": 2.0, "trait": "Homing rainbow sprinkles. 15% crits."},
 }
+const MEATBALL = {"kind": "blob", "col": "#9a5530", "r": 7.0, "life": 1.3, "homing": 3.5}
 
 const CHARS = {
-	"gusto": {"name": "Gusto", "title": "The Head Chef", "col": "#ef4b3f", "hp": 6, "speed": 230.0, "weapon": "ketchup", "passive": "Head Chef: carries 4 weapons instead of 3."},
-	"rosa": {"name": "Rosa", "title": "The Pastry Ace", "col": "#ff6fa8", "hp": 6, "speed": 245.0, "weapon": "cream", "passive": "Light on her feet: the fastest runner in the kitchen."},
-	"brutus": {"name": "Brutus", "title": "The Butcher", "col": "#b8363a", "hp": 8, "speed": 205.0, "dmg_mul": 1.2, "weapon": "cleaver", "passive": "Thick Skin: +1 heart and +20% damage, but a little slower."},
-	"yuki": {"name": "Yuki", "title": "The Sushi Master", "col": "#3a6ad6", "hp": 4, "speed": 255.0, "dash_cd": 0.45, "weapon": "chopstick", "passive": "Shadow Step: a much quicker dash."},
-	"nonna": {"name": "Nonna Pepa", "title": "The Grandma", "col": "#9b7fd1", "hp": 6, "speed": 220.0, "weapon": "pepper", "passive": "Grandma's Remedy: starts every run with a full extra heart."},
+	"gusto": {"name": "Gusto", "title": "The Head Chef", "col": "#ef4b3f", "hp": 6, "speed": 230.0, "weapon": "ketchup", "ult_cost": 170.0,
+		"passive": "Head Chef: carries 4 weapons instead of 3.", "ult": "Order Up!", "ult_desc": "Slams a giant frying pan. Huge damage all around him and nearby bullets are wiped away."},
+	"rosa": {"name": "Rosa", "title": "The Pastry Ace", "col": "#ff6fa8", "hp": 6, "speed": 245.0, "weapon": "cream", "ult_cost": 180.0,
+		"passive": "Sweet Tooth: power-ups last 50% longer.", "ult": "Sugar Rush", "ult_desc": "6 seconds of triple fire rate, extra speed, and nothing can hurt her."},
+	"brutus": {"name": "Brutus", "title": "The Butcher", "col": "#b8363a", "hp": 8, "speed": 205.0, "dmg_mul": 1.2, "weapon": "cleaver", "ult_cost": 200.0,
+		"passive": "Thick Skin: +1 heart and +20% damage, but a little slower.", "ult": "Cleaver Storm", "ult_desc": "Four giant cleavers spin around him for 7 seconds, shredding veggies and blocking bullets."},
+	"yuki": {"name": "Yuki", "title": "The Sushi Master", "col": "#3a6ad6", "hp": 4, "speed": 255.0, "dash_cd": 0.45, "weapon": "chopstick", "ult_cost": 150.0,
+		"passive": "Shadow Step: a quicker dash that slices veggies you pass through.", "ult": "Omakase", "ult_desc": "Blinks between up to 8 enemies, slicing each one, then reappears where she started."},
+	"nonna": {"name": "Nonna Pepa", "title": "The Grandma", "col": "#9b7fd1", "hp": 6, "speed": 220.0, "weapon": "pepper", "ult_cost": 190.0, "belt": ["heal"],
+		"passive": "Grandma's Remedy: health potions heal twice as much. Starts with one.", "ult": "Sunday Feast", "ult_desc": "Heals 1 heart and sets down a pot that fires meatballs at veggies for 9 seconds."},
 }
 const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna"]
+const UNLOCKS = {
+	"rosa": {"cost": 40, "goal": "boss1", "text": "Beat King Cabbage"},
+	"brutus": {"cost": 60, "goal": "boss2", "text": "Beat Sundae Supreme"},
+	"yuki": {"cost": 80, "goal": "kills", "text": "Chop 250 veggies in total"},
+	"nonna": {"cost": 100, "goal": "boss3", "text": "Beat Chili Con Carnage"},
+}
+const UPGRADES = [
+	{"id": "heart", "name": "Hearty Breakfast", "desc": "Start every run with +1 max heart.", "costs": [120]},
+	{"id": "tips", "name": "Tip Jar Savings", "desc": "Start every run with +15 tips per level.", "costs": [30, 60, 100]},
+	{"id": "luck", "name": "Lucky Apron", "desc": "Chests roll rarer weapons.", "costs": [60, 120]},
+	{"id": "ult", "name": "Warm Up", "desc": "Start every run with your ultimate 70% charged.", "costs": [70]},
+	{"id": "potion", "name": "Packed Lunch", "desc": "Start every run with a Health Potion.", "costs": [50]},
+]
 
 const ENEMY = {
 	"tomato": {"hp": 3.0, "r": 15.0, "speed": 75.0, "juice": "#d8342a", "body": "#ef4b3f", "bit": "#3fae4a"},
 	"onion": {"hp": 4.0, "r": 14.0, "speed": 60.0, "juice": "#e6c6ef", "body": "#c98ad6", "bit": "#f3e3f7"},
+	"broccoli": {"hp": 7.0, "r": 19.0, "speed": 48.0, "juice": "#74c463", "body": "#4fa34a", "bit": "#b4dc84"},
+	"carrot": {"hp": 3.0, "r": 13.0, "speed": 90.0, "juice": "#ffb15a", "body": "#ff8a2a", "bit": "#3fae4a"},
 	"egg": {"hp": 2.0, "r": 13.0, "speed": 85.0, "juice": "#ffd23d", "body": "#fff8e8", "bit": "#ffd23d"},
 	"sausage": {"hp": 4.0, "r": 14.0, "speed": 260.0, "juice": "#d8644a", "body": "#c8553a", "bit": "#e9b46a"},
+	"cone": {"hp": 6.0, "r": 15.0, "speed": 0.0, "juice": "#ffa6c4", "body": "#ffa6c4", "bit": "#e9b46a"},
+	"pea": {"hp": 5.0, "r": 16.0, "speed": 45.0, "juice": "#8fe06a", "body": "#6cc456", "bit": "#8fe06a"},
+	"peaMini": {"hp": 1.2, "r": 8.0, "speed": 120.0, "juice": "#8fe06a", "body": "#7ddc5a", "bit": "#b4e88a"},
+	"jalapeno": {"hp": 4.0, "r": 13.0, "speed": 108.0, "juice": "#7cc96b", "body": "#3fae4a", "bit": "#ef4b3f"},
+	"burger": {"hp": 12.0, "r": 21.0, "speed": 40.0, "juice": "#9a5530", "body": "#d39a5a", "bit": "#7cc96b"},
+	"mouse": {"hp": 2.0, "r": 11.0, "speed": 150.0, "juice": "#d9c7cf", "body": "#a39aa6", "bit": "#ffb3c7"},
+	"bubbly": {"hp": 6.0, "r": 15.0, "speed": 55.0, "juice": "#fff3b0", "body": "#2f6b3a", "bit": "#ffcf5a"},
 }
-const FLOOR_POOL = [["tomato", "tomato", "onion", "egg", "sausage"]]
-const ELITE_CHANCE = [0.06]
+const FLOOR_POOL = [
+	["tomato", "tomato", "onion", "egg", "sausage"],
+	["tomato", "onion", "broccoli", "cone", "pea", "pea"],
+	["onion", "broccoli", "carrot", "jalapeno", "jalapeno", "burger", "egg"],
+	["mouse", "mouse", "bubbly", "bubbly", "burger", "carrot", "onion", "cone", "broccoli"],
+]
+const ELITE_CHANCE = [0.06, 0.1, 0.14, 0.18]
 const BOSS_DEF = [
 	{"name": "King Cabbage", "title": "Ruler of the Salad Bar", "kind": "cabbage", "hp": 260.0, "r": 44.0, "speed": 70.0, "attacks": ["spiral", "summon", "slam", "aimed", "slam"], "color": "#86cf6a", "bullet": "leaf"},
+	{"name": "Sundae Supreme", "title": "The Brain Freeze", "kind": "sundae", "hp": 420.0, "r": 44.0, "speed": 80.0, "attacks": ["ring", "mortar", "spiral2", "summon", "aimed"], "color": "#ffa6c4", "bullet": "sprinkle"},
+	{"name": "Chili Con Carnage", "title": "Too Hot To Handle", "kind": "chili", "hp": 600.0, "r": 42.0, "speed": 90.0, "attacks": ["dash", "ring", "split", "spiral", "dash"], "color": "#ff5a3c", "bullet": "fire"},
+	{"name": "Le Grand Fromage", "title": "The Big Cheese", "kind": "fromage", "hp": 800.0, "r": 46.0, "speed": 75.0, "attacks": ["roll", "aimed", "mice", "swiss", "mortar", "roll"], "color": "#ffcf4a", "bullet": "wedge"},
 ]
-const THEME_KEYS = ["diner"]
-const THEME = {
-	"diner": {"name": "The Greasy Spoon", "song": "diner", "void": "#26151d", "accent": "#ffc23d", "dust": "#ffffff", "ambient": Color(0.84, 0.81, 0.88)},
+const RECIPES = [
+	{"id": "chili", "name": "Ghost Pepper Chili", "desc": "+30% damage. Your eyes will water."},
+	{"id": "espresso", "name": "Triple Espresso", "desc": "+18% move speed and a faster dash."},
+	{"id": "soup", "name": "Grandma's Soup", "desc": "+1 heart and a full heal."},
+	{"id": "garlic", "name": "Garlic Bread", "desc": "Shots pierce through one more veggie."},
+	{"id": "pancakes", "name": "Pancake Stack", "desc": "+1 extra projectile on every shot."},
+	{"id": "sushi", "name": "Sushi Platter", "desc": "+25% fire rate."},
+	{"id": "casserole", "name": "Mystery Casserole", "desc": "Bigger, juicier shots. Probably safe."},
+]
+const POWERUPS = {
+	"rapid": {"name": "Hot Sauce", "desc": "Fire rate x2", "dur": 10.0, "col": "#ff4a3a", "w": 3.0},
+	"power": {"name": "Spicy Meatball", "desc": "Double damage", "dur": 8.0, "col": "#ff9a2a", "w": 2.0},
+	"spread": {"name": "Popcorn Party", "desc": "+2 shots per trigger", "dur": 10.0, "col": "#ffe27a", "w": 2.0},
+	"speed": {"name": "Green Smoothie", "desc": "Faster feet, quicker dash", "dur": 10.0, "col": "#7dff6a", "w": 2.0},
+	"shield": {"name": "Pot Lid Shield", "desc": "Blocks the next 3 hits", "dur": 15.0, "col": "#cfd8e3", "w": 2.0},
+	"freeze": {"name": "Ice Cube Tray", "desc": "Enemies slowed to a crawl", "dur": 7.0, "col": "#7fd8ff", "w": 1.5},
+	"magnet": {"name": "Tip Jar", "desc": "Coins fly to you and count double", "dur": 15.0, "col": "#ffd23d", "w": 1.5},
 }
-const TIER_W = [55.0, 30.0, 12.0, 3.0, 0.6]
+const ITEMS = {
+	"heal": {"name": "Health Potion", "desc": "Restores 1 heart. Use any time.", "price": 15, "col": "#ff4a5a"},
+	"bigheal": {"name": "Grand Health Potion", "desc": "Restores all hearts. Use any time.", "price": 35, "col": "#ff2a6a"},
+	"heart": {"name": "Heart Pie", "desc": "+1 max heart, right away.", "price": 60, "col": "#ff8a9a", "instant": true},
+}
+const PW_PRICE = {"rapid": 20, "power": 22, "spread": 22, "speed": 18, "shield": 25, "freeze": 28, "magnet": 18}
+const BELT_MAX = 4
+
+const THEMES = [
+	{"key": "diner", "name": "The Greasy Spoon", "song": "diner", "void": "#26151d", "accent": "#ffc23d", "dust": "#ffffff", "ice": false, "ambient": Color(0.84, 0.81, 0.88), "boss_ambient": Color(0.6, 0.55, 0.66)},
+	{"key": "pantry", "name": "The Frozen Pantry", "song": "pantry", "void": "#121a2b", "accent": "#9be7ff", "dust": "#ffffff", "ice": true, "ambient": Color(0.74, 0.8, 0.92), "boss_ambient": Color(0.5, 0.56, 0.72)},
+	{"key": "grill", "name": "The Inferno Grill", "song": "grill", "void": "#120909", "accent": "#ff7a2f", "dust": "#9b8a88", "ice": false, "ambient": Color(0.55, 0.45, 0.45), "boss_ambient": Color(0.38, 0.3, 0.32)},
+	{"key": "banquet", "name": "The Grand Banquet", "song": "banquet", "void": "#170a12", "accent": "#ffcf5a", "dust": "#fff4e0", "ice": false, "ambient": Color(0.72, 0.62, 0.7), "boss_ambient": Color(0.5, 0.42, 0.5)},
+]
+const TIER_W = [[55.0, 30.0, 12.0, 3.0, 0.6], [35.0, 34.0, 20.0, 9.0, 2.0], [18.0, 30.0, 28.0, 17.0, 7.0], [10.0, 24.0, 30.0, 23.0, 13.0]]
 const QUIPS_CLEAR = ["CLEAN PLATE!", "ORDER UP!", "CHEF'S KISS!", "NICE CHOP!"]
 const QUIPS_HURT = ["OUCH!", "YIKES!", "HOT HOT!", "OOF!"]
 const QUIPS_KILL = ["SPLAT!", "SQUISH!", "DICED!", "MASHED!"]
+const QUIPS_LOSE = ["The broccoli sends its regards.", "Back to dish duty.", "Even the onion is crying for you.", "Tough crowd tonight."]
 const BOSS_DPS_CAP = 0.055
+
+static func item_info(id: String) -> Dictionary:
+	if id.begins_with("pw:"):
+		var k = id.substr(3)
+		var p: Dictionary = POWERUPS[k]
+		return {"name": "Bottled " + p.name, "desc": "%s for %ds. Use any time." % [p.desc, int(p.dur)], "price": PW_PRICE[k], "col": p.col}
+	return ITEMS[id]

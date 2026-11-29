@@ -27,6 +27,10 @@ class Room:
 	var wave_t = 0.0
 	var flow = PackedInt32Array()
 	var idx = 0
+	var vendor = null         # {x, y, say, say_t}
+	var shop = null           # [{kind, id, price, x, y, sold}]
+	var cloche = null         # {x, y, open, t}
+	var lights = []           # grill grates: Vector2
 
 	func at(x: int, y: int) -> int:
 		if x < 0 or y < 0 or x >= D.RW or y >= D.RH: return D.T_WALL
@@ -38,6 +42,12 @@ class Room:
 		if v == D.T_FLOOR: return false
 		if v == D.T_DOOR: return locked
 		return true
+
+## Which baked floor-tile variant a tile uses. On the grill, variant 1 is a glowing grate (vents erupt there).
+static func floor_variant(theme_key: String, x: int, y: int, idx: int) -> int:
+	var h = absi((x * 73856093) ^ (y * 19349663) ^ (idx * 83492791))
+	if theme_key == "grill": return 1 if h % 7 == 0 else (0 if h % 2 == 0 else 2)
+	return h % 3
 
 static func make_floor(fi: int, rng: RandomNumberGenerator) -> Array:
 	var want: int = [7, 9, 10, 11][min(fi, 3)]
@@ -75,6 +85,14 @@ static func make_floor(fi: int, rng: RandomNumberGenerator) -> Array:
 	if tr == null:
 		for r in rooms: if r.type == "combat": tr = r; break
 	if tr: tr.type = "treasure"
+	var sh = leaves[2] if leaves.size() > 2 else null
+	if sh == null:
+		for r in rooms:
+			if r.type == "combat" and r.doors.size() <= 2: sh = r; break
+	if sh == null:
+		for r in rooms:
+			if r.type == "combat": sh = r; break
+	if sh: sh.type = "shop"
 	for r in rooms: build_room(r, rng)
 	return rooms
 
@@ -112,6 +130,12 @@ static func build_room(r: Room, rng: RandomNumberGenerator) -> void:
 			i += 1
 	elif r.type == "boss":
 		for p in [[3, 3], [15, 3], [3, 9], [15, 9]]: r.tiles[p[1] * D.RW + p[0]] = D.T_COUNTER
+	elif r.type == "shop":
+		# the snack machine fills a 3x2 block against the top wall
+		var mx = 4 if r.doors.has("N") else D.CX
+		for x in range(mx - 1, mx + 2):
+			for y in range(1, 3): r.tiles[y * D.RW + x] = D.T_BLOCK
+		r.vendor = {"x": (mx + 0.5) * D.TILE, "y": 3 * D.TILE, "say": "", "say_t": 0.0}
 	if not connected(r):
 		for k in r.tiles.size():
 			if r.tiles[k] == D.T_COUNTER or r.tiles[k] == D.T_PROP: r.tiles[k] = D.T_FLOOR

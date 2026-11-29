@@ -1,0 +1,172 @@
+class_name Ults
+extends RefCounted
+## The five chefs' ultimates: Gusto's pan slam, Rosa's sugar rush, Brutus's cleaver storm,
+## Yuki's omakase blink-slices and Nonna's meatball pot (port of src/game.js).
+
+static func _targets(g, p) -> Array:
+	var list = []
+	for e in g.enemies:
+		if not e.dead and e.state != "spawn": list.append(e)
+	list.sort_custom(func(a, b): return p.pos.distance_squared_to(a.pos) < p.pos.distance_squared_to(b.pos))
+	list = list.slice(0, 8)
+	if g.boss_hittable():
+		var i = 0
+		while list.size() < 8 and i < 4:
+			list.append("boss"); i += 1
+	return list
+
+static func activate(g, p) -> void:
+	if p.ult < 1 or p.ult_t > 0 or p.ult_seq != null or g.state != "play" or g.cine or g.trans != null or p.dead: return
+	var ch: Dictionary = D.CHARS[p.ch]
+	var targets = []
+	if p.ch == "yuki":
+		targets = _targets(g, p)
+		if targets.is_empty():
+			g.sfx("deny"); g.float_text(p.pos + Vector2(0, -84), "NO TARGETS", Color("#d8cfe0"), 0.9, 15)
+			return
+	p.ult = 0.0
+	var col = Color(ch.col)
+	g.toast_for(p, ch.ult.to_upper(), ch.name + " · " + ch.title, col, 1.6)
+	if p == g.me:
+		g.ult_flash = 1.0; g.ult_col = col; g.hitstop = 0.06
+	elif Lan.role == "host" and Lan.is_live(): Lan.send(["fx", "ult", ch.col])
+	g.sfx("ult")
+	g.add_part({"pos": p.pos, "type": "wave", "size": 170.0, "life": 0.45, "col": col})
+	for i in 16:
+		var a = i / 16.0 * TAU
+		g.add_part({"pos": p.pos + Vector2(0, -24), "vel": Vector2(cos(a) * 240, sin(a) * 170), "type": "star", "size": g.rng.randf_range(4, 7), "life": 0.5, "col": col, "drag": 4.0})
+	match p.ch:
+		"gusto":
+			p.ult_kind = "pan"; p.ult_t = 0.55; p.ult_dur = 0.55; p.pan_done = false; g.sfx("jump")
+		"rosa":
+			p.ult_kind = "sugar"; p.ult_t = 6.0; p.ult_dur = 6.0
+		"brutus":
+			p.ult_kind = "cleavers"; p.ult_t = 7.0; p.ult_dur = 7.0
+		"yuki":
+			p.ult_seq = {"targets": targets, "i": 0, "t": 0.0, "start": p.pos, "from": p.pos, "back": false}
+		"nonna":
+			p.hp = mini(p.max_hp, p.hp + 2); g.sfx("heal")
+			var tp = Vector2(clampf(p.pos.x + p.facing * 46, D.TILE * 1.6, (D.RW - 1.6) * D.TILE), clampf(p.pos.y, D.TILE * 1.8, (D.RH - 1.3) * D.TILE))
+			g.turrets.append({"pos": tp, "t": 9.0, "max": 9.0, "cd": 0.4, "recoil": 0.0, "owner": p})
+			for i in 12: g.puff(tp + Vector2(g.rng.randf_range(-24, 24), g.rng.randf_range(-10, 10)), Color.WHITE, 1.2)
+
+## Runs every frame for each chef: the active ultimate, or slow passive charging.
+static func update(g, p, dt: float) -> void:
+	if p.ult_t > 0:
+		p.ult_t -= dt
+		if p.ult_kind == "pan" and not p.pan_done and p.ult_t <= 0.2:
+			p.pan_done = true; pan_slam(g, p)
+		if p.ult_kind == "cleavers": _cleaver_tick(g, p, dt)
+		if p.ult_kind == "sugar" and g.rng.randf() < dt * 30:
+			g.add_part({"pos": p.pos + Vector2(g.rng.randf_range(-16, 16), -g.rng.randf_range(5, 50)), "vel": Vector2(g.rng.randf_range(-40, 40), g.rng.randf_range(-80, -20)), "type": "star", "size": g.rng.randf_range(3, 6), "life": 0.6, "col": Color(D.SPRINKLES.pick_random()), "drag": 2.0})
+		if p.ult_t <= 0:
+			p.ult_t = 0.0; p.ult_kind = ""
+	else: g.add_ult(p, dt * 0.006 * D.CHARS[p.ch].ult_cost)
+
+static func pan_slam(g, p) -> void:
+	var c: Vector2 = p.pos
+	var R0 = 230.0
+	for e in g.enemies:
+		if e.dead or e.state == "spawn" or c.distance_to(e.pos) > R0: continue
+		g.damage_enemy(e, 14 * p.dmg_mul, e.pos - c, false, p)
+		e.kb += (e.pos - c).normalized() * 420; e.slow_t = maxf(e.slow_t, 1.5)
+	if g.boss_hittable() and c.distance_to(g.boss.pos) < R0 + g.boss.r: Bosses.damage(g, 30 * p.dmg_mul, false, false, p)
+	for pr in g.room.props.duplicate():
+		if c.distance_to(Vector2((pr.tx + 0.5) * D.TILE, (pr.ty + 0.5) * D.TILE)) < R0: g.hit_prop(pr, 99)
+	for i in range(g.ebul.size() - 1, -1, -1):
+		if g.ebul[i].pos.distance_to(c) < 330:
+			g.puff(g.ebul[i].pos, Color.WHITE, 0.6); g.ebul.remove_at(i)
+	for i in 3: g.add_part({"pos": c, "type": "wave", "size": 200.0 + i * 90, "life": 0.45 + i * 0.12, "col": Color("#ffdf5a") if i == 1 else Color.WHITE})
+	for i in 28:
+		var a = g.rng.randf() * TAU
+		var s = g.rng.randf_range(150, 420)
+		g.add_part({"pos": c, "vel": Vector2(cos(a) * s, sin(a) * s * 0.5), "type": "puff", "size": g.rng.randf_range(8, 15), "life": g.rng.randf_range(0.4, 0.8), "col": Color(g.theme.dust), "drag": 4.0})
+	g.add_part({"pos": c + Vector2(0, -20), "type": "flare", "size": 220.0, "life": 0.3, "col": Color("#fff1b0")})
+	g.splat(c + Vector2(0, 4), 60, Color(0.16, 0.08, 0.12, 0.3))
+	g.flash_light(c, Color(1, 0.9, 0.6), 2.2, 2.6)
+	g.sfx("bigslam"); g.add_shake(18); g.hitstop = 0.08
+
+## Brutus's four orbiting cleavers (also used by the renderer).
+static func cleaver_pos(g, p, i: int) -> Vector2:
+	var a = g.t * 6 + i * TAU / 4
+	return p.pos + Vector2(cos(a) * 76, -20 + sin(a) * 46)
+
+static func _cleaver_tick(g, p, dt: float) -> void:
+	if g.boss: g.boss.cleave_cd = g.boss.get("cleave_cd", 0.0) - dt
+	for i in 4:
+		var c = cleaver_pos(g, p, i)
+		for e in g.enemies:
+			if not e.dead and e.state != "spawn" and e.cleave_cd <= 0 and c.distance_to(e.pos + Vector2(0, -e.r)) < e.r + 22:
+				e.cleave_cd = 0.2; g.damage_enemy(e, 2.5 * p.dmg_mul, e.pos - p.pos, false, p); g.sfx("slice")
+		if g.boss_hittable() and g.boss.cleave_cd <= 0 and c.distance_to(Vector2(g.boss.pos.x, g.boss.pos.y - g.boss.r)) < g.boss.r + 22:
+			g.boss.cleave_cd = 0.2; Bosses.damage(g, 2.5 * p.dmg_mul, false, false, p); g.sfx("slice")
+		for j in range(g.ebul.size() - 1, -1, -1):
+			if c.distance_to(g.ebul[j].pos) < 28:
+				g.puff(g.ebul[j].pos, Color.WHITE, 0.6); g.ebul.remove_at(j)
+
+static func _ease(k: float) -> float:
+	return 1.0 - pow(1.0 - k, 3)
+
+static func _target_ok(g, tg) -> bool:
+	if tg is String: return g.boss_hittable()
+	return not tg.dead
+
+## Yuki blinks from veggie to veggie, slicing each, then returns to where she started.
+static func omakase_tick(g, p, dt: float) -> void:
+	var s: Dictionary = p.ult_seq
+	s.t += dt
+	p.iframes = maxf(p.iframes, 0.3); p.moving = true; p.walk_t += dt
+	g.add_part({"pos": p.pos, "type": "ghost", "life": 0.3, "size": 1.0, "col": Color("#9fc0ff")})
+	if not s.back:
+		var tg = s.targets[s.i] if s.i < s.targets.size() else null
+		while tg != null and not _target_ok(g, tg):
+			s.i += 1; s.t = 0.0; s.from = p.pos
+			tg = s.targets[s.i] if s.i < s.targets.size() else null
+		if tg == null:
+			s.back = true; s.t = 0.0; s.from = p.pos
+			return
+		var is_boss = tg is String
+		var tpos: Vector2 = g.boss.pos if is_boss else tg.pos
+		var tr: float = g.boss.r if is_boss else tg.r
+		var k = minf(1.0, s.t / 0.085)
+		var dest = tpos + Vector2(0, 4)
+		p.pos = s.from.lerp(dest, _ease(k))
+		p.facing = 1 if dest.x >= s.from.x else -1
+		p.aim = 0.0 if p.facing > 0 else PI
+		if k >= 1:
+			if is_boss: Bosses.damage(g, 14 * p.dmg_mul, false, false, p)
+			else: g.damage_enemy(tg, 9 * p.dmg_mul, dest - s.from, false, p)
+			g.add_part({"pos": tpos + Vector2(0, -tr), "type": "slash", "size": tr * 3.4, "life": 0.25, "rot": g.rng.randf_range(-0.8, 0.8), "col": Color.WHITE})
+			g.sfx("slice"); g.add_shake(4); g.hitstop = maxf(g.hitstop, 0.03)
+			s.i += 1; s.t = 0.0; s.from = p.pos
+			if s.i >= s.targets.size(): s.back = true
+	else:
+		var k = minf(1.0, s.t / 0.14)
+		p.pos = s.from.lerp(s.start, _ease(k))
+		if k >= 1:
+			p.ult_seq = null; p.moving = false; p.iframes = maxf(p.iframes, 0.5)
+			g.add_part({"pos": p.pos, "type": "wave", "size": 120.0, "life": 0.35, "col": Color("#3a6ad6")})
+
+## Nonna's pot: fires homing meatballs at the nearest veggie.
+static func update_turrets(g, dt: float) -> void:
+	for i in range(g.turrets.size() - 1, -1, -1):
+		var tt: Dictionary = g.turrets[i]
+		tt.t -= dt; tt.cd -= dt; tt.recoil = maxf(0, tt.recoil - dt * 6)
+		if tt.t <= 0:
+			for k in 8: g.puff(tt.pos + Vector2(g.rng.randf_range(-20, 20), -10 + g.rng.randf_range(-10, 10)), Color.WHITE, 1.0)
+			g.turrets.remove_at(i)
+			continue
+		if tt.cd > 0: continue
+		var muzzle: Vector2 = tt.pos + Vector2(0, -30)
+		var tg = g.nearest_foe(muzzle, 560)
+		if tg == null:
+			tt.cd = 0.15
+			continue
+		tt.cd = 0.22; tt.recoil = 1.0
+		var a = (tg - muzzle).angle()
+		var o = tt.owner
+		var b = Game.Bullet.new()
+		b.pos = muzzle; b.vel = Vector2.from_angle(a) * 520; b.r = 7.0; b.r0 = 7.0; b.dmg = 1.6 * o.dmg_mul; b.dmg_mul = o.dmg_mul
+		b.life = 1.3; b.kind = "blob"; b.key = "meatball"; b.col = Color("#9a5530"); b.w = D.MEATBALL; b.rot = a; b.owner = o
+		g.pbul.append(b)
+		g.sfx("pop")

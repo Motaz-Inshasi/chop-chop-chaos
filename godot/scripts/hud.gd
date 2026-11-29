@@ -1,5 +1,6 @@
 extends Control
-## Hearts, tips, weapons, partner, boss bar, mini-map, banners - and the touch controls.
+## Hearts, tips, weapons, item belt, power-up timers, ultimate meter, partner, boss bar, mini-map,
+## tooltips, toasts, banners - and the touch controls.
 
 const INK = Color("#2b1d2e")
 const CREAM = Color("#fff4e0")
@@ -12,13 +13,20 @@ var joy_id = -1
 var joy_o = Vector2()
 var joy_p = Vector2()
 var fire_id = -1
-var taps = []          # one-shot actions from touch: "dash", "swap", "use", "pause", "wi0".."wi3"
+var taps = []          # one-shot actions: "dash", "swap", "use", "ult", "pause", "wi0".."wi3", "item0".."item3"
 var _slot_rects = []
+var _belt_rects = []
+var _vig: GradientTexture2D
 
 func _ready() -> void:
 	font = ThemeDB.fallback_font
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var gr = Gradient.new()
+	gr.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1)])
+	gr.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	_vig = GradientTexture2D.new(); _vig.gradient = gr; _vig.width = 128; _vig.height = 128
+	_vig.fill = GradientTexture2D.FILL_RADIAL; _vig.fill_from = Vector2(0.5, 0.5); _vig.fill_to = Vector2(1.05, 0.5)
 
 func _process(_d: float) -> void:
 	queue_redraw()
@@ -33,10 +41,11 @@ func move_vec() -> Vector2:
 func _buttons() -> Dictionary:
 	var s = get_viewport_rect().size
 	return {
-		"fire": [Vector2(s.x - 78, s.y - 78), 50.0, "FIRE", Color("#ef4b3f")],
-		"dash": [Vector2(s.x - 178, s.y - 56), 36.0, "DASH", Color("#8fdcc8")],
-		"swap": [Vector2(s.x - 70, s.y - 182), 30.0, "SWAP", Color("#ffc23d")],
-		"use": [Vector2(s.x - 182, s.y - 150), 30.0, "USE", CREAM],
+		"fire": [Vector2(s.x - 80, s.y - 80), 50.0, "FIRE", Color("#ef4b3f")],
+		"dash": [Vector2(s.x - 184, s.y - 58), 36.0, "DASH", Color("#8fdcc8")],
+		"ult": [Vector2(s.x - 190, s.y - 160), 32.0, "ULT", Color("#ffc23d")],
+		"swap": [Vector2(s.x - 74, s.y - 188), 28.0, "SWAP", Color("#ffc23d")],
+		"use": [Vector2(s.x - 292, s.y - 70), 32.0, "USE", CREAM],
 		"pause": [Vector2(s.x - 34, 34), 24.0, "II", CREAM],
 	}
 
@@ -46,8 +55,14 @@ func _input(ev: InputEvent) -> void:
 		touch = true
 		var p: Vector2 = ev.position
 		if ev.pressed:
-			for i in _slot_rects.size():
-				if _slot_rects[i][0].has_point(p): taps.append("wi%d" % _slot_rects[i][1]); return
+			for r in _slot_rects:
+				if r[0].has_point(p):
+					taps.append("wi%d" % r[1])
+					return
+			for r in _belt_rects:
+				if r[0].has_point(p):
+					taps.append("item%d" % r[1])
+					return
 			var b = _buttons()
 			for k in b:
 				if k == "use" and (game.me == null or game.me.act == null): continue
@@ -68,6 +83,21 @@ func _input(ev: InputEvent) -> void:
 	elif ev is InputEventKey or ev is InputEventMouseMotion:
 		if ev is InputEventMouseMotion and ev.relative.length() < 0.5: return
 		touch = false
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and not touch:
+		for r in _slot_rects:
+			if r[0].has_point(ev.position):
+				taps.append("wi%d" % r[1]); get_viewport().set_input_as_handled()
+				return
+		for r in _belt_rects:
+			if r[0].has_point(ev.position):
+				taps.append("item%d" % r[1]); get_viewport().set_input_as_handled()
+				return
+
+## True when the pointer is over a HUD slot (so a click there doesn't also shoot).
+func over_slot(p: Vector2) -> bool:
+	for r in _slot_rects + _belt_rects:
+		if r[0].has_point(p): return true
+	return false
 
 func _shape(r: Rect2, bg: Color, border: Color, bw = 3, radius = 12) -> void:
 	var sb = StyleBoxFlat.new()
@@ -78,7 +108,7 @@ func otext(p: Vector2, s: String, size: int, col: Color, align = 0, outline = 4)
 	var w = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var x = p.x - (w / 2 if align == 0 else (0.0 if align < 0 else w))
 	var at = Vector2(x, p.y + size * 0.35)
-	draw_string_outline(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline * 2, INK)
+	if outline > 0: draw_string_outline(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline * 2, Color(INK, col.a))
 	draw_string(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 func _heart(c: Vector2, fill: float, s = 1.0) -> void:
@@ -97,12 +127,14 @@ func _draw() -> void:
 	var me = g.me
 	var L = 16.0
 	var Tp = 12.0
+	_screen_fx(s)
 	# hearts and tips
 	var hearts = int(ceil(me.max_hp / 2.0))
 	for i in hearts: _heart(Vector2(L + 14 + i * 30, Tp + 16), clampf((me.hp - i * 2) / 2.0, 0, 1), 1.5)
 	Art.draw(self, "coin", Vector2(L + 12, Tp + 48), 0, false, 0, Vector2(1.3, 1.3))
 	otext(Vector2(L + 28, Tp + 48), str(g.stats.coins), 20, CREAM, -1)
-	# weapons: the held one big, the rest small (tap / 1-4 to switch)
+	_power_timers(Vector2(L + 92, Tp + 48))
+	# weapons: the held one big, the rest small (tap to switch, or Q)
 	_slot_rects.clear()
 	var wx = L
 	var wy = Tp + 66
@@ -119,40 +151,22 @@ func _draw() -> void:
 		_slot_rects.append([r.grow(4), i])
 		sx += 42
 	if not touch: otext(Vector2(sx + 4, wy + 23), D.WEAPONS[wk].name, 13, rc, -1, 3)
-	# partner
-	if g.players.size() > 1:
-		for p in g.players:
-			if p == me: continue
-			var col = Color(D.CHARS[p.ch].col)
-			var x0 = L + hearts * 30 + 34
-			_shape(Rect2(x0 - 6, Tp + 2, 46 + int(ceil(p.max_hp / 2.0)) * 17, 28), Color(0.11, 0.08, 0.13, 0.72), col, 2, 14)
-			otext(Vector2(x0 + 2, Tp + 16), D.CHARS[p.ch].name.split(" ")[0].to_upper(), 11, col, -1, 3)
-			if p.dead: otext(Vector2(x0 + 50, Tp + 16), "DOWN!", 12, Color("#ff6a5e") if int(g.t * 4) % 2 else CREAM, -1, 3)
-			else:
-				for i in int(ceil(p.max_hp / 2.0)): _heart(Vector2(x0 + 56 + i * 17, Tp + 16), clampf((p.hp - i * 2) / 2.0, 0, 1), 0.85)
+	_belt(Vector2(L, wy + 54))
+	if not touch: _ult_gauge(Vector2(L + 30, s.y - 44), 26.0, true)
+	_partner(L + hearts * 30 + 34, Tp)
 	# floor title, boss bar
-	if s.x >= 700: otext(Vector2(s.x / 2, Tp + 18), "FLOOR %d  ·  %s" % [g.fi + 1, D.THEME[D.THEME_KEYS[0]].name.to_upper()], 16, CREAM)
-	var b = g.boss
-	if b and not b.dead and not (g.cine and g.cine.kind == "intro"):
-		var bw = minf(480, s.x * 0.62)
-		var bx = s.x / 2 - bw / 2
-		var by = Tp + 44
-		otext(Vector2(s.x / 2, by), b.name.to_upper(), 17, Color("#ff8a6a") if b.phase2 else CREAM)
-		_shape(Rect2(bx, by + 12, bw, 20), Color("#2a1a28"), INK, 3, 10)
-		var k = clampf(b.hp / b.max_hp, 0, 1)
-		b.bar_k = maxf(k, b.get("bar_k", k) - 0.004)
-		if b.bar_k > k: _shape(Rect2(bx + 3, by + 15, (bw - 6) * b.bar_k, 14), CREAM, CREAM, 0, 7)
-		if k > 0: _shape(Rect2(bx + 3, by + 15, (bw - 6) * k, 14), Color("#ff4a2a") if b.phase2 else Color(b.color), Color(1, 1, 1, 0.25), 1, 7)
-		draw_rect(Rect2(bx + bw / 2 - 1.5, by + 13, 3, 18), INK)
-		if b.get("resist_t", 0.0) > 0: otext(Vector2(bx + bw - 30, by + 44), "ARMOR UP", 12, Color("#cfe0ee"), 0, 3)
+	if s.x >= 700 and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "FLOOR %d  ·  %s" % [g.fi + 1, g.theme.name.to_upper()], 16, CREAM)
+	_boss_bar(s, Tp)
 	_minimap(Vector2(s.x - 76, Tp + 8))
-	# banner / cinematic / fades
+	if me.act != null and not g.cine and g.trans == null: _tooltip(s, me.act)
+	# banner / cinematic / toast / fades
 	if g.banner:
 		var bn = g.banner
 		var a = clampf(minf(bn.t / 0.3, (bn.dur - bn.t) / 0.5), 0, 1)
 		var y = s.y * 0.3
 		otext(Vector2(s.x / 2, y), bn.title, int(clampf(s.x / 16, 28, 52)), Color(1, 0.87, 0.35, a), 0, 6)
 		otext(Vector2(s.x / 2, y + 44), bn.sub, 20, Color(CREAM, a), 0, 4)
+	if g.toast and not g.banner: _toast(s, g.toast)
 	if g.cine: _cine(s)
 	if g.trans:
 		var h: float = g.trans.dur / 2
@@ -160,7 +174,87 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0.09, 0.06, 0.1, clampf(a, 0, 1)))
 	if g.white_flash > 0: draw_rect(Rect2(Vector2.ZERO, s), Color(1, 0.98, 0.92, minf(1, g.white_flash)))
 	if touch: _touch_controls(s)
-	else: otext(Vector2(s.x - 34, 34), "", 1, CREAM)
+
+## Coloured edge glow when you fire an ultimate, and a candy shimmer during Rosa's sugar rush.
+func _screen_fx(s: Vector2) -> void:
+	var g = game
+	if g.ult_flash > 0: draw_texture_rect(_vig, Rect2(Vector2.ZERO, s), false, Color(g.ult_col, g.ult_flash * 0.7))
+	if g.me.ult_kind == "sugar":
+		var c = Color(D.SPRINKLES[int(g.t * 4) % D.SPRINKLES.size()])
+		draw_texture_rect(_vig, Rect2(Vector2.ZERO, s), false, Color(c, 0.25))
+	if g.any_pw("freeze"): draw_texture_rect(_vig, Rect2(Vector2.ZERO, s), false, Color(0.6, 0.9, 1.0, 0.18))
+
+func _power_timers(at: Vector2) -> void:
+	var me = game.me
+	var x = at.x
+	for id in D.POWERUPS:
+		var left: float = me.pw.get(id, 0.0)
+		if left <= 0: continue
+		var d: Dictionary = D.POWERUPS[id]
+		var full: float = d.dur * (1.5 if me.ch == "rosa" else 1.0)
+		var c = Vector2(x, at.y)
+		draw_circle(c, 15, Color(0.11, 0.08, 0.13, 0.75))
+		draw_arc(c, 15, -PI / 2, -PI / 2 + TAU * clampf(left / full, 0, 1), 28, Color(d.col), 3.5)
+		if left > 2.5 or int(game.t * 8) % 2 == 0: Art.draw(self, "power_" + id, c, 0, false, 0, Vector2.ONE * 0.5)
+		if id == "shield": otext(c + Vector2(10, 10), str(me.shield_hits), 11, CREAM, 0, 3)
+		x += 36
+
+func _belt(at: Vector2) -> void:
+	_belt_rects.clear()
+	var me = game.me
+	for i in D.BELT_MAX:
+		var r = Rect2(at.x + i * 42, at.y, 38, 38)
+		var has: bool = i < me.belt.size()
+		_shape(r, Color(0.11, 0.08, 0.13, 0.7 if has else 0.35), Color(1, 0.96, 0.88, 0.5 if has else 0.18), 2, 10)
+		if has:
+			game.ent_view.draw_item_icon(self, me.belt[i], r.get_center() + Vector2(0, 2), 0.72)
+			_belt_rects.append([r.grow(3), i])
+		if not touch: otext(r.position + Vector2(8, 8), str(i + 1), 10, Color(CREAM, 0.8 if has else 0.35), 0, 3)
+
+func _ult_gauge(c: Vector2, r: float, show_key: bool) -> void:
+	var me = game.me
+	var ch: Dictionary = D.CHARS[me.ch]
+	var col = Color(ch.col)
+	var ready: bool = me.ult >= 1 and me.ult_t <= 0 and me.ult_seq == null
+	var active: bool = me.ult_t > 0 or me.ult_seq != null
+	var pulse = 1.0 + (sin(game.t * 8) * 0.06 if ready else 0.0)
+	draw_circle(c + Vector2(0, 4), r * pulse, INK)
+	draw_circle(c, r * pulse, Color(0.2, 0.15, 0.22) if not ready else col)
+	var k = me.ult_t / maxf(me.ult_dur, 0.01) if me.ult_t > 0 else me.ult
+	if not ready: draw_arc(c, r - 4, -PI / 2, -PI / 2 + TAU * clampf(k, 0, 1), 32, col if not active else Color("#ffdf5a"), 6)
+	Art.draw(self, "ult_" + me.ch, c, 0, false, 0, Vector2.ONE * (r / 30.0), Color(1, 1, 1, 1.0 if ready or active else 0.55))
+	draw_arc(c, r * pulse, 0, TAU, 40, INK, 3)
+	if show_key:
+		otext(c + Vector2(r + 8, -8), ch.ult, 13, col if ready else Color(CREAM, 0.7), -1, 3)
+		otext(c + Vector2(r + 8, 10), "R  ·  READY!" if ready else ("ACTIVE" if active else "%d%%" % int(me.ult * 100)), 11, Color("#ffdf5a") if ready else Color(CREAM, 0.7), -1, 3)
+
+func _partner(x0: float, Tp: float) -> void:
+	var g = game
+	if g.players.size() < 2: return
+	for p in g.players:
+		if p == g.me: continue
+		var col = Color(D.CHARS[p.ch].col)
+		_shape(Rect2(x0 - 6, Tp + 2, 46 + int(ceil(p.max_hp / 2.0)) * 17, 28), Color(0.11, 0.08, 0.13, 0.72), col, 2, 14)
+		otext(Vector2(x0 + 2, Tp + 16), D.CHARS[p.ch].name.split(" ")[0].to_upper(), 11, col, -1, 3)
+		if p.dead: otext(Vector2(x0 + 50, Tp + 16), "DOWN!", 12, Color("#ff6a5e") if int(g.t * 4) % 2 else CREAM, -1, 3)
+		else:
+			for i in int(ceil(p.max_hp / 2.0)): _heart(Vector2(x0 + 56 + i * 17, Tp + 16), clampf((p.hp - i * 2) / 2.0, 0, 1), 0.85)
+
+func _boss_bar(s: Vector2, Tp: float) -> void:
+	var g = game
+	var b = g.boss
+	if b == null or b.dead or (g.cine and g.cine.kind == "intro"): return
+	var bw = minf(480, s.x * 0.5)
+	var bx = s.x / 2 - bw / 2
+	var by = Tp + 14
+	otext(Vector2(s.x / 2, by), b.name.to_upper(), 17, Color("#ff8a6a") if b.phase2 else CREAM)
+	_shape(Rect2(bx, by + 12, bw, 20), Color("#2a1a28"), INK, 3, 10)
+	var k = clampf(b.hp / b.max_hp, 0, 1)
+	b.bar_k = maxf(k, b.get("bar_k", k) - 0.004)
+	if b.bar_k > k: _shape(Rect2(bx + 3, by + 15, (bw - 6) * b.bar_k, 14), CREAM, CREAM, 0, 7)
+	if k > 0: _shape(Rect2(bx + 3, by + 15, (bw - 6) * k, 14), Color("#ff4a2a") if b.phase2 else Color(b.color), Color(1, 1, 1, 0.25), 1, 7)
+	draw_rect(Rect2(bx + bw / 2 - 1.5, by + 13, 3, 18), INK)
+	if b.get("resist_t", 0.0) > 0: otext(Vector2(bx + bw - 30, by + 44), "ARMOR UP", 12, Color("#cfe0ee"), 0, 3)
 
 func _minimap(top_right: Vector2) -> void:
 	var g = game
@@ -173,7 +267,8 @@ func _minimap(top_right: Vector2) -> void:
 	var maxx = -999
 	var miny = 999
 	var maxy = -999
-	for r in seen: minx = mini(minx, r.gx); maxx = maxi(maxx, r.gx); miny = mini(miny, r.gy); maxy = maxi(maxy, r.gy)
+	for r in seen:
+		minx = mini(minx, r.gx); maxx = maxi(maxx, r.gx); miny = mini(miny, r.gy); maxy = maxi(maxy, r.gy)
 	var mw = (maxx - minx + 1) * (cw + gap) - gap
 	var mh = (maxy - miny + 1) * (ch + gap) - gap
 	var o = Vector2(top_right.x - mw - 50, top_right.y)
@@ -190,8 +285,69 @@ func _minimap(top_right: Vector2) -> void:
 		var col = Color("#fff4e0") if r.visited else Color(0.6, 0.55, 0.6)
 		if r.type == "boss": col = Color("#ef4b3f")
 		elif r.type == "treasure": col = Color("#ffc23d")
+		elif r.type == "shop": col = Color("#8fdcc8")
 		_shape(Rect2(p, Vector2(cw, ch)), col, INK if r == g.room else Color(0, 0, 0, 0), 2 if r == g.room else 0, 3)
 		if r == g.room: draw_circle(p + Vector2(cw, ch) / 2, 3, INK)
+
+func _wrap(s: String, size: int, max_w: float) -> Array:
+	var out = []
+	var line = ""
+	for w in s.split(" "):
+		var test = w if line == "" else line + " " + w
+		if font.get_string_size(test, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > max_w and line != "":
+			out.append(line); line = w
+		else: line = test
+	if line != "": out.append(line)
+	return out
+
+## What you're standing next to: a weapon to take or swap, or something to buy.
+func _tooltip(s: Vector2, a: Dictionary) -> void:
+	var g = game
+	var me = g.me
+	var title = ""
+	var tcol = CREAM
+	var tag = ""
+	var body = []
+	var foot = ""
+	var foot_col = Color("#ffdf5a")
+	var key = "TAP " if touch else "[E] "
+	var wid = ""
+	if a.kind == "weapon": wid = a.id
+	elif a.get("item_kind", "") == "weapon": wid = a.id
+	if wid != "":
+		var d: Dictionary = D.WEAPONS[wid]
+		title = d.name; tcol = D.RARITY[d.tier].col; tag = D.RARITY[d.tier].name.to_upper()
+		body.append("DMG %s%s   ·   RATE %s/s" % [g.fmt(d.dmg), (" x%d" % d.count) if d.count > 1 else "", g.fmt(d.rate)])
+		body.append(d.trait)
+	else:
+		var inf = D.item_info(a.id)
+		title = inf.name; tcol = Color(inf.col); tag = "INSTANT" if a.id == "heart" else "BELT ITEM"
+		body.append(inf.desc)
+	if a.kind == "weapon":
+		foot = key + a.verb + ((" for your " + D.WEAPONS[me.weapons[me.wi]].name) if a.verb == "SWAP" else "")
+	else:
+		var afford: bool = g.stats.coins >= a.price
+		foot = key + "BUY  ·  %d tips" % a.price + ("" if afford else "  (you have %d)" % g.stats.coins)
+		if not afford: foot_col = Color("#ff6a5e")
+	var w = 264.0
+	var lines = []
+	for b in body: lines.append_array(_wrap(b, 12, w - 24))
+	var h = 46 + lines.size() * 16 + 26
+	var sp: Vector2 = g.get_viewport().get_canvas_transform() * Vector2(a.x, a.y)
+	var x = clampf(sp.x - w / 2, 8, s.x - w - 8)
+	var y = clampf(sp.y - h - 8, 8, s.y - h - 8)
+	_shape(Rect2(x, y, w, h), Color(0.09, 0.06, 0.11, 0.92), tcol, 3, 14)
+	otext(Vector2(x + 12, y + 18), title, 17, tcol, -1, 3)
+	draw_string(font, Vector2(x + 12, y + 41), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, tcol)
+	for i in lines.size(): draw_string(font, Vector2(x + 12, y + 60 + i * 16), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CREAM)
+	draw_string(font, Vector2(x + 12, y + h - 11), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, foot_col)
+
+func _toast(s: Vector2, t: Dictionary) -> void:
+	var a = clampf(minf(t.t / 0.15, (t.dur - t.t) / 0.4), 0, 1)
+	var pop = 1.0 + maxf(0, 0.15 - t.t) * 2
+	var y = s.y * 0.24
+	otext(Vector2(s.x / 2, y), t.title, int(34 * pop), Color(t.col, a), 0, 6)
+	otext(Vector2(s.x / 2, y + 36), t.sub, 16, Color(CREAM, a), 0, 4)
 
 func _cine(s: Vector2) -> void:
 	var g = game
@@ -205,8 +361,10 @@ func _cine(s: Vector2) -> void:
 	var col = Color(g.boss.color)
 	var t0 = 0.0
 	var t1 = 0.0
-	if c.kind == "intro": title = g.boss.name.to_upper(); sub = g.boss.title; t0 = 1.25; t1 = c.dur - 0.15
-	elif c.kind == "enrage": title = "ENRAGED!"; sub = g.boss.name + " is seeing red"; col = Color("#ff3a2a"); t0 = 0.15; t1 = c.dur - 0.1
+	if c.kind == "intro":
+		title = g.boss.name.to_upper(); sub = g.boss.title; t0 = 1.25; t1 = c.dur - 0.15
+	elif c.kind == "enrage":
+		title = "ENRAGED!"; sub = g.boss.name + " is seeing red"; col = Color("#ff3a2a"); t0 = 0.15; t1 = c.dur - 0.1
 	if title == "" or c.t < t0 or c.t > t1: return
 	var a = clampf(minf((c.t - t0) / 0.2, (t1 - c.t) / 0.25), 0, 1)
 	otext(Vector2(s.x / 2, s.y * 0.72), title, int(clampf(s.x / 14, 30, 64)), Color(col, a), 0, 7)
@@ -218,6 +376,9 @@ func _touch_controls(s: Vector2) -> void:
 		if k == "use" and (game.me.act == null): continue
 		var c: Vector2 = b[k][0]
 		var r: float = b[k][1]
+		if k == "ult":
+			_ult_gauge(c, r, false)
+			continue
 		var pressed: bool = (k == "fire" and fire_id >= 0)
 		if k == "dash":
 			draw_circle(c + Vector2(0, 4), r, INK)
@@ -228,9 +389,9 @@ func _touch_controls(s: Vector2) -> void:
 		else:
 			draw_circle(c + Vector2(0, 0 if pressed else 4), r, INK)
 			draw_circle(c + Vector2(0, 3 if pressed else 0), r - 2, Color(b[k][3], 0.92))
-		var label: String = b[k][2]
-		if k == "use": label = game.me.act.verb
-		otext(c, label, int(r * 0.42) + 4, INK if k in ["dash", "swap", "use", "pause"] else CREAM, 0, 0 if k != "fire" else 3)
+		var lbl: String = b[k][2]
+		if k == "use": lbl = game.me.act.verb.split(" ")[0]
+		otext(c, lbl, int(r * 0.42) + 4, INK if k in ["dash", "swap", "use", "pause"] else CREAM, 0, 0 if k != "fire" else 3)
 	if joy_id >= 0:
 		draw_circle(joy_o, 56, Color(1, 0.96, 0.88, 0.16)); draw_arc(joy_o, 56, 0, TAU, 40, Color(1, 0.96, 0.88, 0.55), 3)
 		draw_circle(joy_p, 26, Color(CREAM, 0.9)); draw_arc(joy_p, 26, 0, TAU, 32, INK, 3)

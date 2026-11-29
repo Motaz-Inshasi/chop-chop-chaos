@@ -1,11 +1,15 @@
 extends Node2D
-## Chefs, veggies, the boss, props, pickups and chests, drawn back-to-front.
+## Chefs, veggies, bosses, props, pickups, chests, the shop, the vendor, the dish cloche, Nonna's pot,
+## floor hazards and ultimates, drawn back-to-front.
 
 const T = D.TILE
 const INK = Color("#2b1d2e")
+const CREAM = Color("#fff4e0")
 const FLASH = Color(3.2, 3.2, 3.2)   # HDR white: a hit makes sprites blaze (and bloom)
-const TIMED = {"tomato_wind": 0.5, "onion_cry": 0.5, "egg_fuse": 0.7, "sausage_wind": 0.45}
-const CROWN_Y = {"tomato": 2.3, "onion": 3.3, "egg": 2.5, "sausage": 1.9}
+const TIMED = {"tomato_wind": 0.5, "onion_cry": 0.5, "egg_fuse": 0.7, "sausage_wind": 0.45, "cone_wind": 0.45, "burger_hop": 0.55,
+	"broccoli_flex": 0.4, "carrot_aim": 0.85, "mouse_pounce": 0.3, "bubbly_shake": 0.7}
+const CROWN_Y = {"tomato": 2.3, "onion": 3.3, "broccoli": 2.9, "carrot": 3.4, "egg": 2.5, "sausage": 1.9, "cone": 3.2, "pea": 1.9, "peaMini": 2.3,
+	"jalapeno": 3.3, "burger": 2.6, "mouse": 2.3, "bubbly": 3.9}
 var game
 var font: Font
 
@@ -13,8 +17,23 @@ func _ready() -> void:
 	font = ThemeDB.fallback_font
 
 func shadow(p: Vector2, rx: float, ry: float, a = 0.22) -> void:
-	draw_set_transform(p, 0, Vector2(1, ry / maxf(rx, 0.1)))
-	draw_circle(Vector2.ZERO, rx, Color(0.1, 0.04, 0.12, a))
+	ellipse(p, rx, ry, Color(0.1, 0.04, 0.12, a))
+
+func ellipse(p: Vector2, rx: float, ry: float, col: Color) -> void:
+	if rx <= 0.1: return
+	draw_set_transform(p, 0, Vector2(1, ry / rx))
+	draw_circle(Vector2.ZERO, rx, col)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
+func ellipse_ring(p: Vector2, rx: float, ry: float, col: Color, w: float, dashed = false) -> void:
+	if rx <= 0.1: return
+	draw_set_transform(p, 0, Vector2(1, ry / rx))
+	if dashed:
+		var n = 18
+		for i in n:
+			var a0 = i * TAU / n
+			draw_arc(Vector2.ZERO, rx, a0, a0 + TAU / n * 0.55, 6, col, w)
+	else: draw_arc(Vector2.ZERO, rx, 0, TAU, 40, col, w)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 func text(p: Vector2, s: String, size: int, col: Color, outline = 4) -> void:
@@ -27,16 +46,32 @@ func _draw() -> void:
 	var g = game
 	var r: World.Room = g.room
 	if r == null or g.me == null: return
-	_draw_doors(r)
+	if r.type == "start" and g.fi == 0: _draw_hints()
+	for h in g.hazards: _draw_flame(h)
+	_draw_floor_hazards()
+	for m in g.mortars:
+		var k: float = m.t / m.dur
+		ellipse_ring(m.e, 44, 16, Color(0.94, 0.29, 0.25, 0.8), 3, true)
+		ellipse(m.e, 44 * k, 16 * k, Color(0.94, 0.29, 0.25, 0.22))
 	if r.hatch: _draw_hatch(r.hatch)
+	_draw_doors(r)
 	var list = []
 	for pr in r.props: list.append([(pr.ty + 1) * T - 4, 0, pr])
 	for k in r.pickups: list.append([k.pos.y, 1, k])
 	if r.chest: list.append([r.chest.y, 2, r.chest])
+	if r.cloche: list.append([r.cloche.y, 6, r.cloche])
+	if r.vendor: list.append([r.vendor.y, 7, r.vendor])
+	if r.shop:
+		for it in r.shop: list.append([it.y, 8, it])
 	for e in g.enemies: list.append([e.pos.y, 3, e])
-	for p in g.players: list.append([p.pos.y, 4, p])
+	for tt in g.turrets: list.append([tt.pos.y, 9, tt])
+	for p in g.players:
+		list.append([p.pos.y, 4, p])
+		if p.ult_kind == "cleavers": list.append([p.pos.y + 0.6, 10, p])
+		if p.ult_kind == "pan": list.append([p.pos.y + 0.7, 11, p])
+		if p.pw.get("shield", 0.0) > 0 and p.shield_hits > 0 and not p.dead: list.append([p.pos.y + 0.5, 12, p])
 	if g.boss and not g.boss.dead: list.append([g.boss.pos.y, 5, g.boss])
-	list.sort_custom(func(a, b): return a[0] < b[0])
+	list.sort_custom(_by_y)
 	for it in list:
 		match it[1]:
 			0: _draw_prop(it[2])
@@ -45,7 +80,31 @@ func _draw() -> void:
 			3: _draw_enemy(it[2])
 			4: _draw_chef(it[2])
 			5: _draw_boss(it[2])
+			6: _draw_cloche(it[2])
+			7: _draw_vendor(it[2])
+			8: _draw_shop_item(it[2])
+			9: _draw_pot(it[2])
+			10: _draw_cleavers(it[2])
+			11: _draw_pan(it[2])
+			12: _draw_shield(it[2])
 	_draw_telegraphs()
+	_draw_falling()
+	for m in g.mortars:
+		var k: float = m.t / m.dur
+		var p: Vector2 = m.s.lerp(m.e, k) - Vector2(0, sin(k * PI) * 160)
+		draw_circle(p, 11, m.col); draw_arc(p, 11, 0, TAU, 20, INK, 2.5)
+		draw_circle(p + Vector2(-3, -4), 3, Color(1, 1, 1, 0.6))
+	if r.vendor and r.vendor.say_t > 0: _draw_say(r.vendor)
+
+func _by_y(a, b) -> bool:
+	return a[0] < b[0]
+
+func _draw_hints() -> void:
+	var c = Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T)
+	var touch = DisplayServer.is_touchscreen_available()
+	text(c + Vector2(0, -58), "FIND THE BOSS. DON'T GET COOKED.", 20, CREAM, 5)
+	text(c + Vector2(0, -26), "LEFT THUMB TO MOVE  ·  HOLD FIRE TO AUTO-AIM" if touch else "WASD TO MOVE  ·  MOUSE TO AIM  ·  CLICK TO SHOOT", 12, CREAM, 4)
+	text(c + Vector2(0, -6), "DASH THROUGH BULLETS  ·  TAP BELT ITEMS TO USE THEM" if touch else "SPACE DASH  ·  Q SWAP  ·  E TAKE/BUY  ·  1-4 ITEMS  ·  R ULT", 12, CREAM, 4)
 
 func _draw_prop(pr: Dictionary) -> void:
 	var p = Vector2((pr.tx + 0.5) * T, (pr.ty + 1) * T)
@@ -53,29 +112,49 @@ func _draw_prop(pr: Dictionary) -> void:
 	var sh = randf_range(-1.5, 1.5) if pr.flash > 0 else 0.0
 	Art.draw(self, "prop_" + pr.kind, p + Vector2(sh, 0), 0, false, 0, Vector2.ONE, FLASH if pr.flash > 0 else Color.WHITE)
 
+## Belt item icon: potions and pies have sprites; bottled power-ups are a flask in the power's colour.
+func draw_item_icon(ci: CanvasItem, id: String, p: Vector2, s = 1.0) -> void:
+	if id.begins_with("pw:"):
+		var k = id.substr(3)
+		var col = Color(D.POWERUPS[k].col)
+		ci.draw_rect(Rect2(p + Vector2(-4, -20) * s, Vector2(8, 8) * s), Color("#c9b8a8"))
+		ci.draw_circle(p + Vector2(0, 2) * s, 13 * s, Color(col, 0.85))
+		ci.draw_arc(p + Vector2(0, 2) * s, 13 * s, 0, TAU, 24, INK, 2.5 * s)
+		ci.draw_circle(p + Vector2(-5, -3) * s, 3 * s, Color(1, 1, 1, 0.55))
+		Art.draw(ci, "power_" + k, p + Vector2(0, 3) * s, 0, false, 0, Vector2.ONE * 0.45 * s)
+	else: Art.draw(ci, "item_" + id, p, 0, false, 0, Vector2.ONE * s)
+
 func _draw_pickup(k: Dictionary) -> void:
 	var t: float = game.t
 	var p: Vector2 = k.pos
-	if k.type == "coin":
-		shadow(p, 7, 3)
-		Art.draw(self, "coin", p + Vector2(0, -8 - k.z), int((t * 12 + k.seed * 3)) % 8)
-	elif k.type == "heart":
-		shadow(p, 7, 3)
-		var s = 1.0 + sin(t * 6) * 0.08
-		Art.draw(self, "heart", p + Vector2(0, -8 - k.z), 0, false, 0, Vector2(s, s))
-	elif k.type == "weapon":
-		var d: Dictionary = D.WEAPONS[k.id]
-		var rc: Color = D.RARITY[d.tier].col
-		var bob = sin(t * 3 + p.x) * 4
-		shadow(p, 16, 5)
-		var base = p + Vector2(0, -8 - k.z - bob)
-		if d.tier >= 2:
-			var bw = 10.0 + d.tier * 4
-			var a = 0.3 + 0.1 * sin(t * 4)
-			draw_polygon(PackedVector2Array([base + Vector2(-bw / 2, -150), base + Vector2(bw / 2, -150), base + Vector2(bw / 2, 0), base + Vector2(-bw / 2, 0)]), PackedColorArray([Color(rc, 0), Color(rc, 0), Color(rc, a), Color(rc, a)]))
-		var wp = base + Vector2(0, -10) + Vector2(-14, 0).rotated(-0.35)
-		Art.draw(self, "weapon_" + k.id, wp, 0, false, -0.35, Vector2(1.2, 1.2))
-		text(base + Vector2(0, -46), d.name, 13, rc)
+	match k.type:
+		"coin":
+			shadow(p, 7, 3)
+			Art.draw(self, "coin", p + Vector2(0, -8 - k.z), int((t * 12 + k.seed * 3)) % 8)
+		"heart":
+			shadow(p, 7, 3)
+			var s = 1.0 + sin(t * 6) * 0.08
+			Art.draw(self, "heart", p + Vector2(0, -8 - k.z), 0, false, 0, Vector2(s, s))
+		"power":
+			shadow(p, 12, 4)
+			var blink = k.t > 9 and int(t * 10) % 2 == 0
+			if not blink: Art.draw(self, "power_" + k.id, p + Vector2(0, -18 - k.z + sin(t * 4 + k.seed) * 3), 0, false, 0, Vector2.ONE * (1.0 + sin(t * 6) * 0.05))
+		"item":
+			shadow(p, 10, 4)
+			draw_item_icon(self, k.id, p + Vector2(0, -16 - k.z + sin(t * 4 + k.seed) * 2))
+		"weapon":
+			var d: Dictionary = D.WEAPONS[k.id]
+			var rc: Color = D.RARITY[d.tier].col
+			var bob = sin(t * 3 + p.x) * 4
+			shadow(p, 16, 5)
+			var base = p + Vector2(0, -8 - k.z - bob)
+			if d.tier >= 2:
+				var bw = 10.0 + d.tier * 4
+				var a = 0.3 + 0.1 * sin(t * 4)
+				draw_polygon(PackedVector2Array([base + Vector2(-bw / 2, -150), base + Vector2(bw / 2, -150), base + Vector2(bw / 2, 0), base + Vector2(-bw / 2, 0)]), PackedColorArray([Color(rc, 0), Color(rc, 0), Color(rc, a), Color(rc, a)]))
+			var wp = base + Vector2(0, -10) + Vector2(-14, 0).rotated(-0.35)
+			Art.draw(self, "weapon_" + k.id, wp, 0, false, -0.35, Vector2(1.2, 1.2))
+			text(base + Vector2(0, -46), d.name, 13, rc)
 
 func _draw_chest(ch: Dictionary) -> void:
 	var p = Vector2(ch.x, ch.y)
@@ -86,11 +165,136 @@ func _draw_chest(ch: Dictionary) -> void:
 func _draw_hatch(h: Dictionary) -> void:
 	var p = Vector2(h.x, h.y)
 	var k = clampf(h.t / 0.4, 0, 1)
-	draw_set_transform(p, 0, Vector2(1, 0.45))
-	draw_circle(Vector2.ZERO, 34 * k, Color("#1a0f1c"))
-	draw_arc(Vector2.ZERO, 34 * k, 0, TAU, 40, Color("#ffcf5a"), 5)
-	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	if k >= 1: text(p + Vector2(0, -40 + sin(game.t * 4) * 4), "NEXT FLOOR", 14, Color("#ffdf5a"))
+	Art.draw(self, "hatch", p, 0, false, 0, Vector2(k, k))
+	if k >= 1: text(p + Vector2(0, -44 + sin(game.t * 4) * 4), "NEXT FLOOR", 14, Color("#ffdf5a"))
+
+func _draw_cloche(cl: Dictionary) -> void:
+	var p = Vector2(cl.x, cl.y)
+	var t: float = game.t
+	shadow(p, 40, 11, 0.3)
+	if cl.open:
+		Art.draw(self, "cloche_open", p)
+		return
+	var s = minf(1.0, cl.t / 0.35)
+	var pulse = 1.0 + sin(t * 4) * 0.03
+	Art.draw(self, "cloche", p + Vector2(0, -sin(t * 3) * 2), 0, false, 0, Vector2(s * pulse, s * pulse))
+	if s >= 1: text(p + Vector2(0, -96 + sin(t * 4) * 3), "CHEF'S SPECIAL", 14, Color("#ffdf5a"))
+
+func _draw_vendor(v: Dictionary) -> void:
+	var t: float = game.t
+	var fr = 0
+	if v.say_t > 0: fr = 2
+	elif sin(t * 1.7) > 0.95: fr = 1
+	Art.draw(self, "vendor", Vector2(v.x, v.y), fr)
+
+func _draw_say(v: Dictionary) -> void:
+	var s: String = v.say
+	var size = 13
+	var tw = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 22
+	var b = Vector2(v.x + 30, v.y - 196)
+	var a = minf(1.0, v.say_t * 4)
+	var sb = StyleBoxFlat.new()
+	sb.bg_color = Color(CREAM, a); sb.border_color = Color(INK, a); sb.set_border_width_all(3); sb.set_corner_radius_all(12)
+	draw_colored_polygon(PackedVector2Array([b + Vector2(-14, 12), b + Vector2(-4, 12), b + Vector2(-16, 26)]), Color(CREAM, a))
+	draw_style_box(sb, Rect2(b.x - tw / 2, b.y - 15, tw, 30))
+	draw_string(font, Vector2(b.x - tw / 2 + 11, b.y + 5), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(INK, a))
+
+func _draw_shop_item(it: Dictionary) -> void:
+	var t: float = game.t
+	var p = Vector2(it.x, it.y)
+	shadow(p + Vector2(0, 10), 24, 7, 0.28)
+	Art.draw(self, "shop_stand", p)
+	if it.sold:
+		text(p + Vector2(0, -18), "SOLD", 13, Color("#b9aab0"), 3)
+		return
+	var ip = p + Vector2(0, -30 + sin(t * 3 + it.x) * 3)
+	if it.kind == "weapon": Art.draw(self, "weapon_" + it.id, ip + Vector2(-14, 4).rotated(-0.3), 0, false, -0.3)
+	else: draw_item_icon(self, it.id, ip, 1.1)
+	var sb = StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.06, 0.11, 0.92); sb.border_color = INK; sb.set_border_width_all(2); sb.set_corner_radius_all(9)
+	draw_style_box(sb, Rect2(p.x - 24, p.y + 15, 48, 18))
+	draw_circle(p + Vector2(-13, 24), 5, Color("#ffc23d")); draw_arc(p + Vector2(-13, 24), 5, 0, TAU, 12, INK, 1.5)
+	var afford: bool = game.stats.coins >= it.price
+	text(p + Vector2(5, 24.5), str(it.price), 13, Color("#ffdf5a") if afford else Color("#ff6a5e"), 3)
+
+func _draw_pot(tt: Dictionary) -> void:
+	var p: Vector2 = tt.pos
+	shadow(p, 26, 8)
+	var s = 1.0 + tt.recoil * 0.12
+	var fade = clampf(tt.t / 0.5, 0, 1)
+	Art.draw(self, "pot", p, Art.frame_at("pot", game.t), false, 0, Vector2(s, 2.0 - s), Color(1, 1, 1, fade))
+	var k: float = tt.t / tt.max
+	draw_arc(p + Vector2(0, -78), 9, -PI / 2, -PI / 2 + TAU * k, 20, Color("#9b7fd1"), 3)
+
+func _draw_cleavers(p) -> void:
+	for i in 4:
+		var c = Ults.cleaver_pos(game, p, i)
+		Art.draw(self, "cleaver", c, 0, false, game.t * 14 + i, Vector2.ONE * 1.4)
+
+func _draw_pan(p) -> void:
+	var k: float = p.ult_t
+	if k > 0.2:
+		var q = (0.55 - k) / 0.35
+		Art.draw(self, "pan", p.pos + Vector2(0, -70 - q * 50), 0, p.facing < 0, -p.facing * q * 1.3, Vector2(1.6, 1.6))
+	else:
+		Art.draw(self, "pan", p.pos, 0, p.facing < 0, 0, Vector2(3.2, 1.3), Color(1, 1, 1, clampf(k / 0.2, 0, 1)))
+
+func _draw_shield(p) -> void:
+	for i in p.shield_hits:
+		var a = game.t * 3 + i * TAU / p.shield_hits
+		Art.draw(self, "power_shield", p.pos + Vector2(cos(a) * 34, -24 + sin(a) * 16), 0, false, 0, Vector2.ONE * 0.62)
+
+func _draw_flame(h: Dictionary) -> void:
+	var k = minf(1.0, h.life / 0.4)
+	var t = game.t * 14 + h.pos.x
+	var p: Vector2 = h.pos
+	ellipse(p, h.r, h.r * 0.45, Color(1, 0.35, 0.12, 0.35 * k))
+	for i in 3:
+		var fx = p.x + (i - 1) * 10
+		var fh = 16 + sin(t + i * 2) * 6
+		var pts = PackedVector2Array([Vector2(fx - 7, p.y), Vector2(fx - 4, p.y - fh * 0.6), Vector2(fx, p.y - fh), Vector2(fx + 4, p.y - fh * 0.6), Vector2(fx + 7, p.y)])
+		draw_colored_polygon(pts, Color(Color("#ffd24a") if i == 1 else Color("#ff7a2f"), k) * Color(1.4, 1.4, 1.4, 1))
+
+func _draw_floor_hazards() -> void:
+	var g = game
+	for ic in g.icicles:
+		if ic.t < 0: continue
+		var k: float = ic.t / ic.dur
+		if ic.big:
+			ellipse_ring(ic.pos, 44, 16, Color(1, 0.75, 0.27, 0.95), 3, true)
+			ellipse(ic.pos, 44 * k, 16 * k, Color(0.16, 0.04, 0.12, 0.35))
+		else:
+			ellipse_ring(ic.pos, 26, 10, Color(0.31, 0.67, 0.9, 0.9), 2.5, true)
+			ellipse(ic.pos, 26 * k, 10 * k, Color(0.31, 0.67, 0.9, 0.28))
+	for v in g.vents:
+		var k: float = v.t / v.warn
+		ellipse_ring(v.pos, 26, 11, Color(1, 0.35, 0.16, 0.5 + k * 0.5), 3)
+		ellipse(v.pos, 26 * k, 11 * k, Color(1, 0.4, 0.1, 0.3))
+
+## The icicle or chandelier itself, dropping from above in the second half of its warning.
+func _draw_falling() -> void:
+	for ic in game.icicles:
+		if ic.t < 0: continue
+		var k: float = ic.t / ic.dur
+		var p: Vector2 = ic.pos
+		if ic.big:
+			if k <= 0.5: continue
+			var fy = p.y - (1 - (k - 0.5) / 0.5) * 360
+			var c = Vector2(p.x, fy)
+			draw_line(c + Vector2(0, -40), c + Vector2(0, -400), INK, 2)
+			ellipse(c + Vector2(0, -14), 30, 9, Color("#ffcf5a")); ellipse_ring(c + Vector2(0, -14), 30, 9, INK, 3)
+			for j in range(-2, 3):
+				var cx = c.x + j * 12
+				draw_rect(Rect2(cx - 3, c.y - 30, 6, 14), CREAM); draw_rect(Rect2(cx - 3, c.y - 30, 6, 14), INK, false, 1.5)
+				ellipse(Vector2(cx, c.y - 33), 2.5, 4, Color(1.6, 1.0, 0.4))
+				draw_colored_polygon(PackedVector2Array([Vector2(cx - 3, c.y - 6), Vector2(cx, c.y + 6), Vector2(cx + 3, c.y - 6)]), Color(0.86, 0.96, 1, 0.85))
+		else:
+			if k <= 0.55: continue
+			var fy = p.y - (1 - (k - 0.55) / 0.45) * 320
+			var pts = PackedVector2Array([Vector2(p.x - 8, fy - 26), Vector2(p.x + 8, fy - 26), Vector2(p.x, fy + 6)])
+			draw_colored_polygon(pts, Color("#c9f0ff"))
+			pts.append(pts[0])
+			draw_polyline(pts, INK, 2.5)
 
 func _draw_enemy(e) -> void:
 	var t: float = game.t
@@ -98,49 +302,66 @@ func _draw_enemy(e) -> void:
 	var anim = "idle"
 	if e.state != "spawn" and e.state != "idle" and Art.has("enemy_%s_%s" % [e.type, e.state]): anim = e.state
 	var key = "enemy_%s_%s" % [e.type, anim]
-	var fi = 0
+	var fr = 0
 	var tk: String = e.type + "_" + anim
-	if TIMED.has(tk): fi = int((1.0 - clampf(e.st / TIMED[tk], 0, 1)) * (Art.frames(key) - 1))
-	else: fi = Art.frame_at(key, e.t)
+	if TIMED.has(tk): fr = int((1.0 - clampf(e.st / TIMED[tk], 0, 1)) * (Art.frames(key) - 1))
+	else: fr = Art.frame_at(key, e.t)
 	var sc = Vector2.ONE * (1.2 if e.elite else 1.0)
-	if e.hit_t > 0: var hk: float = e.hit_t / 0.12; sc *= Vector2(1 + hk * 0.22, 1 - hk * 0.16)
+	if e.hit_t > 0:
+		var hk: float = e.hit_t / 0.12
+		sc *= Vector2(1 + hk * 0.22, 1 - hk * 0.16)
 	if e.pop_t > 0:
 		var x: float = 1.0 - e.pop_t / 0.3
 		var c1 = 1.70158
 		var ob = 1 + (c1 + 1) * pow(x - 1, 3) + c1 * pow(x - 1, 2)
 		sc *= 0.4 + 0.6 * ob
 	var mod = FLASH if e.flash > 0 else Color.WHITE
+	if e.flash <= 0:
+		if e.burn_t > 0: mod = Color(1.35, 0.9, 0.7)
+		elif e.slow_t > 0 or game.any_pw("freeze"): mod = Color(0.75, 0.95, 1.3)
 	if e.state == "spawn":
 		var k: float = 1.0 - e.st / 0.7
 		draw_set_transform(e.pos, 0, Vector2(1, 0.32))
 		draw_arc(Vector2.ZERO, e.r * (1.6 - k * 0.6), 0, TAU, 32, Color(1, 1, 1, 0.4 + 0.4 * sin(t * 20)), 3)
 		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		mod.a = clampf(k, 0, 1)
-	var flip: bool = cos(e.dir) < 0 if e.type == "sausage" else e.look.x < 0
-	Art.draw(self, key, e.pos, fi, flip, 0, sc, mod)
+	var flip: bool = e.look.x < 0
+	if e.type == "sausage" or (e.type == "mouse" and e.state == "pounce") or (e.type == "tomato" and e.state == "charge"): flip = cos(e.dir) < 0
+	Art.draw(self, key, e.pos, fr, flip, 0, sc, mod)
 	if e.elite and e.state != "spawn": Art.draw(self, "crown", e.pos + Vector2(0, -e.base_r * CROWN_Y.get(e.type, 2.4) * 1.2 - 4 + sin(t * 4) * 1.5))
+	if game.any_pw("freeze") and e.state != "spawn":
+		_star(e.pos + Vector2(e.r * 0.6, -e.r * 1.8), 4 + sin(t * 6 + e.wob) * 2, Color.WHITE)
 	if (e.type == "tomato" and e.state == "wind") or (e.type == "egg" and e.state == "fuse"):
 		text(e.pos + Vector2(0, -e.r * 3.0), "!", 22, Color("#ffdf5a") if e.type == "tomato" else Color("#ff5a3c"), 5)
+
+func _star(c: Vector2, r: float, col: Color) -> void:
+	var pts = PackedVector2Array()
+	for i in 8:
+		var a = i * PI / 4 - PI / 2
+		var rr = r if i % 2 == 0 else r * 0.38
+		pts.append(c + Vector2(cos(a), sin(a)) * rr)
+	draw_colored_polygon(pts, col)
 
 func _draw_chef(p) -> void:
 	var g = game
 	var pre: String = "chef_%s_" % p.ch
 	var bob = 0.0
 	var key = pre + "idle"
-	var fi = 0
+	var fr = 0
 	var rot = 0.0
 	if p.dead:
 		key = pre + "ko"; rot = -p.facing * PI / 2 * minf(1, p.ko_t * 4)
 	elif p.moving:
-		key = pre + "walk"; fi = int(p.walk_t * 16 / TAU * 8) % 8; bob = absf(sin(p.walk_t * 16)) * 3.5
+		key = pre + "walk"; fr = int(p.walk_t * 16 / TAU * 8) % 8; bob = absf(sin(p.walk_t * 16)) * 3.5
 	elif p.blink_t < 0: key = pre + "blink"
-	else: fi = Art.frame_at(key, g.t)
+	else: fr = Art.frame_at(key, g.t)
 	shadow(p.pos, 17, 6)
 	var mod = Color.WHITE
-	if p.iframes > 0 and not p.dead and int(g.t * 20) % 2 == 0: mod.a = 0.45
+	if p.ult_kind == "sugar": mod = Color(1.3, 1.05, 1.2)
+	if p.iframes > 0 and not p.dead and p.ult_seq == null and int(g.t * 20) % 2 == 0: mod.a = 0.45
 	var aim_up: bool = sin(p.aim) < -0.25
 	if aim_up and not p.dead: _draw_weapon(p, bob, mod)
-	Art.draw(self, key, p.pos, fi, p.facing < 0, rot, Vector2.ONE, mod)
+	Art.draw(self, key, p.pos, fr, p.facing < 0, rot, Vector2.ONE, mod)
 	if not aim_up and not p.dead: _draw_weapon(p, bob, mod)
 	if g.players.size() > 1: _draw_tag(p)
 
@@ -164,11 +385,22 @@ func _draw_boss(b: Dictionary) -> void:
 	var zk = minf(1, b.z / 500.0)
 	shadow(b.pos, b.r * 1.2 * (1 - zk * 0.6), b.r * 0.38 * (1 - zk * 0.6), 0.32 - zk * 0.15)
 	var key = "boss_%s%s" % [b.kind, "_p2" if b.phase2 else ""]
+	var flip = false
+	if b.kind == "chili" and b.atk == "dash" and b.sub == 1:
+		key = "boss_chili_dash"; flip = cos(b.aim_a) < 0
 	var p: Vector2 = b.pos - Vector2(0, b.z)
 	if b.roar_t > 0: p += Vector2(sin(t * 70) * 3, cos(t * 55) * 2)
 	var land: float = b.land_t / 0.25 if b.land_t > 0 else 0.0
 	var roar: float = sin(minf(1, b.roar_t) * PI) * 0.12 if b.roar_t > 0 else 0.0
-	Art.draw(self, key, p, Art.frame_at(key, b.t), false, 0, Vector2(1 + land * 0.2 + roar, 1 - land * 0.2 + roar * 0.6), FLASH if b.flash > 0 else Color.WHITE)
+	var mod = FLASH if b.flash > 0 else (Color(1.35, 0.9, 0.7) if b.get("burn_t", 0.0) > 0 else Color.WHITE)
+	var rs: float = b.get("roll_spin", 0.0)
+	var sc = Vector2(1 + land * 0.2 + roar, 1 - land * 0.2 + roar * 0.6)
+	if rs != 0.0:
+		# spin the wheel about its middle, not its feet
+		var c = p - Vector2(0, b.r)
+		Art.draw(self, key, c + Vector2(0, b.r).rotated(rs), Art.frame_at(key, b.t), flip, rs, sc, mod)
+	else: Art.draw(self, key, p, Art.frame_at(key, b.t), flip, 0, sc, mod)
+	if b.get("resist_t", 0.0) > 0: text(p + Vector2(0, -b.r * 2.6), "RESISTING", 12, Color("#b9c4d0"), 3)
 
 func _draw_doors(r: World.Room) -> void:
 	if not r.locked: return
@@ -179,9 +411,11 @@ func _draw_doors(r: World.Room) -> void:
 		var x0 = 0.0
 		var y0 = 0.0
 		if d == "N": x0 = (D.CX - 1) * T
-		elif d == "S": x0 = (D.CX - 1) * T; y0 = (D.RH - 1) * T
+		elif d == "S":
+			x0 = (D.CX - 1) * T; y0 = (D.RH - 1) * T
 		elif d == "W": y0 = (D.CY - 1) * T
-		else: x0 = (D.RW - 1) * T; y0 = (D.CY - 1) * T
+		else:
+			x0 = (D.RW - 1) * T; y0 = (D.CY - 1) * T
 		var w = 3 * T if vert else T
 		var h = T if vert else 3 * T
 		draw_rect(Rect2(x0, y0, w, h), Color(0.94, 0.29, 0.25, 0.25 + sin(game.t * 6) * 0.1))
@@ -191,11 +425,39 @@ func _draw_doors(r: World.Room) -> void:
 			else: rect = Rect2(x0 + 2, y0 + (i + 0.5) * h / 7 - 4, (w - 4) * k, 8)
 			draw_rect(rect, Color("#c9d2dc")); draw_rect(rect, INK, false, 2.0)
 
+## How far a straight shot travels before it meets a wall.
+func _ray_len(from: Vector2, a: float, max_l: float) -> float:
+	var d = Vector2.from_angle(a)
+	var l = 0.0
+	while l < max_l:
+		l += 12
+		var q = from + d * l
+		if game.room.solid(int(floor(q.x / T)), int(floor(q.y / T))): return l
+	return max_l
+
 func _draw_telegraphs() -> void:
-	var b = game.boss
-	if b and not b.dead and b.atk == "slam" and b.sub == 1:
-		var k = clampf(b.at / 0.75, 0, 1)
-		draw_set_transform(Vector2(b.tx, b.ty), 0, Vector2(1, 0.35))
-		draw_arc(Vector2.ZERO, b.r * 1.3, 0, TAU, 40, Color("#ff2a4a"), 4)
-		draw_circle(Vector2.ZERO, b.r * 1.3 * k, Color(1, 0.16, 0.29, 0.25))
+	var g = game
+	for e in g.enemies:
+		if e.type == "carrot" and e.state == "aim":
+			var from: Vector2 = e.pos + Vector2(0, -18)
+			var L = _ray_len(from, e.aim_a, 900)
+			var locked: bool = e.st <= 0.3
+			var col = (Color.WHITE if int(g.t * 30) % 2 else Color("#ff2a4a")) if locked else Color(1, 0.16, 0.29, 0.55)
+			if locked: draw_line(from, from + Vector2.from_angle(e.aim_a) * L, col, 3)
+			else: draw_dashed_line(from, from + Vector2.from_angle(e.aim_a) * L, col, 2, 10)
+	var b = g.boss
+	if b == null or b.dead: return
+	if b.atk == "dash" and b.sub == 0:
+		var L = _ray_len(b.pos, b.aim_a, 1000)
+		draw_set_transform(b.pos + Vector2(0, -10), b.aim_a, Vector2.ONE)
+		var rect = Rect2(0, -b.r * 0.7, L, b.r * 1.4)
+		draw_rect(rect, Color(1, 0.24, 0.16, 0.18 + sin(g.t * 30) * 0.08))
+		draw_rect(rect, Color(1, 0.24, 0.16, 0.8), false, 2)
 		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	if b.atk == "slam" and b.sub == 1:
+		var k = clampf(b.at / 0.75, 0, 1)
+		ellipse_ring(Vector2(b.tx, b.ty), b.r * 1.3, b.r * 0.45, Color("#ff2a4a"), 3)
+		ellipse(Vector2(b.tx, b.ty), b.r * 1.3 * k, b.r * 0.45 * k, Color(1, 0.16, 0.29, 0.25))
+	if b.atk == "roll" and b.sub == 0:
+		var L = _ray_len(b.pos, b.aim_a, 700)
+		draw_dashed_line(b.pos + Vector2(0, -8), b.pos + Vector2(0, -8) + Vector2.from_angle(b.aim_a) * L, Color(1, 0.8, 0.29, 0.7), 4, 14)

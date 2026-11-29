@@ -11,6 +11,7 @@ var coop = ""                 # "", "host", "guest"
 var my_char = "gusto"
 var partner_char = ""
 var partner_ready = false
+var partner_up = {}
 var i_am_ready = false
 var _in_t = 0.0
 
@@ -29,6 +30,7 @@ func _ready() -> void:
 	add_child(env)
 	game = Game.new(); add_child(game)
 	game.ended.connect(_on_ended)
+	game.recipes_offered.connect(_on_recipes)
 	var pl = CanvasLayer.new(); pl.layer = 5; add_child(pl)
 	var rect = ColorRect.new(); rect.set_anchors_preset(Control.PRESET_FULL_RECT); rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	post = ShaderMaterial.new(); post.shader = load("res://scripts/post.gdshader"); rect.material = post
@@ -64,7 +66,7 @@ func open_chars(_c = false) -> void:
 func on_pick(id: String) -> void:
 	my_char = id
 	if coop == "host": Lan.send(["pick", id])
-	elif coop == "guest" and i_am_ready: Lan.send(["ready", id])
+	elif coop == "guest" and i_am_ready: Lan.send(["ready", id, Meta.up])
 
 func coop_status() -> String:
 	var who: String = D.CHARS[partner_char].name if partner_char != "" else "choosing…"
@@ -73,16 +75,18 @@ func coop_status() -> String:
 
 func start_pressed() -> void:
 	if coop == "guest":
-		i_am_ready = true; Lan.send(["ready", my_char]); Snd.sfx("buy"); menu.show_chars(coop)
+		i_am_ready = true; Lan.send(["ready", my_char, Meta.up]); Snd.sfx("buy"); menu.show_chars(coop)
 		return
 	if coop == "host" and not partner_ready: Snd.sfx("deny"); return
 	_start_run()
 
 func _start_run() -> void:
 	var chars = [my_char]
-	if coop == "host": chars.append(partner_char); Lan.send(["start", chars])
+	var ups = [Meta.up]
+	if coop == "host":
+		chars.append(partner_char); ups.append(partner_up); Lan.send(["start", chars, ups])
 	menu.hide_all()
-	game.new_run(chars, 0)
+	game.new_run(chars, 0, false, ups)
 	playing = true; paused = false
 
 func again_pressed() -> void:
@@ -96,7 +100,7 @@ func leave_to_title() -> void:
 	_title_scene(); menu.show_title(); Snd.play("menu")
 
 func toggle_pause() -> void:
-	if not playing: return
+	if not playing or game.state == "recipe": return
 	if coop == "guest": Lan.send(["pause", not paused]); return
 	_set_paused(not paused)
 
@@ -109,7 +113,18 @@ func _set_paused(on: bool) -> void:
 
 func _on_ended(win: bool) -> void:
 	playing = false
-	menu.show_end(win, game.stats, coop != "guest")
+	var reward = Meta.settle(game.stats, win)
+	menu.show_end(win, game.stats, coop != "guest", reward)
+
+func _on_recipes(ids: Array) -> void:
+	menu.show_recipes(ids, true)
+	if coop == "host": Lan.send(["recipes", ids])
+
+func pick_recipe(id: String) -> void:
+	if coop == "guest": return
+	game.choose_recipe(id)
+	menu.hide_all()
+	if coop == "host": Lan.send(["recipe_done", id])
 
 # ------------------------------------------------------------------ co-op
 func coop_host() -> void:
@@ -146,11 +161,15 @@ func _on_packet(m: Array) -> void:
 			if menu.screen == "chars": menu.set_status(coop_status())
 		"ready":
 			partner_char = m[1]; partner_ready = true
+			if m.size() > 2 and m[2] is Dictionary: partner_up = m[2]
 			if menu.screen == "chars": menu.show_chars(coop)
 		"start":
 			menu.hide_all()
-			game.new_run(m[1], 1, true)
+			game.new_run(m[1], 1, true, m[2] if m.size() > 2 else [])
 			playing = true; paused = false
+		"recipes": if coop == "guest": menu.show_recipes(m[1], false)
+		"recipe_done":
+			if coop == "guest" and menu.screen == "recipe": menu.hide_all()
 		"floor": game.guest_floor(m)
 		"room": game.guest_room(m)
 		"s": if coop == "guest": game.apply_snapshot(m[1])
@@ -167,12 +186,15 @@ func _on_packet(m: Array) -> void:
 			if m[1] == "hurt": game.hurt_flash = 0.35; game.add_shake(9); Haptic.buzz(140 if m[2] else 70)
 			elif m[1] == "buzz": Haptic.buzz(m[2])
 			elif m[1] == "p2": Snd.boss_phase2()
+			elif m[1] == "toast": game.toast = {"title": m[2], "sub": m[3], "col": Color(m[4]), "t": 0.0, "dur": m[5]}
+			elif m[1] == "ult":
+				game.ult_flash = 1.0; game.ult_col = Color(m[2]); game.hitstop = 0.06
 		"end":
 			playing = false; game.state = "win" if m[1] else "over"
 			game.stats = m[2]
 			if m[1]: Snd.jingle("win")
 			else: Snd.jingle("lose")
-			menu.show_end(m[1], m[2], false)
+			menu.show_end(m[1], m[2], false, Meta.settle(m[2], m[1]))
 		"bye":
 			if coop == "guest": Lan.stop_soon()
 			_on_lan_lost("Your partner left the kitchen.")
@@ -186,7 +208,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if k == KEY_SPACE or k == KEY_SHIFT: _act("dash")
 		elif k == KEY_Q: _act("swap")
 		elif k == KEY_E or k == KEY_F: _act("use")
-		elif k >= KEY_1 and k <= KEY_4: _act("wi%d" % (k - KEY_1))
+		elif k == KEY_R or k == KEY_X: _act("ult")
+		elif k >= KEY_1 and k <= KEY_4: _act("item%d" % (k - KEY_1))
 	elif ev is InputEventMouseButton and ev.pressed and in_play():
 		if ev.button_index == MOUSE_BUTTON_RIGHT: _act("dash")
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN or ev.button_index == MOUSE_BUTTON_WHEEL_UP: _act("swap")
@@ -197,9 +220,9 @@ func _act(a: String) -> void:
 	if a == "dash": p.inp.dash = true
 	elif a == "swap": p.inp.swap = true
 	elif a == "use": p.inp.use = true
-	elif a.begins_with("wi"):
-		var i = int(a.substr(2))
-		if i < p.weapons.size() and i != p.wi: p.wi = i; Snd.sfx("swap")
+	elif a == "ult": p.inp.ult = true
+	elif a.begins_with("wi"): p.inp.wi = int(a.substr(2))
+	elif a.begins_with("item"): p.inp.item = int(a.substr(4))
 
 func _process(dt: float) -> void:
 	if playing and coop == "host" and Lan.is_live(): game.host_tick(dt)
@@ -225,7 +248,7 @@ func _process(dt: float) -> void:
 		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN): mv.y += 1
 		if mv.length() > 1: mv = mv.normalized()
 		aim = (game.get_global_mouse_position() - (game.me.pos + Vector2(0, -18))).angle()
-		fire = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_physical_key_pressed(KEY_J)
+		fire = (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not hud.over_slot(get_viewport().get_mouse_position())) or Input.is_physical_key_pressed(KEY_J)
 	if coop == "guest":
 		_in_t -= dt
 		if _in_t <= 0: _in_t = 1.0 / 30.0; Lan.send(["in", mv, aim, auto, fire], false)
@@ -281,7 +304,16 @@ func _test_hook(args: Array) -> void:
 		await _wait(1.5)
 		get_tree().quit()
 	if "--shot" in args:
+		if "--chef" in args: my_char = args[args.find("--chef") + 1]
 		_start_run()
+		if "--floor" in args:
+			game.start_floor(int(args[args.find("--floor") + 1]))
+			await get_tree().create_timer(0.3).timeout
+		if "--shop" in args:
+			for r in game.rooms:
+				if r.type == "shop": game.enter_room(r, ""); break
+			game.me.pos = Vector2(6.5 * D.TILE, (D.CY + 1.5) * D.TILE + 20)
+			await get_tree().create_timer(1.0).timeout
 		if "--combat" in args:
 			for r in game.rooms:
 				if r.type == "combat": game.enter_room(r, ""); game.lock_room(); break
@@ -292,6 +324,18 @@ func _test_hook(args: Array) -> void:
 			for r in game.rooms:
 				if r.type == "boss": game.enter_room(r, ""); game.lock_room(); break
 			await get_tree().create_timer(5.5).timeout
+			if "--ult" in args:
+				game.me.ult = 1.0; game.me.inp.ult = true; game.me.inp.fire = true
+				await get_tree().create_timer(0.35).timeout
+			if "--p2" in args:
+				game.boss.hp = game.boss.max_hp * 0.49
+				await get_tree().create_timer(3.0).timeout
+			if "--killboss" in args:
+				game.boss.phase2 = true; game.boss.hp = 1.0; Bosses.damage(game, 50.0, false)
+				await get_tree().create_timer(5.5).timeout
+				game.me.pos = Vector2(game.room.cloche.x, game.room.cloche.y + 30) if game.room.cloche else game.me.pos
+				await get_tree().create_timer(1.2).timeout
+				print("RECIPE state=", game.state, " opts=", game.recipe_opts, " menu_size=", menu.size)
 		await get_tree().create_timer(0.5).timeout
 		var img = get_viewport().get_texture().get_image()
 		var out: String = args[args.find("--shot") + 1]

@@ -12,7 +12,7 @@ var sel = "gusto"
 var _box: Control
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _clear() -> void:
@@ -58,6 +58,18 @@ func _row(sep = 10) -> HBoxContainer:
 	return h
 
 # ------------------------------------------------------------------ screens
+func _pic(key: String, size: Vector2, fi = 0) -> TextureRect:
+	var pic = TextureRect.new()
+	var at = AtlasTexture.new()
+	var inf = Art.info[key]
+	at.atlas = inf.tex; at.region = Rect2(fi * inf.w * 2, 0, inf.w * 2, inf.h * 2); pic.texture = at
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size = size; pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pic
+
+func _stars_label(size = 18) -> Label:
+	return label("★ %d stars" % Meta.stars, size, MUSTARD, 6)
+
 func show_title(msg = "") -> void:
 	_clear(); screen = "title"
 	var v = _column(10)
@@ -67,45 +79,167 @@ func show_title(msg = "") -> void:
 	var play = button("PLAY", TOMATO, 36); v.add_child(play); play.pressed.connect(main.open_chars.bind(false))
 	var r = _row()
 	var coop = button("Co-op", MINT, 20, INK); r.add_child(coop); coop.pressed.connect(show_coop)
-	var mu = button("Music on" if Snd.music_on else "Music off", CREAM, 18, INK); r.add_child(mu)
-	mu.pressed.connect(func(): Snd.set_music(not Snd.music_on); mu.text = "Music on" if Snd.music_on else "Music off")
-	var sf = button("Sound on" if Snd.sfx_on else "Sound off", CREAM, 18, INK); r.add_child(sf)
-	sf.pressed.connect(func(): Snd.set_sfx(not Snd.sfx_on); sf.text = "Sound on" if Snd.sfx_on else "Sound off")
-	var hint = label(msg if msg != "" else "Godot trial build  ·  Floor 1 + King Cabbage  ·  WASD + mouse, or touch", 14, CREAM if msg == "" else Color("#ff8a6a"), 5)
+	var kit = button("Kitchen", MUSTARD, 20, INK); r.add_child(kit); kit.pressed.connect(show_kitchen)
+	var st = button("Settings", CREAM, 20, INK); r.add_child(st); st.pressed.connect(show_settings)
+	v.add_child(_stars_label())
+	var best = "Best: floor %d  ·  wins %d" % [Meta.best.floor, Meta.best.wins]
+	if Meta.best.wins > 0 and Meta.best.fastest > 0: best += "  ·  fastest %d:%02d" % [int(Meta.best.fastest) / 60, int(Meta.best.fastest) % 60]
+	var hint = label(msg if msg != "" else best, 14, CREAM if msg == "" else Color("#ff8a6a"), 5)
 	v.add_child(hint)
 	play.grab_focus()
 
+func show_settings() -> void:
+	_clear(); screen = "settings"; _scrim()
+	var v = _column(12)
+	v.add_child(label("Settings", 40, TOMATO, 10))
+	var mu = button("Music: on" if Snd.music_on else "Music: off", CREAM, 22, INK); v.add_child(mu)
+	mu.pressed.connect(_toggle_music.bind(mu))
+	var sf = button("Sound: on" if Snd.sfx_on else "Sound: off", CREAM, 22, INK); v.add_child(sf)
+	sf.pressed.connect(_toggle_sfx.bind(sf))
+	var vb = button("Vibration: on" if Meta.vibration else "Vibration: off", CREAM, 22, INK); v.add_child(vb)
+	vb.pressed.connect(_toggle_vib.bind(vb))
+	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(show_title.bind(""))
+	back.grab_focus()
+
+func _toggle_music(b: Button) -> void:
+	Snd.set_music(not Snd.music_on); b.text = "Music: on" if Snd.music_on else "Music: off"
+
+func _toggle_sfx(b: Button) -> void:
+	Snd.set_sfx(not Snd.sfx_on); b.text = "Sound: on" if Snd.sfx_on else "Sound: off"
+
+func _toggle_vib(b: Button) -> void:
+	Meta.set_vibration(not Meta.vibration); b.text = "Vibration: on" if Meta.vibration else "Vibration: off"
+	if Meta.vibration: Haptic.buzz(40)
+
+## Kitchen upgrades bought with stars; they apply to every future run.
+func show_kitchen() -> void:
+	_clear(); screen = "kitchen"; _scrim()
+	var v = _column(8)
+	v.add_child(label("The Kitchen", 38, MUSTARD, 10))
+	v.add_child(_stars_label(20))
+	var grid = GridContainer.new(); grid.columns = 2; grid.add_theme_constant_override("h_separation", 12); grid.add_theme_constant_override("v_separation", 8)
+	v.add_child(grid)
+	var focus_b: Button = null
+	for u in D.UPGRADES:
+		var lv = Meta.lv(u.id)
+		var maxed: bool = lv >= u.costs.size()
+		var box = PanelContainer.new()
+		var sb = StyleBoxFlat.new(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9); sb.border_color = MUSTARD if maxed else INK; sb.set_border_width_all(3); sb.set_corner_radius_all(14)
+		sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 8; sb.content_margin_bottom = 8
+		box.add_theme_stylebox_override("panel", sb)
+		var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 10); box.add_child(h)
+		var info = VBoxContainer.new(); info.custom_minimum_size = Vector2(250, 0); h.add_child(info)
+		var nm = label("%s  %s" % [u.name, "★".repeat(lv) + "☆".repeat(u.costs.size() - lv)], 17, MUSTARD if maxed else CREAM, 5)
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; info.add_child(nm)
+		var ds = label(u.desc, 13, CREAM, 3); ds.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; info.add_child(ds)
+		var cost: int = 0 if maxed else u.costs[lv]
+		var b = button("MAX" if maxed else "★ %d" % cost, CREAM if maxed else MINT, 18, INK)
+		b.disabled = maxed or Meta.stars < cost
+		b.pressed.connect(_buy_up.bind(u.id))
+		h.add_child(b)
+		grid.add_child(box)
+		if focus_b == null and not b.disabled: focus_b = b
+	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(show_title.bind(""))
+	if focus_b: focus_b.grab_focus()
+	else: back.grab_focus()
+
+func _buy_up(id: String) -> void:
+	if Meta.buy_upgrade(id): Snd.sfx("buy")
+	else: Snd.sfx("deny")
+	show_kitchen()
+
 func show_chars(coop_role: String) -> void:
 	_clear(); screen = "chars"; _scrim()
-	var v = _column(10)
-	v.add_child(label("Pick your chef", 34, CREAM, 10))
+	if not Meta.is_unlocked(sel): sel = "gusto"
+	var v = _column(8)
+	v.add_child(label("Pick your chef", 32, CREAM, 10))
 	var status = label("", 16, MINT, 5); status.name = "Status"; v.add_child(status)
 	var cards = _row(10)
 	for id in D.CHAR_ORDER:
+		var open: bool = Meta.is_unlocked(id)
 		var b = Button.new(); b.custom_minimum_size = Vector2(96, 116); b.toggle_mode = true; b.button_pressed = id == sel
-		var sb = StyleBoxFlat.new(); sb.bg_color = CREAM; sb.border_color = INK; sb.set_border_width_all(4); sb.set_corner_radius_all(16)
+		var sb = StyleBoxFlat.new(); sb.bg_color = CREAM if open else Color("#8a7f8c"); sb.border_color = INK; sb.set_border_width_all(4); sb.set_corner_radius_all(16)
 		var sbs = sb.duplicate(); sbs.border_color = Color(D.CHARS[id].col); sbs.set_border_width_all(6)
 		b.add_theme_stylebox_override("normal", sb); b.add_theme_stylebox_override("hover", sb); b.add_theme_stylebox_override("pressed", sbs); b.add_theme_stylebox_override("focus", sbs)
-		var pic = TextureRect.new(); var at = AtlasTexture.new(); var inf = Art.info["chef_%s_idle" % id]
-		at.atlas = inf.tex; at.region = Rect2(0, 0, inf.w * 2, inf.h * 2); pic.texture = at
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.set_anchors_preset(Control.PRESET_FULL_RECT); pic.offset_bottom = -20; pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pic = _pic("chef_%s_idle" % id, Vector2(90, 90))
+		pic.set_anchors_preset(Control.PRESET_FULL_RECT); pic.offset_bottom = -20
+		if not open: pic.modulate = Color(0.1, 0.07, 0.12, 0.85)
 		b.add_child(pic)
-		var nm = label(D.CHARS[id].name.split(" ")[0], 15, INK, 0); nm.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); nm.offset_top = -24; nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var nm = label(D.CHARS[id].name.split(" ")[0] if open else "LOCKED", 15, INK, 0); nm.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); nm.offset_top = -24; nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(nm)
-		b.pressed.connect(func(): sel = id; Snd.sfx("swap"); main.on_pick(id); show_chars(coop_role))
+		b.pressed.connect(_pick_chef.bind(id, coop_role))
 		cards.add_child(b)
 	var c: Dictionary = D.CHARS[sel]
-	var info = label("%s - %s\n%d hearts · starts with %s\n%s" % [c.name, c.title, c.hp / 2, D.WEAPONS[c.weapon].name, c.passive], 15, CREAM, 5)
-	info.custom_minimum_size = Vector2(520, 0); v.add_child(info)
+	var info = label("%s - %s\n%d hearts · starts with %s\n%s\nULT: %s - %s" % [c.name, c.title, c.hp / 2, D.WEAPONS[c.weapon].name, c.passive, c.ult, c.ult_desc], 14, CREAM, 5)
+	info.custom_minimum_size = Vector2(600, 0); v.add_child(info)
 	var r = _row(14)
 	var back = button("Back", MINT, 22, INK); r.add_child(back); back.pressed.connect(main.leave_to_title)
 	var go_txt = "COOK!"
 	if coop_role == "guest": go_txt = "READY ✓" if main.i_am_ready else "READY!"
 	elif coop_role == "host": go_txt = "COOK!" if main.partner_ready else "WAITING…"
 	var go = button(go_txt, TOMATO, 30); r.add_child(go); go.pressed.connect(main.start_pressed)
+	v.add_child(_stars_label(15))
 	if coop_role != "": set_status(main.coop_status())
 	go.grab_focus()
+
+func _pick_chef(id: String, coop_role: String) -> void:
+	if not Meta.is_unlocked(id):
+		show_unlock(id, coop_role)
+		return
+	sel = id; Snd.sfx("swap"); main.on_pick(id); show_chars(coop_role)
+
+func show_unlock(id: String, coop_role: String) -> void:
+	_clear(); screen = "chars"; _scrim()
+	var u: Dictionary = D.UNLOCKS[id]
+	var c: Dictionary = D.CHARS[id]
+	var v = _column(10)
+	v.add_child(_pic("chef_%s_idle" % id, Vector2(120, 120)))
+	v.add_child(label("%s - %s" % [c.name, c.title], 28, Color(c.col), 8))
+	v.add_child(label("Unlock: %s\nor spend ★ %d stars" % [u.text, u.cost], 17, CREAM, 5))
+	v.add_child(_stars_label())
+	var r = _row(14)
+	var buy = button("Unlock ★ %d" % u.cost, MUSTARD, 22, INK); r.add_child(buy)
+	buy.disabled = Meta.stars < u.cost
+	buy.pressed.connect(_unlock_chef.bind(id, coop_role))
+	var back = button("Back", MINT, 22, INK); r.add_child(back); back.pressed.connect(show_chars.bind(coop_role))
+	if buy.disabled: back.grab_focus()
+	else: buy.grab_focus()
+
+func _unlock_chef(id: String, coop_role: String) -> void:
+	if Meta.unlock_with_stars(id):
+		Snd.sfx("buff"); sel = id; main.on_pick(id)
+	else: Snd.sfx("deny")
+	show_chars(coop_role)
+
+## After a boss: three dishes under the cloche; one is picked for the whole team.
+func show_recipes(ids: Array, can_pick: bool) -> void:
+	_clear(); screen = "recipe"; _scrim()
+	var v = _column(12)
+	v.add_child(label("Chef's special!", 38, MUSTARD, 10))
+	v.add_child(label("Pick a dish. Its bonus lasts the rest of the run." if can_pick else "Your partner is picking a dish for the team…", 16, CREAM, 5))
+	var r = _row(14)
+	var first: Button = null
+	for id in ids:
+		var rc: Dictionary = {}
+		for x in D.RECIPES:
+			if x.id == id: rc = x
+		var b = Button.new(); b.custom_minimum_size = Vector2(190, 230); b.disabled = not can_pick
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			var sb = StyleBoxFlat.new(); sb.bg_color = CREAM.darkened(0.06) if st == "hover" else CREAM
+			sb.border_color = MUSTARD if (st == "focus" or st == "hover") else INK
+			sb.set_border_width_all(5 if st == "focus" else 4); sb.set_corner_radius_all(18)
+			b.add_theme_stylebox_override(st, sb)
+		var col = VBoxContainer.new(); col.set_anchors_preset(Control.PRESET_FULL_RECT); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.alignment = BoxContainer.ALIGNMENT_CENTER; col.add_theme_constant_override("separation", 4)
+		col.offset_left = 10; col.offset_right = -10
+		col.add_child(_pic("dish_" + id, Vector2(170, 120)))
+		var nm = label(rc.name, 17, TOMATO, 0); nm.mouse_filter = Control.MOUSE_FILTER_IGNORE; col.add_child(nm)
+		var ds = label(rc.desc, 13, INK, 0); ds.mouse_filter = Control.MOUSE_FILTER_IGNORE; ds.custom_minimum_size = Vector2(170, 0); col.add_child(ds)
+		b.add_child(col)
+		b.pressed.connect(main.pick_recipe.bind(id))
+		r.add_child(b)
+		if first == null: first = b
+	if first and can_pick: first.grab_focus()
 
 func set_status(s: String) -> void:
 	if _box and _box.get_node_or_null("Status"): _box.get_node("Status").text = s
@@ -159,17 +293,27 @@ func show_pause() -> void:
 	var quit = button("Quit run", MINT, 20, INK); v.add_child(quit); quit.pressed.connect(main.leave_to_title)
 	res.grab_focus()
 
-func show_end(win: bool, stats: Dictionary, can_again: bool) -> void:
+func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> void:
 	_clear(); screen = "end"; _scrim()
-	var v = _column(10)
+	var v = _column(8)
 	v.add_child(label("Dinner is served!" if win else "You got cooked!", 42, MUSTARD if win else TOMATO, 10))
-	v.add_child(label("Veggies chopped %d  ·  Bosses %d  ·  Tips %d  ·  Time %d:%02d" % [stats.kills, stats.bosses, stats.coins, int(stats.time) / 60, int(stats.time) % 60], 17, CREAM, 5))
+	if not win: v.add_child(label(D.QUIPS_LOSE.pick_random(), 15, CREAM, 4))
+	v.add_child(label("Floor %d  ·  Veggies chopped %d  ·  Bosses %d  ·  Time %d:%02d" % [stats.get("floor", 1), stats.kills, stats.bosses, int(stats.time) / 60, int(stats.time) % 60], 16, CREAM, 5))
+	if reward.has("earned"):
+		var parts = []
+		for p in reward.parts:
+			if p[1] > 0: parts.append("%s +%d" % [p[0], p[1]])
+		v.add_child(label("★ +%d stars   (%s)" % [reward.earned, ",  ".join(parts) if parts.size() else "keep cooking!"], 18, MUSTARD, 6))
+		v.add_child(label("You have ★ %d" % Meta.stars, 14, CREAM, 4))
+		for id in reward.newly:
+			v.add_child(label("NEW CHEF UNLOCKED: %s!" % D.CHARS[id].name.to_upper(), 20, Color(D.CHARS[id].col), 7))
 	var r = _row(14)
 	var again = button("Cook again" if can_again else "Waiting for host…", TOMATO, 26); r.add_child(again)
 	again.disabled = not can_again
 	again.pressed.connect(main.again_pressed)
 	var menu = button("Menu", MINT, 22, INK); r.add_child(menu); menu.pressed.connect(main.leave_to_title)
 	if can_again: again.grab_focus()
+	else: menu.grab_focus()
 
 func hide_all() -> void:
 	_clear(); screen = ""

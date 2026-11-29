@@ -14,21 +14,26 @@ func _vh(x: int, y: int, idx: int, m: int) -> int:
 func _draw() -> void:
 	var r: World.Room = game.room
 	if r == null: return
-	var th = "diner"
-	draw_rect(Rect2(-600, -600, D.RW * T + 1200, D.RH * T + 1200), Color(D.THEME[th].void))
+	var thd: Dictionary = game.theme
+	var th: String = thd.key
+	draw_rect(Rect2(-600, -600, D.RW * T + 1200, D.RH * T + 1200), Color(thd.void))
 	var open = func(x: int, y: int) -> bool: return r.at(x, y) != D.T_WALL
 	for y in D.RH:
 		for x in D.RW:
 			if r.at(x, y) == D.T_WALL: continue
-			Art.draw(self, "tile_%s_floor%d_%d" % [th, (x + y) & 1, _vh(x, y, r.idx, 3)], Vector2(x * T, y * T))
+			Art.draw(self, "tile_%s_floor%d_%d" % [th, (x + y) & 1, World.floor_variant(th, x, y, r.idx)], Vector2(x * T, y * T))
 	# doorways look worn
 	for y in D.RH:
 		for x in D.RW:
 			if r.at(x, y) == D.T_DOOR: draw_rect(Rect2(x * T + 4, y * T + 4, T - 8, T - 8), Color(0.17, 0.11, 0.18, 0.16))
 	if r.type == "start":
 		var sb = StyleBoxFlat.new()
-		sb.bg_color = Color(D.THEME[th].accent, 0.45); sb.set_corner_radius_all(40); sb.border_color = Color(1, 1, 1, 0.6); sb.set_border_width_all(4)
+		sb.bg_color = Color(Color(thd.accent), 0.45); sb.set_corner_radius_all(40); sb.border_color = Color(1, 1, 1, 0.6); sb.set_border_width_all(4)
 		draw_style_box(sb, Rect2((D.CX + 0.5) * T - 150, (D.CY + 0.5) * T - 86, 300, 172))
+	if r.type == "shop":
+		var sb2 = StyleBoxFlat.new()
+		sb2.bg_color = Color(0.56, 0.86, 0.78, 0.18); sb2.set_corner_radius_all(30); sb2.border_color = Color(1, 0.87, 0.35, 0.45); sb2.set_border_width_all(3)
+		draw_style_box(sb2, Rect2(3.4 * T, (D.CY + 0.2) * T, 12.2 * T, 2.6 * T))
 	if r.type == "boss":
 		var c = Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T)
 		draw_arc(c, 170, 0, TAU, 64, Color(0.94, 0.29, 0.25, 0.35), 10)

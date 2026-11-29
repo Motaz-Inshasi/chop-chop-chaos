@@ -1,0 +1,220 @@
+class_name EnemyAI
+extends RefCounted
+## How each of the 13 veggies behaves (port of the AI table in src/game.js).
+## g is the Game; tg is the chef this veggie is going after (the nearest one still standing).
+
+static func run(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
+	match e.type:
+		"tomato": _tomato(g, e, dt, tg, dv, d)
+		"onion": _onion(g, e, dt, tg, d)
+		"egg": _egg(g, e, dt, tg, d)
+		"sausage": _sausage(g, e, dt, dv, d)
+		"broccoli": _broccoli(g, e, dt, tg, d)
+		"carrot": _carrot(g, e, dt, tg, d)
+		"cone": _cone(g, e, dt, tg, d)
+		"pea", "peaMini": chase(g, e, dt, tg)
+		"jalapeno": _jalapeno(g, e, dt, tg)
+		"burger": _burger(g, e, dt, tg, d)
+		"mouse": _mouse(g, e, dt, tg, dv, d)
+		"bubbly": _bubbly(g, e, dt, tg, d)
+
+static func sees(g, a: Vector2, b: Vector2) -> bool:
+	return World.los(g.room, a, b)
+
+static func chase(g, e, dt: float, tg, mul = 1.0) -> void:
+	var a: float
+	if not sees(g, e.pos + Vector2(0, -6), tg.pos + Vector2(0, -6)):
+		var fd = World.flow_dir(g.room, e.pos)
+		a = (tg.pos - e.pos).angle() if fd == null else fd
+	else: a = (tg.pos - e.pos).angle()
+	g.move_e(e, Vector2.from_angle(a) * e.speed * mul * dt)
+
+## Keep about `pref` away from the chef and circle around them.
+static func strafe(g, e, dt: float, tg, pref: float) -> void:
+	var dv: Vector2 = tg.pos - e.pos
+	var d = maxf(dv.length(), 1.0)
+	if d > pref + 50 or not sees(g, e.pos + Vector2(0, -6), tg.pos + Vector2(0, -6)):
+		chase(g, e, dt, tg)
+		return
+	var acc = Vector2.ZERO
+	if d < pref - 40: acc -= dv / d
+	var s = 1.0 if sin(e.t * 0.9 + e.wob) > 0 else -1.0
+	acc += Vector2(-dv.y, dv.x) / d * s * 0.8
+	g.move_e(e, acc.normalized() * e.speed * dt)
+
+static func _tomato(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
+	if e.state == "idle":
+		chase(g, e, dt, tg); e.st -= dt
+		if e.st <= 0:
+			if d < 300 and sees(g, e.pos + Vector2(0, -10), tg.pos + Vector2(0, -10)):
+				e.state = "wind"; e.st = 0.5
+			else: e.st = 0.5
+	elif e.state == "wind":
+		e.st -= dt; e.dir = dv.angle()
+		if e.st <= 0:
+			e.state = "charge"; e.st = 0.55; g.sfx("whoosh")
+	elif e.state == "charge":
+		e.st -= dt
+		var hit = g.move_e(e, Vector2.from_angle(e.dir) * 400 * dt)
+		if g.rng.randf() < 0.5: g.puff(e.pos, Color("#ffd9d0"), 0.5)
+		if hit:
+			e.state = "stun"; e.st = 0.7; g.add_shake(3); g.sfx("bonk")
+		elif e.st <= 0:
+			e.state = "idle"; e.st = g.rng.randf_range(1.2, 2)
+	elif e.state == "stun":
+		e.st -= dt
+		if e.st <= 0:
+			e.state = "idle"; e.st = g.rng.randf_range(1, 1.8)
+
+static func _onion(g, e, dt: float, tg, d: float) -> void:
+	if e.state == "idle":
+		strafe(g, e, dt, tg, 200); e.cd -= dt
+		if e.cd <= 0 and d < 480:
+			e.state = "cry"; e.st = 0.5
+	elif e.state == "cry":
+		e.st -= dt
+		if e.st <= 0:
+			var n = 8 + g.fi * 2
+			var off = g.rng.randf() * TAU
+			for i in n: g.eshoot(e.pos + Vector2(0, -14), off + float(i) / n * TAU, 150 + g.fi * 15, "tear")
+			g.sfx("sob"); e.state = "idle"; e.cd = g.rng.randf_range(2.2, 3.2)
+
+static func _egg(g, e, dt: float, tg, d: float) -> void:
+	if e.state == "idle":
+		chase(g, e, dt, tg)
+		if d < 72:
+			e.state = "fuse"; e.st = 0.7; g.sfx("hiss")
+	elif e.state == "fuse":
+		e.st -= dt
+		if e.st <= 0: g.kill_enemy(e)
+
+static func egg_boom(g, e) -> void:
+	var c: Vector2 = e.pos + Vector2(0, -e.r)
+	var R0 = 78.0 * (1.25 if e.elite else 1.0)
+	g.hurt_near(c, R0, 1, 14)
+	for o in g.enemies:
+		if o != e and not o.dead and o.state != "spawn" and c.distance_to(o.pos + Vector2(0, -o.r)) < R0 + o.r: g.damage_enemy(o, 3, o.pos - c, false)
+	g.add_part({"pos": c, "type": "flare", "size": R0 * 1.4, "life": 0.3, "col": Color("#fff1b0")})
+	g.add_part({"pos": c + Vector2(0, 12), "type": "wave", "size": R0 * 1.6, "life": 0.35, "col": Color("#ffd23d")})
+	g.juice(c, Color("#ffd23d"), 14, 1.2); g.splat(c + Vector2(0, 12), 22, Color("#ffd23d"))
+	g.flash_light(c, Color(1, 0.85, 0.4), 1.8, 1.8)
+	g.sfx("boom"); g.add_shake(6)
+
+static func _sausage(g, e, dt: float, dv: Vector2, d: float) -> void:
+	if e.state == "idle":
+		var step = Vector2.from_angle(e.dir) * e.speed * dt
+		var o: Vector2 = e.pos
+		if g.move_e(e, step):
+			if absf(e.pos.x - (o.x + step.x)) > 0.5: e.dir = PI - e.dir
+			if absf(e.pos.y - (o.y + step.y)) > 0.5: e.dir = -e.dir
+			e.dir += g.rng.randf_range(-0.25, 0.25); g.sfx("boing"); g.puff(e.pos, Color.WHITE, 0.7)
+		if g.rng.randf() < dt * 10: g.puff(e.pos - Vector2(cos(e.dir) * 10, 0), Color.WHITE, 0.4)
+		e.cd -= dt
+		if e.cd <= 0 and d < 420:
+			e.state = "wind"; e.st = 0.45
+	elif e.state == "wind":
+		e.st -= dt; e.dir = dv.angle()
+		if e.st <= 0:
+			e.state = "idle"; e.cd = g.rng.randf_range(2.2, 3.4); g.sfx("whoosh")
+
+static func _aim(from: Vector2, tg) -> float:
+	return (tg.pos + Vector2(0, -14) - from).angle()
+
+static func _broccoli(g, e, dt: float, tg, d: float) -> void:
+	if e.state == "idle":
+		chase(g, e, dt, tg); e.cd -= dt
+		if e.cd <= 0 and d < 520 and sees(g, e.pos + Vector2(0, -20), tg.pos + Vector2(0, -14)):
+			e.state = "flex"; e.st = 0.4
+	elif e.state == "flex":
+		e.st -= dt
+		if e.st <= 0:
+			var n = 5 if g.fi >= 2 else 3
+			var sp: Vector2 = e.pos + Vector2(0, -20)
+			var base = _aim(sp, tg)
+			for i in n: g.eshoot(sp, base + (i - (n - 1) / 2.0) * 0.22, 200 + g.fi * 20, "floret")
+			g.sfx("eshoot"); e.state = "idle"; e.cd = g.rng.randf_range(1.8, 2.6)
+
+static func _carrot(g, e, dt: float, tg, d: float) -> void:
+	if e.state == "idle":
+		strafe(g, e, dt, tg, 300); e.cd -= dt
+		if e.cd <= 0 and d < 620 and sees(g, e.pos + Vector2(0, -18), tg.pos + Vector2(0, -14)):
+			e.state = "aim"; e.st = 0.85
+	elif e.state == "aim":
+		e.st -= dt
+		var sp: Vector2 = e.pos + Vector2(0, -18)
+		if e.st > 0.3: e.aim_a = _aim(sp, tg)
+		if e.st <= 0:
+			g.eshoot(sp, e.aim_a, 560, "dart"); g.sfx("pew"); e.state = "idle"; e.cd = g.rng.randf_range(2.2, 3.2)
+
+## Ice-cream cone: stands still and lobs scoops.
+static func _cone(g, e, dt: float, tg, d: float) -> void:
+	if e.state == "idle":
+		e.cd -= dt
+		if e.cd <= 0 and d < 560 and sees(g, e.pos + Vector2(0, -30), tg.pos + Vector2(0, -14)):
+			e.state = "wind"; e.st = 0.45
+	elif e.state == "wind":
+		e.st -= dt
+		if e.st <= 0:
+			var sp: Vector2 = e.pos + Vector2(0, -34)
+			var base = _aim(sp, tg)
+			var n = 5 if g.fi >= 2 else 3
+			for i in n: g.eshoot(sp, base + (i - (n - 1) / 2.0) * 0.16, 210, "scoop")
+			g.sfx("eshoot"); e.state = "idle"; e.cd = g.rng.randf_range(1.8, 2.6)
+
+## Jalapeno: weaves toward you and leaves a trail of flames.
+static func _jalapeno(g, e, dt: float, tg) -> void:
+	chase(g, e, dt, tg, 1 + sin(e.t * 3 + e.wob) * 0.25)
+	e.cd -= dt
+	if e.cd <= 0:
+		e.cd = 0.35
+		g.hazards.append({"pos": e.pos, "r": 18.0, "life": 1.6, "max": 1.6})
+
+## Burger: hops, then lands with a ring of sesame seeds.
+static func _burger(g, e, dt: float, tg, d: float) -> void:
+	if e.state == "idle":
+		chase(g, e, dt, tg); e.cd -= dt
+		if e.cd <= 0 and d < 420:
+			e.state = "hop"; e.st = 0.55; g.sfx("jump")
+	elif e.state == "hop":
+		e.st -= dt
+		if e.st <= 0:
+			var n = 14 if g.fi >= 2 else 10
+			var off = g.rng.randf() * TAU
+			for i in n: g.eshoot(e.pos + Vector2(0, -10), off + float(i) / n * TAU, 170, "sesame")
+			g.add_part({"pos": e.pos, "type": "wave", "size": 110.0, "life": 0.35, "col": Color.WHITE})
+			g.sfx("slam"); g.add_shake(4); e.state = "idle"; e.cd = g.rng.randf_range(2.4, 3.4)
+
+## Kitchen mouse: scurries at you in a zig-zag, then pounces in a straight line when close.
+static func _mouse(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
+	if e.state == "idle":
+		var see = sees(g, e.pos + Vector2(0, -6), tg.pos + Vector2(0, -6))
+		var a = dv.angle()
+		if not see:
+			var fd = World.flow_dir(g.room, e.pos)
+			if fd != null: a = fd
+		else: a += sin(e.t * 9 + e.wob) * 0.55
+		g.move_e(e, Vector2.from_angle(a) * e.speed * dt)
+		e.cd -= dt
+		if e.cd <= 0 and d < 170 and see:
+			e.state = "pounce"; e.st = 0.3; e.dir = dv.angle(); g.sfx("squeak")
+	elif e.state == "pounce":
+		e.st -= dt; g.move_e(e, Vector2.from_angle(e.dir) * 430 * dt)
+		if e.st <= 0:
+			e.state = "idle"; e.cd = g.rng.randf_range(1.3, 2.3)
+
+## Champagne bottle: keeps its distance, shakes, then pops a fast cork at you plus a ring of fizz.
+static func _bubbly(g, e, dt: float, tg, d: float) -> void:
+	if e.state == "idle":
+		strafe(g, e, dt, tg, 260); e.cd -= dt
+		if e.cd <= 0 and d < 560 and sees(g, e.pos + Vector2(0, -40), tg.pos + Vector2(0, -14)):
+			e.state = "shake"; e.st = 0.7; g.sfx("fizz")
+	elif e.state == "shake":
+		e.st -= dt
+		if e.st <= 0:
+			var sp: Vector2 = e.pos + Vector2(0, -e.r * 3.4)
+			g.eshoot(sp, _aim(sp, tg), 470, "cork")
+			var n = 10 if e.elite else 7
+			var off = g.rng.randf() * TAU
+			for i in n: g.eshoot(sp, off + float(i) / n * TAU, 115, "bubble", 3.2)
+			for i in 8: g.add_part({"pos": sp, "vel": Vector2(g.rng.randf_range(-80, 80), g.rng.randf_range(-180, -60)), "type": "dot", "size": g.rng.randf_range(2, 3.5), "life": 0.5, "col": Color("#e8fbff")})
+			g.sfx("cork"); e.state = "idle"; e.cd = g.rng.randf_range(2.2, 3.2)
