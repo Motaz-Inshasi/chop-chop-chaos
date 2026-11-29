@@ -1,5 +1,5 @@
-// Chop Chop Chaos service worker - build bdf57d389f
-const CACHE = 'ccc-bdf57d389f';
+// Chop Chop Chaos service worker - build 0dc730e4db
+const CACHE = 'ccc-0dc730e4db';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

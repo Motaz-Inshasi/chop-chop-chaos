@@ -138,6 +138,27 @@ body { margin: 0; background: var(--night); color: var(--cream); font-family: va
 .ccard.locked canvas { filter: grayscale(1) brightness(0.55); }
 .cinfo .locknote em { color: var(--ink); }
 .btn.off { filter: grayscale(0.85) brightness(0.85); }
+/* Co-op pairing: QR code (or camera) beside the steps; stacks on narrow screens. */
+.chip.coopchip { background: var(--mint); }
+.panel.coop { width: min(800px, 100%); gap: 10px; }
+#coop-msg { text-align: center; max-width: 52ch; }
+#coop-msg.bad { color: var(--tomato); }
+.coop-body { display: flex; gap: 16px; align-items: center; justify-content: center; flex-wrap: wrap; width: 100%; }
+#coop-qr { width: min(250px, 58vmin); height: auto; aspect-ratio: 1; background: #fff; border: 4px solid var(--ink); border-radius: 14px; image-rendering: pixelated; }
+#coop-cam { width: min(300px, 62vmin); aspect-ratio: 4 / 3; object-fit: cover; border: 4px solid var(--ink); border-radius: 14px; background: #000; }
+.coop-side { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+#coop-steps { margin: 0; padding-left: 1.3em; font-weight: 800; font-size: 14px; line-height: 1.4; display: flex; flex-direction: column; gap: 4px; }
+.coop-btns { justify-content: flex-start; }
+#coop-manual summary { cursor: pointer; font-weight: 900; font-size: 13px; opacity: 0.8; }
+#coop-manual textarea { width: 100%; box-sizing: border-box; margin: 6px 0; font: 12px ui-monospace, monospace; border: 3px solid var(--ink); border-radius: 10px; padding: 6px; resize: vertical; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .panel.coop { padding: 10px 16px; gap: 6px; }
+  .panel.coop h2 { font-size: 26px; }
+  #coop-msg { font-size: 13px; }
+  #coop-qr { width: min(220px, 56vh); }
+  #coop-cam { width: min(260px, 66vh); }
+  .coop-body { flex-wrap: nowrap; }
+}
 .ups { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; width: min(820px, 100%); }
 .upcard { background: var(--cream); color: var(--ink); border: 4px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; text-align: left; min-width: 0; }
 .upcard b { font-family: var(--font-display); font-weight: 400; font-size: 20px; line-height: 1.05; }
@@ -178,6 +199,7 @@ body { margin: 0; background: var(--night); color: var(--cream); font-family: va
     <div class="row">
       <span class="starbadge" id="title-stars">&#9733; 0</span>
       <button id="btn-upgrades" class="chip" type="button">Kitchen Upgrades</button>
+      <button id="btn-coop" class="chip coopchip" type="button">Co-op</button>
     </div>
     <div class="row">
       <button id="chip-music" class="chip" type="button" aria-pressed="true">Music on</button>
@@ -186,6 +208,31 @@ body { margin: 0; background: var(--night); color: var(--cream); font-family: va
     </div>
     <p class="hint" id="title-hint"></p>
     <p class="hint" id="title-best"></p>
+  </section>
+
+  <section id="ov-coop" class="overlay scrim" aria-label="Co-op" hidden>
+    <div class="panel coop">
+      <h2>Co-op</h2>
+      <p id="coop-msg"></p>
+      <div class="coop-body">
+        <canvas id="coop-qr" width="330" height="330" hidden></canvas>
+        <video id="coop-cam" playsinline muted hidden></video>
+        <div class="coop-side">
+          <ol id="coop-steps" hidden></ol>
+          <div class="row coop-btns">
+            <button id="btn-host" class="btn" type="button">Host</button>
+            <button id="btn-join" class="btn alt" type="button">Join</button>
+            <button id="btn-scan" class="btn" type="button" hidden>Scan reply</button>
+          </div>
+          <details id="coop-manual">
+            <summary>Can't scan?</summary>
+            <textarea id="coop-code" rows="2" spellcheck="false" placeholder="Paste a co-op code here"></textarea>
+            <div class="row"><button id="btn-code-use" class="chip" type="button">Use code</button><button id="btn-code-copy" class="chip" type="button">Copy my code</button></div>
+          </details>
+        </div>
+      </div>
+      <button id="btn-coop-back" class="btn alt" type="button">Back</button>
+    </div>
   </section>
 
   <section id="ov-chars" class="overlay scrim" aria-label="Pick your chef" hidden>

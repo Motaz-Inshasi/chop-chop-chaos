@@ -192,6 +192,32 @@ const G = { state: 'title', t: 0 };
 let P = null, F = null, R = null, theme = THEMES[0];
 let enemies = [], pbul = [], ebul = [], parts = [], pickups = [], texts = [], mortars = [], hazards = [], timers = [];
 let boss = null, banner = null, trans = null, stats = null;
+/* ----- co-op support: every chef in the run. P is "the chef being processed right now"; ME is this phone's chef. ----- */
+const COOP = { on: false, role: null, live: false };
+let PLAYERS = [], ME = null;
+function withPlayer(pl, fn) { const sv = P; P = pl; try { return fn(); } finally { P = sv; } }
+function nearestPlayer(x, y) {
+  let best = null, bd = Infinity;
+  for (const p of PLAYERS) { if (p.dead) continue; const d = dist2(x, y, p.x, p.y); if (d < bd) { bd = d; best = p; } }
+  return best || P;
+}
+// Hurt every standing chef within `rad` of (x, y); yOff shifts the chef's hit point up from the feet.
+function hurtNear(x, y, rad, dmg, yOff = 0) {
+  for (const pl of PLAYERS) if (!pl.dead && Math.hypot(pl.x - x, pl.y - yOff - y) < rad) withPlayer(pl, () => hurtPlayer(dmg, x, y));
+}
+// Screen effects that belong to one chef (hurt flash, toast, ultimate flash, vibration): shown on that chef's phone.
+function playerFx(p, ev) {
+  if (!p || p === ME || !COOP.on) applyPlayerFx(ev);
+  else if (COOP.role === 'host' && COOP.live) Net.send('ev', ev);
+}
+function applyPlayerFx(ev) {
+  if (ev.e === 'toast') toast = { title: ev.title, sub: ev.sub, col: ev.col, t: 0, dur: ev.dur };
+  else if (ev.e === 'hurt') { addShake(9); hurtFlash = 0.35; Haptics.buzz(ev.low ? [70, 40, 90] : 70); }
+  else if (ev.e === 'ult') { ultFlash = 0.7; cam.zm = Math.max(cam.zm, 1.12); Haptics.buzz([40, 30, 90]); }
+  else if (ev.e === 'buzz') Haptics.buzz(ev.p);
+}
+// Vibration everyone should feel (boss down, chest, the end of the run).
+function buzzAll(pattern) { Haptics.buzz(pattern); if (COOP.role === 'host' && COOP.live) Net.send('ev', { e: 'buzz', p: pattern }); }
 let hitstop = 0, slowmo = 0, hurtFlash = 0, flowT = 0, cine = null, whiteFlash = 0, coinPop = 0, toast = null;
 const cam = { x: RW * TILE / 2, y: RH * TILE / 2, shake: 0, zm: 1 };
 const lightCv = document.createElement('canvas'), LX = lightCv.getContext('2d');
@@ -242,7 +268,7 @@ const tbtn = { fire: false };
 
 /* ----- helpers ----- */
 const later = (s, fn) => timers.push({ t: s, fn });
-const addShake = v => { cam.shake = Math.max(cam.shake, v); };
+function addShake(v) { cam.shake = Math.max(cam.shake, v); }
 function addPart(o) {
   if (parts.length > 520) parts.splice(0, 40);
   const p = Object.assign({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, life: 0.5, size: 4, color: '#fff', type: 'dot', drag: 3, seed: Math.random() * 10 }, o);
@@ -273,12 +299,36 @@ function basePlayer() {
 function newRun() {
   P = newPlayer(selChar); turrets = []; timers = []; parts = []; texts = []; boss = null; banner = null; trans = null; cine = null; cam.zm = 1; hitstop = slowmo = hurtFlash = whiteFlash = 0;
   stats = { kills: 0, coins: 15 * upLv('tips'), tipsEarned: 0, time: 0, floor: 1, bosses: 0 };
-  if (upLv('heart')) { P.maxHp += 2; P.hp += 2; }
-  if (upLv('ult')) P.ult = Math.max(P.ult, 0.7);
-  if (upLv('potion') && P.belt.length < BELT_MAX) P.belt.push('heal');
+  applyUpgrades(P, meta.up);
+  P.pid = 0; ME = P; PLAYERS = [P];
+  if (COOP.role === 'host' && COOP.guest) {
+    // the partner's chef, with the partner's own kitchen upgrades
+    const P2 = newPlayer(COOP.guest.char); P2.pid = 1; P2.net = {};
+    applyUpgrades(P2, COOP.guest.up || {});
+    stats.coins += 15 * ((COOP.guest.up || {}).tips || 0);
+    PLAYERS.push(P2); COOP.remote = P2; COOP.live = true;
+    coopSendStart();
+  }
   G.runActive = true; lastReward = null;
   startFloor(0);
   G.state = 'play'; syncUI();
+}
+function applyUpgrades(p, up) {
+  if (up.heart) { p.maxHp += 2; p.hp += 2; }
+  if (up.ult) p.ult = Math.max(p.ult, 0.7);
+  if (up.potion && p.belt.length < BELT_MAX) p.belt.push('heal');
+}
+// Keep the team together: everyone else appears next to P (after a door, a floor change or a room lock).
+function placeTeam() {
+  let n = 0;
+  for (const pl of PLAYERS) {
+    if (pl === P) continue;
+    n++;
+    const ed = P.enterDir || [0, -1], off = Math.ceil(n / 2) * 36 * (n % 2 ? 1 : -1);
+    let x = P.x - ed[1] * off, y = P.y + ed[0] * off;
+    if (!boxFree(R, x, y, pl.r)) { x = P.x; y = P.y; }
+    pl.x = x; pl.y = y; pl.vx = P.vx; pl.vy = P.vy; pl.enterT = P.enterT; pl.enterDir = P.enterDir;
+  }
 }
 function startFloor(fi) {
   theme = THEMES[fi]; F = makeFloor(fi); stats.floor = fi + 1;
@@ -286,8 +336,9 @@ function startFloor(fi) {
     if (r.type === 'treasure') r.chest = { x: (CX + 0.5) * TILE, y: (CY + 0.5) * TILE + 14, open: false, t: 0, tier: 'treasure' };
     if (r.type === 'shop') r.shop = makeShopStock(fi);
   }
-  P.x = (CX + 0.5) * TILE; P.y = (CY + 0.5) * TILE + 86; P.vx = P.vy = 0;
+  P.x = (CX + 0.5) * TILE; P.y = (CY + 0.5) * TILE + 86; P.vx = P.vy = 0; P.enterDir = null; P.enterT = 0;
   boss = null; cine = null;
+  if (COOP.role === 'host') coopSendFloor();
   enterRoom(F.start, null);
   Sound.play(theme.song);
   banner = { title: 'FLOOR ' + (fi + 1), sub: theme.name, t: 0, dur: 2.6 };
@@ -309,6 +360,8 @@ function enterRoom(room, movedDir) {
     if (ent === 'S') { P.x = (CX + 0.5) * TILE; P.y = RH * TILE - 26; P.vx = 0; P.vy = -260; }
     P.enterT = 0.32; P.enterDir = [-DIR[ent][0], -DIR[ent][1]];
   }
+  placeTeam();
+  if (COOP.role === 'host') coopSendRoom();
   if (!room.cleared && (room.type === 'combat' || room.type === 'boss')) room.pendingLock = true;
   if (room.type === 'shop') { Sound.play('menu'); if (room.vendor) { room.vendor.say = pick(['Welcome, chef!', 'Fresh deals inside!', 'Tips accepted here!']); room.vendor.sayT = 2.6; } }
   else if (room.type !== 'boss' || room.cleared) Sound.play(theme.song);
@@ -316,6 +369,8 @@ function enterRoom(room, movedDir) {
 }
 function lockRoom() {
   R.pendingLock = false; R.locked = true; R.lockT = 0;
+  // nobody gets shut outside (or inside a doorway) when the doors slam
+  for (const pl of PLAYERS) if (pl !== P && (pl.x - pl.r < TILE || pl.x + pl.r > (RW - 1) * TILE || pl.y - pl.r < TILE || pl.y + pl.r > (RH - 1) * TILE)) { pl.x = P.x + rand(-20, 20); pl.y = P.y + rand(-10, 10); if (!boxFree(R, pl.x, pl.y, pl.r)) { pl.x = P.x; pl.y = P.y; } }
   Sound.sfx('slam'); addShake(4); computeFlow(R, P.x, P.y);
   if (R.type === 'combat') { R.wave = 0; R.waves = [randi(1, 2), 2, randi(2, 3), randi(2, 3)][F.fi] || 3; R.waveT = 0.35; }
   else if (R.type === 'boss') { Sound.play(BOSS_DEF[F.fi].kind); pbul = []; spawnBoss(); }
@@ -339,6 +394,7 @@ function spawnWave() {
 function roomCleared() {
   R.locked = false; R.cleared = true; icicles.length = 0; vents.length = 0;
   Sound.sfx('open'); computeFlow(R, P.x, P.y);
+  reviveAll();
   floatText(P.x, P.y - 84, pick(QUIPS.clear), '#ffdf5a', 1.2, 24);
   dropCoins((CX + 0.5) * TILE, (CY + 0.5) * TILE, randi(2, 4));
   if (Math.random() < 0.18) pickups.push({ type: 'heart', x: (CX + 0.5) * TILE, y: (CY + 0.5) * TILE, z: 0, vx: 0, vy: 0, vz: 200, t: 0, r: 6, seed: 0 });
@@ -387,13 +443,19 @@ function nearestTarget(maxD) {
   if (boss && !boss.dead && !boss.dying && boss.z < 30 && boss.state !== 'intro' && boss.state !== 'drop') consider(boss, boss.y - boss.r);
   return best;
 }
-function updatePlayer(dt) {
+// ni = controls received from the partner's phone (co-op host only); without it, this phone's keys/touch are read.
+function updatePlayer(dt, ni) {
   const p = P;
-  if (p.ultSeq) { omakaseTick(dt); wantDash = wantSwap = wantAct = false; return; }
-  let [mx, my] = moveInput();
+  if (p.dead) { p.moving = false; p.vx = p.vy = 0; if (!ni) act = null; else { p.netAct = null; ni.dash = ni.swap = ni.act = ni.ult = false; ni.use = ni.wi = null; } return; }
+  if (p.ultSeq) { omakaseTick(dt); if (ni) ni.dash = ni.swap = ni.act = false; else wantDash = wantSwap = wantAct = false; return; }
+  let [mx, my] = ni ? [ni.mx || 0, ni.my || 0] : moveInput();
   if (p.enterT > 0) { p.enterT -= dt; mx = p.enterDir[0]; my = p.enterDir[1]; }
   p.moving = Math.hypot(mx, my) > 0.1;
-  if (touchMode) {
+  if (ni) {
+    if (ni.auto) { const tg = nearestTarget(560); if (tg) p.aim = Math.atan2(tg.y - (p.y - 18), tg.x - p.x); else if (p.moving) p.aim = Math.atan2(my, mx); }
+    else if (typeof ni.aim === 'number') p.aim = ni.aim;
+    else if (p.moving) p.aim = Math.atan2(my, mx);
+  } else if (touchMode) {
     const tg = nearestTarget(560);
     if (tg) p.aim = Math.atan2(tg.y - (p.y - 18), tg.x - p.x); else if (p.moving) p.aim = Math.atan2(my, mx);
   } else if (mouse.moved) {
@@ -402,13 +464,13 @@ function updatePlayer(dt) {
   } else if (p.moving) p.aim = Math.atan2(my, mx);
   p.facing = Math.cos(p.aim) >= 0 ? 1 : -1;
   p.dashCd -= dt;
-  if (wantDash && p.dashCd <= 0) {
+  if ((ni ? ni.dash : wantDash) && p.dashCd <= 0) {
     const dl = Math.hypot(mx, my);
     p.dashDir = dl > 0.1 ? [mx / dl, my / dl] : [Math.cos(p.aim), Math.sin(p.aim)];
     p.dashT = 0.17; p.dashCd = p.dashCdMax * (pw('speed') ? 0.5 : 1); p.iframes = Math.max(p.iframes, 0.24); p.dashHit = new Set();
-    Sound.sfx('dash'); Haptics.buzz(12); for (let i = 0; i < 6; i++) puff(p.x, p.y - 4, theme.dust, 0.9);
+    Sound.sfx('dash'); playerFx(p, { e: 'buzz', p: 12 }); for (let i = 0; i < 6; i++) puff(p.x, p.y - 4, theme.dust, 0.9);
   }
-  wantDash = false;
+  if (ni) ni.dash = false; else wantDash = false;
   if (p.dashT > 0) {
     p.dashT -= dt; p.vx = p.dashDir[0] * 720; p.vy = p.dashDir[1] * 720;
     addPart({ x: p.x, y: p.y, type: 'ghost', life: 0.25, size: 1, color: p.char === 'yuki' ? '#9fc0ff' : '#bfe9ff' });
@@ -434,15 +496,23 @@ function updatePlayer(dt) {
   if (pw('speed') && p.moving && Math.random() < dt * 18) addPart({ x: p.x, y: p.y, type: 'ghost', life: 0.25, size: 1, color: '#9dff7a' });
   if (pw('power') && Math.random() < dt * 10) addPart({ x: p.x + rand(-12, 12), y: p.y - rand(10, 50), vy: rand(-80, -30), type: 'ember', size: rand(2, 3), life: 0.5, color: '#ff9a2a', drag: 0.5 });
   p.blinkT -= dt; if (p.blinkT < -0.12) p.blinkT = rand(2, 4.5);
-  if (wantSwap && p.weapons.length > 1) { p.wi = (p.wi + 1) % p.weapons.length; Sound.sfx('swap'); floatText(p.x, p.y - 84, WEAPONS[p.weapons[p.wi]].name, '#ffffff', 0.9, 16); }
-  wantSwap = false;
+  if ((ni ? ni.swap : wantSwap) && p.weapons.length > 1) { p.wi = (p.wi + 1) % p.weapons.length; Sound.sfx('swap'); floatText(p.x, p.y - 84, WEAPONS[p.weapons[p.wi]].name, '#ffffff', 0.9, 16); }
+  if (ni) ni.swap = false; else wantSwap = false;
+  if (ni && typeof ni.wi === 'number') { if (ni.wi < p.weapons.length && ni.wi !== p.wi) { p.wi = ni.wi; Sound.sfx('swap'); } ni.wi = null; }
+  if (ni && typeof ni.use === 'number') { useItem(ni.use); ni.use = null; }
+  if (ni && ni.ult) { ni.ult = false; activateUlt(); }
   p.fireCd -= dt;
-  const firing = touchMode ? tbtn.fire : (mouse.down || keys.j);
+  const firing = ni ? !!ni.fire : (touchMode ? tbtn.fire : (mouse.down || keys.j));
   if (firing && p.fireCd <= 0 && p.dashT <= 0) fireWeapon(p);
   findInteract();
-  if (wantAct && act) doInteract(act);
-  wantAct = false;
+  if ((ni ? ni.act : wantAct) && act) doInteract(act);
+  if (ni) { ni.act = false; p.netAct = packAct(act); act = null; } else wantAct = false;
   checkExit();
+}
+// The partner's phone needs to know what its chef could pick up or buy (for its button and tooltip).
+function packAct(a) {
+  if (!a) return null;
+  return { kind: a.kind, x: Math.round(a.x), y: Math.round(a.y), verb: a.verb, k: a.k ? { id: a.k.id } : null, it: a.it ? { kind: a.it.kind, id: a.it.id, price: a.it.price } : null };
 }
 function fireWeapon(p) {
   const w = WEAPONS[p.weapons[p.wi]];
@@ -453,30 +523,56 @@ function fireWeapon(p) {
   const hx = p.x + Math.cos(p.aim) * 26, hy = p.y - 18 + Math.sin(p.aim) * 26;
   for (let i = 0; i < n; i++) {
     const a = p.aim + (n > 1 ? fan * (i / (n - 1) - 0.5) : 0) + rand(-w.spread, w.spread), sp = w.speed * rand(0.92, 1.05);
-    pbul.push({ x: hx, y: hy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: w.r * rMul, r0: w.r * rMul, dmg: w.dmg * dmgMul, dmgMul, life: w.life * rand(0.9, 1.1), kind: w.kind, col: w.kind === 'sprinkle' ? pick(SPRINKLES) : w.col, skin: w.skin, w, pierce: (w.pierce || 0) + p.pierce, bounce: w.bounce || 0, hits: new Set(), rot: a, age: 0 });
+    pbul.push({ x: hx, y: hy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: w.r * rMul, r0: w.r * rMul, dmg: w.dmg * dmgMul, dmgMul, life: w.life * rand(0.9, 1.1), kind: w.kind, col: w.kind === 'sprinkle' ? pick(SPRINKLES) : w.col, skin: w.skin, w, pierce: (w.pierce || 0) + p.pierce, bounce: w.bounce || 0, hits: new Set(), rot: a, age: 0, owner: p });
   }
-  p.recoil = w.kick; p.muzzleT = 0.06; if (w.shake) addShake(w.shake);
+  p.recoil = w.kick; p.muzzleT = 0.06; if (w.shake && p === ME) addShake(w.shake);
   if (pw('rapid')) addPart({ x: hx, y: hy, vx: Math.cos(p.aim) * 60 + rand(-30, 30), vy: -rand(40, 90), type: 'ember', size: rand(2, 3.5), life: 0.35, color: '#ff7a2f', drag: 1 });
   for (let i = 0; i < 3; i++) addPart({ x: hx, y: hy, vx: Math.cos(p.aim) * rand(40, 140) + rand(-30, 30), vy: Math.sin(p.aim) * rand(40, 140) + rand(-30, 30), type: 'dot', size: rand(2, 4), life: 0.2, color: w.col });
   Sound.sfx(w.sfx);
+}
+/* ----- co-op: knocked-down chefs and revives ----- */
+// In co-op, a chef at 0 hearts goes down instead of ending the run; the partner revives them by standing close.
+function playerDown(p) {
+  p.dead = true; p.hp = 0; p.koT = 0; p.reviveT = 0; p.moving = false; p.ultT = 0; p.ultKind = null; p.ultSeq = null;
+  floatText(p.x, p.y - 84, 'CHEF DOWN!', '#ff6a5e', 1.4, 22); Sound.sfx('bossdie');
+  playerFx(p, { e: 'buzz', p: [120, 60, 200] });
+  if (!PLAYERS.some(o => !o.dead)) gameOver();
+}
+function revivePlayer(d, hp = 2) {
+  d.dead = false; d.hp = Math.min(d.maxHp, hp); d.iframes = 2; d.reviveT = 0; d.koT = 0;
+  Sound.sfx('heal'); floatText(d.x, d.y - 86, 'BACK ON THE LINE!', '#8fdcc8', 1.4, 18);
+  addPart({ x: d.x, y: d.y, type: 'wave', size: 120, life: 0.45, color: '#8fdcc8' });
+  for (let i = 0; i < 12; i++) addPart({ x: d.x + rand(-20, 20), y: d.y - rand(10, 40), vy: rand(-90, -40), type: 'star', size: rand(3, 6), life: 0.7, color: '#8fdcc8' });
+}
+function reviveAll() { for (const p of PLAYERS) if (p.dead && G.state === 'play') revivePlayer(p); }
+const REVIVE_TIME = 2.2;
+function updateRevive(dt) {
+  for (const d of PLAYERS) {
+    if (!d.dead) continue;
+    d.koT += dt;
+    const helper = PLAYERS.some(o => !o.dead && dist2(o.x, o.y, d.x, d.y) < 64 * 64);
+    if (helper) { d.reviveT = (d.reviveT || 0) + dt; if (Math.random() < dt * 12) addPart({ x: d.x + rand(-16, 16), y: d.y - rand(0, 30), vy: -60, type: 'star', size: rand(2, 4), life: 0.4, color: '#8fdcc8' }); if (d.reviveT >= REVIVE_TIME) revivePlayer(d); }
+    else d.reviveT = Math.max(0, (d.reviveT || 0) - dt * 0.5);
+  }
 }
 function hurtPlayer(dmg, sx, sy) {
   const p = P;
   if (p.iframes > 0 || p.dashT > 0 || G.state !== 'play' || p.dead) return false;
   if (p.ultKind === 'sugar' || p.ultSeq) return false;
   if (pw('shield') && p.shieldHits > 0) {
-    p.shieldHits--; p.iframes = 0.7; Sound.sfx('clang'); addShake(4); Haptics.buzz(25);
+    p.shieldHits--; p.iframes = 0.7; Sound.sfx('clang'); if (p === ME) addShake(4); playerFx(p, { e: 'buzz', p: 25 });
     floatText(p.x, p.y - 70, 'BLOCKED!', '#cfe8ff', 0.7, 16);
     for (let i = 0; i < 8; i++) addPart({ x: p.x, y: p.y - 24, vx: rand(-160, 160), vy: rand(-160, 160), type: 'star', size: rand(3, 6), life: 0.35, color: '#ffffff' });
     if (p.shieldHits <= 0) p.pw.shield = 0;
     return true;
   }
-  p.hp -= dmg; p.iframes = 1.0; addShake(9); hitstop = 0.06; hurtFlash = 0.35; Sound.sfx('hurt');
-  if (p.hp > 0) Haptics.buzz(p.hp <= 2 ? [70, 40, 90] : 70);
+  p.hp -= dmg; p.iframes = 1.0; Sound.sfx('hurt');
+  if (p === ME) hitstop = 0.06;
+  playerFx(p, p.hp > 0 ? { e: 'hurt', low: p.hp <= 2 } : { e: 'hurt', low: true });
   const a = Math.atan2(p.y - sy, p.x - sx); p.vx += Math.cos(a) * 320; p.vy += Math.sin(a) * 320;
   floatText(p.x, p.y - 70, pick(QUIPS.hurt), '#ff6a5e', 0.8, 18);
   juice(p.x, p.y - 20, '#ffffff', 6, 0.7);
-  if (p.hp <= 0) gameOver();
+  if (p.hp <= 0) { if (PLAYERS.length > 1) playerDown(p); else gameOver(); }
   return true;
 }
 
@@ -633,7 +729,9 @@ const AI = {
   },
 };
 function updateEnemies(dt) {
+  const sv = P;
   for (const e of enemies) {
+    P = PLAYERS.length > 1 ? nearestPlayer(e.x, e.y) : sv; // each veggie goes after the closest chef still standing
     e.t += dt; e.flash -= dt; e.hitT = (e.hitT || 0) - dt; e.popT = (e.popT || 0) - dt;
     if (e.kx || e.ky) { moveBox(e, e.kx * dt, e.ky * dt, R); const k = Math.exp(-10 * dt); e.kx *= k; e.ky *= k; if (Math.abs(e.kx) + Math.abs(e.ky) < 5) e.kx = e.ky = 0; }
     if (e.state === 'spawn') { e.st -= dt; if (e.st <= 0) { e.state = 'idle'; e.st = rand(0.3, 0.9); e.popT = 0.3; for (let i = 0; i < 6; i++) puff(e.x, e.y - e.r, '#ffffff'); } continue; }
@@ -646,9 +744,11 @@ function updateEnemies(dt) {
     }
     e.slowT = (e.slowT || 0) - dt;
     AI[e.type](e, e.slowT > 0 ? dt * 0.5 : dt, dx, dy, d);
-    if (Math.hypot(P.x - e.x, P.y - 14 - (e.y - e.r)) < e.r * 0.8 + 9) hurtPlayer(1, e.x, e.y);
+    if (e.dead) continue;
+    hurtNear(e.x, e.y - e.r, e.r * 0.8 + 9, 1, 14);
     if (e.type === 'onion' && Math.random() < dt * 4) addPart({ x: e.x + rand(-6, 6), y: e.y - 12, z: 0, vy: 20, type: 'dot', size: 2, life: 0.4, color: '#7fd0ff' });
   }
+  P = sv;
   for (let i = 0; i < enemies.length; i++) for (let j = i + 1; j < enemies.length; j++) {
     const a = enemies[i], b = enemies[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), m = a.r + b.r;
     if (d > 0 && d < m) { const push = (m - d) / 2, ux = dx / d, uy = dy / d; moveBox(a, -ux * push, -uy * push, R); moveBox(b, ux * push, uy * push, R); }
@@ -702,13 +802,15 @@ function ultTargets() {
   return list;
 }
 function activateUlt() {
+  if (COOP.role === 'guest' && COOP.live) { coopGuestAction('ult'); return; }
   if (!P || P.ult < 1 || P.ultT > 0 || P.ultSeq || G.state !== 'play' || cine || trans || P.dead) return;
   const ch = CHARS[P.char];
   let targets = null;
   if (P.char === 'yuki') { targets = ultTargets(); if (!targets.length) { Sound.sfx('deny'); floatText(P.x, P.y - 84, 'NO TARGETS', '#d8cfe0', 0.9, 15); return; } }
   P.ult = 0;
-  toast = { title: ch.ult.toUpperCase(), sub: ch.name + ' · ' + ch.title, col: ch.col, t: 0, dur: 1.6 };
-  Sound.sfx('ult'); Haptics.buzz([40, 30, 90]); ultFlash = 0.7; cam.zm = Math.max(cam.zm, 1.12); hitstop = 0.06;
+  playerFx(P, { e: 'toast', title: ch.ult.toUpperCase(), sub: ch.name + ' · ' + ch.title, col: ch.col, dur: 1.6 });
+  playerFx(P, { e: 'ult' });
+  Sound.sfx('ult'); if (P === ME) hitstop = 0.06;
   addPart({ x: P.x, y: P.y, type: 'wave', size: 170, life: 0.45, color: ch.col });
   for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; addPart({ x: P.x, y: P.y - 24, vx: Math.cos(a) * 240, vy: Math.sin(a) * 170, type: 'star', size: rand(4, 7), life: 0.5, color: ch.col, drag: 4 }); }
   if (P.char === 'gusto') { P.ultKind = 'pan'; P.ultT = 0.55; P.ultDur = 0.55; P.panDone = false; Sound.sfx('jump'); }
@@ -718,7 +820,7 @@ function activateUlt() {
   else if (P.char === 'nonna') {
     P.hp = Math.min(P.maxHp, P.hp + 2); Sound.sfx('heal');
     const tx = clamp(P.x + P.facing * 46, TILE * 1.6, (RW - 1.6) * TILE), ty = clamp(P.y, TILE * 1.8, (RH - 1.3) * TILE);
-    turrets.push({ x: tx, y: ty, t: 9, max: 9, cd: 0.4, recoil: 0 });
+    turrets.push({ x: tx, y: ty, t: 9, max: 9, cd: 0.4, recoil: 0, owner: P });
     for (let i = 0; i < 12; i++) puff(tx + rand(-24, 24), ty + rand(-10, 10), '#ffffff', 1.2);
   }
 }
@@ -791,8 +893,8 @@ function updateTurrets(dt) {
     const tg = nearestFoe(t.x, t.y - 30, 560);
     if (!tg) { t.cd = 0.15; continue; }
     t.cd = 0.22; t.recoil = 1;
-    const a = Math.atan2(tg.y - (t.y - 30), tg.x - t.x), sp = 520;
-    pbul.push({ x: t.x, y: t.y - 30, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 7, r0: 7, dmg: 1.6 * P.dmgMul, dmgMul: P.dmgMul, life: 1.3, kind: 'blob', col: '#9a5530', w: MEATBALL, pierce: 0, bounce: 0, hits: new Set(), rot: a, age: 0 });
+    const a = Math.atan2(tg.y - (t.y - 30), tg.x - t.x), sp = 520, o = t.owner || P;
+    pbul.push({ x: t.x, y: t.y - 30, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 7, r0: 7, dmg: 1.6 * o.dmgMul, dmgMul: o.dmgMul, life: 1.3, kind: 'blob', col: '#9a5530', w: MEATBALL, pierce: 0, bounce: 0, hits: new Set(), rot: a, age: 0, owner: o });
     Sound.sfx('pop');
   }
 }
@@ -812,7 +914,7 @@ function grantPower(id) {
   const d = POWERUPS[id];
   P.pw[id] = d.dur * (P.char === 'rosa' ? 1.5 : 1); if (id === 'shield') P.shieldHits = 3;
   Sound.sfx('powerup'); if (id === 'freeze') Sound.sfx('freeze');
-  toast = { title: d.name.toUpperCase() + '!', sub: d.desc + '  ·  ' + d.dur + 's', col: d.col, t: 0, dur: 2.2 };
+  playerFx(P, { e: 'toast', title: d.name.toUpperCase() + '!', sub: d.desc + '  ·  ' + d.dur + 's', col: d.col, dur: 2.2 });
   for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; addPart({ x: P.x, y: P.y - 24, vx: Math.cos(a) * 220, vy: Math.sin(a) * 160, type: 'star', size: rand(4, 7), life: 0.5, color: d.col, drag: 4 }); }
   addPart({ x: P.x, y: P.y, type: 'wave', size: 130, life: 0.45, color: d.col });
 }
@@ -823,7 +925,7 @@ function dropPower(x, y, chance) {
 }
 function eggBoom(e) {
   const x = e.x, y = e.y - e.r, R0 = 78 * (e.elite ? 1.25 : 1);
-  if (dist2(P.x, P.y - 14, x, y) < R0 * R0) hurtPlayer(1, x, y);
+  hurtNear(x, y, R0, 1, 14);
   for (const o of enemies) if (o !== e && !o.dead && o.state !== 'spawn' && dist2(x, y, o.x, o.y - o.r) < (R0 + o.r) * (R0 + o.r)) damageEnemy(o, 3, o.x - x, o.y - y);
   addPart({ x, y, type: 'flare', size: R0 * 1.4, life: 0.3, color: '#fff1b0' });
   addPart({ x, y: y + 12, type: 'wave', size: R0 * 1.6, life: 0.35, color: '#ffd23d' });
@@ -858,8 +960,7 @@ function updateFloorHazards(dt) {
     const ic = icicles[i]; ic.t += dt;
     if (ic.t >= ic.dur) {
       icicles.splice(i, 1);
-      const hitR = ic.big ? 44 : 30;
-      if (dist2(P.x, P.y, ic.x, ic.y) < hitR * hitR) hurtPlayer(1, ic.x, ic.y);
+      hurtNear(ic.x, ic.y, ic.big ? 44 : 30, 1);
       if (ic.big) {
         for (let k = 0; k < 16; k++) addPart({ x: ic.x, y: ic.y - 8, z: 4, vx: rand(-200, 200), vy: rand(-110, 110), vz: rand(140, 320), g: 900, type: 'chunk', size: rand(2, 4), life: 0.7, color: k % 3 ? '#e8fbff' : '#ffcf5a', drag: 1.5, rot: rand(TAU), spin: rand(-12, 12) });
         addPart({ x: ic.x, y: ic.y, type: 'ring', size: 90, life: 0.3, color: '#ffcf5a' }); puff(ic.x, ic.y, '#fff4e0', 1.5);
@@ -958,7 +1059,7 @@ function updateCine(dt) {
     }
     if (cine.t >= 1.7 && !b.dead) {
       b.dead = true; whiteFlash = 1; addShake(24);
-      Sound.sfx('bossdie'); Sound.jingle('boss'); Haptics.buzz([90, 50, 220]);
+      Sound.sfx('bossdie'); Sound.jingle('boss'); buzzAll([90, 50, 220]);
       for (let i = 0; i < 7; i++) splatDecal(b.x + rand(-70, 70), b.y + rand(-34, 34), rand(22, 40), b.color);
       for (let i = 0; i < 4; i++) juice(b.x, b.y - b.r, b.color, 18, 1.7);
       chunks(b.x, b.y - b.r, b.color, 16, 1.6);
@@ -1055,7 +1156,7 @@ function runAttack(b, dt) {
         for (let i = 0; i < n; i++) eShoot(b.x, b.y - 16, i * TAU / n, 190, kind);
         for (let i = 0; i < 12; i++) puff(b.x + rand(-60, 60), b.y + rand(-14, 14), theme.dust, 1.6);
         addPart({ x: b.x, y: b.y, type: 'ring', size: 160, life: 0.4, color: '#ffffff' });
-        if (Math.hypot(P.x - b.x, P.y - b.y) < b.r + 34) hurtPlayer(2, b.x, b.y);
+        hurtNear(b.x, b.y, b.r + 34, 2);
         splatDecal(b.x, b.y, 30, 'rgba(60,40,40,0.5)');
       } else if (b.at > T1 + 0.6) {
         if (P2 && b.n < 1) { b.n++; b.at = 0; b.sub = 0; } else endAttack(b);
@@ -1179,7 +1280,7 @@ function updateBoss(dt) {
     moveBox(b, dx / d * b.speed * s * dt, dy / d * b.speed * s * dt, R);
     if (b.st <= 0) startAttack(b);
   } else runAttack(b, dt * (b.phase2 ? 1.15 : 1));
-  if (b.z < 20 && b.state !== 'intro' && Math.hypot(P.x - b.x, P.y - 14 - (b.y - b.r)) < b.r * 0.85 + 8) hurtPlayer(2, b.x, b.y);
+  if (b.z < 20 && b.state !== 'intro') hurtNear(b.x, b.y - b.r, b.r * 0.85 + 8, 2, 14);
 }
 // Boss armor: a boss can lose only about 5.5% of its max health per second, however strong the build.
 // Damage above that rate is scaled down, and phase 1 cannot be skipped (health stops at the halfway mark).
@@ -1210,6 +1311,7 @@ function killBoss(b) {
 }
 function afterBoss() {
   R.cleared = true; R.locked = false;
+  reviveAll();
   if (F.fi >= THEMES.length - 1) later(0.6, victory);
   else {
     later(1.6, () => Sound.play(theme.song));
@@ -1234,9 +1336,11 @@ function nearestFoe(x, y, maxD) {
   return best;
 }
 function updatePBullets(dt) {
+  const sv = P;
   for (let i = pbul.length - 1; i >= 0; i--) {
     const b = pbul[i];
     if (!b) continue;
+    P = b.owner || sv; // boomerangs return to, and ultimate charge goes to, whoever fired
     const w = b.w;
     b.age += dt;
     if (w.homing) {
@@ -1292,6 +1396,7 @@ function updatePBullets(dt) {
     }
     if (dead) { pbul.splice(i, 1); bulletEnd(b); }
   }
+  P = sv;
 }
 function bulletHit(b, t, isBoss) {
   const w = b.w;
@@ -1309,7 +1414,7 @@ function bulletEnd(b) {
     const s = w.split, sd = w.splitDef || (w.splitDef = { kind: s.kind, col: s.col, r: s.r, life: s.life });
     for (let k = 0; k < s.n; k++) {
       const a = k / s.n * TAU + rand(-0.2, 0.2), sp = s.speed * rand(0.85, 1.1);
-      pbul.push({ x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: s.r, r0: s.r, dmg: s.dmg * b.dmgMul, dmgMul: b.dmgMul, life: s.life * rand(0.8, 1.1), kind: s.kind, col: s.col, w: sd, pierce: 0, bounce: 0, hits: new Set(b.hits), rot: a, age: 0 });
+      pbul.push({ x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: s.r, r0: s.r, dmg: s.dmg * b.dmgMul, dmgMul: b.dmgMul, life: s.life * rand(0.8, 1.1), kind: s.kind, col: s.col, w: sd, pierce: 0, bounce: 0, hits: new Set(b.hits), rot: a, age: 0, owner: b.owner });
     }
     if (!w.explode) Sound.sfx('pop');
   }
@@ -1377,7 +1482,7 @@ function updateEBullets(dt) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; b.rot += dt * (b.spin || 0);
     let dead = b.life <= 0;
     if (!dead && solidAt(R, Math.floor(b.x / TILE), Math.floor(b.y / TILE))) { dead = true; puff(b.x, b.y, '#ffffff', 0.5); }
-    if (!dead && dist2(b.x, b.y, P.x, P.y - 14) < (b.r + 8) * (b.r + 8) && hurtPlayer(1, b.x, b.y)) dead = true;
+    if (!dead) for (const pl of PLAYERS) if (!pl.dead && dist2(b.x, b.y, pl.x, pl.y - 14) < (b.r + 8) * (b.r + 8) && withPlayer(pl, () => hurtPlayer(1, b.x, b.y))) { dead = true; break; }
     if (dead) {
       if (b.split) { for (let k = 0; k < b.split; k++) eShoot(b.x, b.y, k / b.split * TAU, 170, 'fire'); Sound.sfx('pop'); addPart({ x: b.x, y: b.y, type: 'ring', size: 60, life: 0.3, color: '#ffb04a' }); }
       ebul.splice(i, 1);
@@ -1392,7 +1497,7 @@ function updateMortars(dt) {
       const mc = m.col || '#ffa6c4';
       for (let k = 0; k < 8; k++) eShoot(m.tx, m.ty - 8, k / 8 * TAU + 0.2, 140, m.drip || 'drip');
       splatDecal(m.tx, m.ty, 22, mc); juice(m.tx, m.ty, mc, 10, 1); Sound.sfx('splat'); addShake(4);
-      if (Math.hypot(P.x - m.tx, P.y - m.ty) < 44) hurtPlayer(1, m.tx, m.ty);
+      hurtNear(m.tx, m.ty, 44, 1);
     }
   }
 }
@@ -1401,12 +1506,14 @@ function updateHazards(dt) {
     const h = hazards[i]; h.life -= dt;
     if (h.life <= 0) { hazards.splice(i, 1); continue; }
     if (Math.random() < dt * 3) addPart({ x: h.x + rand(-10, 10), y: h.y, vy: -30, type: 'ember', size: rand(2, 3.5), life: 0.6, color: '#ffb04a', drag: 0.5 });
-    if (h.life < h.max - 0.25 && Math.hypot(P.x - h.x, P.y - h.y) < h.r * 0.8 + 6) hurtPlayer(1, h.x, h.y);
+    if (h.life < h.max - 0.25) hurtNear(h.x, h.y, h.r * 0.8 + 6, 1);
   }
 }
 function updatePickups(dt) {
+  const sv = P;
   for (let i = pickups.length - 1; i >= 0; i--) {
     const k = pickups[i]; k.t += dt;
+    if (PLAYERS.length > 1) P = nearestPlayer(k.x, k.y); // whoever is closest collects it
     if (k.vz || k.z > 0) { k.vz -= 900 * dt; k.z += k.vz * dt; if (k.z <= 0) { k.z = 0; k.vz = Math.abs(k.vz) > 90 ? -k.vz * 0.45 : 0; } }
     moveBox(k, k.vx * dt, k.vy * dt, R);
     const fr = Math.exp(-4 * dt); k.vx *= fr; k.vy *= fr;
@@ -1426,9 +1533,23 @@ function updatePickups(dt) {
       if (k.t > 0.5 && d < 28 && P.belt.length < BELT_MAX) { pickups.splice(i, 1); P.belt.push(k.id); Sound.sfx('equip'); const inf = itemInfo(k.id); floatText(P.x, P.y - 84, '+ ' + inf.name, inf.col, 1.2, 15); }
     }
   }
+  P = sv;
+}
+const anyPw = id => PLAYERS.some(p => p.pw && p.pw[id] > 0);
+function selectWeapon(idx) { if (COOP.role === 'guest' && COOP.live) { coopGuestAction('wi', idx); return; } P.wi = idx; Sound.sfx('swap'); }
+// The boss focuses one chef at a time, re-picking every few seconds (and right away if that chef goes down).
+function bossTarget(dt) {
+  if (!boss || PLAYERS.length < 2) return P;
+  boss.tgtT = (boss.tgtT || 0) - dt;
+  if (!boss.tgt || boss.tgt.dead || boss.tgtT <= 0) {
+    const alive = PLAYERS.filter(p => !p.dead);
+    boss.tgt = alive.length ? (Math.random() < 0.65 ? nearestPlayer(boss.x, boss.y) : pick(alive)) : P;
+    boss.tgtT = rand(3.5, 5.5);
+  }
+  return boss.tgt;
 }
 function openChest(ch) {
-  ch.open = true; ch.t = 0; Sound.sfx('chest'); Haptics.buzz(25);
+  ch.open = true; ch.t = 0; Sound.sfx('chest'); buzzAll(25);
   const col = ch.tier === 'boss' ? '#ffb52e' : '#ffdf5a';
   for (let i = 0; i < (ch.tier === 'room' ? 10 : 20); i++) addPart({ x: ch.x + rand(-20, 20), y: ch.y - 30, vx: rand(-80, 80), vy: rand(-140, -40), type: 'star', size: rand(4, 7), life: 0.8, color: col });
   const spawnW = min => pickups.push({ type: 'weapon', id: rollWeapon(min, (ch.tier === 'boss' ? 0.5 : 0) + 0.3 * upLv('luck')), x: ch.x, y: ch.y + 48, z: 30, vx: 0, vy: 0, vz: 260, t: 0, r: 8, seed: rand(10) });
@@ -1472,6 +1593,7 @@ function buyItem(it) {
   else { P.belt.push(it.id); floatText(P.x, P.y - 84, '+ ' + inf.name, inf.col, 1.2, 15); }
 }
 function useItem(i) {
+  if (COOP.role === 'guest' && COOP.live) { coopGuestAction('use', i); return; }
   const id = P && P.belt[i];
   if (!id || G.state !== 'play' || cine) return;
   if ((id === 'heal' || id === 'bigheal') && P.hp >= P.maxHp) { Sound.sfx('deny'); floatText(P.x, P.y - 80, 'ALREADY FULL', '#d8cfe0', 0.9, 14); return; }
@@ -1496,13 +1618,14 @@ function doInteract(a) {
   else if (a.kind === 'buy') buyItem(a.it);
 }
 function updateInteract(dt) {
+  const near = (x, y, r) => PLAYERS.some(p => !p.dead && dist2(p.x, p.y, x, y) < r * r);
   const ch = R.chest;
-  if (ch) { ch.t += dt; if (!ch.open && dist2(P.x, P.y, ch.x, ch.y) < 54 * 54) openChest(ch); }
+  if (ch) { ch.t += dt; if (!ch.open && near(ch.x, ch.y, 54)) openChest(ch); }
   if (R.vendor) R.vendor.sayT -= dt;
   const cl = R.cloche;
-  if (cl) { cl.t += dt; if (!cl.open && dist2(P.x, P.y, cl.x, cl.y) < 50 * 50) { cl.open = true; later(0.4, openRecipes); Sound.sfx('open'); } }
+  if (cl) { cl.t += dt; if (!cl.open && near(cl.x, cl.y, 50)) { cl.open = true; later(0.4, openRecipes); Sound.sfx('open'); } }
   const h = R.hatch;
-  if (h) { h.t += dt; if (h.t > 0.8 && !h.used && dist2(P.x, P.y, h.x, h.y) < 34 * 34) { h.used = true; nextFloor(); } }
+  if (h) { h.t += dt; if (h.t > 0.8 && !h.used && near(h.x, h.y, 34)) { h.used = true; nextFloor(); } }
 }
 function updateFX(dt) {
   for (let i = parts.length - 1; i >= 0; i--) {
@@ -1513,9 +1636,9 @@ function updateFX(dt) {
   }
   for (let i = texts.length - 1; i >= 0; i--) { const t = texts[i]; t.life -= dt; t.y += t.vy * dt; t.vy *= Math.exp(-3 * dt); if (t.life <= 0) texts.splice(i, 1); }
   const vw = W / ZOOM, vh = H / ZOOM;
-  if (theme.key === 'pantry' && Math.random() < dt * 8) addPart({ x: cam.x + rand(-vw / 2, vw / 2), y: cam.y - vh / 2 + rand(vh), vy: rand(15, 35), vx: rand(-10, 10), type: 'snow', size: rand(1.5, 3), life: rand(2, 4), drag: 0 });
-  if (theme.key === 'banquet' && Math.random() < dt * 4) addPart({ x: cam.x + rand(-vw / 2, vw / 2), y: cam.y - vh / 2 + rand(vh), vy: rand(-25, -10), vx: rand(-8, 8), type: 'ember', size: rand(1.2, 2.4), life: rand(1.4, 2.6), color: '#ffdf8a', drag: 0 });
-  if (theme.key === 'grill' && Math.random() < dt * 7) addPart({ x: cam.x + rand(-vw / 2, vw / 2), y: cam.y - vh / 2 + rand(vh), vy: rand(-45, -20), vx: rand(-10, 10), type: 'ember', size: rand(1.5, 3), life: rand(1.2, 2.4), color: '#ff9a3c', drag: 0 });
+  if (theme.key === 'pantry' && Math.random() < dt * 8) addPart({ amb: 1, x: cam.x + rand(-vw / 2, vw / 2), y: cam.y - vh / 2 + rand(vh), vy: rand(15, 35), vx: rand(-10, 10), type: 'snow', size: rand(1.5, 3), life: rand(2, 4), drag: 0 });
+  if (theme.key === 'banquet' && Math.random() < dt * 4) addPart({ amb: 1, x: cam.x + rand(-vw / 2, vw / 2), y: cam.y - vh / 2 + rand(vh), vy: rand(-25, -10), vx: rand(-8, 8), type: 'ember', size: rand(1.2, 2.4), life: rand(1.4, 2.6), color: '#ffdf8a', drag: 0 });
+  if (theme.key === 'grill' && Math.random() < dt * 7) addPart({ amb: 1, x: cam.x + rand(-vw / 2, vw / 2), y: cam.y - vh / 2 + rand(vh), vy: rand(-45, -20), vx: rand(-10, 10), type: 'ember', size: rand(1.5, 3), life: rand(1.2, 2.4), color: '#ff9a3c', drag: 0 });
   hurtFlash = Math.max(0, hurtFlash - dt); whiteFlash = Math.max(0, whiteFlash - dt * 1.6); coinPop = Math.max(0, coinPop - dt);
   if (toast) { toast.t += dt; if (toast.t > toast.dur) toast = null; }
   ultFlash = Math.max(0, ultFlash - dt * 1.4);
@@ -1538,17 +1661,24 @@ function snapCamera() { cam.x = P.x; cam.y = P.y; updateCamera(10); }
 
 /* ----- main update ----- */
 function update(dt) {
+  if (ME) P = ME;
   G.t += dt; stats.time += dt;
   for (let i = timers.length - 1; i >= 0; i--) { const tm = timers[i]; tm.t -= dt; if (tm.t <= 0) { timers.splice(i, 1); tm.fn(); if (G.state !== 'play') return; } }
-  if (cine) { P.moving = false; P.blinkT -= dt; if (P.blinkT < -0.12) P.blinkT = rand(2, 4.5); if (boss) P.aim = Math.atan2(boss.y - boss.r - boss.z - (P.y - 18), boss.x - P.x); P.facing = Math.cos(P.aim) >= 0 ? 1 : -1; updateCine(dt); return; }
+  if (cine) {
+    for (const p of PLAYERS) { p.moving = false; p.blinkT -= dt; if (p.blinkT < -0.12) p.blinkT = rand(2, 4.5); if (boss && !p.dead) p.aim = Math.atan2(boss.y - boss.r - boss.z - (p.y - 18), boss.x - p.x); p.facing = Math.cos(p.aim) >= 0 ? 1 : -1; }
+    updateCine(dt); return;
+  }
   if (trans) {
     trans.t += dt;
     if (!trans.did && trans.t >= trans.dur / 2) { trans.did = true; trans.mid(); snapCamera(); }
     if (trans.t >= trans.dur) trans = null;
     updateFX(dt); return;
   }
+  // the partner's chef first, this phone's chef last (so the pick-up prompt on screen is ours)
+  for (const pl of PLAYERS) if (pl !== ME) { withPlayer(pl, () => updatePlayer(dt, pl.net || {})); if (G.state !== 'play') return; }
   updatePlayer(dt);
   if (G.state !== 'play') return;
+  if (PLAYERS.length > 1) updateRevive(dt);
   flowT -= dt; if (flowT <= 0) { computeFlow(R, P.x, P.y - 4); flowT = 0.25; }
   if (R.pendingLock && P.x - P.r >= TILE && P.x + P.r <= (RW - 1) * TILE && P.y - P.r >= TILE && P.y + P.r <= (RH - 1) * TILE) lockRoom();
   if (R.locked) R.lockT += dt;
@@ -1556,8 +1686,9 @@ function update(dt) {
     R.waveT -= dt;
     if (R.waveT <= 0) { if (R.wave < R.waves) { spawnWave(); R.waveT = 0.7; } else roomCleared(); }
   }
-  const edt = pw('freeze') ? dt * 0.4 : dt;
-  updateEnemies(edt); updateBoss(pw('freeze') ? dt * 0.6 : dt);
+  const frz = anyPw('freeze'), edt = frz ? dt * 0.4 : dt;
+  updateEnemies(edt);
+  if (boss) withPlayer(bossTarget(dt), () => updateBoss(frz ? dt * 0.6 : dt));
   updatePBullets(dt); updateTurrets(dt); updateEBullets(edt); updateMortars(edt); updateFloorHazards(edt); updateHazards(dt);
   updatePickups(dt); updateInteract(dt);
   for (const pr of R.props) pr.flash -= dt;
@@ -1590,28 +1721,30 @@ function render() {
   for (const k of pickups) list.push([k.y, () => drawPickup(c, k, G.t)]);
   if (R.chest) list.push([R.chest.y, () => drawChest(c, R.chest, G.t)]);
   if (R.cloche) list.push([R.cloche.y, () => drawCloche(c, R.cloche, G.t)]);
-  const frozen = pw('freeze');
+  const frozen = anyPw('freeze');
   if (R.vendor) list.push([R.vendor.y, () => drawVendor(c, R.vendor, G.t)]);
   if (R.shop) for (const it of R.shop) list.push([it.y, () => drawShopItem(c, it, G.t, stats.coins >= it.price)]);
   for (const e of enemies) list.push([e.y, () => { drawEnemy(c, e, G.t); if (e.burnT > 0) glow(c, e.x, e.y - e.r, e.r * 1.9, '#ff7a2f', 0.5); if (e.slowT > 0 && !frozen) glow(c, e.x, e.y - e.r, e.r * 1.9, '#9be7ff', 0.45); if (frozen && e.state !== 'spawn') { glow(c, e.x, e.y - e.r, e.r * 2.3, '#9be7ff', 0.5); star(c, e.x + e.r * 0.6, e.y - e.r * 1.8, 4 + Math.sin(G.t * 6 + e.wob) * 2, '#ffffff'); } }]);
   for (const t of turrets) list.push([t.y, () => drawPot(c, t, G.t)]);
-  if (P && P.ultKind === 'sugar') list.push([P.y - 0.6, () => { glow(c, P.x, P.y - 26, 66 + Math.sin(G.t * 10) * 6, SPRINKLES[Math.floor(G.t * 8) % SPRINKLES.length], 0.6); }]);
-  if (P && P.ultKind === 'cleavers') list.push([P.y + 0.6, () => drawCleavers(c)]);
-  if (P && P.ultKind === 'pan') list.push([P.y + 0.7, () => drawPanUlt(c)]);
-  if (P && P.pw) {
-    const act = Object.keys(P.pw).filter(k => P.pw[k] > 0);
-    if (act.length) list.push([P.y - 0.5, () => act.forEach((id, i) => glow(c, P.x, P.y - 26, 50 + Math.sin(G.t * 6 + i * 2) * 5, POWERUPS[id].col, 0.3))]);
-    if (pw('shield')) list.push([P.y + 0.5, () => { for (let i = 0; i < P.shieldHits; i++) { const a = G.t * 3 + i * TAU / P.shieldHits; c.save(); c.translate(P.x + Math.cos(a) * 34, P.y - 24 + Math.sin(a) * 16); c.scale(0.62, 0.62); drawPowerIcon(c, 'shield'); c.restore(); } }]);
+  for (const pl of (PLAYERS.length ? PLAYERS : (P ? [P] : []))) {
+    if (pl.ultKind === 'sugar') list.push([pl.y - 0.6, () => { glow(c, pl.x, pl.y - 26, 66 + Math.sin(G.t * 10) * 6, SPRINKLES[Math.floor(G.t * 8) % SPRINKLES.length], 0.6); }]);
+    if (pl.ultKind === 'cleavers') list.push([pl.y + 0.6, () => withPlayer(pl, () => drawCleavers(c))]);
+    if (pl.ultKind === 'pan') list.push([pl.y + 0.7, () => withPlayer(pl, () => drawPanUlt(c))]);
+    if (pl.pw && !pl.dead) {
+      const on = Object.keys(pl.pw).filter(k => pl.pw[k] > 0);
+      if (on.length) list.push([pl.y - 0.5, () => on.forEach((id, i) => glow(c, pl.x, pl.y - 26, 50 + Math.sin(G.t * 6 + i * 2) * 5, POWERUPS[id].col, 0.3))]);
+      if (pl.pw.shield > 0 && pl.shieldHits > 0) list.push([pl.y + 0.5, () => { for (let i = 0; i < pl.shieldHits; i++) { const a = G.t * 3 + i * TAU / pl.shieldHits; c.save(); c.translate(pl.x + Math.cos(a) * 34, pl.y - 24 + Math.sin(a) * 16); c.scale(0.62, 0.62); drawPowerIcon(c, 'shield'); c.restore(); } }]);
+    }
+    list.push([pl.y, () => { drawChef(c, pl, G.t, pl.dead, pl.koT); if (PLAYERS.length > 1) drawCoopTag(c, pl); }]);
   }
   if (boss && !boss.dead) list.push([boss.y, () => drawBoss(c, boss, G.t)]);
-  if (P) list.push([P.y, () => drawChef(c, P, G.t, P.dead, P.koT)]);
   list.sort((a, b) => a[0] - b[0]); list.forEach(o => o[1]());
   drawTelegraphs(c);
   for (const b of pbul) drawPBullet(c, b);
   for (const b of ebul) drawEBullet(c, b, G.t);
   for (const m of mortars) { const k = m.t / m.dur, x = lerp(m.sx, m.tx, k), y = lerp(m.sy, m.ty, k) - Math.sin(k * Math.PI) * 160; circ(c, x, y, 11); fs(c, m.col || '#ffa6c4', 2.5); hl(c, x - 3, y - 4, 3.5, 2); }
   drawParts(c);
-  if (P.muzzleT > 0) { c.globalCompositeOperation = 'lighter'; glow(c, P.x + Math.cos(P.aim) * 30, P.y - 18 + Math.sin(P.aim) * 30, 60, '#ffd86b', 0.4); c.globalCompositeOperation = 'source-over'; }
+  for (const pl of (PLAYERS.length ? PLAYERS : [P])) if (pl.muzzleT > 0) { c.globalCompositeOperation = 'lighter'; glow(c, pl.x + Math.cos(pl.aim) * 30, pl.y - 18 + Math.sin(pl.aim) * 30, 60, '#ffd86b', 0.4); c.globalCompositeOperation = 'source-over'; }
   for (const t of texts) { const k = t.life / t.max, pop = k > 0.85 ? 1 + (k - 0.85) * 3 : 1; c.globalAlpha = Math.min(1, k * 3); otext(c, t.txt, t.x, t.y, t.size * pop, t.color, 'center'); c.globalAlpha = 1; }
   c.restore();
   if (G.state !== 'title') drawLighting(c, Z);
@@ -1625,7 +1758,7 @@ function render() {
     sg.addColorStop(0, 'rgba(255,140,200,0)'); sg.addColorStop(1, hexA(SPRINKLES[Math.floor(G.t * 4) % SPRINKLES.length], 0.25));
     c.fillStyle = sg; c.fillRect(0, 0, W, H);
   }
-  if (pw('freeze') && G.state === 'play') {
+  if (anyPw('freeze') && G.state === 'play') {
     const fg = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.72);
     fg.addColorStop(0, 'rgba(150,220,255,0.05)'); fg.addColorStop(1, 'rgba(205,240,255,' + (0.38 + Math.sin(G.t * 3) * 0.05) + ')');
     c.fillStyle = fg; c.fillRect(0, 0, W, H);
@@ -1678,7 +1811,11 @@ function drawLighting(c, Z) {
   if (amb <= 0.01) return;
   // Darkness: one pre-drawn sprite with a soft hole around the chef, plus solid fill around it.
   const a = Math.min(0.85, amb), [r, g, b] = rgbOf(theme.shade);
-  const px = (P.x - cam.x) * Z + W / 2, py = (P.y - 20 - cam.y) * Z + H / 2, rad = 300 * Z;
+  // the lit area follows this chef; in co-op it widens to take in the partner too
+  let lx = P.x, ly = P.y, lr = 300;
+  const others = PLAYERS.filter(p => p !== P);
+  if (others.length) { const o = others[0], d = Math.hypot(o.x - P.x, o.y - P.y); if (d < 700) { lx = (P.x + o.x) / 2; ly = (P.y + o.y) / 2; lr = 300 + d / 2; } }
+  const px = (lx - cam.x) * Z + W / 2, py = (ly - 20 - cam.y) * Z + H / 2, rad = lr * Z;
   const x0 = px - rad, y0 = py - rad, x1 = px + rad, y1 = py + rad;
   c.globalAlpha = a;
   c.drawImage(darkSprite(theme.shade), x0, y0, rad * 2, rad * 2);
@@ -1913,7 +2050,7 @@ function drawHUD(c) {
       const d = WEAPONS[id], sx = wx + si * 46, sy = wy - 48;
       c.fillStyle = 'rgba(29,20,32,0.74)'; rr(c, sx, sy, 40, 40, 10); c.fill(); c.lineWidth = 2.5; c.strokeStyle = RARITY[d.tier].col; c.stroke();
       c.save(); c.translate(sx + 6, sy + 20); c.scale(0.8, 0.8); drawWeaponShape(c, id); c.restore();
-      hudRects.push({ x: sx, y: sy, w: 40, h: 40, fn: () => { P.wi = idx; Sound.sfx('swap'); } });
+      hudRects.push({ x: sx, y: sy, w: 40, h: 40, fn: () => selectWeapon(idx) });
       si++;
     });
   }
@@ -1962,6 +2099,7 @@ function drawHUD(c) {
     }
   }
   if (touchMode) { const cd = Math.round(clamp(1 - P.dashCd / P.dashCdMax, 0, 1) * 40) / 40; if (BTN_DASH._cd !== cd) { BTN_DASH._cd = cd; BTN_DASH.style.setProperty('--cd', String(cd)); } }
+  if (PLAYERS.length > 1) drawPartnerHUD(c, L, T);
 }
 // Phone weapon bar: the held weapon in a bigger square, the others as small tap-to-switch squares.
 // The name only shows for a moment after a switch or pickup, so the corner stays clear for play.
@@ -1978,7 +2116,7 @@ function drawWeaponSlotsCompact(c, x, y, wk, wd, rc) {
     const d = WEAPONS[id];
     c.fillStyle = 'rgba(29,20,32,0.55)'; rr(c, sx, sy, sm, sm, 10); c.fill(); c.lineWidth = 2; c.strokeStyle = RARITY[d.tier].col; c.stroke();
     c.save(); c.globalAlpha = 0.85; c.translate(sx + 5, sy + sm / 2); c.scale(0.7, 0.7); drawWeaponShape(c, id); c.restore();
-    hudRects.push({ x: sx - 3, y: sy - 4, w: sm + 6, h: sm + 8, fn: () => { P.wi = idx; Sound.sfx('swap'); } });
+    hudRects.push({ x: sx - 3, y: sy - 4, w: sm + 6, h: sm + 8, fn: () => selectWeapon(idx) });
     sx += sm + gap;
   });
   const age = G.t - wLabel.at;
@@ -2026,7 +2164,7 @@ function setupTitleScene() {
   const r = { gx: 0, gy: 0, doors: { N: 1, S: 1, E: 1, W: 1 }, type: 'start', pickups: [] };
   buildRoom(r); r.bg = renderRoomBG(r, theme);
   F = { fi: 0, rooms: [r] }; R = r; pickups = r.pickups;
-  P = newPlayer(selChar); P.x = (CX + 0.5) * TILE; P.y = (CY + 0.5) * TILE + 34;
+  P = newPlayer(selChar); P.x = (CX + 0.5) * TILE; P.y = (CY + 0.5) * TILE + 34; P.pid = 0; ME = P; PLAYERS = [P];
   enemies = []; pbul = []; ebul = []; mortars = []; hazards = []; boss = null; banner = null; trans = null;
   [['tomato', -190, -40], ['onion', 200, -70], ['broccoli', -250, 120], ['carrot', 260, 110]].forEach(([k, dx, dy]) => { const e = spawnEnemy(k, P.x + dx, P.y + dy); e.state = 'idle'; });
   cam.x = RW * TILE / 2; cam.y = RH * TILE / 2 - 10;
@@ -2041,12 +2179,14 @@ function updateTitle(dt) {
 }
 function gameOver() {
   P.dead = true; P.koT = 0; G.state = 'over'; syncUI();
-  Sound.stop(); Sound.jingle('lose'); addShake(12); Haptics.buzz([120, 60, 260]);
+  Sound.stop(); Sound.jingle('lose'); addShake(12); buzzAll([120, 60, 260]);
+  if (COOP.role === 'host' && COOP.live) coopSendEnd(false);
   saveBest(false); lastReward = settleRun(false);
   setTimeout(() => showEnd(false), 1100);
 }
 function victory() {
-  G.state = 'win'; syncUI(); Sound.stop(); Sound.jingle('win'); Haptics.buzz([50, 40, 50, 40, 160]);
+  G.state = 'win'; syncUI(); Sound.stop(); Sound.jingle('win'); buzzAll([50, 40, 50, 40, 160]);
+  if (COOP.role === 'host' && COOP.live) coopSendEnd(true);
   saveBest(true); lastReward = settleRun(true);
   for (let i = 0; i < 40; i++) addPart({ x: P.x + rand(-120, 120), y: P.y - rand(40, 160), vx: rand(-60, 60), vy: rand(-60, 20), type: 'star', size: rand(5, 9), life: rand(0.8, 1.6), color: pick(['#ffdf5a', '#ef4b3f', '#8fdcc8', '#ffffff']) });
   setTimeout(() => showEnd(true), 900);
@@ -2090,18 +2230,25 @@ function openRecipes() {
   const first = box.querySelector('button'); if (first) first.focus({ preventScroll: true });
 }
 function chooseRecipe(rc) {
-  rc.apply(P); P.buffs.push(rc.id);
+  // in co-op the whole team eats the same dish
+  for (const pl of PLAYERS) { rc.apply(pl); pl.buffs.push(rc.id); }
   $('ov-recipe').hidden = true; G.state = 'play'; syncUI();
-  Sound.sfx('buff'); floatText(P.x, P.y - 86, rc.name.toUpperCase() + '!', '#ffdf5a', 1.6, 22);
-  for (let i = 0; i < 14; i++) addPart({ x: P.x + rand(-30, 30), y: P.y - 30 + rand(-30, 20), vx: rand(-80, 80), vy: rand(-120, -20), type: 'star', size: rand(4, 7), life: 0.8, color: '#ffdf5a' });
+  Sound.sfx('buff');
+  for (const pl of PLAYERS) {
+    floatText(pl.x, pl.y - 86, rc.name.toUpperCase() + '!', '#ffdf5a', 1.6, 22);
+    for (let i = 0; i < 14; i++) addPart({ x: pl.x + rand(-30, 30), y: pl.y - 30 + rand(-30, 20), vx: rand(-80, 80), vy: rand(-120, -20), type: 'star', size: rand(4, 7), life: 0.8, color: '#ffdf5a' });
+  }
+  if (COOP.role === 'host' && COOP.live) playerFx(COOP.remote, { e: 'toast', title: rc.name.toUpperCase() + '!', sub: rc.desc, col: '#ffdf5a', dur: 2.6 });
   const cl = R.cloche; R.cloche = null;
   R.hatch = { x: cl ? cl.x : (CX + 0.5) * TILE, y: cl ? cl.y : (CY + 0.5) * TILE, t: 0 };
 }
 function togglePause() {
+  if (COOP.role === 'guest' && COOP.live) { if (G.state === 'play' || G.state === 'pause') coopGuestAction(G.state === 'play' ? 'pause' : 'resume'); return; }
   if (G.state === 'play') { G.state = 'pause'; $('ov-pause').hidden = false; syncUI(); $('btn-resume').focus({ preventScroll: true }); }
   else if (G.state === 'pause') { G.state = 'play'; $('ov-pause').hidden = true; syncUI(); }
 }
 function toTitle() {
+  if (COOP.on) coopLeave();
   if (G.runActive) settleRun(false);
   ['ov-pause', 'ov-end', 'ov-recipe', 'ov-chars', 'ov-upgrades'].forEach(id => { $(id).hidden = true; });
   G.state = 'title'; setupTitleScene(); syncUI(); Sound.play('menu');
@@ -2190,7 +2337,10 @@ $('btn-pause').addEventListener('click', togglePause);
 $('btn-resume').addEventListener('click', togglePause);
 $('btn-quit').addEventListener('click', toTitle);
 $('btn-menu').addEventListener('click', toTitle);
-$('btn-again').addEventListener('click', () => { $('ov-end').hidden = true; newRun(); });
+$('btn-again').addEventListener('click', () => {
+  if (COOP.role === 'guest') { Sound.sfx('deny'); return; } // the host restarts a co-op run
+  $('ov-end').hidden = true; newRun();
+});
 // Phones playing from a browser tab: go fullscreen and hold landscape, so it feels like the installed app.
 function phoneFullscreen() {
   if (!touchMode || document.fullscreenElement || document.webkitFullscreenElement) return;
@@ -2208,7 +2358,9 @@ $('btn-start').addEventListener('click', () => {
     else Sound.sfx('deny');
     return;
   }
-  phoneFullscreen(); $('ov-chars').hidden = true; newRun();
+  phoneFullscreen();
+  if (COOP.on) { coopStartPressed(); return; }
+  $('ov-chars').hidden = true; newRun();
 });
 $('btn-upgrades').addEventListener('click', () => { Sound.init(); Sound.play('menu'); $('ov-title').hidden = true; buildUpgrades(); $('ov-upgrades').hidden = false; });
 $('btn-up-back').addEventListener('click', () => { $('ov-upgrades').hidden = true; $('ov-title').hidden = false; updateTitleText(); });
@@ -2229,7 +2381,7 @@ function buildUpgrades() {
     card.append(nm, ds, pips, btn); box.append(card);
   });
 }
-$('btn-back').addEventListener('click', () => { $('ov-chars').hidden = true; $('ov-title').hidden = false; setupTitleScene(); });
+$('btn-back').addEventListener('click', () => { if (COOP.on) coopLeave(); $('ov-chars').hidden = true; $('ov-title').hidden = false; setupTitleScene(); });
 function el(tag, cls) { const e = document.createElement(tag); if (cls) e.className = cls; return e; }
 function drawPortrait(cnv, id) {
   const c = cnv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cnv.width, cnv.height);
@@ -2275,6 +2427,7 @@ function updateCharSelect() {
   const p1 = el('p'), e1 = el('em'); e1.textContent = 'Passive  '; p1.append(e1, document.createTextNode(ch.passive));
   const p2 = el('p'), e2 = el('em'); e2.textContent = 'Ultimate · ' + ch.ult + '  '; e2.style.color = ch.col; p2.append(e2, document.createTextNode(ch.ultDesc));
   info.append(head, tags, p1, p2);
+  if (COOP.on) coopCharsChanged();
 }
 $('ov-title').addEventListener('pointerdown', () => { Sound.init(); Sound.play('menu'); }, { once: true });
 ['chip-music', 'chip-music2'].forEach(id => $(id).addEventListener('click', () => { Sound.init(); Sound.setMusic(!Sound.musicOn); syncChips(); if (G.state === 'title') Sound.play('menu'); }));
@@ -2308,6 +2461,9 @@ function step(now) {
       if (avg > 20 && renderScale > 0.6) { renderScale = Math.max(0.6, renderScale - 0.15); resize(); }
     }
   }
+  // co-op guest: the partner's phone runs the kitchen; this phone mirrors it and sends its controls
+  if (COOP.role === 'guest' && COOP.live) { guestStep(dt); render(); coopOverlay(); return; }
+  if (COOP.role === 'host' && COOP.live) coopHostTick(dt);
   if (G.state === 'play') {
     // brief slow-motion on big hits (was a full freeze, which read as stutter)
     if (hitstop > 0) { hitstop -= dt; dt *= 0.15; }
@@ -2318,6 +2474,7 @@ function step(now) {
   else if (G.state === 'win') { G.t += dt; updateFX(dt); }
   else if (G.state === 'title') updateTitle(dt);
   render();
+  if (COOP.on) coopOverlay();
 }
 
 /* ----- boot ----- */
