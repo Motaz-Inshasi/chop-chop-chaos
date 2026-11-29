@@ -111,6 +111,7 @@ class Bullet:
 	var tick_t = 0.0
 	var split = 0
 	var owner = null
+	var ang = 0.0   # orbiting shots: current angle around the chef
 
 var rng = RandomNumberGenerator.new()
 var guest = false
@@ -718,7 +719,7 @@ func fire_weapon(p: Player) -> void:
 		b.pos = hand; b.vel = Vector2.from_angle(a) * w.speed * rng.randf_range(0.92, 1.05); b.r = w.r * rmul; b.r0 = b.r
 		b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.life = w.life * rng.randf_range(0.9, 1.1); b.kind = w.kind; b.key = p.weapons[p.wi]; b.w = w
 		b.col = Color(D.SPRINKLES.pick_random()) if w.kind == "sprinkle" else Color(w.col)
-		b.pierce = w.get("pierce", 0) + p.pierce; b.bounce = w.get("bounce", 0); b.rot = a; b.owner = p
+		b.pierce = w.get("pierce", 0) + p.pierce; b.bounce = w.get("bounce", 0); b.rot = a; b.ang = a; b.owner = p
 		pbul.append(b)
 	p.recoil = w.kick; p.muzzle_t = 0.06
 	if w.has("shake") and p == me: add_shake(w.shake)
@@ -1087,14 +1088,22 @@ func update_pbullets(dt: float) -> void:
 					pbul.remove_at(i); continue
 		if w.has("vortex"):
 			b.vel *= exp(-2.2 * dt); _vortex_tick(b, dt)
+		if w.has("drag"): b.vel *= exp(-w.drag * dt)
+		var orbit = w.has("orbit") and b.owner != null
+		if orbit:
+			b.ang += w.orbit.spd * dt
+			var spot: Vector2 = b.owner.pos + Vector2(0, -18) + Vector2.from_angle(b.ang) * w.orbit.r * minf(1.0, b.age * 4.0)
+			b.vel = (spot - b.pos) / dt
+			if fmod(b.age, 0.4) < dt: b.hits.clear()   # orbiters bonk the same veggie again every 0.4 s
 		if b.kind == "flame": b.r = b.r0 * (1 + b.age * 3)
 		var o = b.pos
 		b.pos += b.vel * dt; b.rot += dt * (14.0 if b.kind == "wheel" else 10.0)
+		if w.has("wave"): b.pos += b.vel.orthogonal().normalized() * cos(b.age * w.wave.f) * w.wave.a * w.wave.f * dt
 		if not b.ret: b.life -= dt
 		var dead = b.life <= 0
 		var tx = int(floor(b.pos.x / T))
 		var ty = int(floor(b.pos.y / T))
-		if not dead and not b.ret and room.solid(tx, ty):
+		if not dead and not b.ret and not orbit and room.solid(tx, ty):
 			var pr = null
 			for q in room.props:
 				if q.tx == tx and q.ty == ty: pr = q
@@ -1155,6 +1164,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	if dmg > 0:
 		if is_boss: Bosses.damage(self, dmg, crit, false, b.owner)
 		else: damage_enemy(tg, dmg, b.vel, crit, b.owner)
+	if w.has("knock") and not is_boss and tg.type != "cone": tg.kb += b.vel.normalized() * 170.0 * (w.knock - 1.0)
 	if w.has("burn"):
 		tg.burn_t = w.burn.t
 		tg.burn_dps = maxf(tg.burn_dps, w.burn.dps * b.dmg_mul)

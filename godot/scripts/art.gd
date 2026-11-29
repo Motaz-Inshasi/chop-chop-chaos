@@ -41,6 +41,8 @@ func frame_at(key: String, t: float) -> int:
 ## Draw frame `fi` of strip `key` with its anchor at `pos`.
 func draw(ci: CanvasItem, key: String, pos: Vector2, fi = 0, flip = false, rot = 0.0, scl = Vector2.ONE, mod = Color.WHITE) -> void:
 	var s = info.get(key)
+	# shortcut: weapons without their own icon show their shot instead, until the AI icons are generated
+	if s == null and key.begins_with("weapon_"): s = info.get("pb_" + key.substr(7))
 	if s == null: return
 	var n: int = s.n
 	var i = posmod(fi, n)

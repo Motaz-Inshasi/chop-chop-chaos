@@ -2,9 +2,10 @@
 // Needs: the game served at URL (default http://127.0.0.1:8767/) and a headless Edge/Chrome with
 // --remote-debugging-port=9333. Writes godot/assets/sprites/*.png + manifest.json and godot/assets/audio/*.wav.
 //   node tools/bake/bake.mjs [art|audio|all] [url]
+//   node tools/bake/bake.mjs bullets <weapons.json from dump_weapons.gd> [url]   (adds pb_* sprites to the manifest)
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 const what = process.argv[2] || 'all';
-const url = process.argv[3] || 'http://127.0.0.1:8767/?bake=' + Date.now();
+const url = process.argv[what === 'bullets' ? 4 : 3] || 'http://127.0.0.1:8767/?bake=' + Date.now();
 const root = new URL('../../godot/assets/', import.meta.url);
 const spriteDir = new URL('sprites/', root), audioDir = new URL('audio/', root);
 mkdirSync(spriteDir, { recursive: true }); mkdirSync(audioDir, { recursive: true });
@@ -35,6 +36,15 @@ if (what === 'art' || what === 'all') {
   }
   writeFileSync(new URL('manifest.json', spriteDir), JSON.stringify(await ev('BAKE.manifest()'), null, 1));
   console.log('sprites:', names.length, 'in', ((Date.now() - t0) / 1000).toFixed(1) + 's');
+}
+if (what === 'bullets') {
+  const names = await ev('BAKE.bulletsFor(' + readFileSync(process.argv[3], 'utf8') + ')');
+  const batch = await ev('BAKE.take(' + JSON.stringify(names) + ')');
+  for (const n in batch) writeFileSync(new URL(n + '.png', spriteDir), Buffer.from(batch[n], 'base64'));
+  const manPath = new URL('manifest.json', spriteDir), man = JSON.parse(readFileSync(manPath, 'utf8'));
+  Object.assign(man, await ev('BAKE.manifest()'));
+  writeFileSync(manPath, JSON.stringify(man, null, 1));
+  console.log('bullets:', names.length);
 }
 if (what === 'audio' || what === 'all') {
   const t0 = Date.now();

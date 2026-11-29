@@ -20,12 +20,12 @@ func _ready() -> void:
 	var e = Environment.new()
 	e.background_mode = Environment.BG_CANVAS
 	e.glow_enabled = true
-	e.glow_intensity = 0.9
-	e.glow_strength = 1.05
-	e.glow_bloom = 0.04
-	e.glow_hdr_threshold = 1.15
+	e.glow_intensity = 0.35   # bloom only on real HDR flashes (hits, explosions), not on everything
+	e.glow_strength = 0.9
+	e.glow_bloom = 0.0
+	e.glow_hdr_threshold = 1.6
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	for i in 7: e.set_glow_level(i, i >= 1 and i <= 4)
+	for i in 7: e.set_glow_level(i, i >= 2 and i <= 3)
 	env.environment = e
 	add_child(env)
 	game = Game.new(); add_child(game)
@@ -303,9 +303,25 @@ func _test_hook(args: Array) -> void:
 		get_viewport().get_texture().get_image().save_png(out)
 		await _wait(1.5)
 		get_tree().quit()
+	if "--allweapons" in args:
+		_start_run()
+		for r in game.rooms:
+			if r.type == "combat": game.enter_room(r, ""); game.lock_room(); break
+		await get_tree().create_timer(1.5).timeout
+		var bad = []
+		test_fire = true; test_move = Vector2(0, 0.01)
+		for k in D.WEAPONS:
+			game.pbul.clear(); game.me.weapons = [k]; game.me.wi = 0; game.me.fire_cd = 0.0; game.me.hp = 99
+			for f in 3: await get_tree().process_frame
+			if game.pbul.is_empty(): bad.append(k + " fired nothing")
+			await get_tree().create_timer(0.4).timeout
+			if not Art.has("pb_" + k): bad.append(k + " has no shot sprite")
+		print("ALLWEAPONS ", D.WEAPONS.size(), " bad=", bad)
+		get_tree().quit()
 	if "--shot" in args:
 		if "--chef" in args: my_char = args[args.find("--chef") + 1]
 		_start_run()
+		if "--weapon" in args: game.me.weapons = [args[args.find("--weapon") + 1]]; game.me.wi = 0
 		if "--floor" in args:
 			game.start_floor(int(args[args.find("--floor") + 1]))
 			await get_tree().create_timer(0.3).timeout
@@ -318,7 +334,7 @@ func _test_hook(args: Array) -> void:
 			for r in game.rooms:
 				if r.type == "combat": game.enter_room(r, ""); game.lock_room(); break
 			await get_tree().create_timer(2.5).timeout
-			game.me.inp.fire = true
+			test_fire = true; test_move = Vector2(0, 0.01)
 			await get_tree().create_timer(0.6).timeout
 		if "--boss" in args:
 			for r in game.rooms:

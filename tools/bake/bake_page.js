@@ -183,7 +183,22 @@ window.BAKE = (() => {
     }
     return res;
   }
+  // shots for the Godot weapon table (dump_weapons.gd), which has weapons the web game never had
+  function bulletsFor(list) {
+    const made = [];
+    quiet(true);
+    try {
+      for (const k in list) {
+        const w = list[k], long = w.kind === 'baguette';
+        sheet('pb_' + k, 1, long ? 170 : 64, long ? 48 : 64, long ? 140 : 32, long ? 24 : 32, c => drawPBullet(c, { x: 0, y: 0, vx: 1, vy: 0, r: w.r, r0: w.r, kind: w.kind, col: w.col, skin: w.skin || undefined, rot: 0, age: 0, life: 1 }));
+        made.push('pb_' + k);
+        if (w.split) { sheet('pb_' + k + '_split', 1, 40, 40, 20, 20, c => drawPBullet(c, { x: 0, y: 0, vx: 1, vy: 0, r: w.split.r, r0: w.split.r, kind: w.split.kind, col: w.split.col, rot: 0, age: 0, life: 1 })); made.push('pb_' + k + '_split'); }
+      }
+    } finally { quiet(false); }
+    return made;
+  }
   return {
+    bulletsFor,
     art() { quiet(true); try { chefs(); weapons(); enemies(); bosses(); bullets(); pickups(); extras(); tiles(); } finally { quiet(false); } return { count: Object.keys(out).length }; },
     take(names) { const r = {}; for (const n of names) r[n] = out[n]; return r; },
     names: () => Object.keys(out),
