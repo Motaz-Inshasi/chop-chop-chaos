@@ -1,0 +1,1610 @@
+{
+ "chef_gusto_idle": {
+  "frames": 8,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 3.3104228163114233
+ },
+ "chef_gusto_walk": {
+  "frames": 8,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 20.371832715762604
+ },
+ "chef_gusto_blink": {
+  "frames": 1,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 10
+ },
+ "chef_gusto_ko": {
+  "frames": 1,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 10
+ },
+ "chef_rosa_idle": {
+  "frames": 8,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 3.3104228163114233
+ },
+ "chef_rosa_walk": {
+  "frames": 8,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 20.371832715762604
+ },
+ "chef_rosa_blink": {
+  "frames": 1,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 10
+ },
+ "chef_rosa_ko": {
+  "frames": 1,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 10
+ },
+ "chef_brutus_idle": {
+  "frames": 8,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 3.3104228163114233
+ },
+ "chef_brutus_walk": {
+  "frames": 8,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 20.371832715762604
+ },
+ "chef_brutus_blink": {
+  "frames": 1,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 10
+ },
+ "chef_brutus_ko": {
+  "frames": 1,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 10
+ },
+ "chef_yuki_idle": {
+  "frames": 8,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 3.3104228163114233
+ },
+ "chef_yuki_walk": {
+  "frames": 8,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 20.371832715762604
+ },
+ "chef_yuki_blink": {
+  "frames": 1,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 10
+ },
+ "chef_yuki_ko": {
+  "frames": 1,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 10
+ },
+ "chef_nonna_idle": {
+  "frames": 8,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 3.3104228163114233
+ },
+ "chef_nonna_walk": {
+  "frames": 8,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 20.371832715762604
+ },
+ "chef_nonna_blink": {
+  "frames": 1,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 10
+ },
+ "chef_nonna_ko": {
+  "frames": 1,
+  "w": 72,
+  "h": 96,
+  "ox": 36,
+  "oy": 88,
+  "fps": 10
+ },
+ "weapon_ketchup": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_mustard": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_fork": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_pepper": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_cheese": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_egg": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_chopstick": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_peas": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_flamer": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_pizza": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_corn": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_honey": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_melon": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_whisk": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_popper": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_baguette": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_ladle": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_dragon": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_blender": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_sprinkle": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_cream": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "weapon_cleaver": {
+  "frames": 1,
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "fps": 10
+ },
+ "pan": {
+  "frames": 1,
+  "w": 100,
+  "h": 40,
+  "ox": 60,
+  "oy": 20,
+  "fps": 10
+ },
+ "cleaver": {
+  "frames": 1,
+  "w": 60,
+  "h": 60,
+  "ox": 30,
+  "oy": 30,
+  "fps": 10
+ },
+ "enemy_tomato_idle": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 17.82535362629228
+ },
+ "enemy_tomato_wind": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 16
+ },
+ "enemy_tomato_charge": {
+  "frames": 1,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 1
+ },
+ "enemy_tomato_stun": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 7.639437268410977
+ },
+ "enemy_onion_idle": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 6.366197723675814
+ },
+ "enemy_onion_cry": {
+  "frames": 6,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 12
+ },
+ "enemy_egg_idle": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 22.91831180523293
+ },
+ "enemy_egg_fuse": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 11.428571428571429
+ },
+ "enemy_sausage_idle": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 28.01126998417358
+ },
+ "enemy_sausage_wind": {
+  "frames": 6,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 13.333333333333332
+ },
+ "enemy_cone_idle": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 3.8197186342054885
+ },
+ "enemy_cone_wind": {
+  "frames": 6,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 13.333333333333332
+ },
+ "enemy_pea_idle": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 5.092958178940651
+ },
+ "enemy_peaMini_idle": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 7.639437268410977
+ },
+ "enemy_jalapeno_idle": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 12.732395447351628
+ },
+ "enemy_burger_idle": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 5.092958178940651
+ },
+ "enemy_burger_hop": {
+  "frames": 6,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 10.909090909090908
+ },
+ "enemy_broccoli_idle": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 7.639437268410977
+ },
+ "enemy_broccoli_flex": {
+  "frames": 4,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 10
+ },
+ "enemy_carrot_idle": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 20.371832715762604
+ },
+ "enemy_carrot_aim": {
+  "frames": 4,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 4.705882352941177
+ },
+ "enemy_mouse_idle": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 28.01126998417358
+ },
+ "enemy_mouse_pounce": {
+  "frames": 4,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 13.333333333333334
+ },
+ "enemy_bubbly_idle": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 3.8197186342054885
+ },
+ "enemy_bubbly_shake": {
+  "frames": 8,
+  "w": 104,
+  "h": 112,
+  "ox": 52,
+  "oy": 100,
+  "fps": 11.428571428571429
+ },
+ "crown": {
+  "frames": 1,
+  "w": 28,
+  "h": 24,
+  "ox": 14,
+  "oy": 14,
+  "fps": 10
+ },
+ "boss_cabbage": {
+  "frames": 8,
+  "w": 220,
+  "h": 220,
+  "ox": 110,
+  "oy": 196,
+  "fps": 3.8197186342054885
+ },
+ "boss_cabbage_p2": {
+  "frames": 8,
+  "w": 220,
+  "h": 220,
+  "ox": 110,
+  "oy": 196,
+  "fps": 3.8197186342054885
+ },
+ "boss_sundae": {
+  "frames": 8,
+  "w": 220,
+  "h": 220,
+  "ox": 110,
+  "oy": 196,
+  "fps": 5.092958178940651
+ },
+ "boss_sundae_p2": {
+  "frames": 8,
+  "w": 220,
+  "h": 220,
+  "ox": 110,
+  "oy": 196,
+  "fps": 5.092958178940651
+ },
+ "boss_chili": {
+  "frames": 8,
+  "w": 220,
+  "h": 220,
+  "ox": 110,
+  "oy": 196,
+  "fps": 3.8197186342054885
+ },
+ "boss_chili_p2": {
+  "frames": 8,
+  "w": 220,
+  "h": 220,
+  "ox": 110,
+  "oy": 196,
+  "fps": 3.8197186342054885
+ },
+ "boss_fromage": {
+  "frames": 8,
+  "w": 220,
+  "h": 220,
+  "ox": 110,
+  "oy": 196,
+  "fps": 3.8197186342054885
+ },
+ "boss_fromage_p2": {
+  "frames": 8,
+  "w": 220,
+  "h": 220,
+  "ox": 110,
+  "oy": 196,
+  "fps": 3.8197186342054885
+ },
+ "boss_chili_dash": {
+  "frames": 8,
+  "w": 220,
+  "h": 220,
+  "ox": 110,
+  "oy": 196,
+  "fps": 8
+ },
+ "pb_ketchup": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_mustard": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_fork": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_pepper": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_cheese": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_egg": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_chopstick": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_peas": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_flamer": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_pizza": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_corn": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_honey": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_melon": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_whisk": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_popper": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_popper_split": {
+  "frames": 1,
+  "w": 40,
+  "h": 40,
+  "ox": 20,
+  "oy": 20,
+  "fps": 10
+ },
+ "pb_baguette": {
+  "frames": 1,
+  "w": 170,
+  "h": 48,
+  "ox": 140,
+  "oy": 24,
+  "fps": 10
+ },
+ "pb_ladle": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_ladle_split": {
+  "frames": 1,
+  "w": 40,
+  "h": 40,
+  "ox": 20,
+  "oy": 20,
+  "fps": 10
+ },
+ "pb_dragon": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_blender": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_sprinkle": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_cream": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_cleaver": {
+  "frames": 1,
+  "w": 64,
+  "h": 64,
+  "ox": 32,
+  "oy": 32,
+  "fps": 10
+ },
+ "pb_meatball": {
+  "frames": 1,
+  "w": 40,
+  "h": 40,
+  "ox": 20,
+  "oy": 20,
+  "fps": 10
+ },
+ "eb_tear": {
+  "frames": 1,
+  "w": 56,
+  "h": 56,
+  "ox": 28,
+  "oy": 28,
+  "fps": 10
+ },
+ "eb_floret": {
+  "frames": 1,
+  "w": 56,
+  "h": 56,
+  "ox": 28,
+  "oy": 28,
+  "fps": 10
+ },
+ "eb_dart": {
+  "frames": 1,
+  "w": 56,
+  "h": 56,
+  "ox": 28,
+  "oy": 28,
+  "fps": 10
+ },
+ "eb_leaf": {
+  "frames": 1,
+  "w": 56,
+  "h": 56,
+  "ox": 28,
+  "oy": 28,
+  "fps": 10
+ },
+ "eb_sprinkle": {
+  "frames": 1,
+  "w": 56,
+  "h": 56,
+  "ox": 28,
+  "oy": 28,
+  "fps": 10
+ },
+ "eb_scoop": {
+  "frames": 1,
+  "w": 56,
+  "h": 56,
+  "ox": 28,
+  "oy": 28,
+  "fps": 10
+ },
+ "eb_fire": {
+  "frames": 1,
+  "w": 56,
+  "h": 56,
+  "ox": 28,
+  "oy": 28,
+  "fps": 10
+ },
+ "eb_bomb": {
+  "frames": 1,
+  "w": 56,
+  "h": 56,
+  "ox": 28,
+  "oy": 28,
+  "fps": 10
+ },
+ "eb_drip": {
+  "frames": 1,
+  "w": 56,
+  "h": 56,
+  "ox": 28,
+  "oy": 28,
+  "fps": 10
+ },
+ "eb_sesame": {
+  "frames": 1,
+  "w": 56,
+  "h": 56,
+  "ox": 28,
+  "oy": 28,
+  "fps": 10
+ },
+ "eb_wedge": {
+  "frames": 1,
+  "w": 56,
+  "h": 56,
+  "ox": 28,
+  "oy": 28,
+  "fps": 10
+ },
+ "eb_crumb": {
+  "frames": 1,
+  "w": 56,
+  "h": 56,
+  "ox": 28,
+  "oy": 28,
+  "fps": 10
+ },
+ "eb_bubble": {
+  "frames": 1,
+  "w": 56,
+  "h": 56,
+  "ox": 28,
+  "oy": 28,
+  "fps": 10
+ },
+ "eb_cork": {
+  "frames": 1,
+  "w": 56,
+  "h": 56,
+  "ox": 28,
+  "oy": 28,
+  "fps": 10
+ },
+ "coin": {
+  "frames": 8,
+  "w": 24,
+  "h": 24,
+  "ox": 12,
+  "oy": 12,
+  "fps": 12
+ },
+ "heart": {
+  "frames": 1,
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "fps": 10
+ },
+ "heart_empty": {
+  "frames": 1,
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "fps": 10
+ },
+ "chest_room": {
+  "frames": 1,
+  "w": 90,
+  "h": 80,
+  "ox": 45,
+  "oy": 70,
+  "fps": 10
+ },
+ "chest_room_open": {
+  "frames": 6,
+  "w": 90,
+  "h": 80,
+  "ox": 45,
+  "oy": 70,
+  "fps": 30
+ },
+ "chest_treasure": {
+  "frames": 1,
+  "w": 90,
+  "h": 80,
+  "ox": 45,
+  "oy": 70,
+  "fps": 10
+ },
+ "chest_treasure_open": {
+  "frames": 6,
+  "w": 90,
+  "h": 80,
+  "ox": 45,
+  "oy": 70,
+  "fps": 30
+ },
+ "chest_boss": {
+  "frames": 1,
+  "w": 90,
+  "h": 80,
+  "ox": 45,
+  "oy": 70,
+  "fps": 10
+ },
+ "chest_boss_open": {
+  "frames": 6,
+  "w": 90,
+  "h": 80,
+  "ox": 45,
+  "oy": 70,
+  "fps": 30
+ },
+ "power_rapid": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 24,
+  "oy": 24,
+  "fps": 10
+ },
+ "power_power": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 24,
+  "oy": 24,
+  "fps": 10
+ },
+ "power_spread": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 24,
+  "oy": 24,
+  "fps": 10
+ },
+ "power_speed": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 24,
+  "oy": 24,
+  "fps": 10
+ },
+ "power_shield": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 24,
+  "oy": 24,
+  "fps": 10
+ },
+ "power_freeze": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 24,
+  "oy": 24,
+  "fps": 10
+ },
+ "power_magnet": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 24,
+  "oy": 24,
+  "fps": 10
+ },
+ "item_heal": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 24,
+  "oy": 24,
+  "fps": 10
+ },
+ "item_bigheal": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 24,
+  "oy": 24,
+  "fps": 10
+ },
+ "item_heart": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 24,
+  "oy": 24,
+  "fps": 10
+ },
+ "prop_crate": {
+  "frames": 1,
+  "w": 56,
+  "h": 60,
+  "ox": 28,
+  "oy": 56,
+  "fps": 10
+ },
+ "prop_sack": {
+  "frames": 1,
+  "w": 56,
+  "h": 60,
+  "ox": 28,
+  "oy": 56,
+  "fps": 10
+ },
+ "cloche": {
+  "frames": 1,
+  "w": 90,
+  "h": 90,
+  "ox": 45,
+  "oy": 80,
+  "fps": 10
+ },
+ "pot": {
+  "frames": 6,
+  "w": 70,
+  "h": 80,
+  "ox": 35,
+  "oy": 70,
+  "fps": 10
+ },
+ "tile_diner_floor0_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_diner_floor0_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_diner_floor0_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_diner_floor1_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_diner_floor1_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_diner_floor1_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_diner_wall": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_diner_wallfront_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_diner_wallfront_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_diner_wallfront_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_diner_wallfront_3": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_diner_counter_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_diner_counter_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_diner_counter_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_diner_counter_3": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_pantry_floor0_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_pantry_floor0_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_pantry_floor0_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_pantry_floor1_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_pantry_floor1_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_pantry_floor1_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_pantry_wall": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_pantry_wallfront_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_pantry_wallfront_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_pantry_wallfront_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_pantry_wallfront_3": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_pantry_counter_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_pantry_counter_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_pantry_counter_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_pantry_counter_3": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_grill_floor0_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_grill_floor0_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_grill_floor0_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_grill_floor1_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_grill_floor1_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_grill_floor1_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_grill_wall": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_grill_wallfront_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_grill_wallfront_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_grill_wallfront_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_grill_wallfront_3": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_grill_counter_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_grill_counter_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_grill_counter_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_grill_counter_3": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_banquet_floor0_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_banquet_floor0_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_banquet_floor0_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_banquet_floor1_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_banquet_floor1_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_banquet_floor1_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_banquet_wall": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_banquet_wallfront_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_banquet_wallfront_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_banquet_wallfront_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_banquet_wallfront_3": {
+  "frames": 1,
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "fps": 10
+ },
+ "tile_banquet_counter_0": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_banquet_counter_1": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_banquet_counter_2": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ },
+ "tile_banquet_counter_3": {
+  "frames": 1,
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "fps": 10
+ }
+}

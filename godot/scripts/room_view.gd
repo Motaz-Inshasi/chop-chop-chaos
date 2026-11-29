@@ -1,0 +1,80 @@
+extends Node2D
+## Floor, walls, counters, wall shadows and splats of the current room.
+
+const T = D.TILE
+const INK = Color("#2b1d2e")
+var game
+
+func tick(_dt: float) -> void:
+	pass
+
+func _vh(x: int, y: int, idx: int, m: int) -> int:
+	return absi((x * 73856093) ^ (y * 19349663) ^ (idx * 83492791)) % m
+
+func _draw() -> void:
+	var r: World.Room = game.room
+	if r == null: return
+	var th = "diner"
+	draw_rect(Rect2(-600, -600, D.RW * T + 1200, D.RH * T + 1200), Color(D.THEME[th].void))
+	var open = func(x: int, y: int) -> bool: return r.at(x, y) != D.T_WALL
+	for y in D.RH:
+		for x in D.RW:
+			if r.at(x, y) == D.T_WALL: continue
+			Art.draw(self, "tile_%s_floor%d_%d" % [th, (x + y) & 1, _vh(x, y, r.idx, 3)], Vector2(x * T, y * T))
+	# doorways look worn
+	for y in D.RH:
+		for x in D.RW:
+			if r.at(x, y) == D.T_DOOR: draw_rect(Rect2(x * T + 4, y * T + 4, T - 8, T - 8), Color(0.17, 0.11, 0.18, 0.16))
+	if r.type == "start":
+		var sb = StyleBoxFlat.new()
+		sb.bg_color = Color(D.THEME[th].accent, 0.45); sb.set_corner_radius_all(40); sb.border_color = Color(1, 1, 1, 0.6); sb.set_border_width_all(4)
+		draw_style_box(sb, Rect2((D.CX + 0.5) * T - 150, (D.CY + 0.5) * T - 86, 300, 172))
+	if r.type == "boss":
+		var c = Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T)
+		draw_arc(c, 170, 0, TAU, 64, Color(0.94, 0.29, 0.25, 0.35), 10)
+		draw_arc(c, 140, 0, TAU, 64, Color(0.94, 0.29, 0.25, 0.35), 4)
+	# soft shadows thrown by walls onto the floor
+	for y in D.RH:
+		for x in D.RW:
+			if not open.call(x, y): continue
+			var px = x * T
+			var py = y * T
+			if r.at(x, y - 1) == D.T_WALL:
+				draw_polygon(PackedVector2Array([Vector2(px, py), Vector2(px + T, py), Vector2(px + T, py + 18), Vector2(px, py + 18)]), PackedColorArray([Color(0.08, 0.02, 0.08, 0.34), Color(0.08, 0.02, 0.08, 0.34), Color(0.08, 0.02, 0.08, 0), Color(0.08, 0.02, 0.08, 0)]))
+			if r.at(x - 1, y) == D.T_WALL:
+				draw_polygon(PackedVector2Array([Vector2(px, py), Vector2(px + 10, py), Vector2(px + 10, py + T), Vector2(px, py + T)]), PackedColorArray([Color(0.08, 0.02, 0.08, 0.25), Color(0.08, 0.02, 0.08, 0), Color(0.08, 0.02, 0.08, 0), Color(0.08, 0.02, 0.08, 0.25)]))
+	_draw_decals(r)
+	# walls, with ink edges where they meet the floor
+	for y in D.RH:
+		for x in D.RW:
+			if r.at(x, y) != D.T_WALL: continue
+			var px = x * T
+			var py = y * T
+			var front: bool = open.call(x, y + 1)
+			Art.draw(self, ("tile_%s_wallfront_%d" % [th, _vh(x, y, r.idx, 4)]) if front else ("tile_%s_wall" % th), Vector2(px, py))
+			if open.call(x, y - 1): draw_rect(Rect2(px, py, T, 2.5), INK)
+			if open.call(x - 1, y): draw_rect(Rect2(px, py, 2.5, T), INK)
+			if open.call(x + 1, y): draw_rect(Rect2(px + T - 2.5, py, 2.5, T), INK)
+	for y in D.RH:
+		for x in D.RW:
+			if r.at(x, y) != D.T_COUNTER: continue
+			_shadow(Vector2(x * T + T / 2, y * T + T - 2), 26, 6, 0.25)
+			Art.draw(self, "tile_%s_counter_%d" % [th, _vh(x, y, r.idx, 4)], Vector2(x * T, y * T))
+
+func _shadow(p: Vector2, rx: float, ry: float, a: float) -> void:
+	draw_set_transform(p, 0, Vector2(1, ry / rx))
+	draw_circle(Vector2.ZERO, rx, Color(0.1, 0.04, 0.12, a))
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
+func _draw_decals(r: World.Room) -> void:
+	var g = RandomNumberGenerator.new()
+	for d in r.decals:
+		g.seed = d.seed
+		var c: Color = d.col
+		c.a *= 0.75
+		var rr: float = d.r
+		for i in 5: draw_circle(Vector2(d.x + (g.randf() * 2 - 1) * rr * 0.5, d.y + (g.randf() * 2 - 1) * rr * 0.35), rr * (0.4 + g.randf() * 0.35), c)
+		for i in 6:
+			var a = g.randf() * TAU
+			var dd = rr * (0.9 + g.randf() * 0.8)
+			draw_circle(Vector2(d.x + cos(a) * dd, d.y + sin(a) * dd * 0.7), 1.5 + g.randf() * 2, c)

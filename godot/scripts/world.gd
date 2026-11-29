@@ -1,0 +1,229 @@
+class_name World
+extends RefCounted
+## Floors, rooms, tiles and grid collision (port of src/world.js).
+
+const DIRS = {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "E": Vector2i(1, 0), "W": Vector2i(-1, 0)}
+const OPP = {"N": "S", "S": "N", "E": "W", "W": "E"}
+
+class Room:
+	var gx = 0
+	var gy = 0
+	var type = "combat"
+	var doors = {}           # dir -> Room
+	var tiles = PackedByteArray()
+	var props = []           # {tx, ty, hp, kind, flash}
+	var decals = []          # {x, y, r, col, seed}
+	var seen = false
+	var visited = false
+	var cleared = false
+	var locked = false
+	var pending_lock = false
+	var lock_t = 0.0
+	var pickups = []
+	var chest = null          # {x, y, open, t, tier}
+	var hatch = null
+	var wave = 0
+	var waves = 0
+	var wave_t = 0.0
+	var flow = PackedInt32Array()
+	var idx = 0
+
+	func at(x: int, y: int) -> int:
+		if x < 0 or y < 0 or x >= D.RW or y >= D.RH: return D.T_WALL
+		return tiles[y * D.RW + x]
+
+	func solid(x: int, y: int) -> bool:
+		if x < 0 or y < 0 or x >= D.RW or y >= D.RH: return true
+		var v = tiles[y * D.RW + x]
+		if v == D.T_FLOOR: return false
+		if v == D.T_DOOR: return locked
+		return true
+
+static func make_floor(fi: int, rng: RandomNumberGenerator) -> Array:
+	var want: int = [7, 9, 10, 11][min(fi, 3)]
+	var map = {}
+	var rooms: Array = []
+	var add = func(gx: int, gy: int) -> Room:
+		var r = Room.new(); r.gx = gx; r.gy = gy; r.idx = rooms.size()
+		map[Vector2i(gx, gy)] = r; rooms.append(r); return r
+	var start: Room = add.call(0, 0); start.type = "start"; start.cleared = true
+	var guard = 0
+	while rooms.size() < want and guard < 4000:
+		guard += 1
+		var base: Room = rooms[rng.randi_range(0, rooms.size() - 1)]
+		var dk: String = DIRS.keys()[rng.randi_range(0, 3)]
+		var n: Vector2i = Vector2i(base.gx, base.gy) + DIRS[dk]
+		if map.has(n): continue
+		var nb = 0
+		for d in DIRS.values(): if map.has(n + d): nb += 1
+		if nb > 1 and rng.randf() < 0.85: continue
+		var nr: Room = add.call(n.x, n.y)
+		base.doors[dk] = nr; nr.doors[OPP[dk]] = base
+	# distance from start, farthest dead end becomes the boss room
+	var dist = {start: 0}
+	var q = [start]
+	while q.size():
+		var r: Room = q.pop_front()
+		for d in r.doors:
+			var o: Room = r.doors[d]
+			if not dist.has(o): dist[o] = dist[r] + 1; q.append(o)
+	var leaves = rooms.filter(func(r): return r != start and r.doors.size() == 1)
+	leaves.sort_custom(func(a, b): return dist[a] > dist[b])
+	var boss_room: Room = leaves[0] if leaves.size() > 0 else rooms[rooms.size() - 1]
+	boss_room.type = "boss"
+	var tr = leaves[1] if leaves.size() > 1 else null
+	if tr == null:
+		for r in rooms: if r.type == "combat": tr = r; break
+	if tr: tr.type = "treasure"
+	for r in rooms: build_room(r, rng)
+	return rooms
+
+static func build_room(r: Room, rng: RandomNumberGenerator) -> void:
+	var t = PackedByteArray(); t.resize(D.RW * D.RH)
+	for y in D.RH:
+		for x in D.RW:
+			t[y * D.RW + x] = D.T_WALL if (x == 0 or y == 0 or x == D.RW - 1 or y == D.RH - 1) else D.T_FLOOR
+	if r.doors.has("N"): for x in range(D.CX - 1, D.CX + 2): t[x] = D.T_DOOR
+	if r.doors.has("S"): for x in range(D.CX - 1, D.CX + 2): t[(D.RH - 1) * D.RW + x] = D.T_DOOR
+	if r.doors.has("W"): for y in range(D.CY - 1, D.CY + 2): t[y * D.RW] = D.T_DOOR
+	if r.doors.has("E"): for y in range(D.CY - 1, D.CY + 2): t[y * D.RW + D.RW - 1] = D.T_DOOR
+	r.tiles = t; r.props = []
+	if r.type == "combat":
+		var layouts = [
+			[[4, 3], [5, 3], [13, 3], [14, 3], [4, 9], [5, 9], [13, 9], [14, 9]],
+			[[8, 4], [9, 4], [10, 4], [8, 8], [9, 8], [10, 8]],
+			[[5, 4], [5, 5], [13, 7], [13, 8], [9, 3], [9, 9]],
+			[[6, 6], [7, 6], [11, 6], [12, 6], [9, 3], [9, 9]],
+			[[4, 4], [14, 8], [14, 4], [4, 8]],
+			[],
+		]
+		for p in layouts[rng.randi_range(0, layouts.size() - 1)]: r.tiles[p[1] * D.RW + p[0]] = D.T_COUNTER
+		var n = rng.randi_range(3, 6)
+		var i = 0
+		var g = 0
+		while i < n and g < 300:
+			g += 1
+			var x = rng.randi_range(2, D.RW - 3)
+			var y = rng.randi_range(2, D.RH - 3)
+			if r.tiles[y * D.RW + x] != D.T_FLOOR: continue
+			if abs(x - D.CX) <= 1 or abs(y - D.CY) <= 1: continue
+			r.tiles[y * D.RW + x] = D.T_PROP
+			r.props.append({"tx": x, "ty": y, "hp": 3.0, "kind": "crate" if rng.randf() < 0.55 else "sack", "flash": 0.0})
+			i += 1
+	elif r.type == "boss":
+		for p in [[3, 3], [15, 3], [3, 9], [15, 9]]: r.tiles[p[1] * D.RW + p[0]] = D.T_COUNTER
+	if not connected(r):
+		for k in r.tiles.size():
+			if r.tiles[k] == D.T_COUNTER or r.tiles[k] == D.T_PROP: r.tiles[k] = D.T_FLOOR
+		r.props = []
+
+static func connected(r: Room) -> bool:
+	var seen = PackedByteArray(); seen.resize(D.RW * D.RH)
+	var q = [D.CY * D.RW + D.CX]; seen[q[0]] = 1
+	var count = 1
+	while q.size():
+		var i: int = q.pop_back()
+		var x = i % D.RW
+		var y = i / D.RW
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nx: int = x + d.x
+			var ny: int = y + d.y
+			if nx < 0 or ny < 0 or nx >= D.RW or ny >= D.RH: continue
+			var j = ny * D.RW + nx
+			if seen[j] == 1 or (r.tiles[j] != D.T_FLOOR and r.tiles[j] != D.T_DOOR): continue
+			seen[j] = 1; count += 1; q.append(j)
+	var open = 0
+	for v in r.tiles: if v == D.T_FLOOR or v == D.T_DOOR: open += 1
+	return count == open
+
+## Axis-separated circle-vs-tile movement. Returns true if a wall was hit.
+static func move_box(r: Room, pos: Vector2, d: Vector2, rad: float) -> Array:
+	var hit = false
+	var T = D.TILE
+	if d.x != 0.0:
+		pos.x += d.x
+		var y0 = int(floor((pos.y - rad) / T))
+		var y1 = int(floor((pos.y + rad - 0.01) / T))
+		if d.x > 0:
+			var tx = int(floor((pos.x + rad) / T))
+			for ty in range(y0, y1 + 1):
+				if r.solid(tx, ty): pos.x = tx * T - rad - 0.01; hit = true; break
+		else:
+			var tx = int(floor((pos.x - rad) / T))
+			for ty in range(y0, y1 + 1):
+				if r.solid(tx, ty): pos.x = (tx + 1) * T + rad + 0.01; hit = true; break
+	if d.y != 0.0:
+		pos.y += d.y
+		var x0 = int(floor((pos.x - rad) / T))
+		var x1 = int(floor((pos.x + rad - 0.01) / T))
+		if d.y > 0:
+			var ty = int(floor((pos.y + rad) / T))
+			for tx in range(x0, x1 + 1):
+				if r.solid(tx, ty): pos.y = ty * T - rad - 0.01; hit = true; break
+		else:
+			var ty = int(floor((pos.y - rad) / T))
+			for tx in range(x0, x1 + 1):
+				if r.solid(tx, ty): pos.y = (ty + 1) * T + rad + 0.01; hit = true; break
+	return [pos, hit]
+
+static func box_free(r: Room, p: Vector2, rad: float) -> bool:
+	var T = D.TILE
+	for ty in range(int(floor((p.y - rad) / T)), int(floor((p.y + rad) / T)) + 1):
+		for tx in range(int(floor((p.x - rad) / T)), int(floor((p.x + rad) / T)) + 1):
+			if r.solid(tx, ty): return false
+	return true
+
+static func los(r: Room, a: Vector2, b: Vector2) -> bool:
+	var n = int(ceil(a.distance_to(b) / 16.0))
+	for i in range(1, n):
+		var p = a.lerp(b, float(i) / n)
+		if r.solid(int(floor(p.x / D.TILE)), int(floor(p.y / D.TILE))): return false
+	return true
+
+static func compute_flow(r: Room, p: Vector2) -> void:
+	var n = D.RW * D.RH
+	if r.flow.size() != n: r.flow.resize(n)
+	r.flow.fill(-1)
+	var sx = clampi(int(p.x / D.TILE), 0, D.RW - 1)
+	var sy = clampi(int(p.y / D.TILE), 0, D.RH - 1)
+	var q = [sy * D.RW + sx]; r.flow[q[0]] = 0
+	var h = 0
+	while h < q.size():
+		var i: int = q[h]; h += 1
+		var x = i % D.RW
+		var y = i / D.RW
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nx: int = x + d.x
+			var ny: int = y + d.y
+			if nx < 0 or ny < 0 or nx >= D.RW or ny >= D.RH: continue
+			var j = ny * D.RW + nx
+			if r.flow[j] != -1 or r.solid(nx, ny): continue
+			r.flow[j] = r.flow[i] + 1; q.append(j)
+
+static func flow_dir(r: Room, p: Vector2):
+	if r.flow.is_empty(): return null
+	var tx = int(floor(p.x / D.TILE))
+	var ty = int(floor(p.y / D.TILE))
+	if tx < 0 or ty < 0 or tx >= D.RW or ty >= D.RH: return null
+	var best = r.flow[ty * D.RW + tx]
+	if best < 0: return null
+	var bd = Vector2i.ZERO
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+		var nx: int = tx + d.x
+		var ny: int = ty + d.y
+		if r.solid(nx, ny): continue
+		if d.x != 0 and d.y != 0 and (r.solid(tx + d.x, ty) or r.solid(tx, ty + d.y)): continue
+		var v = r.flow[ny * D.RW + nx]
+		if v >= 0 and v < best: best = v; bd = d
+	if bd == Vector2i.ZERO: return null
+	return (Vector2((tx + bd.x + 0.5) * D.TILE, (ty + bd.y + 0.5) * D.TILE) - p).angle()
+
+static func random_floor_spot(r: Room, away: Vector2, min_d: float, rng: RandomNumberGenerator) -> Vector2:
+	for g in 300:
+		var tx = rng.randi_range(2, D.RW - 3)
+		var ty = rng.randi_range(2, D.RH - 3)
+		if r.tiles[ty * D.RW + tx] != D.T_FLOOR: continue
+		var p = Vector2((tx + 0.5) * D.TILE, (ty + 0.5) * D.TILE)
+		if p.distance_to(away) < min_d: continue
+		return p
+	return Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)

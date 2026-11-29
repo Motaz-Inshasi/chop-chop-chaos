@@ -1,0 +1,300 @@
+extends Node
+## Wires the kitchen, HUD and menus together; reads this phone's controls; runs co-op messaging.
+
+var game: Game
+var hud
+var menu
+var post: ShaderMaterial
+var playing = false
+var paused = false
+var coop = ""                 # "", "host", "guest"
+var my_char = "gusto"
+var partner_char = ""
+var partner_ready = false
+var i_am_ready = false
+var _in_t = 0.0
+
+func _ready() -> void:
+	var env = WorldEnvironment.new()
+	var e = Environment.new()
+	e.background_mode = Environment.BG_CANVAS
+	e.glow_enabled = true
+	e.glow_intensity = 0.9
+	e.glow_strength = 1.05
+	e.glow_bloom = 0.04
+	e.glow_hdr_threshold = 1.15
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	for i in 7: e.set_glow_level(i, i >= 1 and i <= 4)
+	env.environment = e
+	add_child(env)
+	game = Game.new(); add_child(game)
+	game.ended.connect(_on_ended)
+	var pl = CanvasLayer.new(); pl.layer = 5; add_child(pl)
+	var rect = ColorRect.new(); rect.set_anchors_preset(Control.PRESET_FULL_RECT); rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	post = ShaderMaterial.new(); post.shader = load("res://scripts/post.gdshader"); rect.material = post
+	pl.add_child(rect)
+	var hl = CanvasLayer.new(); hl.layer = 10; add_child(hl)
+	hud = preload("res://scripts/hud.gd").new(); hud.game = game; hud.main = self; hl.add_child(hud)
+	var ml = CanvasLayer.new(); ml.layer = 20; add_child(ml)
+	menu = preload("res://scripts/menu.gd").new(); menu.main = self; ml.add_child(menu)
+	hud.touch = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile")
+	Lan.connected.connect(_on_lan_connected)
+	Lan.disconnected.connect(_on_lan_lost)
+	Lan.packet.connect(_on_packet)
+	Lan.hosts_changed.connect(func(): menu.refresh_hosts(Lan.hosts))
+	_title_scene()
+	menu.show_title()
+	Snd.play("menu")
+	var args = OS.get_cmdline_user_args()
+	if args.size() > 0: _test_hook(args)
+
+func in_play() -> bool:
+	return playing and not paused
+
+func _title_scene() -> void:
+	game.new_run(["gusto"], 0)
+	game.state = "title"
+	for e in game.enemies: e.state = "idle"
+
+# ------------------------------------------------------------------ menus
+func open_chars(_c = false) -> void:
+	menu.sel = my_char
+	menu.show_chars(coop)
+
+func on_pick(id: String) -> void:
+	my_char = id
+	if coop == "host": Lan.send(["pick", id])
+	elif coop == "guest" and i_am_ready: Lan.send(["ready", id])
+
+func coop_status() -> String:
+	var who: String = D.CHARS[partner_char].name if partner_char != "" else "choosing…"
+	if coop == "host": return "Partner: %s%s" % [who, " ✓" if partner_ready else ""]
+	return "Host: " + who
+
+func start_pressed() -> void:
+	if coop == "guest":
+		i_am_ready = true; Lan.send(["ready", my_char]); Snd.sfx("buy"); menu.show_chars(coop)
+		return
+	if coop == "host" and not partner_ready: Snd.sfx("deny"); return
+	_start_run()
+
+func _start_run() -> void:
+	var chars = [my_char]
+	if coop == "host": chars.append(partner_char); Lan.send(["start", chars])
+	menu.hide_all()
+	game.new_run(chars, 0)
+	playing = true; paused = false
+
+func again_pressed() -> void:
+	if coop == "guest": return
+	_start_run()
+
+func leave_to_title() -> void:
+	if Lan.role != "": Lan.send(["bye"]); Lan.stop()
+	coop = ""; partner_char = ""; partner_ready = false; i_am_ready = false
+	playing = false; paused = false
+	_title_scene(); menu.show_title(); Snd.play("menu")
+
+func toggle_pause() -> void:
+	if not playing: return
+	if coop == "guest": Lan.send(["pause", not paused]); return
+	_set_paused(not paused)
+
+func _set_paused(on: bool) -> void:
+	paused = on
+	game.state = "pause" if on else "play"
+	if on: menu.show_pause()
+	else: menu.hide_all()
+	if coop == "host": Lan.send(["pause", on])
+
+func _on_ended(win: bool) -> void:
+	playing = false
+	menu.show_end(win, game.stats, coop != "guest")
+
+# ------------------------------------------------------------------ co-op
+func coop_host() -> void:
+	if Lan.host() != OK: menu.show_title("Could not open a kitchen on this network."); return
+	coop = "host"; partner_char = ""; partner_ready = false
+	menu.show_hosting(Lan.local_ips())
+
+func coop_join() -> void:
+	coop = "guest"; i_am_ready = false
+	Lan.search(); menu.show_join()
+
+func coop_connect(ip: String) -> void:
+	if Lan.join(ip) != OK: menu.show_title("Could not reach that kitchen."); return
+	menu.set_status("Connecting…")
+
+func _on_lan_connected() -> void:
+	Snd.sfx("buff")
+	if coop == "host": Lan.send(["pick", my_char])
+	open_chars()
+
+func _on_lan_lost(reason: String) -> void:
+	if coop == "host" and playing:
+		# keep cooking alone
+		game.players = game.players.filter(func(p): return p == game.me)
+		coop = ""; game.float_text(game.me.pos + Vector2(0, -90), "PARTNER LEFT", Color("#ff6a5e"), 2.0, 22)
+		return
+	coop = ""; playing = false; paused = false; partner_ready = false; i_am_ready = false
+	_title_scene(); menu.show_title(reason)
+
+func _on_packet(m: Array) -> void:
+	match m[0]:
+		"pick":
+			partner_char = m[1]
+			if menu.screen == "chars": menu.set_status(coop_status())
+		"ready":
+			partner_char = m[1]; partner_ready = true
+			if menu.screen == "chars": menu.show_chars(coop)
+		"start":
+			menu.hide_all()
+			game.new_run(m[1], 1, true)
+			playing = true; paused = false
+		"floor": game.guest_floor(m)
+		"room": game.guest_room(m)
+		"s": if coop == "guest": game.apply_snapshot(m[1])
+		"in": if coop == "host": game.host_input(1, m)
+		"a": if coop == "host": game.host_action(1, m[1])
+		"pause":
+			if coop == "host": _set_paused(m[1])
+			else:
+				paused = m[1]
+				game.state = "pause" if paused else "play"
+				if paused: menu.show_pause()
+				else: menu.hide_all()
+		"fx":
+			if m[1] == "hurt": game.hurt_flash = 0.35; game.add_shake(9); Haptic.buzz(140 if m[2] else 70)
+			elif m[1] == "buzz": Haptic.buzz(m[2])
+			elif m[1] == "p2": Snd.boss_phase2()
+		"end":
+			playing = false; game.state = "win" if m[1] else "over"
+			game.stats = m[2]
+			if m[1]: Snd.jingle("win")
+			else: Snd.jingle("lose")
+			menu.show_end(m[1], m[2], false)
+		"bye":
+			if coop == "guest": Lan.stop_soon()
+			_on_lan_lost("Your partner left the kitchen.")
+
+# ------------------------------------------------------------------ this phone's controls
+func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and not ev.echo:
+		var k: int = ev.physical_keycode
+		if k == KEY_ESCAPE or k == KEY_P: toggle_pause()
+		if not in_play(): return
+		if k == KEY_SPACE or k == KEY_SHIFT: _act("dash")
+		elif k == KEY_Q: _act("swap")
+		elif k == KEY_E or k == KEY_F: _act("use")
+		elif k >= KEY_1 and k <= KEY_4: _act("wi%d" % (k - KEY_1))
+	elif ev is InputEventMouseButton and ev.pressed and in_play():
+		if ev.button_index == MOUSE_BUTTON_RIGHT: _act("dash")
+		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN or ev.button_index == MOUSE_BUTTON_WHEEL_UP: _act("swap")
+
+func _act(a: String) -> void:
+	if coop == "guest": Lan.send(["a", a]); return
+	var p: Game.Player = game.me
+	if a == "dash": p.inp.dash = true
+	elif a == "swap": p.inp.swap = true
+	elif a == "use": p.inp.use = true
+	elif a.begins_with("wi"):
+		var i = int(a.substr(2))
+		if i < p.weapons.size() and i != p.wi: p.wi = i; Snd.sfx("swap")
+
+func _process(dt: float) -> void:
+	if playing and coop == "host" and Lan.is_live(): game.host_tick(dt)
+	post.set_shader_parameter("hurt", game.hurt_flash * 2.0)
+	post.set_shader_parameter("aberration", clampf(game.shake / 6.0, 0, 3))
+	if not in_play() or game.me == null: return
+	for a in hud.taps:
+		if a == "pause": toggle_pause()
+		else: _act(a)
+	hud.taps.clear()
+	var mv = Vector2.ZERO
+	var aim = null
+	var auto = false
+	var fire = false
+	if test_move != Vector2.ZERO or test_fire:
+		mv = test_move; auto = true; fire = test_fire
+	elif hud.touch:
+		mv = hud.move_vec(); auto = true; fire = hud.fire_id >= 0
+	else:
+		if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT): mv.x -= 1
+		if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT): mv.x += 1
+		if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP): mv.y -= 1
+		if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN): mv.y += 1
+		if mv.length() > 1: mv = mv.normalized()
+		aim = (game.get_global_mouse_position() - (game.me.pos + Vector2(0, -18))).angle()
+		fire = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_physical_key_pressed(KEY_J)
+	if coop == "guest":
+		_in_t -= dt
+		if _in_t <= 0: _in_t = 1.0 / 30.0; Lan.send(["in", mv, aim, auto, fire], false)
+	else:
+		var p: Game.Player = game.me
+		p.inp.move = mv; p.inp.aim = aim; p.inp.auto = auto; p.inp.fire = fire
+
+# ------------------------------------------------------------------ automated checks (godot -- --test ...)
+var test_move = Vector2.ZERO
+var test_fire = false
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+func _test_hook(args: Array) -> void:
+	await get_tree().create_timer(0.6).timeout
+	if "--host-test" in args:
+		var out: String = args[args.find("--host-test") + 1]
+		Lan.bind_ip = "127.0.0.1"; coop_host()
+		for i in 200:
+			if partner_ready: break
+			await _wait(0.1)
+		print("HOST partner_ready=", partner_ready, " partner=", partner_char)
+		_start_run()
+		await _wait(2.0)
+		for r in game.rooms:
+			if r.type == "combat": game.trans = {"t": 0.0, "dur": 0.4, "did": false, "mid": game.enter_room.bind(r, "")}; break
+		await _wait(3.5)
+		var p2 = game.players[1] if game.players.size() > 1 else null
+		print("HOST players=", game.players.size(), " enemies=", game.enemies.size(), " room=", game.room.type, " guest_pos=", p2.pos if p2 else "-", " guest_bullets=", game.pbul.filter(func(b): return b.owner == p2).size())
+		get_viewport().get_texture().get_image().save_png(out)
+		await _wait(1.0)
+		Lan.stop(); get_tree().quit()
+	if "--join-test" in args:
+		var out: String = args[args.find("--join-test") + 1]
+		await _wait(1.0)
+		coop = "guest"; Lan.bind_ip = "127.0.0.1"; coop_connect("127.0.0.1")
+		for i in 100:
+			if menu.screen == "chars": break
+			await _wait(0.1)
+		print("GUEST connected=", Lan.is_live(), " screen=", menu.screen)
+		my_char = "rosa"; start_pressed()
+		for i in 100:
+			if playing: break
+			await _wait(0.1)
+		await _wait(2.5)
+		test_move = Vector2(1, 0)
+		await _wait(1.2)
+		test_move = Vector2(0, 0.01); test_fire = true
+		await _wait(2.0)
+		print("GUEST playing=", playing, " got_snap=", game.got_snap, " players=", game.players.size(), " me=", game.me.ch if game.me else "-", " me_pos=", game.me.pos if game.me else "-", " enemies=", game.enemies.size(), " room=", game.room.type if game.room else "-", " bullets=", game.pbul.size())
+		get_viewport().get_texture().get_image().save_png(out)
+		await _wait(1.5)
+		get_tree().quit()
+	if "--shot" in args:
+		_start_run()
+		if "--combat" in args:
+			for r in game.rooms:
+				if r.type == "combat": game.enter_room(r, ""); game.lock_room(); break
+			await get_tree().create_timer(2.5).timeout
+			game.me.inp.fire = true
+			await get_tree().create_timer(0.6).timeout
+		if "--boss" in args:
+			for r in game.rooms:
+				if r.type == "boss": game.enter_room(r, ""); game.lock_room(); break
+			await get_tree().create_timer(5.5).timeout
+		await get_tree().create_timer(0.5).timeout
+		var img = get_viewport().get_texture().get_image()
+		var out: String = args[args.find("--shot") + 1]
+		img.save_png(out)
+		print("SHOT ", out, " players=", game.players.size(), " enemies=", game.enemies.size(), " room=", game.room.type, " fps=", Engine.get_frames_per_second())
+		get_tree().quit()

@@ -336,6 +336,11 @@ const Sound = (() => {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try { ctx = new AC(); } catch (e) { ctx = null; return; }
+    buildGraph();
+    setInterval(tick, 25);
+    document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
+  }
+  function buildGraph() {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.25;
     master = ctx.createGain(); master.gain.value = 0.9;
@@ -364,8 +369,6 @@ const Sound = (() => {
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    setInterval(tick, 25);
-    document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
   }
 
   function tone(o) {
@@ -802,7 +805,34 @@ const Sound = (() => {
     g.cancelScheduledValues(n); g.setValueAtTime(g.value, n); g.linearRampToValueAtTime(on ? MUSIC_VOL : 0, n + 0.15);
   }
   function setSfx(on) { sfxOn = on; save(); if (ctx) sfxBus.gain.setValueAtTime(on ? SFX_VOL : 0, ctx.currentTime); }
-  return { init, play, stop, sfx, jingle, setMusic, setSfx, bossPhase2, get musicOn() { return musicOn; }, get sfxOn() { return sfxOn; }, get debug() { return song && { name: song.name, sec: song.sec, bar: song.bar }; } };
+  /* ----- offline rendering: turn a sound effect, jingle or song section into an audio buffer (used to export
+     the soundtrack as files for the Godot version) ----- */
+  async function renderOffline(kind, name, seconds, opts = {}) {
+    const saved = { ctx, master, musicBus, sfxBus, echoIn, echoDelay, noiseBuf, revSend, distIn, song, step, nextT, musicOn, sfxOn };
+    ctx = new OfflineAudioContext(2, Math.ceil(44100 * seconds), 44100);
+    musicOn = true; sfxOn = true;
+    try {
+      buildGraph();
+      if (kind === 'sfx') S[name]();
+      else if (kind === 'jingle') jingle(name);
+      else {
+        start(name);
+        if (song.boss) { song.sec = opts.sec || 'A'; song.bar = 0; song.s16 = 0; }
+        const spb = 60 / song.bpm / 4;
+        nextT = 0;
+        while (nextT < seconds - 0.001) {
+          if (song.boss) bossStep(nextT, spb);
+          else { playStep(step, nextT + (step % 2 === 1 ? spb * song.swing : 0), spb); step = (step + 1) % 128; }
+          nextT += spb;
+        }
+      }
+      return await ctx.startRendering();
+    } finally {
+      ({ ctx, master, musicBus, sfxBus, echoIn, echoDelay, noiseBuf, revSend, distIn, song, step, nextT, musicOn, sfxOn } = saved);
+    }
+  }
+  const songInfo = name => { const d = SONGS[name] || BOSS_SONGS[name]; return d ? { bpm: d.bpm, boss: !!BOSS_SONGS[name] } : null; };
+  return { init, play, stop, sfx, jingle, setMusic, setSfx, bossPhase2, renderOffline, songInfo, sfxNames: () => Object.keys(S), get musicOn() { return musicOn; }, get sfxOn() { return sfxOn; }, get debug() { return song && { name: song.name, sec: song.sec, bar: song.bar }; } };
 })();
 
 /* ---------- World: floors, rooms, tiles, collision ---------- */

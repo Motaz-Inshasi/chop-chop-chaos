@@ -1,0 +1,152 @@
+extends Node
+## Local co-op over Wi-Fi or a phone hotspot - no internet.
+## The host runs an ENet server and answers "is anyone hosting?" pings; guests ping every broadcast address
+## they can think of (plus the likely hotspot gateway, which is the host when the host shares the hotspot)
+## and list whoever answers.
+
+signal hosts_changed
+signal connected            # guest: connected to a host / host: a guest joined
+signal disconnected(reason: String)
+signal packet(data: Array)  # a message from the other phone
+
+const GAME_PORT = 24567
+const ASK_PORT = 24568
+const REPLY_PORT = 24569
+const MAGIC = "CCCHOP1"
+
+var role = ""              # "", "host", "guest"
+var hosts = {}             # ip -> {name, seen}
+var peer_id = 0            # the other phone's peer id
+var my_name = ""
+var _ask: PacketPeerUDP     # host: listens for pings
+var _reply: PacketPeerUDP   # guest: listens for answers and host beacons
+var _ping_t = 0.0
+var bind_ip = "*"           # tests bind to 127.0.0.1
+
+func _ready() -> void:
+	my_name = OS.get_model_name() if OS.get_model_name() != "GenericDevice" else "Chef"
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connection_failed.connect(func(): _fail("Could not reach that kitchen."))
+	multiplayer.server_disconnected.connect(func(): _fail("The host left."))
+	var smp = multiplayer as SceneMultiplayer
+	if smp: smp.peer_packet.connect(_on_packet)
+
+func local_ips() -> Array:
+	var out = []
+	for ip in IP.get_local_addresses():
+		if ip.count(".") == 3 and not ip.begins_with("127.") and not ip.begins_with("169.254."): out.append(ip)
+	return out
+
+func host() -> Error:
+	stop()
+	var e = ENetMultiplayerPeer.new()
+	e.set_bind_ip(bind_ip)
+	var err = e.create_server(GAME_PORT, 1)
+	if err != OK: return err
+	multiplayer.multiplayer_peer = e
+	_ask = PacketPeerUDP.new()
+	_ask.set_broadcast_enabled(true)
+	_ask.bind(ASK_PORT, bind_ip)
+	role = "host"
+	return OK
+
+func search() -> void:
+	stop()
+	hosts.clear()
+	_reply = PacketPeerUDP.new()
+	_reply.set_broadcast_enabled(true)
+	_reply.bind(REPLY_PORT)
+	role = "searching"
+	_ping_t = 0.0
+
+func join(ip: String) -> Error:
+	if _reply: _reply.close(); _reply = null
+	var e = ENetMultiplayerPeer.new()
+	var err = e.create_client(ip, GAME_PORT)
+	if err != OK: return err
+	multiplayer.multiplayer_peer = e
+	role = "guest"
+	return OK
+
+func stop() -> void:
+	if multiplayer.multiplayer_peer and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	if _ask: _ask.close(); _ask = null
+	if _reply: _reply.close(); _reply = null
+	role = ""; peer_id = 0
+
+func is_live() -> bool:
+	return peer_id != 0
+
+func my_pid() -> int:
+	return 1 if role == "guest" else 0
+
+## Send an Array message. reliable=false for snapshots and controls (latest wins).
+func send(data: Array, reliable = true) -> void:
+	if peer_id == 0: return
+	var smp = multiplayer as SceneMultiplayer
+	smp.send_bytes(var_to_bytes(data), peer_id, MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED, 0)
+
+func _process(delta: float) -> void:
+	if _ask:
+		while _ask.get_available_packet_count() > 0:
+			var msg = _ask.get_packet().get_string_from_utf8()
+			var ip = _ask.get_packet_ip()
+			if msg.begins_with(MAGIC + "?") and peer_id == 0:
+				var out = PacketPeerUDP.new(); out.set_broadcast_enabled(true)
+				out.set_dest_address(ip, REPLY_PORT); out.put_packet((MAGIC + "!" + my_name).to_utf8_buffer()); out.close()
+	if _reply:
+		while _reply.get_available_packet_count() > 0:
+			var msg = _reply.get_packet().get_string_from_utf8()
+			var ip = _reply.get_packet_ip()
+			if msg.begins_with(MAGIC + "!"):
+				var fresh = not hosts.has(ip)
+				hosts[ip] = {"name": msg.substr(MAGIC.length() + 1), "seen": Time.get_ticks_msec()}
+				if fresh: hosts_changed.emit()
+		_ping_t -= delta
+		if _ping_t <= 0.0:
+			_ping_t = 0.7
+			_ping()
+
+func _ping() -> void:
+	var targets = {"255.255.255.255": true}
+	for ip in local_ips():
+		var p: PackedStringArray = ip.split(".")
+		targets["%s.%s.%s.255" % [p[0], p[1], p[2]]] = true
+		targets["%s.%s.%s.1" % [p[0], p[1], p[2]]] = true   # hotspot / router gateway
+	var u = PacketPeerUDP.new(); u.set_broadcast_enabled(true)
+	for t in targets:
+		u.set_dest_address(t, ASK_PORT); u.put_packet((MAGIC + "?").to_utf8_buffer())
+	u.close()
+
+func _on_peer_connected(id: int) -> void:
+	if peer_id != 0: return
+	peer_id = id if role == "host" else 1
+	connected.emit()
+
+func _on_peer_disconnected(id: int) -> void:
+	if id == peer_id or (role == "guest" and id == 1):
+		_fail("Your partner left the kitchen.")
+
+## Never tear the connection down inside the network's own callback (that crashes); do it right after.
+var _failing = false
+
+func _fail(reason: String) -> void:
+	if _failing: return
+	_failing = true
+	call_deferred("_finish_fail", reason)
+
+func _finish_fail(reason: String) -> void:
+	_failing = false
+	var was = role
+	stop()
+	if was != "": disconnected.emit(reason)
+
+func stop_soon() -> void:
+	call_deferred("stop")
+
+func _on_packet(_id: int, bytes: PackedByteArray) -> void:
+	var v = bytes_to_var(bytes)
+	if v is Array: packet.emit(v)
