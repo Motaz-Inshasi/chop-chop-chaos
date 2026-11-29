@@ -311,7 +311,8 @@ func _test_hook(args: Array) -> void:
 		for e in game.enemies: e.dead = true
 		game.enemies.clear()
 		var c: Vector2 = game.me.pos
-		for i in 3: game.spawn_enemy("tomato", c + Vector2(-200 + i * 200, -230 + (i % 2) * 30), i == 1)
+		var kinds = ["tomato", "burger", "mouse", "broccoli", "jalapeno", "bubbly"]
+		for i in kinds.size(): game.spawn_enemy(kinds[i], c + Vector2(-250 + (i % 3) * 250, -230 + int(i / 3) * 420), i == 1)
 		game.demo_zoom = 2.0; game.banner = null
 		await get_tree().create_timer(1.0).timeout
 		var steps = [[Vector2(1, 0), false, 1.2], [Vector2(-1, 0), false, 1.2], [Vector2(0, 0.01), true, 1.3], [Vector2(1, 0.3), true, 0.5], [Vector2(0, -1), true, 0.6], [Vector2(0, 0.01), true, 1.4]]
@@ -320,6 +321,19 @@ func _test_hook(args: Array) -> void:
 			if s == steps[3]: game.me.inp.dash = true
 			if s == steps[5]: game.hurt_player(game.me, 1, game.me.pos + Vector2(40, 0))
 			await get_tree().create_timer(s[2]).timeout
+		get_tree().quit()
+	if "--perf" in args:   # 30 veggies on screen: how long drawing them takes (smoothed), for puppet regressions
+		_start_run()
+		game.start_floor(3)
+		await get_tree().create_timer(0.3).timeout
+		for r in game.rooms:
+			if r.type == "combat": game.enter_room(r, ""); game.lock_room(); break
+		await get_tree().create_timer(0.2).timeout
+		game.me.hp = 999
+		var types = D.ENEMY.keys()
+		for i in 30: game.spawn_enemy(types[i % types.size()], game.me.pos + Vector2(-300 + (i % 10) * 65, -200 + int(i / 10) * 70), i % 5 == 0)
+		await get_tree().create_timer(4.0).timeout
+		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
 	if "--allweapons" in args:
 		_start_run()
@@ -340,6 +354,17 @@ func _test_hook(args: Array) -> void:
 		if "--chef" in args: my_char = args[args.find("--chef") + 1]
 		_start_run()
 		if "--weapon" in args: game.me.weapons = [args[args.find("--weapon") + 1]]; game.me.wi = 0
+		if "--zoo" in args:   # one of every veggie around the chef, zoomed in
+			for r in game.rooms:
+				if r.type == "combat": game.enter_room(r, ""); game.lock_room(); break
+			await get_tree().create_timer(0.2).timeout
+			game.enemies.clear()
+			var types = D.ENEMY.keys()
+			for i in types.size():
+				game.spawn_enemy(types[i], game.me.pos + Vector2(-300 + (i % 7) * 100, -230 + int(i / 7) * 110), i == 0)
+			game.me.pos.y += 120; game.me.hp = 99
+			game.demo_zoom = 1.2; game.banner = null
+			await get_tree().create_timer(1.1).timeout
 		if "--floor" in args:
 			game.start_floor(int(args[args.find("--floor") + 1]))
 			await get_tree().create_timer(0.3).timeout

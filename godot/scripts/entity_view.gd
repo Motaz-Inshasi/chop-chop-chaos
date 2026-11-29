@@ -6,8 +6,6 @@ const T = D.TILE
 const INK = Color("#2b1d2e")
 const CREAM = Color("#fff4e0")
 const FLASH = Color(3.2, 3.2, 3.2)   # HDR white: a hit makes sprites blaze (and bloom)
-const TIMED = {"tomato_wind": 0.5, "onion_cry": 0.5, "egg_fuse": 0.7, "sausage_wind": 0.45, "cone_wind": 0.45, "burger_hop": 0.55,
-	"broccoli_flex": 0.4, "carrot_aim": 0.85, "mouse_pounce": 0.3, "bubbly_shake": 0.7}
 const CROWN_Y = {"tomato": 2.3, "onion": 3.3, "broccoli": 2.9, "carrot": 3.4, "egg": 2.5, "sausage": 1.9, "cone": 3.2, "pea": 1.9, "peaMini": 2.3,
 	"jalapeno": 3.3, "burger": 2.6, "mouse": 2.3, "bubbly": 3.9}
 var game
@@ -43,7 +41,14 @@ func text(p: Vector2, s: String, size: int, col: Color, outline = 4) -> void:
 	draw_string_outline(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline * 2, INK)
 	draw_string(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
+var draw_us = 0.0   # smoothed time spent drawing, read by the --perf test
+
 func _draw() -> void:
+	var t0 = Time.get_ticks_usec()
+	_draw_all()
+	draw_us = lerpf(draw_us, Time.get_ticks_usec() - t0, 0.05)
+
+func _draw_all() -> void:
 	var g = game
 	var r: World.Room = g.room
 	if r == null or g.me == null: return
@@ -300,14 +305,7 @@ func _draw_falling() -> void:
 func _draw_enemy(e) -> void:
 	var t: float = game.t
 	shadow(e.pos, e.r, e.r * 0.35)
-	var anim = "idle"
-	if e.state != "spawn" and e.state != "idle" and Art.has("enemy_%s_%s" % [e.type, e.state]): anim = e.state
-	var key = "enemy_%s_%s" % [e.type, anim]
-	var fr = 0
-	var tk: String = e.type + "_" + anim
-	if TIMED.has(tk): fr = int((1.0 - clampf(e.st / TIMED[tk], 0, 1)) * (Art.frames(key) - 1))
-	else: fr = Art.frame_at(key, e.t)
-	var sc = Vector2.ONE * (1.2 if e.elite else 1.0)
+	var sc =Vector2.ONE * (1.2 if e.elite else 1.0)
 	if e.hit_t > 0:
 		var hk: float = e.hit_t / 0.12
 		sc *= Vector2(1 + hk * 0.22, 1 - hk * 0.16)
@@ -326,13 +324,10 @@ func _draw_enemy(e) -> void:
 		draw_arc(Vector2.ZERO, e.r * (1.6 - k * 0.6), 0, TAU, 32, Color(1, 1, 1, 0.4 + 0.4 * sin(t * 20)), 3)
 		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		mod.a = clampf(k, 0, 1)
-	if e.type == "tomato":
-		_puppet_enemy(e, sc, mod)
-		return
-	var flip: bool = e.look.x < 0
-	if e.type == "sausage" or (e.type == "mouse" and e.state == "pounce") or (e.type == "tomato" and e.state == "charge"): flip = cos(e.dir) < 0
-	Art.draw(self, key, e.pos, fr, flip, 0, sc, mod)
-	if e.elite and e.state != "spawn": Art.draw(self, "crown", e.pos + Vector2(0, -e.base_r * CROWN_Y.get(e.type, 2.4) * 1.2 - 4 + sin(t * 4) * 1.5))
+	var rg = _rig("e%d" % e.uid)
+	Veggies.update(rg, e, get_process_delta_time())
+	Veggies.draw(self, rg, e, t, sc, mod)
+	if e.elite and e.state != "spawn": Art.draw(self, "crown", e.pos + Vector2(0, -e.base_r * CROWN_Y.get(e.type, 2.4) * 1.2 - 4 + sin(t * 4) * 1.5 - rg.get("top", 0.0) * 0.05))
 	if game.any_pw("freeze") and e.state != "spawn":
 		_star(e.pos + Vector2(e.r * 0.6, -e.r * 1.8), 4 + sin(t * 6 + e.wob) * 2, Color.WHITE)
 	if (e.type == "tomato" and e.state == "wind") or (e.type == "egg" and e.state == "fuse"):
@@ -344,14 +339,6 @@ func _rig(key: String) -> Dictionary:
 		rigs[key] = {}
 	return rigs[key]
 
-func _puppet_enemy(e, sc: Vector2, mod: Color) -> void:
-	var r = _rig("e%d" % e.uid)
-	Puppet.tomato_update(r, e, get_process_delta_time())
-	Puppet.tomato_draw(self, r, e, game.t, sc, mod)
-	if e.elite and e.state != "spawn": Art.draw(self, "crown", e.pos + Vector2(0, -e.base_r * CROWN_Y.get(e.type, 2.4) * 1.2 - 4 + sin(game.t * 4) * 1.5))
-	if e.state == "wind":
-		text(e.pos + Vector2(0, -e.r * 3.0), "!", 22, Color("#ffdf5a") if e.type == "tomato" else Color("#ff5a3c"), 5)
-
 func _star(c: Vector2, r: float, col: Color) -> void:
 	var pts = PackedVector2Array()
 	for i in 8:
@@ -362,31 +349,13 @@ func _star(c: Vector2, r: float, col: Color) -> void:
 
 func _draw_chef(p) -> void:
 	var g = game
-	var pre: String = "chef_%s_" % p.ch
-	var bob = 0.0
-	var key = pre + "idle"
-	var fr = 0
-	var rot = 0.0
-	if p.dead:
-		key = pre + "ko"; rot = -p.facing * PI / 2 * minf(1, p.ko_t * 4)
-	elif p.moving:
-		key = pre + "walk"; fr = int(p.walk_t * 16 / TAU * 8) % 8; bob = absf(sin(p.walk_t * 16)) * 3.5
-	elif p.blink_t < 0: key = pre + "blink"
-	else: fr = Art.frame_at(key, g.t)
 	shadow(p.pos, 17, 6)
 	var mod = Color.WHITE
 	if p.ult_kind == "sugar": mod = Color(1.3, 1.05, 1.2)
 	if p.iframes > 0 and not p.dead and p.ult_seq == null and int(g.t * 20) % 2 == 0: mod.a = 0.45
-	if p.ch == "gusto":
-		var rg = _rig("p%d" % p.pid)
-		Puppet.chef_update(rg, p, g, get_process_delta_time())
-		Puppet.chef_draw(self, rg, p, g.t, mod, func(b, _behind): _draw_weapon(p, b, mod))
-		if g.players.size() > 1: _draw_tag(p)
-		return
-	var aim_up: bool = sin(p.aim) < -0.25
-	if aim_up and not p.dead: _draw_weapon(p, bob, mod)
-	Art.draw(self, key, p.pos, fr, p.facing < 0, rot, Vector2.ONE, mod)
-	if not aim_up and not p.dead: _draw_weapon(p, bob, mod)
+	var rg = _rig("p%d" % p.pid)
+	Puppet.chef_update(rg, p, g, get_process_delta_time())
+	Puppet.chef_draw(self, rg, p, g.t, mod, func(b, _behind): _draw_weapon(p, b, mod))
 	if g.players.size() > 1: _draw_tag(p)
 
 func _draw_weapon(p, bob: float, mod: Color) -> void:
@@ -408,22 +377,16 @@ func _draw_boss(b: Dictionary) -> void:
 	var t: float = game.t
 	var zk = minf(1, b.z / 500.0)
 	shadow(b.pos, b.r * 1.2 * (1 - zk * 0.6), b.r * 0.38 * (1 - zk * 0.6), 0.32 - zk * 0.15)
-	var key = "boss_%s%s" % [b.kind, "_p2" if b.phase2 else ""]
-	var flip = false
-	if b.kind == "chili" and b.atk == "dash" and b.sub == 1:
-		key = "boss_chili_dash"; flip = cos(b.aim_a) < 0
 	var p: Vector2 = b.pos - Vector2(0, b.z)
 	if b.roar_t > 0: p += Vector2(sin(t * 70) * 3, cos(t * 55) * 2)
 	var land: float = b.land_t / 0.25 if b.land_t > 0 else 0.0
 	var roar: float = sin(minf(1, b.roar_t) * PI) * 0.12 if b.roar_t > 0 else 0.0
 	var mod = FLASH if b.flash > 0 else (Color(1.35, 0.9, 0.7) if b.get("burn_t", 0.0) > 0 else Color.WHITE)
-	var rs: float = b.get("roll_spin", 0.0)
 	var sc = Vector2(1 + land * 0.2 + roar, 1 - land * 0.2 + roar * 0.6)
-	if rs != 0.0:
-		# spin the wheel about its middle, not its feet
-		var c = p - Vector2(0, b.r)
-		Art.draw(self, key, c + Vector2(0, b.r).rotated(rs), Art.frame_at(key, b.t), flip, rs, sc, mod)
-	else: Art.draw(self, key, p, Art.frame_at(key, b.t), flip, 0, sc, mod)
+	var rg = _rig("boss")
+	BossPuppets.update(rg, b, get_process_delta_time())
+	var look = (game.me.pos + Vector2(0, -30) - (p - Vector2(0, b.r * 1.3))).normalized() if game.me else Vector2(0, 1)
+	BossPuppets.draw(self, rg, b, t, Transform2D(0.0, sc, 0.0, p), look, mod)
 	if b.get("resist_t", 0.0) > 0: text(p + Vector2(0, -b.r * 2.6), "RESISTING", 12, Color("#b9c4d0"), 3)
 
 func _draw_doors(r: World.Room) -> void:
