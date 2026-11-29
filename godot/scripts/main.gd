@@ -303,6 +303,24 @@ func _test_hook(args: Array) -> void:
 		get_viewport().get_texture().get_image().save_png(out)
 		await _wait(1.5)
 		get_tree().quit()
+	if "--demo" in args:   # scripted walk/shoot/dash/hit for recording the puppets (pair with --write-movie)
+		_start_run()
+		for r in game.rooms:
+			if r.type == "combat": game.enter_room(r, ""); game.lock_room(); break
+		await get_tree().create_timer(0.2).timeout
+		for e in game.enemies: e.dead = true
+		game.enemies.clear()
+		var c: Vector2 = game.me.pos
+		for i in 3: game.spawn_enemy("tomato", c + Vector2(-200 + i * 200, -230 + (i % 2) * 30), i == 1)
+		game.demo_zoom = 2.0; game.banner = null
+		await get_tree().create_timer(1.0).timeout
+		var steps = [[Vector2(1, 0), false, 1.2], [Vector2(-1, 0), false, 1.2], [Vector2(0, 0.01), true, 1.3], [Vector2(1, 0.3), true, 0.5], [Vector2(0, -1), true, 0.6], [Vector2(0, 0.01), true, 1.4]]
+		for s in steps:
+			test_move = s[0]; test_fire = s[1]
+			if s == steps[3]: game.me.inp.dash = true
+			if s == steps[5]: game.hurt_player(game.me, 1, game.me.pos + Vector2(40, 0))
+			await get_tree().create_timer(s[2]).timeout
+		get_tree().quit()
 	if "--allweapons" in args:
 		_start_run()
 		for r in game.rooms:

@@ -156,6 +156,7 @@ var ent_view: Node2D
 var glow_view: Node2D
 var fx_view: Node2D
 var cam: Camera2D
+var demo_zoom = 1.0   # the --demo recording zooms in on the chef
 var me_light: PointLight2D
 var boss_light: PointLight2D
 var flash_lights: Array = []
@@ -469,7 +470,7 @@ func view_zoom() -> float:
 
 func _update_camera(dt: float) -> void:
 	if me == null: return
-	var zt = 1.0
+	var zt = demo_zoom
 	if cine: zt = 1.2 if cine.kind == "death" else 1.32
 	var z = view_zoom()
 	cam.zoom = cam.zoom.lerp(Vector2(z * zt, z * zt), 1 - exp(-4 * dt))

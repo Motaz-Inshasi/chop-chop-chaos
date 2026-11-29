@@ -12,6 +12,7 @@ const CROWN_Y = {"tomato": 2.3, "onion": 3.3, "broccoli": 2.9, "carrot": 3.4, "e
 	"jalapeno": 3.3, "burger": 2.6, "mouse": 2.3, "bubbly": 3.9}
 var game
 var font: Font
+var rigs = {}   # live puppet animation state, by "p<pid>" / "e<uid>"
 
 func _ready() -> void:
 	font = ThemeDB.fallback_font
@@ -325,6 +326,9 @@ func _draw_enemy(e) -> void:
 		draw_arc(Vector2.ZERO, e.r * (1.6 - k * 0.6), 0, TAU, 32, Color(1, 1, 1, 0.4 + 0.4 * sin(t * 20)), 3)
 		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		mod.a = clampf(k, 0, 1)
+	if e.type == "tomato":
+		_puppet_enemy(e, sc, mod)
+		return
 	var flip: bool = e.look.x < 0
 	if e.type == "sausage" or (e.type == "mouse" and e.state == "pounce") or (e.type == "tomato" and e.state == "charge"): flip = cos(e.dir) < 0
 	Art.draw(self, key, e.pos, fr, flip, 0, sc, mod)
@@ -332,6 +336,20 @@ func _draw_enemy(e) -> void:
 	if game.any_pw("freeze") and e.state != "spawn":
 		_star(e.pos + Vector2(e.r * 0.6, -e.r * 1.8), 4 + sin(t * 6 + e.wob) * 2, Color.WHITE)
 	if (e.type == "tomato" and e.state == "wind") or (e.type == "egg" and e.state == "fuse"):
+		text(e.pos + Vector2(0, -e.r * 3.0), "!", 22, Color("#ffdf5a") if e.type == "tomato" else Color("#ff5a3c"), 5)
+
+func _rig(key: String) -> Dictionary:
+	if not rigs.has(key):
+		if rigs.size() > 300: rigs.clear()   # shortcut: rigs of dead veggies pile up until this; fine at room scale
+		rigs[key] = {}
+	return rigs[key]
+
+func _puppet_enemy(e, sc: Vector2, mod: Color) -> void:
+	var r = _rig("e%d" % e.uid)
+	Puppet.tomato_update(r, e, get_process_delta_time())
+	Puppet.tomato_draw(self, r, e, game.t, sc, mod)
+	if e.elite and e.state != "spawn": Art.draw(self, "crown", e.pos + Vector2(0, -e.base_r * CROWN_Y.get(e.type, 2.4) * 1.2 - 4 + sin(game.t * 4) * 1.5))
+	if e.state == "wind":
 		text(e.pos + Vector2(0, -e.r * 3.0), "!", 22, Color("#ffdf5a") if e.type == "tomato" else Color("#ff5a3c"), 5)
 
 func _star(c: Vector2, r: float, col: Color) -> void:
@@ -359,6 +377,12 @@ func _draw_chef(p) -> void:
 	var mod = Color.WHITE
 	if p.ult_kind == "sugar": mod = Color(1.3, 1.05, 1.2)
 	if p.iframes > 0 and not p.dead and p.ult_seq == null and int(g.t * 20) % 2 == 0: mod.a = 0.45
+	if p.ch == "gusto":
+		var rg = _rig("p%d" % p.pid)
+		Puppet.chef_update(rg, p, g, get_process_delta_time())
+		Puppet.chef_draw(self, rg, p, g.t, mod, func(b, _behind): _draw_weapon(p, b, mod))
+		if g.players.size() > 1: _draw_tag(p)
+		return
 	var aim_up: bool = sin(p.aim) < -0.25
 	if aim_up and not p.dead: _draw_weapon(p, bob, mod)
 	Art.draw(self, key, p.pos, fr, p.facing < 0, rot, Vector2.ONE, mod)
