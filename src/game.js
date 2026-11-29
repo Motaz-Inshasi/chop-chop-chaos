@@ -2019,7 +2019,16 @@ $('btn-resume').addEventListener('click', togglePause);
 $('btn-quit').addEventListener('click', toTitle);
 $('btn-menu').addEventListener('click', toTitle);
 $('btn-again').addEventListener('click', () => { $('ov-end').hidden = true; newRun(); });
-$('btn-play').addEventListener('click', () => { Sound.init(); Sound.play('menu'); $('ov-title').hidden = true; buildCharSelect(); $('ov-chars').hidden = false; });
+// Phones playing from a browser tab: go fullscreen and hold landscape, so it feels like the installed app.
+function phoneFullscreen() {
+  if (!touchMode || document.fullscreenElement || document.webkitFullscreenElement) return;
+  if (window.matchMedia && matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) return;
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) return;
+  const lock = () => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(() => {}); } catch (err) { /* not allowed here */ } };
+  try { const p = req.call(el, { navigationUI: 'hide' }); if (p && p.then) p.then(lock, () => {}); else lock(); } catch (err) { /* browser refused */ }
+}
+$('btn-play').addEventListener('click', () => { phoneFullscreen(); Sound.init(); Sound.play('menu'); $('ov-title').hidden = true; buildCharSelect(); $('ov-chars').hidden = false; });
 $('btn-start').addEventListener('click', () => {
   if (!isUnlocked(selChar)) {
     const u = UNLOCKS[selChar];
@@ -2027,7 +2036,7 @@ $('btn-start').addEventListener('click', () => {
     else Sound.sfx('deny');
     return;
   }
-  $('ov-chars').hidden = true; newRun();
+  phoneFullscreen(); $('ov-chars').hidden = true; newRun();
 });
 $('btn-upgrades').addEventListener('click', () => { Sound.init(); Sound.play('menu'); $('ov-title').hidden = true; buildUpgrades(); $('ov-upgrades').hidden = false; });
 $('btn-up-back').addEventListener('click', () => { $('ov-upgrades').hidden = true; $('ov-title').hidden = false; updateTitleText(); });
