@@ -68,7 +68,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(res => {
+    // always ask the server (GitHub Pages lets browsers reuse a page for 10 minutes otherwise)
+    e.respondWith(fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(res => {
       const copy = res.clone(); caches.open(CACHE).then(c => c.put('index.html', copy));
       return res;
     }).catch(() => caches.match('index.html')));
