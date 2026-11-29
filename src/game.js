@@ -1762,22 +1762,26 @@ function drawHUD(c) {
     hudRects.push({ x: ux - ur, y: uy - ur, w: ur * 2, h: ur * 2, fn: activateUlt });
   }
   const wk = P.weapons[P.wi], wd = WEAPONS[wk], rc = RARITY[wd.tier].col;
-  const wx = L, wy = touchMode ? T + 66 : H - SAFE.b - 64;
-  c.fillStyle = 'rgba(29,20,32,0.74)'; rr(c, wx, wy, 232, 50, 14); c.fill(); c.lineWidth = 3; c.strokeStyle = rc; c.stroke();
-  glow(c, wx + 24, wy + 25, 26, rc, 0.35);
-  c.save(); c.translate(wx + 10, wy + 25); drawWeaponShape(c, wk); c.restore();
-  otext(c, wd.name, wx + 52, wy + 17, 15, rc, 'left', 3);
-  c.font = "800 11px 'Nunito', 'Segoe UI', sans-serif"; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(255,244,224,0.85)';
-  c.fillText(RARITY[wd.tier].name.toUpperCase() + (P.weapons.length > 1 ? (touchMode ? '  ·  tap a slot to switch' : '  ·  Q to swap') : '  ·  open chests for more'), wx + 52, wy + 35);
-  let si = 0;
-  P.weapons.forEach((id, idx) => {
-    if (idx === P.wi) return;
-    const d = WEAPONS[id], sx = touchMode ? wx + 240 + si * 46 : wx + si * 46, sy = touchMode ? wy + 5 : wy - 48;
-    c.fillStyle = 'rgba(29,20,32,0.74)'; rr(c, sx, sy, 40, 40, 10); c.fill(); c.lineWidth = 2.5; c.strokeStyle = RARITY[d.tier].col; c.stroke();
-    c.save(); c.translate(sx + 6, sy + 20); c.scale(0.8, 0.8); drawWeaponShape(c, id); c.restore();
-    hudRects.push({ x: sx, y: sy, w: 40, h: 40, fn: () => { P.wi = idx; Sound.sfx('swap'); } });
-    si++;
-  });
+  if (wk !== wLabel.key) { wLabel.key = wk; wLabel.at = G.t; }
+  if (touchMode) drawWeaponSlotsCompact(c, L, T + 62, wk, wd, rc);
+  else {
+    const wx = L, wy = H - SAFE.b - 64;
+    c.fillStyle = 'rgba(29,20,32,0.74)'; rr(c, wx, wy, 232, 50, 14); c.fill(); c.lineWidth = 3; c.strokeStyle = rc; c.stroke();
+    glow(c, wx + 24, wy + 25, 26, rc, 0.35);
+    c.save(); c.translate(wx + 10, wy + 25); drawWeaponShape(c, wk); c.restore();
+    otext(c, wd.name, wx + 52, wy + 17, 15, rc, 'left', 3);
+    c.font = "800 11px 'Nunito', 'Segoe UI', sans-serif"; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(255,244,224,0.85)';
+    c.fillText(RARITY[wd.tier].name.toUpperCase() + (P.weapons.length > 1 ? '  ·  Q to swap' : '  ·  open chests for more'), wx + 52, wy + 35);
+    let si = 0;
+    P.weapons.forEach((id, idx) => {
+      if (idx === P.wi) return;
+      const d = WEAPONS[id], sx = wx + si * 46, sy = wy - 48;
+      c.fillStyle = 'rgba(29,20,32,0.74)'; rr(c, sx, sy, 40, 40, 10); c.fill(); c.lineWidth = 2.5; c.strokeStyle = RARITY[d.tier].col; c.stroke();
+      c.save(); c.translate(sx + 6, sy + 20); c.scale(0.8, 0.8); drawWeaponShape(c, id); c.restore();
+      hudRects.push({ x: sx, y: sy, w: 40, h: 40, fn: () => { P.wi = idx; Sound.sfx('swap'); } });
+      si++;
+    });
+  }
   const bsz = 44, bgap = 8, bw = BELT_MAX * bsz + (BELT_MAX - 1) * bgap, bx = W / 2 - bw / 2, by = touchMode && H > W ? H - SAFE.b - 250 : H - SAFE.b - 58;
   for (let i = 0; i < BELT_MAX; i++) {
     const x = bx + i * (bsz + bgap), id = P.belt[i];
@@ -1789,7 +1793,7 @@ function drawHUD(c) {
     }
     if (!touchMode) otext(c, String(i + 1), x + 7, by + 8, 11, '#fff4e0', 'center', 3);
   }
-  const act = Object.keys(P.pw).filter(k => P.pw[k] > 0), byy = touchMode ? T + 140 : T + 86;
+  const act = Object.keys(P.pw).filter(k => P.pw[k] > 0), byy = touchMode ? T + 132 : T + 86;
   act.forEach((id, i) => {
     const d = POWERUPS[id], left = P.pw[id], x = L + 20 + i * 46, y = byy;
     c.globalAlpha = left < 2 && Math.floor(G.t * 8) % 2 ? 0.45 : 1;
@@ -1823,6 +1827,32 @@ function drawHUD(c) {
     }
   }
   if (touchMode) { const cd = Math.round(clamp(1 - P.dashCd / P.dashCdMax, 0, 1) * 40) / 40; if (BTN_DASH._cd !== cd) { BTN_DASH._cd = cd; BTN_DASH.style.setProperty('--cd', String(cd)); } }
+}
+// Phone weapon bar: the held weapon in a bigger square, the others as small tap-to-switch squares.
+// The name only shows for a moment after a switch or pickup, so the corner stays clear for play.
+const wLabel = { key: null, at: -99 };
+function drawWeaponSlotsCompact(c, x, y, wk, wd, rc) {
+  const big = 44, sm = 36, gap = 6;
+  c.fillStyle = 'rgba(29,20,32,0.72)'; rr(c, x, y, big, big, 12); c.fill(); c.lineWidth = 3; c.strokeStyle = rc; c.stroke();
+  glow(c, x + big / 2, y + big / 2, 24, rc, 0.3);
+  c.save(); c.translate(x + 6, y + big / 2); c.scale(0.86, 0.86); drawWeaponShape(c, wk); c.restore();
+  let sx = x + big + gap;
+  const sy = y + (big - sm) / 2;
+  P.weapons.forEach((id, idx) => {
+    if (idx === P.wi) return;
+    const d = WEAPONS[id];
+    c.fillStyle = 'rgba(29,20,32,0.55)'; rr(c, sx, sy, sm, sm, 10); c.fill(); c.lineWidth = 2; c.strokeStyle = RARITY[d.tier].col; c.stroke();
+    c.save(); c.globalAlpha = 0.85; c.translate(sx + 5, sy + sm / 2); c.scale(0.7, 0.7); drawWeaponShape(c, id); c.restore();
+    hudRects.push({ x: sx - 3, y: sy - 4, w: sm + 6, h: sm + 8, fn: () => { P.wi = idx; Sound.sfx('swap'); } });
+    sx += sm + gap;
+  });
+  const age = G.t - wLabel.at;
+  if (age < 2.4) {
+    c.globalAlpha = clamp((2.4 - age) / 0.5, 0, 1);
+    otext(c, wd.name, sx + 6, y + 15, 14, rc, 'left', 3);
+    otext(c, RARITY[wd.tier].name.toUpperCase(), sx + 6, y + 32, 10, '#fff4e0', 'left', 3);
+    c.globalAlpha = 1;
+  }
 }
 function drawMinimap(c, x1, y1) {
   const cw = 18, ch = 13, gap = 6;
