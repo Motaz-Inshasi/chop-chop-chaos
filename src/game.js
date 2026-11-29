@@ -397,7 +397,7 @@ function updatePlayer(dt) {
     const dl = Math.hypot(mx, my);
     p.dashDir = dl > 0.1 ? [mx / dl, my / dl] : [Math.cos(p.aim), Math.sin(p.aim)];
     p.dashT = 0.17; p.dashCd = p.dashCdMax * (pw('speed') ? 0.5 : 1); p.iframes = Math.max(p.iframes, 0.24); p.dashHit = new Set();
-    Sound.sfx('dash'); for (let i = 0; i < 6; i++) puff(p.x, p.y - 4, theme.dust, 0.9);
+    Sound.sfx('dash'); Haptics.buzz(12); for (let i = 0; i < 6; i++) puff(p.x, p.y - 4, theme.dust, 0.9);
   }
   wantDash = false;
   if (p.dashT > 0) {
@@ -456,13 +456,14 @@ function hurtPlayer(dmg, sx, sy) {
   if (p.iframes > 0 || p.dashT > 0 || G.state !== 'play' || p.dead) return false;
   if (p.ultKind === 'sugar' || p.ultSeq) return false;
   if (pw('shield') && p.shieldHits > 0) {
-    p.shieldHits--; p.iframes = 0.7; Sound.sfx('clang'); addShake(4);
+    p.shieldHits--; p.iframes = 0.7; Sound.sfx('clang'); addShake(4); Haptics.buzz(25);
     floatText(p.x, p.y - 70, 'BLOCKED!', '#cfe8ff', 0.7, 16);
     for (let i = 0; i < 8; i++) addPart({ x: p.x, y: p.y - 24, vx: rand(-160, 160), vy: rand(-160, 160), type: 'star', size: rand(3, 6), life: 0.35, color: '#ffffff' });
     if (p.shieldHits <= 0) p.pw.shield = 0;
     return true;
   }
   p.hp -= dmg; p.iframes = 1.0; addShake(9); hitstop = 0.06; hurtFlash = 0.35; Sound.sfx('hurt');
+  if (p.hp > 0) Haptics.buzz(p.hp <= 2 ? [70, 40, 90] : 70);
   const a = Math.atan2(p.y - sy, p.x - sx); p.vx += Math.cos(a) * 320; p.vy += Math.sin(a) * 320;
   floatText(p.x, p.y - 70, pick(QUIPS.hurt), '#ff6a5e', 0.8, 18);
   juice(p.x, p.y - 20, '#ffffff', 6, 0.7);
@@ -665,7 +666,7 @@ function activateUlt() {
   if (P.char === 'yuki') { targets = ultTargets(); if (!targets.length) { Sound.sfx('deny'); floatText(P.x, P.y - 84, 'NO TARGETS', '#d8cfe0', 0.9, 15); return; } }
   P.ult = 0;
   toast = { title: ch.ult.toUpperCase(), sub: ch.name + ' · ' + ch.title, col: ch.col, t: 0, dur: 1.6 };
-  Sound.sfx('ult'); ultFlash = 0.7; cam.zm = Math.max(cam.zm, 1.12); hitstop = 0.06;
+  Sound.sfx('ult'); Haptics.buzz([40, 30, 90]); ultFlash = 0.7; cam.zm = Math.max(cam.zm, 1.12); hitstop = 0.06;
   addPart({ x: P.x, y: P.y, type: 'wave', size: 170, life: 0.45, color: ch.col });
   for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; addPart({ x: P.x, y: P.y - 24, vx: Math.cos(a) * 240, vy: Math.sin(a) * 170, type: 'star', size: rand(4, 7), life: 0.5, color: ch.col, drag: 4 }); }
   if (P.char === 'gusto') { P.ultKind = 'pan'; P.ultT = 0.55; P.ultDur = 0.55; P.panDone = false; Sound.sfx('jump'); }
@@ -886,7 +887,7 @@ function updateCine(dt) {
     }
     if (cine.t >= 1.7 && !b.dead) {
       b.dead = true; whiteFlash = 1; addShake(24);
-      Sound.sfx('bossdie'); Sound.jingle('boss');
+      Sound.sfx('bossdie'); Sound.jingle('boss'); Haptics.buzz([90, 50, 220]);
       for (let i = 0; i < 7; i++) splatDecal(b.x + rand(-70, 70), b.y + rand(-34, 34), rand(22, 40), b.color);
       for (let i = 0; i < 4; i++) juice(b.x, b.y - b.r, b.color, 18, 1.7);
       chunks(b.x, b.y - b.r, b.color, 16, 1.6);
@@ -1294,7 +1295,7 @@ function updatePickups(dt) {
   }
 }
 function openChest(ch) {
-  ch.open = true; ch.t = 0; Sound.sfx('chest');
+  ch.open = true; ch.t = 0; Sound.sfx('chest'); Haptics.buzz(25);
   const col = ch.tier === 'boss' ? '#ffb52e' : '#ffdf5a';
   for (let i = 0; i < (ch.tier === 'room' ? 10 : 20); i++) addPart({ x: ch.x + rand(-20, 20), y: ch.y - 30, vx: rand(-80, 80), vy: rand(-140, -40), type: 'star', size: rand(4, 7), life: 0.8, color: col });
   const spawnW = min => pickups.push({ type: 'weapon', id: rollWeapon(min, (ch.tier === 'boss' ? 0.5 : 0) + 0.3 * upLv('luck')), x: ch.x, y: ch.y + 48, z: 30, vx: 0, vy: 0, vz: 260, t: 0, r: 8, seed: rand(10) });
@@ -1906,12 +1907,12 @@ function updateTitle(dt) {
 }
 function gameOver() {
   P.dead = true; P.koT = 0; G.state = 'over'; syncUI();
-  Sound.stop(); Sound.jingle('lose'); addShake(12);
+  Sound.stop(); Sound.jingle('lose'); addShake(12); Haptics.buzz([120, 60, 260]);
   saveBest(false); lastReward = settleRun(false);
   setTimeout(() => showEnd(false), 1100);
 }
 function victory() {
-  G.state = 'win'; syncUI(); Sound.stop(); Sound.jingle('win');
+  G.state = 'win'; syncUI(); Sound.stop(); Sound.jingle('win'); Haptics.buzz([50, 40, 50, 40, 160]);
   saveBest(true); lastReward = settleRun(true);
   for (let i = 0; i < 40; i++) addPart({ x: P.x + rand(-120, 120), y: P.y - rand(40, 160), vx: rand(-60, 60), vy: rand(-60, 20), type: 'star', size: rand(5, 9), life: rand(0.8, 1.6), color: pick(['#ffdf5a', '#ef4b3f', '#8fdcc8', '#ffffff']) });
   setTimeout(() => showEnd(true), 900);
@@ -1976,14 +1977,21 @@ function syncUI() {
   $('touch').hidden = !(touchMode && G.state === 'play');
   $('btn-pause').hidden = G.state !== 'play';
 }
-function setTouchMode(v) { if (touchMode === v) return; touchMode = v; joy.id = null; tbtn.fire = false; syncUI(); updateTitleText(); }
+function setTouchMode(v) { if (touchMode === v) return; touchMode = v; joy.id = null; tbtn.fire = false; syncUI(); syncChips(); updateTitleText(); }
 function updateTitleText() {
   $('title-hint').textContent = touchMode ? 'Turn your phone sideways. Left thumb moves, FIRE auto-aims, DASH dodges, ULT unleashes your chef.' : 'WASD move · Mouse aim · Click shoot · Space dash · R ultimate · Q swap · E pick up / buy · 1-4 items';
   $('title-stars').textContent = '★ ' + meta.stars;
   const b = store.get('ccc_best', null);
   $('title-best').textContent = b ? (b.wins ? 'Best: cleared the kitchen ' + b.wins + (b.wins > 1 ? ' times' : ' time') + ' · fastest ' + fmtTime(b.fastest) : 'Best: reached floor ' + b.floor + ' of 3') : '';
 }
+// Phone vibration (Android browsers; iPhones ignore it). Off-switch lives next to Music/Sound.
+const Haptics = {
+  on: store.get('ccc_vib', true) !== false,
+  can: () => touchMode && typeof navigator.vibrate === 'function',
+  buzz(pattern) { if (!this.on || !this.can()) return; try { navigator.vibrate(pattern); } catch (err) { /* blocked until the first tap */ } },
+};
 function syncChips() {
+  ['chip-vib', 'chip-vib2'].forEach(id => { const el = $(id); el.hidden = !Haptics.can(); el.setAttribute('aria-pressed', String(Haptics.on)); el.textContent = Haptics.on ? 'Vibration on' : 'Vibration off'; });
   ['chip-music', 'chip-music2'].forEach(id => { const el = $(id); el.setAttribute('aria-pressed', String(Sound.musicOn)); el.textContent = Sound.musicOn ? 'Music on' : 'Music off'; });
   ['chip-sfx', 'chip-sfx2'].forEach(id => { const el = $(id); el.setAttribute('aria-pressed', String(Sound.sfxOn)); el.textContent = Sound.sfxOn ? 'Sound on' : 'Sound off'; });
 }
@@ -2137,6 +2145,7 @@ function updateCharSelect() {
 $('ov-title').addEventListener('pointerdown', () => { Sound.init(); Sound.play('menu'); }, { once: true });
 ['chip-music', 'chip-music2'].forEach(id => $(id).addEventListener('click', () => { Sound.init(); Sound.setMusic(!Sound.musicOn); syncChips(); if (G.state === 'title') Sound.play('menu'); }));
 ['chip-sfx', 'chip-sfx2'].forEach(id => $(id).addEventListener('click', () => { Sound.init(); Sound.setSfx(!Sound.sfxOn); syncChips(); }));
+['chip-vib', 'chip-vib2'].forEach(id => $(id).addEventListener('click', () => { Haptics.on = !Haptics.on; store.set('ccc_vib', Haptics.on); syncChips(); Haptics.buzz(40); }));
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') togglePause(); });
 
 function resize() {

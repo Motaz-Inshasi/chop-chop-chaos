@@ -34,6 +34,11 @@ body { margin: 0; background: var(--night); color: var(--cream); font-family: va
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
   overflow-y: auto; text-align: center;
 }
+/* Never squash menu pieces; when a menu is taller than the screen it scrolls from the top instead of clipping both ends. */
+.overlay { justify-content: flex-start; }
+.overlay > * { flex-shrink: 0; }
+.overlay > :first-child { margin-top: auto; }
+.overlay > :last-child { margin-bottom: auto; }
 .scrim { background: radial-gradient(ellipse at center, rgba(29, 20, 32, 0.3), rgba(29, 20, 32, 0.84)); }
 .logo { margin: 0; font-family: var(--font-display); font-weight: 400; line-height: 0.9; text-wrap: balance; }
 .logo .l1 {
@@ -115,7 +120,20 @@ body { margin: 0; background: var(--night); color: var(--cream); font-family: va
 .ctags span { background: var(--stat-bg); border: 2px solid var(--ink); border-radius: 999px; padding: 2px 10px; font-weight: 900; font-size: 12px; }
 @media (max-height: 470px) { #ov-chars .logo .l1 { font-size: 24px; } .ccard { width: 84px; } .ccard b { font-size: 14px; } .cinfo { padding: 8px 12px; gap: 4px; } .cinfo p { font-size: 12px; } .cname b { font-size: 22px; } }
 .starbadge { font-family: var(--font-display); font-size: 18px; color: var(--mustard); background: rgba(24, 16, 28, 0.85); border: 3px solid var(--ink); border-radius: 999px; padding: 4px 14px; box-shadow: 0 3px 0 var(--ink); }
-.ccard .lock { font-weight: 900; font-size: 10px; letter-spacing: 0.08em; background: var(--ink); color: var(--cream); border-radius: 999px; padding: 1px 8px; display: none; }
+.ccard { position: relative; }
+.ccard .lock { position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%); font-weight: 900; font-size: 10px; letter-spacing: 0.08em; background: var(--ink); color: var(--cream); border-radius: 999px; padding: 2px 8px; display: none; }
+/* Phones held sideways: chef cards on the left, chef details and buttons on the right, all on one screen. */
+@media (max-height: 500px) and (orientation: landscape) {
+  #ov-chars { display: grid; grid-template-columns: auto minmax(0, 480px); grid-template-rows: auto auto 1fr auto; column-gap: 18px; row-gap: 6px; align-content: center; justify-content: center; }
+  #ov-chars > * { margin: 0; }
+  #ov-chars .logo { grid-column: 1; grid-row: 1; }
+  #chars-stars { grid-column: 1; grid-row: 2; }
+  #chars { grid-column: 1; grid-row: 3 / 5; display: grid; grid-template-columns: repeat(3, 84px); gap: 10px; overflow: visible; padding: 8px 4px; align-content: start; justify-content: center; }
+  #cinfo { grid-column: 2; grid-row: 1 / 4; align-self: center; width: 100%; }
+  #ov-chars .row { grid-column: 2; grid-row: 4; flex-wrap: nowrap; align-self: center; }
+  #ov-chars .btn { font-size: 20px; }
+  #ov-chars .btn.big { font-size: 26px; padding: 0.28em 1.1em 0.34em; white-space: nowrap; }
+}
 .ccard.locked .lock { display: inline-block; }
 .ccard.locked canvas { filter: grayscale(1) brightness(0.55); }
 .cinfo .locknote em { color: var(--ink); }
@@ -164,6 +182,7 @@ body { margin: 0; background: var(--night); color: var(--cream); font-family: va
     <div class="row">
       <button id="chip-music" class="chip" type="button" aria-pressed="true">Music on</button>
       <button id="chip-sfx" class="chip" type="button" aria-pressed="true">Sound on</button>
+      <button id="chip-vib" class="chip" type="button" aria-pressed="true" hidden>Vibration on</button>
     </div>
     <p class="hint" id="title-hint"></p>
     <p class="hint" id="title-best"></p>
@@ -193,6 +212,7 @@ body { margin: 0; background: var(--night); color: var(--cream); font-family: va
       <div class="row">
         <button id="chip-music2" class="chip" type="button" aria-pressed="true">Music on</button>
         <button id="chip-sfx2" class="chip" type="button" aria-pressed="true">Sound on</button>
+        <button id="chip-vib2" class="chip" type="button" aria-pressed="true" hidden>Vibration on</button>
       </div>
       <div class="row">
         <button id="btn-resume" class="btn" type="button">Resume</button>
