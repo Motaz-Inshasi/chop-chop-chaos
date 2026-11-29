@@ -8,10 +8,11 @@ const THEMES = [
   { key: 'diner', name: 'The Greasy Spoon', song: 'diner', floorA: '#fbeedd', floorB: '#a9dccd', wallTop: '#d9474a', wallFront: '#a8303a', trim: '#e9eef3', void: '#26151d', accent: '#ffc23d', cTop: '#e6ebf0', cFront: '#9aa6b3', dust: '#ffffff', vig: 'rgba(70,20,30,0.42)', ice: false, amb: 0, shade: '#2a0f22' },
   { key: 'pantry', name: 'The Frozen Pantry', song: 'pantry', floorA: '#e6f2f8', floorB: '#c4dceb', wallTop: '#6b8bb5', wallFront: '#48668f', trim: '#f2fbff', void: '#121a2b', accent: '#9be7ff', cTop: '#f3fbff', cFront: '#9cc0d8', dust: '#ffffff', vig: 'rgba(20,40,90,0.42)', ice: true, amb: 0.16, shade: '#0a1836' },
   { key: 'grill', name: 'The Inferno Grill', song: 'grill', floorA: '#4a3a3b', floorB: '#3d2f31', wallTop: '#7b3628', wallFront: '#4f1f17', trim: '#ff9a3c', void: '#120909', accent: '#ff7a2f', cTop: '#5e5559', cFront: '#2f2a2d', dust: '#9b8a88', vig: 'rgba(90,15,0,0.5)', ice: false, amb: 0.5, shade: '#120303' },
+  { key: 'banquet', name: 'The Grand Banquet', song: 'banquet', floorA: '#f4e8d2', floorB: '#7c2a3e', wallTop: '#5c2138', wallFront: '#3e1426', trim: '#ffcf5a', void: '#170a12', accent: '#ffcf5a', cTop: '#fffaf0', cFront: '#e6d8bf', dust: '#fff4e0', vig: 'rgba(60,10,30,0.46)', ice: false, amb: 0.24, shade: '#1c0714' },
 ];
 
 function makeFloor(fi) {
-  const want = [7, 9, 10][fi];
+  const want = [7, 9, 10, 11][fi] || 11;
   const map = new Map(); const key = (x, y) => x + ',' + y;
   const rooms = [];
   const add = (gx, gy) => { const r = { gx, gy, doors: {}, type: 'combat', cleared: false, visited: false, seen: false, pickups: [] }; map.set(key(gx, gy), r); rooms.push(r); return r; };

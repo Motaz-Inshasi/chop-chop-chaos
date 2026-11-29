@@ -340,7 +340,7 @@ function drawEnemy(c, e, t) {
   e.r = realR;
   c.restore();
 }
-const CROWN_Y = { tomato: 2.3, onion: 3.3, broccoli: 2.9, carrot: 3.4, egg: 2.5, sausage: 1.9, cone: 3.2, pea: 1.9, peaMini: 2.3, jalapeno: 3.3, burger: 2.6 };
+const CROWN_Y = { tomato: 2.3, onion: 3.3, broccoli: 2.9, carrot: 3.4, egg: 2.5, sausage: 1.9, cone: 3.2, pea: 1.9, peaMini: 2.3, jalapeno: 3.3, burger: 2.6, mouse: 2.3, bubbly: 3.9 };
 function drawCrown(c, x, y, t) {
   c.save(); c.translate(x, y + Math.sin(t * 4) * 1.5);
   c.beginPath(); c.moveTo(-9, 4); c.lineTo(-10, -6); c.lineTo(-5, -1); c.lineTo(0, -9); c.lineTo(5, -1); c.lineTo(10, -6); c.lineTo(9, 4); c.closePath();
@@ -531,7 +531,47 @@ function drawCarrot(c, e, t) {
   c.restore();
 }
 
-Object.assign(ENEMY_DRAW, { tomato: drawTomato, onion: drawOnion, broccoli: drawBroccoli, carrot: drawCarrot, egg: drawEgg, sausage: drawSausage, cone: drawCone, pea: drawPea, peaMini: drawPeaMini, jalapeno: drawJalapeno, burger: drawBurger });
+// Floor 4: a kitchen mouse (scurries, then pounces) and a champagne bottle (shakes, then pops its cork).
+function drawMouse(c, e, t) {
+  const r = e.r, pounce = e.state === 'pounce', f = e.lookX < 0 ? -1 : 1, run = Math.sin(t * 22 + e.wob);
+  shadow(c, e.x, e.y, r * 1.15, r * 0.32);
+  c.save(); c.translate(e.x, e.y - Math.abs(run) * 1.5); c.scale(f * (pounce ? 1.25 : 1), pounce ? 0.85 : 1);
+  c.beginPath(); c.moveTo(-r * 0.95, -r * 0.55); c.bezierCurveTo(-r * 1.8, -r * 0.4 + run * 3, -r * 1.55, -r * 1.6, -r * 2.2, -r * 1.35 + run * 2);
+  c.lineCap = 'round'; c.lineWidth = 4.5; c.strokeStyle = INK; c.stroke(); c.lineWidth = 2; c.strokeStyle = '#ffb3c7'; c.stroke();
+  c.fillStyle = '#ffb3c7'; ell(c, -r * 0.45 + run * 2, -1, 3.5, 2.4); c.fill(); ell(c, r * 0.45 - run * 2, -1, 3.5, 2.4); c.fill();
+  ell(c, 0, -r * 0.8, r * 1.15, r * 0.82); sfill(c, 0, -r * 0.8, r * 1.1, enemyColor(e, '#a39aa6'));
+  hl(c, -r * 0.3, -r * 1.25, r * 0.35, r * 0.14, -0.3, 0.55);
+  [[r * 0.05, -r * 1.55, r * 0.5], [r * 0.7, -r * 1.45, r * 0.44]].forEach(([x, y, k]) => { circ(c, x, y, k); fs(c, enemyColor(e, '#a39aa6'), 2.2); circ(c, x, y, k * 0.55); c.fillStyle = '#ffb3c7'; c.fill(); });
+  circ(c, r * 0.6, -r * 0.95, 2.8); c.fillStyle = INK; c.fill(); circ(c, r * 0.6 - 0.8, -r * 0.95 - 1, 0.9); c.fillStyle = '#fff'; c.fill();
+  brow(c, r * 0.58, -r * 1.2, 6, -0.5);
+  circ(c, r * 1.12, -r * 0.72, 3.2); fs(c, '#ff7aa0', 1.6);
+  c.strokeStyle = 'rgba(43,29,46,0.7)'; c.lineWidth = 1; c.beginPath();
+  c.moveTo(r * 1.0, -r * 0.66); c.lineTo(r * 1.5, -r * 0.5); c.moveTo(r * 1.0, -r * 0.72); c.lineTo(r * 1.55, -r * 0.78); c.stroke();
+  if (pounce) { c.beginPath(); c.moveTo(r * 0.75, -r * 0.45); c.lineTo(r * 0.95, -r * 0.45); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); }
+  c.restore();
+}
+function drawBubbly(c, e, t) {
+  const r = e.r, sh = e.state === 'shake', k = sh ? clamp(1 - e.st / 0.7, 0, 1) : 0;
+  shadow(c, e.x, e.y, r * 0.9, r * 0.3);
+  c.save(); c.translate(e.x, e.y); c.rotate(sh ? Math.sin(t * 60) * 0.12 * (0.4 + k) : Math.sin(t * 3 + e.wob) * 0.05);
+  const g = enemyColor(e, '#2f6b3a');
+  c.beginPath(); c.moveTo(-r * 0.8, -r * 0.3); c.lineTo(-r * 0.8, -r * 1.75); c.quadraticCurveTo(-r * 0.75, -r * 2.35, -r * 0.3, -r * 2.55); c.lineTo(-r * 0.3, -r * 3.0);
+  c.lineTo(r * 0.3, -r * 3.0); c.lineTo(r * 0.3, -r * 2.55); c.quadraticCurveTo(r * 0.75, -r * 2.35, r * 0.8, -r * 1.75); c.lineTo(r * 0.8, -r * 0.3);
+  c.quadraticCurveTo(r * 0.8, 0, r * 0.5, 0); c.lineTo(-r * 0.5, 0); c.quadraticCurveTo(-r * 0.8, 0, -r * 0.8, -r * 0.3); c.closePath();
+  sfill(c, 0, -r * 1.4, r * 1.5, g);
+  hl(c, -r * 0.55, -r * 1.5, r * 0.1, r * 0.45, 0, 0.45);
+  rr(c, -r * 0.36, -r * 3.2, r * 0.72, r * 0.7, 3); sfill(c, 0, -r * 2.85, r * 0.5, enemyColor(e, '#ffcf5a'), 2);
+  rr(c, -r * 0.22, -r * 3.62 - k * 7, r * 0.44, r * 0.48, 3); fs(c, '#d9a066', 2);
+  rr(c, -r * 0.62, -r * 1.5, r * 1.24, r * 0.92, 4); fs(c, '#fff4e0', 2);
+  c.fillStyle = '#ffcf5a'; c.fillRect(-r * 0.62 + 1.5, -r * 0.7, r * 1.24 - 3, 3);
+  eye(c, -r * 0.26, -r * 1.12, 4.2, e.lookX, e.lookY); eye(c, r * 0.26, -r * 1.12, 4.2, e.lookX, e.lookY);
+  brow(c, -r * 0.26, -r * 1.42, 7, sh ? 0.5 : -0.3); brow(c, r * 0.26, -r * 1.42, 7, sh ? -0.5 : 0.3);
+  if (sh) { ell(c, 0, -r * 0.88, 3.5, 3); fs(c, '#6b1a2a', 1.5); }
+  else { c.beginPath(); c.moveTo(-4, -r * 0.9); c.quadraticCurveTo(1, -r * 0.8, 5, -r * 0.95); c.lineWidth = 2; c.lineCap = 'round'; c.strokeStyle = INK; c.stroke(); }
+  c.restore();
+  if (sh && Math.random() < 0.5) { c.globalAlpha = 0.7; circ(c, e.x + rand(-6, 6), e.y - r * 3.4 - rand(0, 14), rand(1.5, 3)); c.fillStyle = '#e8fbff'; c.fill(); c.globalAlpha = 1; }
+}
+Object.assign(ENEMY_DRAW, { tomato: drawTomato, onion: drawOnion, broccoli: drawBroccoli, carrot: drawCarrot, egg: drawEgg, sausage: drawSausage, cone: drawCone, pea: drawPea, peaMini: drawPeaMini, jalapeno: drawJalapeno, burger: drawBurger, mouse: drawMouse, bubbly: drawBubbly });
 /* ----- bosses ----- */
 function drawBoss(c, b, t) {
   const zk = Math.min(1, b.z / 500);
@@ -545,7 +585,54 @@ function drawBoss(c, b, t) {
   c.scale(1 + land * 0.2 + roar, 1 - land * 0.2 + roar * 0.6);
   if (b.kind === 'cabbage') drawCabbage(c, b, t);
   else if (b.kind === 'sundae') drawSundae(c, b, t);
+  else if (b.kind === 'fromage') drawFromage(c, b, t);
   else drawChili(c, b, t);
+  c.restore();
+}
+// Le Grand Fromage: a haughty wheel of cheese with a monocle, waxed moustache and top hat.
+// While rolling, the whole wheel (face and all) spins; the hat bobs along on top.
+function drawFromage(c, b, t) {
+  const r = b.r, fl = b.flash > 0, col = k => (fl ? '#ffffff' : k);
+  const rolling = b.atk === 'roll' && b.sub === 1, spin = b.rollSpin || 0;
+  const rolledFace = spin !== 0;
+  const cy = -r * 1.05;
+  if (b.phase2) {
+    for (let i = 0; i < 6; i++) {
+      const dx = -r * 0.75 + i * r * 0.3, len = 10 + ((i * 37) % 11) + Math.sin(t * 3 + i) * 4;
+      c.beginPath(); c.moveTo(dx - 6, cy + r * 0.7); c.quadraticCurveTo(dx - 5, cy + r * 0.7 + len, dx, cy + r * 0.7 + len + 4); c.quadraticCurveTo(dx + 5, cy + r * 0.7 + len, dx + 6, cy + r * 0.7);
+      c.closePath(); fs(c, col('#ffc93a'), 2.5);
+    }
+  }
+  // rind depth (the wheel's edge peeking out behind)
+  circ(c, r * 0.14, cy + 3, r * 1.02); fs(c, col(b.phase2 ? '#e08a1a' : '#e8a92a'), 4);
+  c.save(); c.translate(0, cy); if (rolledFace) c.rotate(spin);
+  circ(c, 0, 0, r); sfill(c, 0, 0, r, col(b.phase2 ? '#ffd65a' : '#ffe07a'), 4);
+  c.strokeStyle = col('#f0b83a'); c.lineWidth = 5; circ(c, 0, 0, r * 0.88); c.stroke();
+  const holes = [[-0.55, -0.45, 0.13], [0.6, -0.15, 0.1], [-0.2, 0.62, 0.12], [0.45, 0.55, 0.08], [-0.7, 0.25, 0.07], [0.1, -0.72, 0.07]];
+  c.fillStyle = col('#e3a91c'); holes.forEach(([hx, hy, hr]) => { ell(c, hx * r, hy * r, hr * r, hr * r * 0.85); c.fill(); });
+  hl(c, -r * 0.4, -r * 0.55, r * 0.3, r * 0.14, -0.6, 0.6);
+  // face
+  const [lx, ly] = b.look;
+  eye(c, -r * 0.3, -r * 0.12, 9, lx, ly); eye(c, r * 0.3, -r * 0.12, 9, lx, ly);
+  c.lineWidth = 3.5; c.strokeStyle = col('#ffcf5a'); circ(c, r * 0.3, -r * 0.12, 13); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = INK; circ(c, r * 0.3, -r * 0.12, 15); c.stroke();
+  c.beginPath(); c.moveTo(r * 0.3 + 13, -r * 0.05); c.quadraticCurveTo(r * 0.75, r * 0.3, r * 0.62, r * 0.62); c.lineWidth = 1.5; c.strokeStyle = col('#ffcf5a'); c.stroke();
+  brow(c, -r * 0.3, -r * 0.38, 16, b.phase2 ? 0.55 : -0.25); brow(c, r * 0.3, -r * 0.42, 16, b.phase2 ? -0.55 : 0.15);
+  const mx = 0, my = r * 0.2;
+  c.beginPath(); c.moveTo(mx, my - 2);
+  c.bezierCurveTo(mx - r * 0.2, my - 10, mx - r * 0.42, my + 6, mx - r * 0.5, my - 8); c.bezierCurveTo(mx - r * 0.56, my - 16, mx - r * 0.42, my - 18, mx - r * 0.38, my - 10);
+  c.bezierCurveTo(mx - r * 0.42, my + 2, mx - r * 0.2, my + 4, mx, my + 3);
+  c.bezierCurveTo(mx + r * 0.2, my + 4, mx + r * 0.42, my + 2, mx + r * 0.38, my - 10); c.bezierCurveTo(mx + r * 0.42, my - 18, mx + r * 0.56, my - 16, mx + r * 0.5, my - 8);
+  c.bezierCurveTo(mx + r * 0.42, my + 6, mx + r * 0.2, my - 10, mx, my - 2); c.closePath(); fs(c, col('#5a3420'), 2);
+  if (b.state === 'attack' || b.roarT > 0) { ell(c, 0, my + 14, 9, 7); fs(c, '#6b1a2a', 2.5); }
+  else { c.beginPath(); c.moveTo(-8, my + 12); c.quadraticCurveTo(2, my + 18, 10, my + 10); c.lineWidth = 3; c.lineCap = 'round'; c.strokeStyle = INK; c.stroke(); }
+  c.restore();
+  // top hat, tipped at a jaunty angle; it hops while the wheel rolls
+  const hop = rolling ? Math.abs(Math.sin(t * 14)) * 8 : 0;
+  c.save(); c.translate(-r * 0.12, cy - r * 0.92 - hop); c.rotate(-0.18 + (rolling ? Math.sin(t * 14) * 0.1 : 0));
+  ell(c, 0, 0, r * 0.62, r * 0.14); fs(c, col('#2a1d2e'), 3);
+  rr(c, -r * 0.38, -r * 0.78, r * 0.76, r * 0.78, 6); sfill(c, 0, -r * 0.4, r * 0.5, col('#3a2a40'), 3);
+  c.fillStyle = col(b.phase2 ? '#ff4a3a' : '#b8363a'); c.fillRect(-r * 0.38 + 1.5, -r * 0.24, r * 0.76 - 3, r * 0.16);
+  hl(c, -r * 0.22, -r * 0.6, r * 0.05, r * 0.18, 0, 0.35);
   c.restore();
 }
 function drawCabbage(c, b, t) {
@@ -623,7 +710,7 @@ function drawChili(c, b, t) {
 
 /* ----- projectiles ----- */
 const PGLOW = { fork: '#cfe8ff', pellet: '#ffb070', egg: '#fff2b0', dart: '#ffd9a0', pea: '#9dff7a', kernel: '#fff3c4', seed: '#ff5a6a', spark: '#7fe8ff', baguette: '#ffd08a', vortex: '#b48cff' };
-const EGLOW = { tear: '#4fc3ff', floret: '#7dff6a', dart: '#ff8a2a', leaf: '#9dff7a', scoop: '#ff7ab0', fire: '#ff7a2f', bomb: '#ff3a2a', drip: '#ff9ac4', sesame: '#ffe9a0' };
+const EGLOW = { tear: '#4fc3ff', floret: '#7dff6a', dart: '#ff8a2a', leaf: '#9dff7a', scoop: '#ff7ab0', fire: '#ff7a2f', bomb: '#ff3a2a', drip: '#ff9ac4', sesame: '#ffe9a0', wedge: '#ffc93a', crumb: '#ffd85a', bubble: '#9fe6ff', cork: '#ffb070' };
 function drawPBullet(c, b) {
   if (b.kind === 'flame') {
     const fade = clamp(b.life / 0.15, 0, 1);
@@ -706,6 +793,17 @@ function drawEBullet(c, b, t) {
     }
     case 'bomb':
       circ(c, 0, 0, r); fs(c, '#b3261e', 2.5); circ(c, -r * 0.3, -r * 0.3, r * 0.3 * (0.6 + pulse * 0.6)); c.fillStyle = '#ffe066'; c.fill(); break;
+    case 'wedge':
+      c.rotate(b.rot); c.beginPath(); c.moveTo(-r * 1.1, r * 0.75); c.lineTo(r * 1.2, r * 0.75); c.lineTo(-r * 0.55, -r * 1.1); c.closePath(); fs(c, '#ffd23d', 2.2);
+      c.fillStyle = '#e3a91c'; circ(c, -r * 0.35, r * 0.2, r * 0.22); c.fill(); circ(c, r * 0.3, r * 0.45, r * 0.14); c.fill(); break;
+    case 'crumb':
+      c.rotate(b.rot); rr(c, -r, -r * 0.8, r * 2, r * 1.6, r * 0.4); fs(c, '#ffd23d', 1.8); break;
+    case 'bubble':
+      circ(c, 0, 0, r); c.fillStyle = 'rgba(210,245,255,0.35)'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#d8f6ff'; c.stroke();
+      hl(c, -r * 0.35, -r * 0.35, r * 0.3, r * 0.18, -0.6, 0.9); break;
+    case 'cork':
+      c.rotate(a); rr(c, -r * 1.3, -r * 0.8, r * 2.6, r * 1.6, r * 0.5); fs(c, '#d9a066', 2);
+      c.strokeStyle = 'rgba(120,70,30,0.6)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-r * 0.4, -r * 0.6); c.lineTo(-r * 0.4, r * 0.6); c.moveTo(r * 0.4, -r * 0.6); c.lineTo(r * 0.4, r * 0.6); c.stroke(); break;
     default:
       circ(c, 0, 0, r); fs(c, '#ffd0e0', 2);
   }
@@ -1004,6 +1102,16 @@ function floorTile(c, x, y, th, rnd, lights) {
     c.strokeStyle = th.floorB; c.lineWidth = 2; c.strokeRect(px + 1, py + 1, TILE - 2, TILE - 2);
     if (rnd() < 0.35) { const sx = px + rnd() * 36 + 6, sy = py + rnd() * 36 + 6; star(c, sx, sy, 4, 'rgba(255,255,255,0.9)'); }
     if (rnd() < 0.12) { c.strokeStyle = 'rgba(120,170,210,0.6)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px + 8, py + 10); c.lineTo(px + 20, py + 22); c.lineTo(px + 18, py + 34); c.stroke(); }
+  } else if (th.key === 'banquet') {
+    // cream marble and wine-red tiles, gold seams, a gold diamond inlay every few corners
+    const dark = (x + y) & 1;
+    c.fillStyle = dark ? th.floorB : th.floorA; c.fillRect(px, py, TILE, TILE);
+    if (!dark) {
+      c.strokeStyle = 'rgba(160,125,105,0.32)'; c.lineWidth = 1.2; c.beginPath();
+      const y0 = py + 6 + rnd() * (TILE - 12); c.moveTo(px, y0); c.quadraticCurveTo(px + TILE * 0.5, y0 + (rnd() - 0.5) * 30, px + TILE, y0 + (rnd() - 0.5) * 22); c.stroke();
+    } else { c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(px + 3, py + 3, TILE - 6, 3); }
+    c.strokeStyle = 'rgba(255,207,90,0.4)'; c.lineWidth = 1; c.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
+    if ((x + y * 3) % 4 === 0) { c.save(); c.translate(px, py); c.rotate(Math.PI / 4); c.fillStyle = '#ffcf5a'; c.fillRect(-4, -4, 8, 8); c.strokeStyle = INK; c.lineWidth = 1.5; c.strokeRect(-4, -4, 8, 8); c.restore(); }
   } else {
     c.fillStyle = (x + y) & 1 ? th.floorA : th.floorB; c.fillRect(px, py, TILE, TILE);
     c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 2; c.strokeRect(px + 1, py + 1, TILE - 2, TILE - 2);
@@ -1042,6 +1150,16 @@ function decorFront(c, px, fy, fh, th, rnd) {
     const jars = ['#ffb3c7', '#ffe08a', '#b9f0d8', '#ffc9a0'];
     for (let i = 0; i < 2; i++) if (rnd() < 0.7) { const jx = px + 6 + i * 22; rr(c, jx, fy + 3, 13, 12, 3); fs(c, jars[Math.floor(rnd() * 4)], 1.6); c.fillStyle = INK; c.fillRect(jx + 1, fy + 2, 11, 3); }
     c.fillStyle = 'rgba(255,255,255,0.85)'; for (let i = 0; i < 3; i++) { const dx = px + rnd() * 40 + 4; ell(c, dx, fy, 3, 3 + rnd() * 4); c.fill(); }
+  } else if (th.key === 'banquet') {
+    // velvet drapes with gold trim, and the odd candle sconce
+    c.fillStyle = 'rgba(0,0,0,0.2)'; for (let i = 6; i < TILE; i += 12) c.fillRect(px + i, fy, 3, fh);
+    c.fillStyle = th.trim; c.fillRect(px, fy + 2, TILE, 3); c.fillRect(px, fy + fh - 5, TILE, 2);
+    if (rnd() < 0.22) {
+      const sx = px + 24, g = c.createRadialGradient(sx, fy + 2, 1, sx, fy + 2, 22);
+      g.addColorStop(0, 'rgba(255,210,120,0.55)'); g.addColorStop(1, 'rgba(255,210,120,0)'); c.fillStyle = g; c.fillRect(sx - 22, fy - 20, 44, 40);
+      rr(c, sx - 3, fy + 5, 6, 10, 2); fs(c, '#fff4e0', 1.5);
+      c.fillStyle = '#ffcf5a'; ell(c, sx, fy + 2, 2.5, 4.5); c.fill();
+    }
   } else {
     c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 1.5;
     c.beginPath(); c.moveTo(px, fy + 11); c.lineTo(px + TILE, fy + 11); c.moveTo(px + 12, fy); c.lineTo(px + 12, fy + 11); c.moveTo(px + 36, fy); c.lineTo(px + 36, fy + 11); c.moveTo(px + 24, fy + 11); c.lineTo(px + 24, fy + fh); c.stroke();

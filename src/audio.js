@@ -141,6 +141,7 @@ const Sound = (() => {
     const f = mtof(m);
     if (inst === 'pluck') tone({ t, f, dur, vol: 0.12 * vol, type: 'square', cut: 4200, cutTo: 700, cutT: 0.18, q: 2, d: 0.09, s: 0.25, r: 0.06, echo: true, dest: M() });
     else if (inst === 'organ') { tone({ t, f, dur, vol: 0.075 * vol, type: 'square', cut: 2400, q: 0.7, d: 0.3, s: 0.8, r: 0.05, echo: true, vib: 5.5, vibAmt: 4, dest: M() }); tone({ t, f: f * 2, dur, vol: 0.045 * vol, type: 'sine', d: 0.3, s: 0.8, r: 0.05, dest: M() }); }
+    else if (inst === 'harpsi') { tone({ t, f, dur: Math.min(dur, 0.5), vol: 0.07 * vol, type: 'sawtooth', cut: 6000, cutTo: 1400, cutT: 0.09, q: 1.5, d: 0.12, s: 0.12, r: 0.12, echo: true, detune: 4, dest: M(), rev: 0.2 }); tone({ t, f: f * 2, dur: Math.min(dur, 0.3), vol: 0.035 * vol, type: 'square', cut: 5000, cutTo: 1800, cutT: 0.06, d: 0.06, s: 0.08, r: 0.08, detune: -5, dest: M() }); }
     else if (inst === 'bell') { tone({ t, f, dur: dur + 0.25, vol: 0.13 * vol, type: 'sine', d: 0.25, s: 0.15, r: 0.3, echo: true, dest: M(), rev: 0.2 }); tone({ t, f: f * 2.01, dur, vol: 0.055 * vol, type: 'sine', d: 0.08, s: 0.05, r: 0.2, dest: M() }); tone({ t, f: f * 3.98, dur: 0.1, vol: 0.025 * vol, type: 'sine', d: 0.03, s: 0, r: 0.1, dest: M() }); }
     else { tone({ t, f, dur, vol: 0.07 * vol, type: 'sawtooth', cut: 3000, cutTo: 1200, cutT: 0.2, q: 3, d: 0.15, s: 0.6, r: 0.05, echo: true, detune: 6, dest: M() }); tone({ t, f, dur, vol: 0.045 * vol, type: 'square', cut: 2000, d: 0.15, s: 0.6, r: 0.05, detune: -8, dest: M() }); }
   }
@@ -160,12 +161,15 @@ const Sound = (() => {
     shuffle: { k: 'x.....x...x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', c: '....x.......x...' },
     bossa: { k: 'x.....x.x.....x.', r: 'x..x..x...x..x..', sh: 'xxxxxxxxxxxxxxxx' },
     rock: { k: 'x...x...x...x...', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', o: '..............x.' },
+    gala: { k: 'x.......x..x....', c: '....x.......x...', h: 'x..xx..xx..xx..x', r: '..............x.' },
   };
   const SONGS = {
     menu: { bpm: 108, swing: 0.16, root: 60, scale: 'major', prog: [[0, 'maj'], [9, 'min'], [5, 'maj'], [7, 'dom7']], lead: 'pluck', bass: 'bounce', kit: 'pop', seed: 11, dens: 0.5, pad: 0.02 },
     diner: { bpm: 124, swing: 0.22, root: 65, scale: 'major', prog: [[0, 'maj7'], [5, 'maj7'], [2, 'min7'], [7, 'dom7']], lead: 'organ', bass: 'walk', kit: 'shuffle', seed: 23, dens: 0.62, pad: 0.016 },
     pantry: { bpm: 98, swing: 0.1, root: 62, scale: 'dorian', prog: [[0, 'min7'], [5, 'dom7'], [3, 'maj7'], [10, 'maj7']], lead: 'bell', bass: 'bossa', kit: 'bossa', seed: 5, dens: 0.45, pad: 0.02 },
     grill: { bpm: 146, swing: 0, root: 64, scale: 'phryg', prog: [[0, 'min'], [1, 'maj'], [0, 'min'], [10, 'maj']], lead: 'saw', bass: 'drive', kit: 'rock', seed: 42, dens: 0.7, pad: 0.014 },
+    // Floor 4: a swanky ballroom swing - harpsichord lead, walking bass, finger snaps.
+    banquet: { bpm: 132, swing: 0.2, root: 67, scale: 'major', prog: [[2, 'min7'], [7, 'dom7'], [0, 'maj7'], [9, 'min7']], lead: 'harpsi', bass: 'walk', kit: 'gala', seed: 77, dens: 0.66, pad: 0.018 },
   };
 
   /* ----- boss themes: hand-written riffs, intro build-up, and a phase-2 key change ----- */
@@ -200,6 +204,17 @@ const Sound = (() => {
         [2, 0, 4, 8], [2, 4, 2, 7], [2, 6, 2, 5], [2, 8, 4, 5], [2, 12, 4, 1],
         [3, 0, 2, 4], [3, 2, 2, 5], [3, 4, 2, 4], [3, 6, 2, 1], [3, 8, 8, 0]],
       melB: [[0, 0, 8, 17], [0, 8, 8, 15], [1, 0, 8, 15], [1, 8, 8, 10], [2, 0, 8, 13], [2, 8, 8, 12], [3, 0, 8, 16], [3, 8, 8, 12]],
+    },
+    // Le Grand Fromage: a baroque-metal minuet in D minor (i - VII - VI - V), harpsichord arps over brass.
+    fromage: {
+      bpm: 158, root: 62, lead: 'brass', arps: true,
+      prog: [[0, 'min'], [10, 'maj'], [8, 'maj'], [7, 'maj']],
+      kick: 'x...x..xx...x...', stab: 'x..x..x...x.x...',
+      melA: [[0, 0, 3, 12], [0, 3, 1, 10], [0, 4, 2, 8], [0, 6, 2, 7], [0, 8, 4, 3], [0, 12, 2, 5], [0, 14, 2, 7],
+        [1, 0, 3, 10], [1, 3, 1, 8], [1, 4, 2, 7], [1, 6, 2, 5], [1, 8, 4, 2], [1, 12, 2, 5], [1, 14, 2, 7],
+        [2, 0, 3, 8], [2, 3, 1, 7], [2, 4, 2, 5], [2, 6, 2, 3], [2, 8, 4, 2], [2, 12, 4, 5],
+        [3, 0, 2, 7], [3, 2, 2, 11], [3, 4, 2, 14], [3, 6, 2, 11], [3, 8, 8, 7]],
+      melB: [[0, 0, 8, 3], [0, 8, 8, 7], [1, 0, 8, 5], [1, 8, 8, 2], [2, 0, 8, 3], [2, 8, 8, 0], [3, 0, 8, -1], [3, 8, 8, 2]],
     },
   };
 
@@ -429,6 +444,10 @@ const Sound = (() => {
     clang: () => { tone({ f: 880, dur: 0.25, vol: 0.1, type: 'square', cut: 5000, d: 0.08, s: 0.3, r: 0.1 }); tone({ f: 1347, dur: 0.3, vol: 0.07, type: 'triangle', d: 0.1, s: 0.3, r: 0.1 }); noise({ f: 6000, ft: 'highpass', dur: 0.1, vol: 0.15, d: 0.03 }); },
     freeze: () => { noise({ f: 6000, fTo: 1200, q: 2, dur: 0.45, vol: 0.14, d: 0.15 }); tone({ f: 2400, slide: 1200, dur: 0.3, vol: 0.05, type: 'sine', d: 0.15, s: 0.3 }); },
     boom: () => { tone({ f: 110, slide: 40, dur: 0.3, vol: 0.35, type: 'sine', d: 0.12, s: 0.2 }); noise({ f: 700, fTo: 200, q: 0.7, dur: 0.25, vol: 0.3, d: 0.08 }); },
+    squeak: () => { const t = ctx.currentTime; tone({ t, f: 2300, slide: 3100, slideT: 0.05, dur: 0.07, vol: 0.05, type: 'sine', vib: 30, vibAmt: 60, d: 0.04, s: 0.3 }); tone({ t: t + 0.08, f: 2600, slide: 2100, dur: 0.06, vol: 0.04, type: 'sine', d: 0.03, s: 0.2 }); },
+    cork: () => { tone({ f: 620, slide: 1500, slideT: 0.02, dur: 0.06, vol: 0.2, type: 'sine', d: 0.03, s: 0.1 }); noise({ f: 2400, q: 1.4, dur: 0.05, vol: 0.2, d: 0.02 }); noise({ f: 7000, ft: 'highpass', dur: 0.4, vol: 0.06, a: 0.02, d: 0.2 }); },
+    fizz: () => noise({ f: 7000, ft: 'highpass', q: 0.8, dur: 0.5, vol: 0.06, a: 0.08, d: 0.2 }),
+    glass: () => { const t = ctx.currentTime; noise({ t, f: 4200, q: 0.6, dur: 0.35, vol: 0.28, d: 0.1 }); [2637, 3520, 4186, 3136].forEach((f, i) => tone({ t: t + i * 0.03, f, dur: 0.25, vol: 0.04, type: 'triangle', d: 0.1, s: 0.2, r: 0.15 })); tone({ t, f: 140, slide: 50, dur: 0.2, vol: 0.25, type: 'sine', d: 0.1, s: 0.2 }); },
   };
   const last = {};
   function sfx(name) {

@@ -53,7 +53,7 @@ const UNLOCKS = {
   rosa: { cost: 40, goal: 'boss1', text: 'Beat King Cabbage' },
   brutus: { cost: 60, goal: 'boss2', text: 'Beat Sundae Supreme' },
   yuki: { cost: 80, goal: 'kills', text: 'Chop 250 veggies in total' },
-  nonna: { cost: 100, goal: 'win', text: 'Clear all three kitchens' },
+  nonna: { cost: 100, goal: 'boss3', text: 'Beat Chili Con Carnage' },
 };
 const UPGRADES = [
   { id: 'heart', name: 'Hearty Breakfast', desc: 'Start every run with +1 max heart.', costs: [120] },
@@ -76,7 +76,7 @@ let selChar = store.get('ccc_char', 'gusto');
 if (!CHARS[selChar] || !isUnlocked(selChar)) selChar = 'gusto';
 let lastReward = null;
 function checkUnlocks(win, announce) {
-  const goals = { boss1: stats.bosses >= 1, boss2: stats.bosses >= 2, kills: meta.totalKills + (G.runActive ? stats.kills : 0) >= 250, win: !!win };
+  const goals = { boss1: stats.bosses >= 1, boss2: stats.bosses >= 2, boss3: stats.bosses >= 3, kills: meta.totalKills + (G.runActive ? stats.kills : 0) >= 250, win: !!win };
   const newly = [];
   for (const id in UNLOCKS) if (!meta.unlocked[id] && goals[UNLOCKS[id].goal]) { meta.unlocked[id] = true; newly.push(id); }
   if (newly.length) {
@@ -88,7 +88,7 @@ function checkUnlocks(win, announce) {
 function settleRun(win) {
   if (!G.runActive) return null;
   G.runActive = false;
-  const parts = [['Tips earned', Math.floor(stats.tipsEarned / 4)], ['Bosses', stats.bosses * 8], ['Veggies', Math.floor(stats.kills / 10)], ['Victory', win ? 30 : 0]];
+  const parts = [['Tips earned', Math.floor(stats.tipsEarned / 4)], ['Bosses', stats.bosses * 8], ['Veggies', Math.floor(stats.kills / 10)], ['Victory', win ? 40 : 0]];
   const earned = parts.reduce((a, p) => a + p[1], 0);
   meta.stars += earned;
   const newly = checkUnlocks(win, false);
@@ -111,9 +111,9 @@ function itemInfo(id) {
   if (id.startsWith('pw:')) { const k = id.slice(3), p = POWERUPS[k]; return { name: 'Bottled ' + p.name, desc: p.desc + ' for ' + p.dur + 's. Use any time.', price: PW_PRICE[k], col: p.col }; }
   return ITEMS[id];
 }
-const TIER_W = [[55, 30, 12, 3, 0.6], [35, 34, 20, 9, 2], [18, 30, 28, 17, 7]];
+const TIER_W = [[55, 30, 12, 3, 0.6], [35, 34, 20, 9, 2], [18, 30, 28, 17, 7], [10, 24, 30, 23, 13]];
 function rollWeapon(minTier = 0, bonus = 0, avoid) {
-  const fi = F ? Math.min(2, F.fi) : 0;
+  const fi = F ? Math.min(TIER_W.length - 1, F.fi) : 0;
   const wts = TIER_W[fi].map((v, i) => (i < minTier ? 0 : v * (1 + bonus * i)));
   let r = Math.random() * wts.reduce((a, b) => a + b, 0), tier = minTier;
   for (let i = 0; i < wts.length; i++) { r -= wts[i]; if (r <= 0) { tier = i; break; } }
@@ -137,17 +137,21 @@ const ENEMY = {
   peaMini: { hp: 1.2, r: 8, speed: 120, juice: '#8fe06a', body: '#7ddc5a', bit: '#b4e88a' },
   jalapeno: { hp: 4, r: 13, speed: 108, juice: '#7cc96b', body: '#3fae4a', bit: '#ef4b3f' },
   burger: { hp: 12, r: 21, speed: 40, juice: '#9a5530', body: '#d39a5a', bit: '#7cc96b' },
+  mouse: { hp: 2, r: 11, speed: 150, juice: '#d9c7cf', body: '#a39aa6', bit: '#ffb3c7' },
+  bubbly: { hp: 6, r: 15, speed: 55, juice: '#fff3b0', body: '#2f6b3a', bit: '#ffcf5a' },
 };
 const FLOOR_POOL = [
   ['tomato', 'tomato', 'onion', 'egg', 'sausage'],
   ['tomato', 'onion', 'broccoli', 'cone', 'pea', 'pea'],
   ['onion', 'broccoli', 'carrot', 'jalapeno', 'jalapeno', 'burger', 'egg'],
+  ['mouse', 'mouse', 'bubbly', 'bubbly', 'burger', 'carrot', 'onion', 'cone', 'broccoli'],
 ];
-const ELITE_CHANCE = [0.06, 0.1, 0.14];
+const ELITE_CHANCE = [0.06, 0.1, 0.14, 0.18];
 const BOSS_DEF = [
   { name: 'King Cabbage', title: 'Ruler of the Salad Bar', kind: 'cabbage', hp: 260, r: 44, speed: 70, attacks: ['spiral', 'summon', 'slam', 'aimed', 'slam'], color: '#86cf6a', bullet: 'leaf' },
   { name: 'Sundae Supreme', title: 'The Brain Freeze', kind: 'sundae', hp: 420, r: 44, speed: 80, attacks: ['ring', 'mortar', 'spiral2', 'summon', 'aimed'], color: '#ffa6c4', bullet: 'sprinkle' },
   { name: 'Chili Con Carnage', title: 'Too Hot To Handle', kind: 'chili', hp: 600, r: 42, speed: 90, attacks: ['dash', 'ring', 'split', 'spiral', 'dash'], color: '#ff5a3c', bullet: 'fire' },
+  { name: 'Le Grand Fromage', title: 'The Big Cheese', kind: 'fromage', hp: 800, r: 46, speed: 75, attacks: ['roll', 'aimed', 'mice', 'swiss', 'mortar', 'roll'], color: '#ffcf4a', bullet: 'wedge' },
 ];
 const RECIPES = [
   { id: 'chili', name: 'Ghost Pepper Chili', desc: '+30% damage. Your eyes will water.', apply: p => { p.dmgMul *= 1.3; } },
@@ -313,7 +317,7 @@ function enterRoom(room, movedDir) {
 function lockRoom() {
   R.pendingLock = false; R.locked = true; R.lockT = 0;
   Sound.sfx('slam'); addShake(4); computeFlow(R, P.x, P.y);
-  if (R.type === 'combat') { R.wave = 0; R.waves = [randi(1, 2), 2, randi(2, 3)][F.fi]; R.waveT = 0.35; }
+  if (R.type === 'combat') { R.wave = 0; R.waves = [randi(1, 2), 2, randi(2, 3), randi(2, 3)][F.fi] || 3; R.waveT = 0.35; }
   else if (R.type === 'boss') { Sound.play(BOSS_DEF[F.fi].kind); pbul = []; spawnBoss(); }
 }
 function spawnWave() {
@@ -324,6 +328,11 @@ function spawnWave() {
     if (type === 'cone' && ++cones > 2) type = 'tomato';
     const [x, y] = randomFloorSpot(R, P.x, P.y, 220);
     spawnEnemy(type, x, y, Math.random() < ELITE_CHANCE[F.fi]);
+    // mice come in packs of three (the pack takes two slots of the wave)
+    if (type === 'mouse') {
+      for (let k = 0; k < 2; k++) { const mx = x + rand(-30, 30), my = y + rand(-24, 24), ok = boxFree(R, mx, my, 12); spawnEnemy('mouse', ok ? mx : x, ok ? my : y); }
+      i++;
+    }
   }
   R.wave++;
 }
@@ -479,9 +488,10 @@ function spawnEnemy(type, x, y, elite) {
   e.maxHp = e.hp; enemies.push(e); return e;
 }
 function eShoot(x, y, a, sp, kind, extra) {
-  const sizes = { tear: 6, floret: 8, dart: 5, leaf: 7, sprinkle: 5, scoop: 9, fire: 8, bomb: 12, drip: 5, sesame: 5 };
+  const sizes = { tear: 6, floret: 8, dart: 5, leaf: 7, sprinkle: 5, scoop: 9, fire: 8, bomb: 12, drip: 5, sesame: 5, wedge: 9, crumb: 5, bubble: 7, cork: 6 };
   const cols = ['#ef4b3f', '#ffc23d', '#7fd0ff', '#8fdcc8', '#ffffff', '#ff8ad8'];
-  ebul.push(Object.assign({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: sizes[kind] || 6, kind, life: 6, rot: a, spin: kind === 'leaf' || kind === 'sprinkle' ? 8 : 0, seed: rand(10), col: pick(cols) }, extra || {}));
+  const spin = kind === 'leaf' || kind === 'sprinkle' || kind === 'crumb' ? 8 : kind === 'wedge' ? 6 : 0;
+  ebul.push(Object.assign({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: sizes[kind] || 6, kind, life: 6, rot: a, spin, seed: rand(10), col: pick(cols) }, extra || {}));
 }
 function chase(e, dt, mul = 1) {
   let a;
@@ -583,6 +593,36 @@ const AI = {
       }
     }
   },
+  // Kitchen mouse: scurries at you in a zig-zag, then pounces in a straight line when close.
+  mouse(e, dt, dx, dy, d) {
+    if (e.state === 'idle') {
+      const see = los(R, e.x, e.y - 6, P.x, P.y - 6);
+      let a = Math.atan2(dy, dx);
+      if (!see) { const fd = flowDir(R, e.x, e.y); if (fd !== null) a = fd; }
+      else a += Math.sin(e.t * 9 + e.wob) * 0.55;
+      moveBox(e, Math.cos(a) * e.speed * dt, Math.sin(a) * e.speed * dt, R);
+      e.cd -= dt;
+      if (e.cd <= 0 && d < 170 && see) { e.state = 'pounce'; e.st = 0.3; e.dir = Math.atan2(dy, dx); Sound.sfx('squeak'); }
+    } else if (e.state === 'pounce') {
+      e.st -= dt; moveBox(e, Math.cos(e.dir) * 430 * dt, Math.sin(e.dir) * 430 * dt, R);
+      if (e.st <= 0) { e.state = 'idle'; e.cd = rand(1.3, 2.3); }
+    }
+  },
+  // Champagne bottle: keeps its distance, shakes, then pops a fast cork at you plus a ring of fizz.
+  bubbly(e, dt, dx, dy, d) {
+    if (e.state === 'idle') { strafe(e, dt, 260); e.cd -= dt; if (e.cd <= 0 && d < 560 && los(R, e.x, e.y - 40, P.x, P.y - 14)) { e.state = 'shake'; e.st = 0.7; Sound.sfx('fizz'); } }
+    else if (e.state === 'shake') {
+      e.st -= dt;
+      if (e.st <= 0) {
+        const sx = e.x, sy = e.y - e.r * 3.4, a = Math.atan2(P.y - 14 - sy, P.x - sx);
+        eShoot(sx, sy, a, 470, 'cork');
+        const n = e.elite ? 10 : 7, off = rand(TAU);
+        for (let i = 0; i < n; i++) eShoot(sx, sy, off + i / n * TAU, 115, 'bubble', { life: 3.2 });
+        for (let i = 0; i < 8; i++) addPart({ x: sx, y: sy, vx: rand(-80, 80), vy: rand(-180, -60), type: 'dot', size: rand(2, 3.5), life: 0.5, color: '#e8fbff' });
+        Sound.sfx('cork'); e.state = 'idle'; e.cd = rand(2.2, 3.2);
+      }
+    }
+  },
   carrot(e, dt, dx, dy, d) {
     if (e.state === 'idle') { strafe(e, dt, 300); e.cd -= dt; if (e.cd <= 0 && d < 620 && los(R, e.x, e.y - 18, P.x, P.y - 14)) { e.state = 'aim'; e.st = 0.85; } }
     else if (e.state === 'aim') {
@@ -640,6 +680,8 @@ function killEnemy(e, quiet) {
   addPart({ x: e.x, y: e.y - e.r, type: 'ring', size: e.r * 3, life: 0.3, color: '#ffffff' });
   if (quiet) return;
   if (e.type === 'egg') eggBoom(e);
+  if (e.type === 'bubbly') { for (let i = 0; i < 12; i++) addPart({ x: e.x + rand(-10, 10), y: e.y - e.r * 2, vx: rand(-120, 120), vy: rand(-220, -40), type: 'dot', size: rand(2, 4), life: rand(0.4, 0.8), color: '#e8fbff', drag: 1 }); Sound.sfx('cork'); }
+  if (e.type === 'mouse') Sound.sfx('squeak');
   if (e.type === 'pea') for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + rand(0.3), m = spawnEnemy('peaMini', e.x + Math.cos(a) * 14, e.y + Math.sin(a) * 10); m.state = 'idle'; m.popT = 0.3; m.kx = Math.cos(a) * 220; m.ky = Math.sin(a) * 160; }
   if (e.elite) { dropCoins(e.x, e.y, 3); dropPower(e.x, e.y, 0.5); floatText(e.x, e.y - e.r * 2.6, 'ELITE DOWN!', '#ffdf5a', 1.1, 20); }
   Sound.sfx('splat'); addShake(2);
@@ -806,13 +848,27 @@ function updateFloorHazards(dt) {
     const near = R.lights.filter(l => dist2(l.x, l.y, P.x, P.y) < 380 * 380);
     shuffle(near).slice(0, 3).forEach(l => vents.push({ x: l.x, y: l.y, t: 0, warn: 0.9 }));
   }
+  // Banquet: chandeliers crash down where you're standing (bigger and slower to fall than icicles).
+  if (theme.key === 'banquet' && hazardT <= 0) {
+    hazardT = rand(3.0, 4.4);
+    const tx = clamp(P.x + rand(-60, 60), TILE * 2, (RW - 2) * TILE), ty = clamp(P.y + rand(-50, 50), TILE * 2.2, (RH - 1.6) * TILE);
+    icicles.push({ x: tx, y: ty, t: 0, dur: 1.45, big: true });
+  }
   for (let i = icicles.length - 1; i >= 0; i--) {
     const ic = icicles[i]; ic.t += dt;
     if (ic.t >= ic.dur) {
       icicles.splice(i, 1);
-      if (dist2(P.x, P.y, ic.x, ic.y) < 30 * 30) hurtPlayer(1, ic.x, ic.y);
-      for (let k = 0; k < 10; k++) addPart({ x: ic.x, y: ic.y - 8, z: 4, vx: rand(-140, 140), vy: rand(-80, 80), vz: rand(120, 260), g: 900, type: 'chunk', size: rand(2.5, 4.5), life: 0.6, color: '#c9f0ff', drag: 1.5, rot: rand(TAU), spin: rand(-10, 10) });
-      puff(ic.x, ic.y, '#ffffff', 1.2); Sound.sfx('crack');
+      const hitR = ic.big ? 44 : 30;
+      if (dist2(P.x, P.y, ic.x, ic.y) < hitR * hitR) hurtPlayer(1, ic.x, ic.y);
+      if (ic.big) {
+        for (let k = 0; k < 16; k++) addPart({ x: ic.x, y: ic.y - 8, z: 4, vx: rand(-200, 200), vy: rand(-110, 110), vz: rand(140, 320), g: 900, type: 'chunk', size: rand(2, 4), life: 0.7, color: k % 3 ? '#e8fbff' : '#ffcf5a', drag: 1.5, rot: rand(TAU), spin: rand(-12, 12) });
+        addPart({ x: ic.x, y: ic.y, type: 'ring', size: 90, life: 0.3, color: '#ffcf5a' }); puff(ic.x, ic.y, '#fff4e0', 1.5);
+        splatDecal(ic.x, ic.y, 20, 'rgba(255,207,90,0.45)');
+        Sound.sfx('glass'); addShake(6);
+      } else {
+        for (let k = 0; k < 10; k++) addPart({ x: ic.x, y: ic.y - 8, z: 4, vx: rand(-140, 140), vy: rand(-80, 80), vz: rand(120, 260), g: 900, type: 'chunk', size: rand(2.5, 4.5), life: 0.6, color: '#c9f0ff', drag: 1.5, rot: rand(TAU), spin: rand(-10, 10) });
+        puff(ic.x, ic.y, '#ffffff', 1.2); Sound.sfx('crack');
+      }
     }
   }
   for (let i = vents.length - 1; i >= 0; i--) {
@@ -829,6 +885,21 @@ function drawFloorHazards(c) {
   for (const ic of icicles) {
     if (ic.t < 0) continue;
     const k = ic.t / ic.dur;
+    if (ic.big) {
+      c.strokeStyle = 'rgba(255,190,70,0.95)'; c.lineWidth = 3; c.setLineDash([8, 6]); ell(c, ic.x, ic.y, 44, 16); c.stroke(); c.setLineDash([]);
+      c.fillStyle = 'rgba(40,10,30,0.35)'; ell(c, ic.x, ic.y, 44 * k, 16 * k); c.fill();
+      if (k > 0.5) {
+        const fy = ic.y - (1 - (k - 0.5) / 0.5) * 360;
+        c.save(); c.translate(ic.x, fy);
+        c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -40); c.lineTo(0, -400); c.stroke();
+        ell(c, 0, -14, 30, 9); fs(c, '#ffcf5a', 3);
+        for (let j = -2; j <= 2; j++) { const cx = j * 12; rr(c, cx - 3, -30, 6, 14, 2); fs(c, '#fff4e0', 1.5); c.fillStyle = '#ffb04a'; ell(c, cx, -33, 2.5, 4); c.fill(); }
+        c.fillStyle = 'rgba(220,245,255,0.85)'; for (let j = -2; j <= 2; j++) { c.beginPath(); c.moveTo(j * 12 - 3, -6); c.lineTo(j * 12, 6); c.lineTo(j * 12 + 3, -6); c.closePath(); c.fill(); }
+        glow(c, 0, -26, 40, '#ffcf5a', 0.5);
+        c.restore();
+      }
+      continue;
+    }
     c.strokeStyle = 'rgba(80,170,230,0.9)'; c.lineWidth = 2.5; c.setLineDash([6, 5]); ell(c, ic.x, ic.y, 26, 10); c.stroke(); c.setLineDash([]);
     c.fillStyle = 'rgba(80,170,230,0.28)'; ell(c, ic.x, ic.y, 26 * k, 10 * k); c.fill();
     if (k > 0.55) {
@@ -917,6 +988,8 @@ function startAttack(b) {
   if (!b.queue.length) b.queue = shuffle(BOSS_DEF[F.fi].attacks.slice());
   let a = b.queue.pop();
   if (a === 'summon' && enemies.length >= 3) a = 'aimed';
+  if (a === 'mice' && enemies.length >= 4) a = 'swiss';
+  if (a === 'roll') b.roarT = Math.max(b.roarT, 0.55);
   b.atk = a; b.at = 0; b.n = 0; b.sub = 0; b.cool = 0; b.state = 'attack';
 }
 function endAttack(b, rest = 0.9) { b.state = 'idle'; b.st = rest * (b.phase2 ? 0.45 : 1); b.atk = null; b.z = 0; }
@@ -992,7 +1065,8 @@ function runAttack(b, dt) {
     case 'mortar':
       if (b.n < (P2 ? 7 : 5) && b.at > 0.2 + b.n * 0.35) {
         const tx = clamp(P.x + (b.n ? rand(-70, 70) : 0), TILE * 1.5, (RW - 1.5) * TILE), ty = clamp(P.y + (b.n ? rand(-60, 60) : 0), TILE * 1.5, (RH - 1.5) * TILE);
-        mortars.push({ sx, sy, tx, ty, t: 0, dur: 1.0 }); b.n++; Sound.sfx('pop');
+        const fondue = b.kind === 'fromage';
+        mortars.push({ sx, sy, tx, ty, t: 0, dur: 1.0, col: fondue ? '#ffd23d' : '#ffa6c4', drip: fondue ? 'crumb' : 'drip' }); b.n++; Sound.sfx('pop');
       }
       if (b.at > 3.0) endAttack(b);
       break;
@@ -1018,6 +1092,62 @@ function runAttack(b, dt) {
       if (b.n < (P2 ? 5 : 3) && b.at > 0.3 + b.n * 0.4) { eShoot(sx, sy, aimAt() + rand(-0.35, 0.35), 200, 'bomb', { life: 0.85, split: 8 }); b.n++; Sound.sfx('pop'); }
       if (b.at > 2.4) endAttack(b);
       break;
+    // Le Grand Fromage rolls like a runaway wheel, bouncing off the walls (nudging toward you on each bounce)
+    // and spraying cheese crumbs at every impact.
+    case 'roll': {
+      if (b.sub === 0) {
+        if (b.at < 0.5) b.aimA = Math.atan2(P.y - b.y, P.x - b.x);
+        b.rollSpin = (b.rollSpin || 0) + dt * 10 * Math.min(1, b.at / 0.6) * (Math.cos(b.aimA) < 0 ? -1 : 1);
+        if (Math.random() < dt * 25) puff(b.x + rand(-b.r, b.r), b.y, theme.dust, 0.6);
+        if (b.at > (P2 ? 0.5 : 0.7)) { b.sub = 1; b.at = 0; b.bounces = 0; Sound.sfx('whoosh'); }
+      } else {
+        const sp = P2 ? 560 : 470, mx = Math.cos(b.aimA) * sp * dt, my = Math.sin(b.aimA) * sp * dt, ox = b.x, oy = b.y;
+        b.hitWall = false; moveBox(b, mx, my, R);
+        b.rollSpin = (b.rollSpin || 0) + dt * sp / b.r * (Math.cos(b.aimA) < 0 ? -1 : 1);
+        b.bounceCd = Math.max(0, (b.bounceCd || 0) - dt);
+        if (Math.random() < dt * 22) puff(b.x - Math.cos(b.aimA) * b.r, b.y, theme.dust, 0.7);
+        if (b.hitWall) {
+          const hx = Math.abs(b.x - (ox + mx)) > 0.5, hy = Math.abs(b.y - (oy + my)) > 0.5;
+          if (hx) b.aimA = Math.PI - b.aimA;
+          if (hy) b.aimA = -b.aimA;
+          // steer a little toward the chef, but never back into the wall just hit
+          let diff = Math.atan2(P.y - b.y, P.x - b.x) - b.aimA;
+          diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+          const na = b.aimA + clamp(diff, -0.6, 0.6) * 0.5;
+          const keepX = !hx || Math.sign(Math.cos(na)) === Math.sign(Math.cos(b.aimA)), keepY = !hy || Math.sign(Math.sin(na)) === Math.sign(Math.sin(b.aimA));
+          if (keepX && keepY) b.aimA = na;
+          // a glancing scrape along a wall shouldn't count as several bounces
+          if (b.bounceCd > 0) break;
+          b.bounceCd = 0.3;
+          b.bounces++; b.landT = 0.2; addShake(9); Sound.sfx('slam');
+          const n = P2 ? 12 : 8, off = rand(TAU);
+          for (let i = 0; i < n; i++) eShoot(b.x, b.y - b.r, off + i * TAU / n, 150, 'crumb');
+          if (b.bounces >= (P2 ? 5 : 3)) endAttack(b, 1.0);
+        }
+        if (b.atk === 'roll' && b.at > 4.5) endAttack(b, 1.0);
+      }
+      break;
+    }
+    // Rings of cheese wedges with "holes" in them: slip through a gap.
+    case 'swiss':
+      if (b.n < (P2 ? 4 : 3) && b.at > 0.3 + b.n * 0.6) {
+        const gaps = P2 ? 3 : 4, n = P2 ? 27 : 28, seg = n / gaps, off = rand(TAU);
+        for (let i = 0; i < n; i++) if (i % seg >= 3) eShoot(sx, sy, off + i * TAU / n, 150, kind);
+        b.n++; b.landT = 0.15; Sound.sfx('eshoot');
+      }
+      if (b.at > 2.8) endAttack(b);
+      break;
+    // "Mes souris!" - mice pour in from the edges of the room.
+    case 'mice':
+      if (b.n === 0) {
+        b.n = 1;
+        const cnt = P2 ? 6 : 4;
+        for (let i = 0; i < cnt; i++) { const [x, y] = randomFloorSpot(R, P.x, P.y, 240); spawnEnemy('mouse', x, y); }
+        floatText(b.x, b.y - b.r * 2.8, 'MES SOURIS!', '#ffcf5a', 1.2, 22);
+        Sound.sfx('summon'); later(0.25, () => Sound.sfx('squeak'));
+      }
+      if (b.at > 1.0) endAttack(b, 1.1);
+      break;
     default: endAttack(b);
   }
 }
@@ -1027,6 +1157,8 @@ function updateBoss(dt) {
   b.recent = (b.recent || 0) * Math.exp(-dt); b.resistT = Math.max(0, (b.resistT || 0) - dt);
   const dx = P.x - b.x, dy = P.y - b.y, d = Math.hypot(dx, dy) || 1;
   b.look = [dx / d, dy / d];
+  // after a roll, the cheese wheel settles back upright
+  if (b.rollSpin && b.atk !== 'roll') { const up = Math.round(b.rollSpin / TAU) * TAU; b.rollSpin += (up - b.rollSpin) * Math.min(1, dt * 7); if (Math.abs(up - b.rollSpin) < 0.01) b.rollSpin = 0; }
   if (b.burnT > 0) {
     b.burnT -= dt; b.burnTick = (b.burnTick || 0) - dt;
     if (Math.random() < dt * 14) addPart({ x: b.x + rand(-b.r, b.r), y: b.y - b.z - rand(0, b.r * 2), vy: rand(-90, -40), type: 'ember', size: rand(2, 4), life: 0.5, color: '#ff8a2a', drag: 0.5 });
@@ -1257,8 +1389,9 @@ function updateMortars(dt) {
     const m = mortars[i]; m.t += dt;
     if (m.t >= m.dur) {
       mortars.splice(i, 1);
-      for (let k = 0; k < 8; k++) eShoot(m.tx, m.ty - 8, k / 8 * TAU + 0.2, 140, 'drip');
-      splatDecal(m.tx, m.ty, 22, '#ffa6c4'); juice(m.tx, m.ty, '#ffa6c4', 10, 1); Sound.sfx('splat'); addShake(4);
+      const mc = m.col || '#ffa6c4';
+      for (let k = 0; k < 8; k++) eShoot(m.tx, m.ty - 8, k / 8 * TAU + 0.2, 140, m.drip || 'drip');
+      splatDecal(m.tx, m.ty, 22, mc); juice(m.tx, m.ty, mc, 10, 1); Sound.sfx('splat'); addShake(4);
       if (Math.hypot(P.x - m.tx, P.y - m.ty) < 44) hurtPlayer(1, m.tx, m.ty);
     }
   }
@@ -1381,6 +1514,7 @@ function updateFX(dt) {
   for (let i = texts.length - 1; i >= 0; i--) { const t = texts[i]; t.life -= dt; t.y += t.vy * dt; t.vy *= Math.exp(-3 * dt); if (t.life <= 0) texts.splice(i, 1); }
   const vw = W / ZOOM, vh = H / ZOOM;
   if (theme.key === 'pantry' && Math.random() < dt * 8) addPart({ x: cam.x + rand(-vw / 2, vw / 2), y: cam.y - vh / 2 + rand(vh), vy: rand(15, 35), vx: rand(-10, 10), type: 'snow', size: rand(1.5, 3), life: rand(2, 4), drag: 0 });
+  if (theme.key === 'banquet' && Math.random() < dt * 4) addPart({ x: cam.x + rand(-vw / 2, vw / 2), y: cam.y - vh / 2 + rand(vh), vy: rand(-25, -10), vx: rand(-8, 8), type: 'ember', size: rand(1.2, 2.4), life: rand(1.4, 2.6), color: '#ffdf8a', drag: 0 });
   if (theme.key === 'grill' && Math.random() < dt * 7) addPart({ x: cam.x + rand(-vw / 2, vw / 2), y: cam.y - vh / 2 + rand(vh), vy: rand(-45, -20), vx: rand(-10, 10), type: 'ember', size: rand(1.5, 3), life: rand(1.2, 2.4), color: '#ff9a3c', drag: 0 });
   hurtFlash = Math.max(0, hurtFlash - dt); whiteFlash = Math.max(0, whiteFlash - dt * 1.6); coinPop = Math.max(0, coinPop - dt);
   if (toast) { toast.t += dt; if (toast.t > toast.dur) toast = null; }
@@ -1475,7 +1609,7 @@ function render() {
   drawTelegraphs(c);
   for (const b of pbul) drawPBullet(c, b);
   for (const b of ebul) drawEBullet(c, b, G.t);
-  for (const m of mortars) { const k = m.t / m.dur, x = lerp(m.sx, m.tx, k), y = lerp(m.sy, m.ty, k) - Math.sin(k * Math.PI) * 160; circ(c, x, y, 11); fs(c, '#ffa6c4', 2.5); hl(c, x - 3, y - 4, 3.5, 2); }
+  for (const m of mortars) { const k = m.t / m.dur, x = lerp(m.sx, m.tx, k), y = lerp(m.sy, m.ty, k) - Math.sin(k * Math.PI) * 160; circ(c, x, y, 11); fs(c, m.col || '#ffa6c4', 2.5); hl(c, x - 3, y - 4, 3.5, 2); }
   drawParts(c);
   if (P.muzzleT > 0) { c.globalCompositeOperation = 'lighter'; glow(c, P.x + Math.cos(P.aim) * 30, P.y - 18 + Math.sin(P.aim) * 30, 60, '#ffd86b', 0.4); c.globalCompositeOperation = 'source-over'; }
   for (const t of texts) { const k = t.life / t.max, pop = k > 0.85 ? 1 + (k - 0.85) * 3 : 1; c.globalAlpha = Math.min(1, k * 3); otext(c, t.txt, t.x, t.y, t.size * pop, t.color, 'center'); c.globalAlpha = 1; }
@@ -1982,7 +2116,7 @@ function updateTitleText() {
   $('title-hint').textContent = touchMode ? 'Turn your phone sideways. Left thumb moves, FIRE auto-aims, DASH dodges, ULT unleashes your chef.' : 'WASD move · Mouse aim · Click shoot · Space dash · R ultimate · Q swap · E pick up / buy · 1-4 items';
   $('title-stars').textContent = '★ ' + meta.stars;
   const b = store.get('ccc_best', null);
-  $('title-best').textContent = b ? (b.wins ? 'Best: cleared the kitchen ' + b.wins + (b.wins > 1 ? ' times' : ' time') + ' · fastest ' + fmtTime(b.fastest) : 'Best: reached floor ' + b.floor + ' of 3') : '';
+  $('title-best').textContent = b ? (b.wins ? 'Best: cleared the kitchen ' + b.wins + (b.wins > 1 ? ' times' : ' time') + ' · fastest ' + fmtTime(b.fastest) : 'Best: reached floor ' + b.floor + ' of ' + THEMES.length) : '';
 }
 // Phone vibration (Android browsers; iPhones ignore it). Off-switch lives next to Music/Sound.
 const Haptics = {
