@@ -475,6 +475,14 @@ func _test_hook(args: Array) -> void:
 		var starter: String = D.CHARS[p.ch].weapon
 		if not g.strikes.is_empty() or g.pbul.is_empty() or g.pbul[-1].key != starter or p.energy != 0.0: bad.append("empty energy did not fall back to " + starter)
 		if D.shot_cost(starter) != 0.0: bad.append("starter is not free")
+		p.energy = 20.0; p.belt = ["energy"]
+		g.use_item(p, 0)
+		if p.energy != 120.0 or not p.belt.is_empty(): bad.append("energy drink: energy %s" % p.energy)
+		p.energy = p.max_energy; p.belt = ["energy"]
+		g.use_item(p, 0)
+		if p.belt.size() != 1: bad.append("energy drink used while full")
+		var stock = g.make_shop_stock(0)
+		if stock.size() != 7 or stock.filter(func(it): return it.id == "energy").size() != 1: bad.append("shop has no energy drink")
 		if D.shot_cost("pressure") <= D.ENERGY_PER_SEC[3] / D.WEAPONS.pressure.rate: bad.append("charge weapon priced per tap, not per charge")
 		print("WEIRD bad=", bad)
 		get_tree().quit()

@@ -200,6 +200,7 @@ const POWERUPS = {
 const ITEMS = {
 	"heal": {"name": "Health Potion", "desc": "Restores 1 heart. Use any time.", "price": 15, "col": "#ff4a5a"},
 	"bigheal": {"name": "Grand Health Potion", "desc": "Restores all hearts. Use any time.", "price": 35, "col": "#ff2a6a"},
+	"energy": {"name": "Energy Drink", "desc": "Refills half your energy. Use any time.", "price": 18, "col": "#4fc3ff"},
 	"heart": {"name": "Heart Pie", "desc": "+1 max heart, right away.", "price": 60, "col": "#ff8a9a", "instant": true},
 }
 const PW_PRICE = {"rapid": 20, "power": 22, "spread": 22, "speed": 18, "shield": 25, "freeze": 28, "magnet": 18}

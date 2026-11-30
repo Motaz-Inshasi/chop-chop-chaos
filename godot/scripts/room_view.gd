@@ -33,7 +33,7 @@ func _draw() -> void:
 	if r.type == "shop":
 		var sb2 = StyleBoxFlat.new()
 		sb2.bg_color = Color(0.56, 0.86, 0.78, 0.18); sb2.set_corner_radius_all(30); sb2.border_color = Color(1, 0.87, 0.35, 0.45); sb2.set_border_width_all(3)
-		draw_style_box(sb2, Rect2(3.4 * T, (D.CY + 0.2) * T, 12.2 * T, 2.6 * T))
+		draw_style_box(sb2, Rect2(2.4 * T, (D.CY + 0.2) * T, 14.2 * T, 2.6 * T))
 	if r.type == "boss":
 		var c = Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T)
 		draw_arc(c, 170, 0, TAU, 64, Color(0.94, 0.29, 0.25, 0.35), 10)

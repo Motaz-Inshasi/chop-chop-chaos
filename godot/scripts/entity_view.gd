@@ -131,14 +131,18 @@ func _draw_prop(pr: Dictionary) -> void:
 
 ## Belt item icon: potions and pies have sprites; bottled power-ups are a flask in the power's colour.
 func draw_item_icon(ci: CanvasItem, id: String, p: Vector2, s = 1.0) -> void:
-	if id.begins_with("pw:"):
-		var k = id.substr(3)
-		var col = Color(D.POWERUPS[k].col)
+	if id.begins_with("pw:") or id == "energy":
+		var col = Color(D.item_info(id).col)
 		ci.draw_rect(Rect2(p + Vector2(-4, -20) * s, Vector2(8, 8) * s), Color("#c9b8a8"))
 		ci.draw_circle(p + Vector2(0, 2) * s, 13 * s, Color(col, 0.85))
 		ci.draw_arc(p + Vector2(0, 2) * s, 13 * s, 0, TAU, 24, INK, 2.5 * s)
 		ci.draw_circle(p + Vector2(-5, -3) * s, 3 * s, Color(1, 1, 1, 0.55))
-		Art.draw(ci, "power_" + k, p + Vector2(0, 3) * s, 0, false, 0, Vector2.ONE * 0.45 * s)
+		if id == "energy":   # a lightning bolt in a blue flask
+			var bolt = PackedVector2Array()
+			for q in [Vector2(2, -7), Vector2(-5, 4), Vector2(0, 4), Vector2(-2, 11), Vector2(5, 0), Vector2(0, 0)]: bolt.append(p + q * s)
+			ci.draw_colored_polygon(bolt, Color("#fff3b0"))
+			bolt.append(bolt[0]); ci.draw_polyline(bolt, INK, 1.5 * s)
+		else: Art.draw(ci, "power_" + id.substr(3), p + Vector2(0, 3) * s, 0, false, 0, Vector2.ONE * 0.45 * s)
 	else: Art.draw(ci, "item_" + id, p, 0, false, 0, Vector2.ONE * s)
 
 func _draw_pickup(k: Dictionary) -> void:

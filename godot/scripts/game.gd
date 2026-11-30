@@ -969,7 +969,7 @@ func grant_power(p: Player, id: String) -> void:
 func use_item(p: Player, i: int) -> void:
 	if i < 0 or i >= p.belt.size() or state != "play" or cine: return
 	var id: String = p.belt[i]
-	if (id == "heal" or id == "bigheal") and p.hp >= p.max_hp:
+	if ((id == "heal" or id == "bigheal") and p.hp >= p.max_hp) or (id == "energy" and p.energy >= p.max_energy):
 		sfx("deny"); float_text(p.pos + Vector2(0, -80), "ALREADY FULL", Color("#d8cfe0"), 0.9, 14)
 		return
 	p.belt.remove_at(i); sfx("drink")
@@ -982,6 +982,10 @@ func use_item(p: Player, i: int) -> void:
 		sfx("heal"); float_text(p.pos + Vector2(0, -84), msg, Color("#ff8a9a"), 1.2, 18)
 		add_part({"pos": p.pos, "type": "wave", "size": 110.0, "life": 0.4, "col": Color("#ff6a8a")})
 		for k in 10: add_part({"pos": p.pos + Vector2(rng.randf_range(-20, 20), -rng.randf_range(10, 40)), "vel": Vector2(0, rng.randf_range(-90, -40)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.7, "col": Color("#ff8a9a")})
+	elif id == "energy":
+		p.energy = minf(p.max_energy, p.energy + p.max_energy * 0.5); sfx("powerup")
+		float_text(p.pos + Vector2(0, -84), "+ENERGY", Color("#4fc3ff"), 1.2, 18)
+		add_part({"pos": p.pos, "type": "wave", "size": 110.0, "life": 0.4, "col": Color("#4fc3ff")})
 	elif id.begins_with("pw:"): grant_power(p, id.substr(3))
 
 # ================================================================ pickups, chests, shop, dishes
@@ -1138,13 +1142,13 @@ func update_interact(dt: float) -> void:
 
 func make_shop_stock(f: int) -> Array:
 	var mul = (1.0 + 0.15 * f + 0.03 * floor_n) * (0.5 if mod == "sale" else 1.0)
-	var xs = [4, 6, 8, 10, 12, 14]
+	var xs = [3, 5, 7, 9, 11, 13, 15]
 	var y = (D.CY + 1) * T + 6
 	var pws = D.POWERUPS.keys()
 	pws.shuffle()
 	var w1 = roll_weapon(1, 0.3 + 0.2 * f)
 	var w2 = roll_weapon(1, 0.3 + 0.2 * f, [w1])
-	var goods = [["item", "heal"], ["item", "bigheal" if rng.randf() < 0.5 else "heart"], ["item", "pw:" + pws[0]], ["item", "pw:" + pws[1]], ["weapon", w1], ["weapon", w2]]
+	var goods = [["item", "heal"], ["item", "bigheal" if rng.randf() < 0.5 else "heart"], ["item", "pw:" + pws[0]], ["item", "pw:" + pws[1]], ["item", "energy"], ["weapon", w1], ["weapon", w2]]
 	var out = []
 	for i in goods.size():
 		var kind: String = goods[i][0]
