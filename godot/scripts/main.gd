@@ -88,6 +88,14 @@ func start_pressed() -> void:
 	if coop == "host" and not partner_ready: Snd.sfx("deny"); return
 	_start_run()
 
+## --ultbench: a veggie with mid-run health (twice floor 1-1), awake at once; every one is kept to count damage dealt.
+var _bench_all = []
+func _bench_veg(kind: String, pos: Vector2):
+	var e = game.spawn_enemy(kind, pos)
+	e.state = "idle"; e.hp *= 2.0; e.max_hp = e.hp
+	_bench_all.append(e)
+	return e
+
 ## --weirdtest helpers: a tough tomato that stands still, and a bare shot of weapon k from my chef.
 func _test_veg(pos: Vector2):
 	var e = game.spawn_enemy("tomato", pos)
@@ -412,6 +420,37 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--ultbench" in args:   # each chef vs. a steady crowd of 10 mid-run veggies (dead ones replaced), same seeds,
+		# 10 s without the ult vs. with it -> extra health actually removed and hits taken (heals count as hits saved)
+		var kinds = ["tomato", "onion", "carrot", "tomato", "sausage", "broccoli", "tomato", "onion", "carrot", "sausage"]
+		var seeds = int(args[args.find("--seeds") + 1]) if "--seeds" in args else 4
+		for ch in D.CHARS:
+			var tot = {"dmg_off": 0.0, "dmg_on": 0.0, "hit_off": 0.0, "hit_on": 0.0}
+			for sd in seeds:
+				for use in [false, true]:
+					my_char = ch; _start_run()
+					var g = game
+					var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+					cr.cleared = true; g.enter_room(cr, "")
+					g.enemies.clear(); g.rng.seed = 1000 + sd
+					var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+					g.me.pos = c; g.me.hp = 90; g.me.max_hp = 99; g.me.energy = 9999.0
+					if "--weapon" in args: g.me.weapons = [args[args.find("--weapon") + 1]]   # everyone on the same gun
+					_bench_all = []
+					var slots = []
+					for i in kinds.size(): slots.append(_bench_veg(kinds[i], c + Vector2.from_angle(i * TAU / kinds.size()) * (150 + 60 * (i % 3))))
+					test_fire = true; test_move = Vector2(0, 0.01)
+					if use: g.me.ult = 1.0; g.me.inp.ult = true
+					for step in 100:
+						await _wait(0.1)
+						for i in slots.size():
+							if slots[i].dead: slots[i] = _bench_veg(slots[i].type, c + Vector2.from_angle(g.rng.randf() * TAU) * 280)
+					var dmg = 0.0
+					for e in _bench_all: dmg += e.max_hp - maxf(e.hp, 0.0)
+					tot["dmg_on" if use else "dmg_off"] += dmg / seeds
+					tot["hit_on" if use else "hit_off"] += (90 - g.me.hp) / float(seeds)
+			print("ULTBENCH %s dmg %.0f -> %.0f  hits %.1f -> %.1f" % [ch, tot.dmg_off, tot.dmg_on, tot.hit_off, tot.hit_on])
+		get_tree().quit()
 	if "--savetest" in args:   # play a bit, quit to the title, continue: the run comes back as it was
 		Meta.clear_run()
 		_start_run()
@@ -527,6 +566,22 @@ func _test_hook(args: Array) -> void:
 		p.energy = p.max_energy; p.belt = ["energy"]
 		g.use_item(p, 0)
 		if p.belt.size() != 1: bad.append("energy drink used while full")
+		# ult charge: floor-1 health with no overkill, a hit gives ULT_HURT, Nonna's pot can't refill her
+		g.enemies.clear()
+		p.ult = 0.0; p.ult_t = 0.0; p.ult_kind = ""
+		e = _test_veg(at); e.hp = 1.0
+		g.damage_enemy(e, 10.0, Vector2.ZERO, false, p)
+		if absf(p.ult * D.CHARS[p.ch].ult_cost - 1.0 / g.hp_scale()) > 0.001: bad.append("overkill charged the ult: %s pts" % (p.ult * D.CHARS[p.ch].ult_cost))
+		p.ult = 0.0; p.iframes = 0.0
+		g.hurt_player(p, 1, p.pos + Vector2(10, 0))
+		if absf(p.ult * D.CHARS[p.ch].ult_cost - D.ULT_HURT) > 0.001: bad.append("a hit gave %s pts" % (p.ult * D.CHARS[p.ch].ult_cost))
+		var was = p.ch
+		p.ch = "nonna"; p.ult = 1.0; p.iframes = 0.0
+		Ults.activate(g, p)
+		e = _test_veg(at)
+		g.damage_enemy(e, 5.0, Vector2.ZERO, false, p)
+		if p.ult > 0.0: bad.append("Nonna's pot charged her next ult")
+		p.ch = was; p.ult_t = 0.0; p.ult_kind = ""; g.turrets.clear(); g.enemies.clear()
 		var stock = g.make_shop_stock(0)
 		if stock.size() != 7 or stock.filter(func(it): return it.id == "energy").size() != 1: bad.append("shop has no energy drink")
 		if D.shot_cost("pressure") <= D.ENERGY_PER_SEC[3] / D.WEAPONS.pressure.rate: bad.append("charge weapon priced per tap, not per charge")
@@ -606,5 +661,5 @@ func _test_hook(args: Array) -> void:
 		var img = get_viewport().get_texture().get_image()
 		var out: String = args[args.find("--shot") + 1]
 		img.save_png(out)
-		print("SHOT ", out, " players=", game.players.size(), " enemies=", game.enemies.size(), " room=", game.room.type, " fps=", Engine.get_frames_per_second())
+		print("SHOT ", out, " players=", game.players.size(), " enemies=", game.enemies.size(), " room=", game.room.type, " fps=", Engine.get_frames_per_second(), " ult=%d%%" % int(game.me.ult * 100))
 		get_tree().quit()

@@ -46,6 +46,7 @@ static func activate(g, p) -> void:
 		"yuki":
 			p.ult_seq = {"targets": targets, "i": 0, "t": 0.0, "start": p.pos, "from": p.pos, "back": false}
 		"nonna":
+			p.ult_kind = "pot"; p.ult_t = 9.0; p.ult_dur = 9.0   # counts as active, so the pot can't charge her next ult
 			p.hp = mini(p.max_hp, p.hp + 2); g.sfx("heal")
 			var tp = Vector2(clampf(p.pos.x + p.facing * 46, D.TILE * 1.6, (D.RW - 1.6) * D.TILE), clampf(p.pos.y, D.TILE * 1.8, (D.RH - 1.3) * D.TILE))
 			g.turrets.append({"pos": tp, "t": 9.0, "max": 9.0, "cd": 0.4, "recoil": 0.0, "owner": p})
@@ -62,7 +63,7 @@ static func update(g, p, dt: float) -> void:
 			g.add_part({"pos": p.pos + Vector2(g.rng.randf_range(-16, 16), -g.rng.randf_range(5, 50)), "vel": Vector2(g.rng.randf_range(-40, 40), g.rng.randf_range(-80, -20)), "type": "star", "size": g.rng.randf_range(3, 6), "life": 0.6, "col": Color(D.SPRINKLES.pick_random()), "drag": 2.0})
 		if p.ult_t <= 0:
 			p.ult_t = 0.0; p.ult_kind = ""
-	else: g.add_ult(p, dt * 0.006 * D.CHARS[p.ch].ult_cost)
+	elif g.room.locked: g.add_ult(p, dt * D.ULT_FIGHT)   # a slow trickle, only while fighting
 
 static func pan_slam(g, p) -> void:
 	var c: Vector2 = p.pos

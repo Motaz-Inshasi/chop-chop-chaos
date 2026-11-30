@@ -912,7 +912,7 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 		for i in 8: add_part({"pos": p.pos + Vector2(0, -24), "vel": Vector2(rng.randf_range(-160, 160), rng.randf_range(-160, 160)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.35, "col": Color.WHITE})
 		if p.shield_hits <= 0: p.pw.shield = 0.0
 		return true
-	p.hp -= dmg; p.iframes = 1.0; sfx("hurt")
+	p.hp -= dmg; p.iframes = 1.0; sfx("hurt"); add_ult(p, D.ULT_HURT)
 	if p == me:
 		add_shake(9); hitstop = 0.05; hurt_flash = 0.35; Haptic.buzz(70 if p.hp > 2 else 140)
 	elif Lan.role == "host": Lan.send(["fx", "hurt", p.hp <= 2])
@@ -979,7 +979,7 @@ func _emit_end(win: bool) -> void:
 
 func add_ult(p, v: float) -> void:
 	if p == null or p.ult_t > 0 or p.ult_seq != null or state != "play" or p.ult >= 1: return
-	p.ult = minf(1.0, p.ult + v / D.CHARS[p.ch].ult_cost)
+	p.ult = minf(1.0, p.ult + v / D.CHARS[p.ch].ult_cost)   # v in ult points (see D.ULT_*)
 	if p.ult >= 1:
 		sfx("ready"); float_text(p.pos + Vector2(0, -92), "ULTIMATE READY!", Color(D.CHARS[p.ch].col), 1.4, 20)
 
@@ -1520,14 +1520,17 @@ func spawn_enemy(type: String, p: Vector2, elite = false) -> Enemy:
 	var d: Dictionary = D.ENEMY[type]
 	var e = Enemy.new()
 	e.uid = _next_uid(); e.type = type; e.pos = p; e.r = d.r; e.base_r = d.r
-	e.hp = d.hp * (1 + 0.3 * fi + 0.05 * floor_n); e.speed = d.speed * (1 + 0.06 * fi)
+	e.hp = d.hp * hp_scale(); e.speed = d.speed * (1 + 0.06 * fi)
 	e.t = rng.randf() * 10; e.cd = rng.randf_range(1, 2.2); e.wob = rng.randf() * TAU; e.dir = rng.randf() * TAU; e.elite = elite
 	if elite: e.r = d.r * 1.2; e.hp *= 2.2
-	if mod == "brawl": e.hp *= 1.5
 	if mod == "fast": e.speed *= 1.3
 	e.max_hp = e.hp
 	enemies.append(e)
 	return e
+
+## How much tougher veggies are here (and in a Brawl daily) than on floor 1-1.
+func hp_scale() -> float:
+	return (1 + 0.3 * fi + 0.05 * floor_n) * (1.5 if mod == "brawl" else 1.0)
 
 func move_e(e, d: Vector2) -> bool:
 	var res = World.move_box(room, e.pos, d, e.r)
@@ -1610,8 +1613,8 @@ func _charmed(e: Enemy, dt: float) -> void:
 
 func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null, dot = false) -> void:
 	if e.dead: return
+	add_ult(owner if owner else nearest_player(e.pos), minf(dmg, e.hp) / hp_scale())   # floor-1 health, no overkill: every weapon and floor charges alike
 	e.hp -= dmg; e.flash = maxf(e.flash, 0.04) if dot else 0.09
-	add_ult(owner if owner else nearest_player(e.pos), dmg)
 	if not dot:
 		e.hit_t = 0.12
 		if push.length() > 0:

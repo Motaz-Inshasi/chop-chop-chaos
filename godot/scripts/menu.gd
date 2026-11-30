@@ -249,7 +249,7 @@ func _buy_up(id: String) -> void:
 	else: Snd.sfx("deny")
 	show_kitchen()
 
-func show_chars(coop_role: String) -> void:
+func show_chars(coop_role = "") -> void:
 	_clear(); screen = "chars"; _scrim()
 	if not Meta.is_unlocked(sel): sel = "gusto"
 	var v = _column(8)
@@ -272,7 +272,7 @@ func show_chars(coop_role: String) -> void:
 		b.pressed.connect(_pick_chef.bind(id, coop_role))
 		cards.add_child(b)
 	var c: Dictionary = D.CHARS[sel]
-	var info = label("%s - %s\n%d hearts · starts with %s\n%s\nULT: %s - %s" % [c.name, c.title, c.hp / 2, D.WEAPONS[c.weapon].name, c.passive, c.ult, c.ult_desc], 14, CREAM, 5)
+	var info = label("%s - %s\n%d hearts · starts with %s\n%s\nULT: %s (charges %s) - %s" % [c.name, c.title, c.hp / 2, D.WEAPONS[c.weapon].name, c.passive, c.ult, D.ult_speed(c), c.ult_desc], 14, CREAM, 5)
 	info.custom_minimum_size = Vector2(600, 0); v.add_child(info)
 	var r = _row(14)
 	var back = button("Back", MINT, 22, INK); r.add_child(back); back.pressed.connect(main.leave_to_title)

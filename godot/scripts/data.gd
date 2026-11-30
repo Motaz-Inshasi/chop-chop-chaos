@@ -125,15 +125,15 @@ const FORTUNES = [
 const MEATBALL = {"kind": "blob", "col": "#9a5530", "r": 7.0, "life": 1.3, "homing": 3.5}
 
 const CHARS = {
-	"gusto": {"name": "Gusto", "title": "The Head Chef", "col": "#ef4b3f", "hp": 6, "speed": 230.0, "weapon": "ketchup", "ult_cost": 170.0,
+	"gusto": {"name": "Gusto", "title": "The Head Chef", "col": "#ef4b3f", "hp": 6, "speed": 230.0, "weapon": "ketchup", "ult_cost": 75.0,
 		"passive": "Head Chef: carries 4 weapons instead of 3.", "ult": "Order Up!", "ult_desc": "Slams a giant frying pan. Huge damage all around him and nearby bullets are wiped away."},
-	"rosa": {"name": "Rosa", "title": "The Pastry Ace", "col": "#ff6fa8", "hp": 6, "speed": 245.0, "weapon": "cream", "ult_cost": 180.0,
+	"rosa": {"name": "Rosa", "title": "The Pastry Ace", "col": "#ff6fa8", "hp": 6, "speed": 245.0, "weapon": "cream", "ult_cost": 155.0,
 		"passive": "Sweet Tooth: power-ups last 50% longer.", "ult": "Sugar Rush", "ult_desc": "6 seconds of triple fire rate, extra speed, and nothing can hurt her."},
-	"brutus": {"name": "Brutus", "title": "The Butcher", "col": "#b8363a", "hp": 8, "speed": 205.0, "dmg_mul": 1.2, "weapon": "cleaver", "ult_cost": 200.0,
+	"brutus": {"name": "Brutus", "title": "The Butcher", "col": "#b8363a", "hp": 8, "speed": 205.0, "dmg_mul": 1.2, "weapon": "cleaver", "ult_cost": 125.0,
 		"passive": "Thick Skin: +1 heart and +20% damage, but a little slower.", "ult": "Cleaver Storm", "ult_desc": "Four giant cleavers spin around him for 7 seconds, shredding veggies and blocking bullets."},
-	"yuki": {"name": "Yuki", "title": "The Sushi Master", "col": "#3a6ad6", "hp": 4, "speed": 255.0, "dash_cd": 0.45, "weapon": "chopstick", "ult_cost": 150.0,
+	"yuki": {"name": "Yuki", "title": "The Sushi Master", "col": "#3a6ad6", "hp": 4, "speed": 255.0, "dash_cd": 0.45, "weapon": "chopstick", "ult_cost": 80.0,
 		"passive": "Shadow Step: a quicker dash that slices veggies you pass through.", "ult": "Omakase", "ult_desc": "Blinks between up to 8 enemies, slicing each one, then reappears where she started."},
-	"nonna": {"name": "Nonna Pepa", "title": "The Grandma", "col": "#9b7fd1", "hp": 6, "speed": 220.0, "weapon": "pepper", "ult_cost": 190.0, "belt": ["heal"],
+	"nonna": {"name": "Nonna Pepa", "title": "The Grandma", "col": "#9b7fd1", "hp": 6, "speed": 220.0, "weapon": "pepper", "ult_cost": 115.0, "belt": ["heal"],
 		"passive": "Grandma's Remedy: health potions heal twice as much. Starts with one.", "ult": "Sunday Feast", "ult_desc": "Heals 1 heart and sets down a pot that fires meatballs at veggies for 9 seconds."},
 }
 const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna"]
@@ -220,6 +220,18 @@ const QUIPS_LOSE = ["The broccoli sends its regards.", "Back to dish duty.", "Ev
 const BOSS_DPS_CAP = 0.055
 # Each kitchen is 5 floors: 4 normal floors that end at an exit hatch, then a 5th floor with the boss.
 const FLOORS_PER_KITCHEN = 5
+
+# Ultimate charge, in points: veggie damage counts as floor-1 health (no overkill), a whole boss is worth ULT_BOSS,
+# each hit taken gives ULT_HURT, and fights trickle ULT_FIGHT a second. CHARS[*].ult_cost comes from --ultbench.
+const ULT_BOSS = 250.0
+const ULT_HURT = 10.0
+const ULT_FIGHT = 0.8
+const ULT_BASE = 110.0   # the average chef's ult_cost. Each cost = ULT_BASE x that ult's value / the average value, where value =
+# extra damage over 10 s + 10 per hit avoided vs. not using it (--ultbench, starter gun and Honey Dipper averaged, 12 seeds)
+
+## "fast", "steady" or "slow": how a chef's ult cost compares with the average, for the chef screen.
+static func ult_speed(c: Dictionary) -> String:
+	return "fast" if c.ult_cost < ULT_BASE * 0.93 else ("slow" if c.ult_cost > ULT_BASE * 1.07 else "steady")
 
 # Energy: every weapon except a chef's starter spends it per shot; veggies drop orbs, each new floor refills half.
 const ENERGY_MAX = 200.0
