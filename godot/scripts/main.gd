@@ -198,7 +198,7 @@ func _on_packet(m: Array) -> void:
 			elif m[1] == "p2": Snd.boss_phase2()
 			elif m[1] == "toast": game.toast = {"title": m[2], "sub": m[3], "col": Color(m[4]), "t": 0.0, "dur": m[5]}
 			elif m[1] == "ult":
-				game.ult_flash = 1.0; game.ult_col = Color(m[2]); game.hitstop = 0.06
+				game.hitstop = 0.06
 		"end":
 			playing = false; game.state = "win" if m[1] else "over"
 			game.stats = m[2]

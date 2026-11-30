@@ -29,7 +29,7 @@ static func activate(g, p) -> void:
 	var col = Color(ch.col)
 	g.toast_for(p, ch.ult.to_upper(), ch.name + " · " + ch.title, col, 1.6)
 	if p == g.me:
-		g.ult_flash = 1.0; g.ult_col = col; g.hitstop = 0.06
+		g.hitstop = 0.06
 	elif Lan.role == "host" and Lan.is_live(): Lan.send(["fx", "ult", ch.col])
 	g.sfx("ult")
 	g.add_part({"pos": p.pos, "type": "wave", "size": 170.0, "life": 0.45, "col": col})

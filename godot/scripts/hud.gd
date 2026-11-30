@@ -207,17 +207,13 @@ func _draw() -> void:
 		var h: float = g.trans.dur / 2
 		var a: float = g.trans.t / h if g.trans.t < h else 1.0 - (g.trans.t - h) / h
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0.09, 0.06, 0.1, clampf(a, 0, 1)))
-	if g.white_flash > 0: draw_rect(Rect2(Vector2.ZERO, s), Color(1, 0.98, 0.92, minf(1, g.white_flash)))
+	if g.white_flash > 0: draw_rect(Rect2(Vector2.ZERO, s), Color(1, 0.98, 0.92, minf(0.35, g.white_flash * 0.35)))   # soft, never a full white-out
 	if touch: _touch_controls(s)
 
-## Coloured edge glow when you fire an ultimate, and a candy shimmer during Rosa's sugar rush.
+## A faint cold edge while the freeze power-up runs. Ultimates no longer tint or flash the screen: the user
+## found the coloured flashes (Rosa's cycled colours 4 times a second) hard on the eyes.
 func _screen_fx(s: Vector2) -> void:
-	var g = game
-	if g.ult_flash > 0: draw_texture_rect(_vig, Rect2(Vector2.ZERO, s), false, Color(g.ult_col, g.ult_flash * 0.7))
-	if g.me.ult_kind == "sugar":
-		var c = Color(D.SPRINKLES[int(g.t * 4) % D.SPRINKLES.size()])
-		draw_texture_rect(_vig, Rect2(Vector2.ZERO, s), false, Color(c, 0.25))
-	if g.any_pw("freeze"): draw_texture_rect(_vig, Rect2(Vector2.ZERO, s), false, Color(0.6, 0.9, 1.0, 0.18))
+	if game.any_pw("freeze"): draw_texture_rect(_vig, Rect2(Vector2.ZERO, s), false, Color(0.6, 0.9, 1.0, 0.18))
 
 func _power_timers(at: Vector2) -> void:
 	var me = game.me

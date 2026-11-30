@@ -142,8 +142,6 @@ var hitstop = 0.0
 var shake = 0.0
 var hurt_flash = 0.0
 var white_flash = 0.0
-var ult_flash = 0.0
-var ult_col = Color.WHITE
 var toast = null
 var trans = null
 var banner = null
@@ -215,7 +213,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}) 
 	me = players[clampi(my_pid, 0, players.size() - 1)]
 	enemies.clear(); pbul.clear(); ebul.clear(); parts.clear(); texts.clear(); turrets.clear(); mortars.clear(); hazards.clear(); icicles.clear(); vents.clear()
 	boss = null; cine = null; banner = null; trans = null; toast = null; timers.clear()
-	hitstop = 0.0; shake = 0.0; hurt_flash = 0.0; white_flash = 0.0; ult_flash = 0.0; t = 0.0
+	hitstop = 0.0; shake = 0.0; hurt_flash = 0.0; white_flash = 0.0; t = 0.0
 	_last_snap = 0; got_snap = false; _last_room = -1
 	state = "play"
 	if not guest: start_floor(0)
@@ -457,7 +455,7 @@ func _fx_step(dt: float) -> void:
 		var tx = texts[i]
 		tx.life -= dt; tx.pos.y += tx.vy * dt; tx.vy *= exp(-3 * dt)
 		if tx.life <= 0: texts.remove_at(i)
-	hurt_flash = maxf(0, hurt_flash - dt); white_flash = maxf(0, white_flash - dt * 1.6); ult_flash = maxf(0, ult_flash - dt * 1.4)
+	hurt_flash = maxf(0, hurt_flash - dt); white_flash = maxf(0, white_flash - dt * 1.6)
 	shake = maxf(0, shake - dt * 30)
 	if toast:
 		toast.t += dt
