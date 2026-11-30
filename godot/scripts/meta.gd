@@ -96,7 +96,7 @@ func daily_info() -> Dictionary:
 	return {"day": d, "seed": s, "mod": D.DAILY_MODS[posmod(s, D.DAILY_MODS.size())]}
 
 func daily_score(stats: Dictionary, win: bool) -> int:
-	return int(stats.kills) * 10 + int(stats.bosses) * 300 + (int(stats.get("floor", 1)) - 1) * 200 + int(stats.get("tips_earned", 0)) + (1500 if win else 0)
+	return int(stats.kills) * 10 + int(stats.bosses) * 300 + (int(stats.get("floor", 1)) - 1) * 80 + int(stats.get("tips_earned", 0)) + (1500 if win else 0)
 
 ## Record a daily run: best score of the day, the play streak, and stars for the day's first run.
 func finish_daily(stats: Dictionary, win: bool) -> Dictionary:

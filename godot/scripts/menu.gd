@@ -134,7 +134,7 @@ func show_title(msg = "") -> void:
 	var kit = button("Kitchen", MUSTARD, 20, INK); r.add_child(kit); kit.pressed.connect(show_kitchen)
 	var st = button("Settings", CREAM, 20, INK); r.add_child(st); st.pressed.connect(show_settings)
 	v.add_child(_stars_label())
-	var best = "Best: floor %d  ·  wins %d" % [Meta.best.floor, Meta.best.wins]
+	var best = "Best: floor %s  ·  wins %d" % [D.floor_name(int(Meta.best.floor)), Meta.best.wins]
 	if Meta.best.wins > 0 and Meta.best.fastest > 0: best += "  ·  fastest %d:%02d" % [int(Meta.best.fastest) / 60, int(Meta.best.fastest) % 60]
 	var hint = label(msg if msg != "" else best, 14, CREAM if msg == "" else Color("#ff8a6a"), 5)
 	v.add_child(hint)
@@ -398,7 +398,7 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 	v.custom_minimum_size.x = 760   # room for the stats and reward lines on one line each
 	v.add_child(label("Dinner is served!" if win else "You got cooked!", 42, MUSTARD if win else TOMATO, 10))
 	if not win: v.add_child(label(D.QUIPS_LOSE.pick_random(), 15, CREAM, 4))
-	v.add_child(label("Floor %d  ·  Veggies chopped %d  ·  Bosses %d  ·  Time %d:%02d" % [stats.get("floor", 1), stats.kills, stats.bosses, int(stats.time) / 60, int(stats.time) % 60], 16, CREAM, 5))
+	v.add_child(label("Floor %s  ·  Veggies chopped %d  ·  Bosses %d  ·  Time %d:%02d" % [D.floor_name(int(stats.get("floor", 1))), stats.kills, stats.bosses, int(stats.time) / 60, int(stats.time) % 60], 16, CREAM, 5))
 	if reward.has("earned"):
 		var parts = []
 		for p in reward.parts:

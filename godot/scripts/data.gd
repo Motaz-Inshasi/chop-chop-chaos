@@ -192,6 +192,13 @@ const QUIPS_HURT = ["OUCH!", "YIKES!", "HOT HOT!", "OOF!"]
 const QUIPS_KILL = ["SPLAT!", "SQUISH!", "DICED!", "MASHED!"]
 const QUIPS_LOSE = ["The broccoli sends its regards.", "Back to dish duty.", "Even the onion is crying for you.", "Tough crowd tonight."]
 const BOSS_DPS_CAP = 0.055
+# Each kitchen is 5 floors: 4 normal floors that end at an exit hatch, then a 5th floor with the boss.
+const FLOORS_PER_KITCHEN = 5
+
+## "2-3" for the 8th floor of a run (kitchen 2, floor 3); n counts from 1.
+static func floor_name(n: int) -> String:
+	n = maxi(n, 1)
+	return "%d-%d" % [(n - 1) / FLOORS_PER_KITCHEN + 1, (n - 1) % FLOORS_PER_KITCHEN + 1]
 
 # Missions: 3 daily and 2 weekly are drawn from these (same for everyone, by date). Progress adds up over runs
 # from the run stats; "floor_max" keeps the best floor instead, "by:<veggie>" counts kills of that veggie.
@@ -203,7 +210,7 @@ const MISSIONS_DAILY = [
 	{"id": "tips80", "text": "Earn 80 tips", "stat": "tips_earned", "goal": 80, "stars": 8},
 	{"id": "ult3", "text": "Use your ultimate 3 times", "stat": "ults", "goal": 3, "stars": 8},
 	{"id": "dash40", "text": "Dash 40 times", "stat": "dashes", "goal": 40, "stars": 6},
-	{"id": "floor2", "text": "Reach floor 2", "stat": "floor_max", "goal": 2, "stars": 10},
+	{"id": "floor2", "text": "Reach the Frozen Pantry (floor 2-1)", "stat": "floor_max", "goal": 6, "stars": 10},
 	{"id": "buy2", "text": "Buy 2 things from the vendor", "stat": "buys", "goal": 2, "stars": 8},
 	{"id": "potion2", "text": "Drink 2 potions", "stat": "potions", "goal": 2, "stars": 6},
 	{"id": "daily1", "text": "Play the daily challenge", "stat": "daily", "goal": 1, "stars": 8},
@@ -214,7 +221,7 @@ const MISSIONS_WEEKLY = [
 	{"id": "win1", "text": "Win a run", "stat": "wins", "goal": 1, "stars": 40},
 	{"id": "daily3", "text": "Play 3 daily challenges", "stat": "daily", "goal": 3, "stars": 30},
 	{"id": "tips800", "text": "Earn 800 tips", "stat": "tips_earned", "goal": 800, "stars": 30},
-	{"id": "floor4", "text": "Reach floor 4", "stat": "floor_max", "goal": 4, "stars": 35},
+	{"id": "floor4", "text": "Reach the Grand Banquet (floor 4-1)", "stat": "floor_max", "goal": 16, "stars": 35},
 	{"id": "mice40", "text": "Chop 40 kitchen mice", "stat": "by:mouse", "goal": 40, "stars": 30},
 ]
 # The daily challenge: everyone gets the same floors that day, plus one twist.

@@ -49,8 +49,10 @@ static func floor_variant(theme_key: String, x: int, y: int, idx: int) -> int:
 	if theme_key == "grill": return 1 if h % 7 == 0 else (0 if h % 2 == 0 else 2)
 	return h % 3
 
-static func make_floor(fi: int, rng: RandomNumberGenerator) -> Array:
-	var want: int = [7, 9, 10, 11][min(fi, 3)]
+## A floor of kitchen `fi`. Boss floors are bigger and end in the boss room; normal floors are small and end
+## in an exit room with the hatch down. Every floor has a shop and a treasure room with a free chest.
+static func make_floor(fi: int, rng: RandomNumberGenerator, boss_floor = true) -> Array:
+	var want: int = [7, 9, 10, 11][min(fi, 3)] if boss_floor else (6 if fi < 2 else 7)
 	var map = {}
 	var rooms: Array = []
 	var add = func(gx: int, gy: int) -> Room:
@@ -80,7 +82,7 @@ static func make_floor(fi: int, rng: RandomNumberGenerator) -> Array:
 	var leaves = rooms.filter(func(r): return r != start and r.doors.size() == 1)
 	leaves.sort_custom(func(a, b): return dist[a] > dist[b])
 	var boss_room: Room = leaves[0] if leaves.size() > 0 else rooms[rooms.size() - 1]
-	boss_room.type = "boss"
+	boss_room.type = "boss" if boss_floor else "exit"
 	var tr = leaves[1] if leaves.size() > 1 else null
 	if tr == null:
 		for r in rooms: if r.type == "combat": tr = r; break

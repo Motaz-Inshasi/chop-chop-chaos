@@ -340,6 +340,16 @@ func _test_hook(args: Array) -> void:
 		get_viewport().get_texture().get_image().save_png(args[args.find("--shot") + 1])
 		get_tree().quit()
 		return
+	if "--progress" in args:   # step through floors: 4 normal (exit room) then a boss floor, then the next kitchen
+		_start_run()
+		var seen = []
+		for i in 7:
+			seen.append("%s:%s" % [D.floor_name(game.abs_floor() + 1), "boss" if game.rooms.any(func(r): return r.type == "boss") else ("exit" if game.rooms.any(func(r): return r.type == "exit") else "?")])
+			game.next_floor()
+			await get_tree().create_timer(1.3).timeout
+		print("PROGRESS ", seen, " theme=", game.theme.key)
+		get_tree().quit()
+		return
 	if "--dailytest" in args:   # daily challenge: same floors, every twist applied, rewards and missions settle
 		var info = Meta.daily_info()
 		var tiles = []
@@ -405,9 +415,17 @@ func _test_hook(args: Array) -> void:
 			game.me.pos.y += 120; game.me.hp = 99
 			game.demo_zoom = 1.2; game.banner = null
 			await get_tree().create_timer(1.1).timeout
-		if "--floor" in args:
-			game.start_floor(int(args[args.find("--floor") + 1]))
+		if "--floor" in args or "--boss" in args or "--exit" in args:
+			game.start_floor(int(args[args.find("--floor") + 1]) if "--floor" in args else 0, D.FLOORS_PER_KITCHEN - 1 if "--boss" in args else 0)
 			await get_tree().create_timer(0.3).timeout
+		if "--exit" in args:   # walk onto a normal floor's exit hatch and check we land on the next floor
+			var types = game.rooms.map(func(r): return r.type)
+			for r in game.rooms:
+				if r.type == "exit": game.enter_room(r, ""); break
+			await get_tree().create_timer(1.0).timeout
+			game.me.pos = Vector2(game.room.hatch.x, game.room.hatch.y) if game.room.hatch else game.me.pos
+			await get_tree().create_timer(2.0).timeout
+			print("EXIT rooms=", types, " now floor ", D.floor_name(game.abs_floor() + 1), " boss_floor=", game.boss_floor(), " banner=", game.banner.title if game.banner else "-")
 		if "--shop" in args:
 			for r in game.rooms:
 				if r.type == "shop": game.enter_room(r, ""); break

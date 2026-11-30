@@ -116,7 +116,8 @@ class Bullet:
 var rng = RandomNumberGenerator.new()
 var guest = false
 var rooms: Array = []
-var fi = 0
+var fi = 0         # kitchen (theme, veggie pool, boss) 0-3
+var floor_n = 0    # floor inside the kitchen: 0-3 normal, 4 is the boss floor
 var theme: Dictionary = D.THEMES[0]
 var room: World.Room
 var players: Array = []
@@ -195,7 +196,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}) 
 	players.clear()
 	mod = daily.mod.id if daily.has("mod") else ""
 	daily_seed = int(daily.get("seed", 0))
-	fi = 0
+	fi = 0; floor_n = 0
 	if daily_seed != 0: rng.seed = daily_seed
 	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}}
 	for i in chars.size():
@@ -227,13 +228,20 @@ func _new_player(cid: String) -> Player:
 	p.dash_cd_max = c.get("dash_cd", 0.8); p.weapons = [c.weapon]; p.belt = c.get("belt", []).duplicate()
 	return p
 
-func start_floor(f: int) -> void:
-	fi = f; theme = D.THEMES[f]; stats.floor = f + 1
-	if daily_seed != 0: rng.seed = hash([daily_seed, f])
-	rooms = World.make_floor(f, rng)
+func abs_floor() -> int:
+	return fi * D.FLOORS_PER_KITCHEN + floor_n
+
+func boss_floor() -> bool:
+	return floor_n == D.FLOORS_PER_KITCHEN - 1
+
+func start_floor(f: int, n = 0) -> void:
+	fi = f; floor_n = n; theme = D.THEMES[f]; stats.floor = abs_floor() + 1
+	if daily_seed != 0: rng.seed = hash([daily_seed, f, n])
+	rooms = World.make_floor(f, rng, boss_floor())
 	for r in rooms:
 		if r.type == "treasure": r.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "treasure"}
 		if r.type == "shop": r.shop = make_shop_stock(f)
+		if r.type == "exit": r.hatch = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T, "t": 0.0, "used": false}
 	room = rooms[0]
 	me.pos = Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T + 86); me.vel = Vector2.ZERO; me.enter_t = 0.0; me.enter_dir = Vector2.ZERO
 	for p in players: p.ult_t = 0.0; p.ult_kind = ""; p.ult_seq = null
@@ -242,12 +250,13 @@ func start_floor(f: int) -> void:
 	_spread_team(Vector2(1, 0))
 	enter_room(rooms[0], "")
 	Snd.play(theme.song)
-	banner = {"title": "FLOOR %d" % (f + 1), "sub": theme.name, "t": 0.0, "dur": 2.6}
+	banner = {"title": "FLOOR " + D.floor_name(abs_floor() + 1), "sub": theme.name + ("  ·  BOSS FLOOR" if boss_floor() else ""), "t": 0.0, "dur": 2.6}
 	snap_camera()
 
 func next_floor() -> void:
 	Snd.jingle("floor"); sfx("jump")
-	trans = {"t": 0.0, "dur": 1.0, "did": false, "mid": start_floor.bind(fi + 1)}
+	var next = start_floor.bind(fi, floor_n + 1) if floor_n < D.FLOORS_PER_KITCHEN - 1 else start_floor.bind(fi + 1, 0)
+	trans = {"t": 0.0, "dur": 1.0, "did": false, "mid": next}
 
 func _spread_team(side: Vector2) -> void:
 	var n = 0
@@ -318,7 +327,7 @@ func _inside(p: Vector2, r: float) -> bool:
 	return p.x - r >= T and p.x + r <= (D.RW - 1) * T and p.y - r >= T and p.y + r <= (D.RH - 1) * T
 
 func spawn_wave() -> void:
-	var n = 3 + fi + rng.randi_range(0, 1) + room.wave + (1 if players.size() > 1 else 0)
+	var n = 3 + fi + floor_n / 2 + rng.randi_range(0, 1) + room.wave + (1 if players.size() > 1 else 0)
 	if mod == "horde": n = int(n * 1.5)
 	var pool: Array = D.FLOOR_POOL[fi]
 	var cones = 0
@@ -1009,7 +1018,7 @@ func update_interact(dt: float) -> void:
 			h.used = true; next_floor()
 
 func make_shop_stock(f: int) -> Array:
-	var mul = (1.0 + 0.15 * f) * (0.5 if mod == "sale" else 1.0)
+	var mul = (1.0 + 0.15 * f + 0.03 * floor_n) * (0.5 if mod == "sale" else 1.0)
 	var xs = [4, 6, 8, 10, 12, 14]
 	var y = (D.CY + 1) * T + 6
 	var pws = D.POWERUPS.keys()
@@ -1316,7 +1325,7 @@ func spawn_enemy(type: String, p: Vector2, elite = false) -> Enemy:
 	var d: Dictionary = D.ENEMY[type]
 	var e = Enemy.new()
 	e.uid = _next_uid(); e.type = type; e.pos = p; e.r = d.r; e.base_r = d.r
-	e.hp = d.hp * (1 + 0.3 * fi); e.speed = d.speed * (1 + 0.06 * fi)
+	e.hp = d.hp * (1 + 0.3 * fi + 0.05 * floor_n); e.speed = d.speed * (1 + 0.06 * fi)
 	e.t = rng.randf() * 10; e.cd = rng.randf_range(1, 2.2); e.wob = rng.randf() * TAU; e.dir = rng.randf() * TAU; e.elite = elite
 	if elite: e.r = d.r * 1.2; e.hp *= 2.2
 	if mod == "brawl": e.hp *= 1.5
@@ -1473,7 +1482,7 @@ func _snapshot() -> Array:
 	var ve = []
 	for v in vents: ve.append([v.pos, v.t, v.warn])
 	var s = [_snap_n, state, room.idx, pl, en, pb, eb, bo, pk, rm, flags, stats.coins, banner, cine, (trans.t if trans != null else -1.0), white_flash,
-		_net_fx, _net_sfx, _net_shake, tu, mo, hz, ic, ve, fi, stats]
+		_net_fx, _net_sfx, _net_shake, tu, mo, hz, ic, ve, abs_floor(), stats]
 	_net_fx = []; _net_sfx = []; _net_shake = 0.0
 	return s
 
@@ -1483,7 +1492,7 @@ func _send_floor() -> void:
 		var doors = {}
 		for k in r.doors: doors[k] = r.doors[k].idx
 		rs.append([r.gx, r.gy, r.type, doors])
-	Lan.send(["floor", fi, rs])
+	Lan.send(["floor", fi, rs, floor_n])
 
 func _send_room() -> void:
 	Lan.send(["room", [room.idx, room.tiles, room.props, room.decals, room.type, room.vendor, room.shop]])
@@ -1510,7 +1519,7 @@ var got_snap = false
 var _last_room = -1
 
 func guest_floor(m: Array) -> void:
-	fi = m[1]; theme = D.THEMES[fi]
+	fi = m[1]; floor_n = m[3] if m.size() > 3 else 0; theme = D.THEMES[fi]
 	rooms = []
 	for i in m[2].size():
 		var r = World.Room.new(); r.idx = i
@@ -1535,7 +1544,7 @@ func guest_room(m: Array) -> void:
 
 func apply_snapshot(s: Array) -> void:
 	if s[0] <= _last_snap or room == null: return
-	if s[24] != fi: return   # still waiting for the new floor's layout
+	if s[24] != abs_floor(): return   # still waiting for the new floor's layout
 	_last_snap = s[0]; got_snap = true
 	state = s[1]
 	stats = s[25]

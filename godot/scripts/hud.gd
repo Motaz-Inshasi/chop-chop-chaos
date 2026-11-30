@@ -190,7 +190,7 @@ func _draw() -> void:
 	if not touch: _ult_gauge(Vector2(L + 30, s.y - 44), 26.0, true)
 	_partner(L + hearts * 30 + 34, Tp)
 	# floor title, boss bar
-	if s.x >= 700 and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "FLOOR %d  ·  %s" % [g.fi + 1, g.theme.name.to_upper()], 16, CREAM)
+	if s.x >= 700 and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "FLOOR %s  ·  %s" % [D.floor_name(g.abs_floor() + 1), g.theme.name.to_upper()], 16, CREAM)
 	_boss_bar(s, Tp)
 	_minimap(Vector2(s.x - 76, Tp + 8))
 	if me.act != null and not g.cine and g.trans == null: _tooltip(s, me.act)
@@ -321,6 +321,7 @@ func _minimap(top_right: Vector2) -> void:
 		if r.type == "boss": col = Color("#ef4b3f")
 		elif r.type == "treasure": col = Color("#ffc23d")
 		elif r.type == "shop": col = Color("#8fdcc8")
+		elif r.type == "exit": col = Color("#b48cff")
 		_shape(Rect2(p, Vector2(cw, ch)), col, INK if r == g.room else Color(0, 0, 0, 0), 2 if r == g.room else 0, 3)
 		if r == g.room: draw_circle(p + Vector2(cw, ch) / 2, 3, INK)
 
