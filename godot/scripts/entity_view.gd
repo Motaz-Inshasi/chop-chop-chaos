@@ -52,7 +52,7 @@ func _draw_all() -> void:
 	var g = game
 	var r: World.Room = g.room
 	if r == null or g.me == null: return
-	if r.type == "start" and g.abs_floor() == 0 and g.state == "play": _draw_hints()   # not behind the menus
+	if r.type == "start" and g.abs_floor() == 0 and g.state == "play" and g.tut_step < 0: _draw_hints()   # not behind the menus
 	for h in g.hazards: _draw_flame(h)
 	_draw_floor_hazards()
 	for m in g.mortars:

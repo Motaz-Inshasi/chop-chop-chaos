@@ -7,6 +7,7 @@ var up = {}
 var total_kills = 0
 var best = {"floor": 0, "wins": 0, "fastest": 0.0}
 var vibration = true
+var tutorial_done = false
 var missions = {"day": -1, "week": -1, "daily": [], "weekly": []}   # entries: {"id", "prog", "done"}
 var daily = {"day": -1, "best": 0, "runs": 0, "streak": 0, "last": -1}
 
@@ -20,13 +21,14 @@ func _ready() -> void:
 			stars = int(d.get("stars", stars)); unlocked = d.get("unlocked", unlocked); up = d.get("up", up)
 			total_kills = int(d.get("total_kills", 0)); best = d.get("best", best); vibration = d.get("vibration", true)
 			missions = d.get("missions", missions); daily = d.get("daily", daily)
+			tutorial_done = d.get("tutorial_done", total_kills > 0)   # players from before the tutorial skip it
 	unlocked["gusto"] = true
 	Haptic.on = vibration
 	refresh_missions()
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"

@@ -4,6 +4,16 @@ extends Control
 
 const INK = Color("#2b1d2e")
 const CREAM = Color("#fff4e0")
+# first-run tutorial: [title, touch wording, keyboard wording, optional note] per step, and the touch button each step needs
+const TUT_TEXT = {
+	"move": ["MOVE", "Put your left thumb down and drag", "WASD or the arrow keys"],
+	"shoot": ["SHOOT", "Hold FIRE - it aims for you. Chop the training tomato!", "Aim with the mouse, hold left click. Chop the training tomato!"],
+	"dash": ["DASH", "Tap DASH to zip through danger", "SPACE or right click to zip through danger"],
+	"weapon": ["NEW WEAPON", "Walk to the weapon and tap TAKE", "Walk to the weapon and press E", "Fancy weapons spend ENERGY (the blue bar). Your starter gun is always free."],
+	"ult": ["ULTIMATE", "It's charged! Tap ULT", "It's charged! Press R"],
+	"go": ["GO COOK!", "Clear rooms, grab loot, find the exit hatch. Floor 5 has a boss!", "Clear rooms, grab loot, find the exit hatch. Floor 5 has a boss!"],
+}
+const TUT_BTN = {"shoot": "fire", "dash": "dash", "weapon": "use", "ult": "ult"}
 var game
 var main
 var font: Font
@@ -200,6 +210,7 @@ func _draw() -> void:
 	if s.x >= 700 and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "FLOOR %s  ·  %s" % [D.floor_name(g.abs_floor() + 1), g.theme.name.to_upper()], 16, CREAM)
 	_boss_bar(s, Tp)
 	_minimap(Vector2(s.x - 76, Tp + 8))
+	if g.tut_step >= 0: _tutorial(s)
 	if me.act != null and not g.cine and g.trans == null: _tooltip(s, me.act)
 	# banner / cinematic / toast / fades
 	if g.banner:
@@ -411,12 +422,28 @@ func _cine(s: Vector2) -> void:
 	otext(Vector2(s.x / 2, s.y * 0.72), title, int(clampf(s.x / 14, 30, 64)), Color(col, a), 0, 7)
 	otext(Vector2(s.x / 2, s.y * 0.72 + 46), sub, 18, Color(CREAM, a), 0, 4)
 
+## First-run tutorial card under the floor title: the step, and what to do, worded for touch or keyboard.
+func _tutorial(s: Vector2) -> void:
+	var tx: Array = TUT_TEXT[game.TUT[game.tut_step]]
+	var w = minf(540.0, s.x - 300)
+	var pop = 1.0 + 0.15 * maxf(0.0, 1.0 - game.tut_t * 4)   # pops on each new step
+	var h = 100.0 if tx.size() > 3 else 80.0
+	draw_set_transform(Vector2(s.x / 2, 96), 0, Vector2(pop, pop))
+	_shape(Rect2(-w / 2, -40, w, h), Color(0.09, 0.06, 0.11, 0.88), Color("#ffdf5a"), 3, 16)
+	otext(Vector2(-w / 2 + 14, -26), "TUTORIAL %d/%d" % [game.tut_step + 1, game.TUT.size()], 11, Color("#ffdf5a"), -1, 2)
+	otext(Vector2(0, -12), tx[0], 24, Color("#ffdf5a"), 0, 4)
+	otext(Vector2(0, 18), tx[1 if touch else 2], 14, CREAM, 0, 3)
+	if tx.size() > 3: otext(Vector2(0, 40), tx[3], 13, Color("#9fe0ff"), 0, 3)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
 func _touch_controls(s: Vector2) -> void:
 	var b = _buttons()
+	var hint = TUT_BTN.get(game.TUT[game.tut_step], "") if game.tut_step >= 0 else ""
 	for k in b:
 		if k == "use" and (game.me.act == null): continue
 		var c: Vector2 = b[k][0]
 		var r: float = b[k][1]
+		if k == hint: draw_arc(c, r + 9 + 4 * sin(Time.get_ticks_msec() / 150.0), 0, TAU, 40, Color("#ffdf5a"), 4)   # the tutorial points at it
 		if k == "ult":
 			_ult_gauge(c, r, false)
 			continue

@@ -199,8 +199,13 @@ func show_settings() -> void:
 	sf.pressed.connect(_toggle_sfx.bind(sf))
 	var vb = button("Vibration: on" if Meta.vibration else "Vibration: off", CREAM, 22, INK); v.add_child(vb)
 	vb.pressed.connect(_toggle_vib.bind(vb))
+	var tut = button("Replay tutorial" if Meta.tutorial_done else "Tutorial: on next run", CREAM, 22, INK); v.add_child(tut)
+	tut.pressed.connect(_replay_tutorial.bind(tut))
 	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(show_title.bind(""))
 	back.grab_focus()
+
+func _replay_tutorial(b: Button) -> void:
+	Meta.tutorial_done = false; Meta.save(); b.text = "Tutorial: on next run"
 
 func _toggle_music(b: Button) -> void:
 	Snd.set_music(not Snd.music_on); b.text = "Music: on" if Snd.music_on else "Music: off"
@@ -394,6 +399,8 @@ func show_pause() -> void:
 	var v = _column(12)
 	v.add_child(label("Paused", 44, TOMATO, 10))
 	var res = button("Resume", TOMATO, 28); v.add_child(res); res.pressed.connect(main.toggle_pause)
+	if main.game.tut_step >= 0:
+		var sk = button("Skip tutorial", MUSTARD, 20, INK); v.add_child(sk); sk.pressed.connect(main.skip_tutorial)
 	var quit = button("Save & quit" if main.coop == "" else "Quit run", MINT, 20, INK); v.add_child(quit); quit.pressed.connect(main.leave_to_title)
 	res.grab_focus()
 

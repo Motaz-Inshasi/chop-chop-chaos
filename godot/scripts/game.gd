@@ -98,6 +98,7 @@ class Enemy:
 	var gum_dmg = 0.0
 	var gum_owner = null
 	var heat = 0.0       # microwave ray ramp
+	var tame = false     # tutorial dummy: never moves or attacks
 	var target = Vector2()
 
 class Bullet:
@@ -150,6 +151,10 @@ var stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0,
 var mod = ""        # today's daily-challenge twist ("" in a normal run)
 var floor_rng = 0   # rng state this floor was built from, so a saved run can rebuild it
 var autosave = false   # only a real solo run saves (never the title screen's background kitchen)
+var tut_step = -1     # first-run tutorial: index into TUT, -1 when off
+var tut_t = 0.0
+var tut_n = 0.0      # progress inside the step (distance walked, dashes/ults when it began)
+const TUT = ["move", "shoot", "dash", "weapon", "ult", "go"]
 const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy"]   # the chef's kit a saved run keeps
 var daily_seed = 0   # daily runs reseed every floor from this, so everyone gets the same floors
 var t = 0.0
@@ -230,7 +235,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	enemies.clear(); pbul.clear(); ebul.clear(); parts.clear(); texts.clear(); turrets.clear(); strikes.clear(); mortars.clear(); hazards.clear(); icicles.clear(); vents.clear()
 	boss = null; cine = null; banner = null; trans = null; toast = null; timers.clear()
 	hitstop = 0.0; shake = 0.0; hurt_flash = 0.0; white_flash = 0.0; t = 0.0
-	_last_snap = 0; got_snap = false; _last_room = -1
+	_last_snap = 0; got_snap = false; _last_room = -1; tut_step = -1
 	state = "play"
 	if not saved.is_empty():
 		stats = saved.stats
@@ -289,6 +294,57 @@ func _restore_rooms(rs: Array) -> bool:
 		var a: Array = rs[i]
 		r.seen = a[0]; r.visited = a[1]; r.cleared = a[2]; r.tiles = a[3]; r.props = a[4]; r.chest = a[5]; r.hatch = a[6]; r.cloche = a[7]; r.shop = a[8]
 	return true
+
+# ================================================================ first-run tutorial (solo, the start room of floor 1-1)
+## Each step waits for the player to really do the thing, then the next one sets itself up.
+func start_tutorial() -> void:
+	tut_step = -1; _tut_next()
+
+func _tut_next() -> void:
+	tut_step += 1; tut_t = 0.0; tut_n = 0.0
+	if tut_step >= TUT.size():
+		end_tutorial()
+		return
+	if tut_step > 0:
+		sfx("ready")
+		for i in 12: add_part({"pos": me.pos + Vector2(rng.randf_range(-24, 24), -rng.randf_range(10, 50)), "vel": Vector2(0, rng.randf_range(-90, -40)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.6, "col": Color("#ffdf5a")})
+	match TUT[tut_step]:
+		"shoot": _tut_dummy(Vector2(170, -30))
+		"dash": tut_n = stats.dashes
+		"weapon": room.pickups.append(_pickup("weapon", "honey", me.pos + Vector2(-120, 100), 260.0, Vector2.ZERO, 30.0))   # low, so its info box clears the card
+		"ult":
+			tut_n = stats.ults; me.ult = 1.0
+			for off in [Vector2(150, -60), Vector2(-150, -50), Vector2(10, -150)]: _tut_dummy(off)
+
+func _tut_dummy(off: Vector2) -> void:
+	var e = spawn_enemy("tomato", World.move_box(room, me.pos, off, 16.0)[0])
+	e.tame = true
+
+func update_tutorial(dt: float) -> void:
+	tut_t += dt
+	if room.type != "start":   # walked off: they know enough
+		end_tutorial()
+		return
+	match TUT[tut_step]:
+		"move":
+			tut_n += me.vel.length() * dt
+			if tut_n > 260: _tut_next()
+		"shoot":
+			if tut_t > 1.0 and enemies.filter(func(e): return e.tame).is_empty(): _tut_next()
+		"dash":
+			if stats.dashes > tut_n: _tut_next()
+		"weapon":
+			if me.weapons.size() > 1: _tut_next()
+		"ult":
+			if tut_n >= 0 and stats.ults > tut_n: tut_n = -1.0; tut_t = -1.8   # let the ult's own banner play first
+			if tut_n < 0 and tut_t > 0: _tut_next()
+		"go":
+			if tut_t > 8.0: end_tutorial()
+
+func end_tutorial() -> void:
+	tut_step = -1
+	for e in enemies: e.tame = false   # leftover dummies wake up as normal veggies
+	Meta.tutorial_done = true; Meta.save()
 
 ## Solo runs are saved at every door, room clear and dish, so closing the app costs at most the room you're in.
 func save_run() -> void:
@@ -461,6 +517,7 @@ func _process(delta: float) -> void:
 		_fx_step(dt)
 		return
 	for p in players: update_player(p, dt)
+	if tut_step >= 0: update_tutorial(dt)
 	if state != "play": return
 	if players.size() > 1: _update_revive(dt)
 	flow_t -= dt
@@ -1559,6 +1616,7 @@ func update_enemies(dt: float) -> void:
 			if e.burn_tick <= 0:
 				e.burn_tick = 0.4; damage_enemy(e, e.burn_dps * 0.4, Vector2.ZERO, false, null, true)
 				if e.dead: continue
+		if e.tame: continue
 		e.heat = maxf(0.0, e.heat - dt * 4)
 		if e.gum_t > 0:
 			e.gum_t -= dt

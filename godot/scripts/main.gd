@@ -116,6 +116,7 @@ func _start_run() -> void:
 	menu.hide_all()
 	game.autosave = coop == ""
 	game.new_run(chars, 0, false, ups, Meta.daily_info() if daily_run and coop == "" else {})
+	if not Meta.tutorial_done and coop == "" and not daily_run: game.start_tutorial()
 	playing = true; paused = false
 
 ## Title's Continue: picks the saved solo run back up in the room it was saved in.
@@ -127,6 +128,9 @@ func continue_run() -> void:
 	game.autosave = true
 	game.new_run([s.ch], 0, false, [], {"seed": s.seed, "mod": {"id": s.mod}} if s.daily else {}, s)
 	playing = true; paused = false
+
+func skip_tutorial() -> void:
+	game.end_tutorial(); _set_paused(false)
 
 func again_pressed() -> void:
 	if coop == "guest": return
@@ -419,6 +423,34 @@ func _test_hook(args: Array) -> void:
 		for i in 30: game.spawn_enemy(types[i % types.size()], game.me.pos + Vector2(-300 + (i % 10) * 65, -200 + int(i / 10) * 70), i % 5 == 0)
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
+		get_tree().quit()
+	if "--tuttest" in args:   # play the first-run tutorial through; --tuttest <dir> saves a shot of every step, --touch for phone wording
+		var out: String = args[args.find("--tuttest") + 1]
+		Meta.tutorial_done = false
+		if "--touch" in args: hud.touch = true
+		_start_run()
+		var g = game
+		var seen = []
+		for i in g.TUT.size():
+			await _wait(0.6)
+			if g.tut_step != i: break
+			seen.append(g.TUT[i])
+			get_viewport().get_texture().get_image().save_png("%s/tut_%d.png" % [out, i])
+			match g.TUT[i]:
+				"move": test_move = Vector2(1, 0)
+				"shoot": test_move = Vector2(0, 0.01); test_fire = true
+				"dash": g.me.inp.dash = true
+				"weapon":
+					for k in g.room.pickups:
+						if k.type == "weapon": g.me.pos = k.pos
+					await _wait(0.5)
+					g.me.inp.use = true
+				"ult": g.me.inp.ult = true
+			for f in 120:   # up to 12 s for the step to finish
+				if g.tut_step != i: break
+				await _wait(0.1)
+			test_move = Vector2.ZERO; test_fire = false
+		print("TUT seen=", seen, " done=", Meta.tutorial_done, " step=", g.tut_step, " weapons=", g.me.weapons)
 		get_tree().quit()
 	if "--ultbench" in args:   # each chef vs. a steady crowd of 10 mid-run veggies (dead ones replaced), same seeds,
 		# 10 s without the ult vs. with it -> extra health actually removed and hits taken (heals count as hits saved)
