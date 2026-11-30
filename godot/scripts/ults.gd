@@ -45,6 +45,10 @@ static func activate(g, p) -> void:
 			p.ult_kind = "cleavers"; p.ult_t = 7.0; p.ult_dur = 7.0
 		"yuki":
 			p.ult_seq = {"targets": targets, "i": 0, "t": 0.0, "start": p.pos, "from": p.pos, "back": false}
+		"tex":
+			p.ult_kind = "smoke"; p.ult_t = 6.0; p.ult_dur = 6.0
+			g.turrets.append({"kind": "smoke", "pos": p.pos, "t": 6.0, "max": 6.0, "cd": 0.0, "recoil": 0.0, "owner": p, "ang": 0.0})
+			g.sfx("fizz")
 		"mei":
 			p.ult_kind = "tornado"; p.ult_t = 6.0; p.ult_dur = 6.0   # active while it spins, so it can't charge the next one
 			var wp = Vector2(clampf(p.pos.x + cos(p.aim) * 90, D.TILE * 2, (D.RW - 2) * D.TILE), clampf(p.pos.y + sin(p.aim) * 70, D.TILE * 2, (D.RH - 1.5) * D.TILE))
@@ -169,6 +173,22 @@ static func omakase_tick(g, p, dt: float) -> void:
 			g.add_part({"pos": p.pos, "type": "wave", "size": 120.0, "life": 0.35, "col": Color("#3a6ad6")})
 
 ## Nonna's pot: fires homing meatballs at the nearest veggie.
+## Tex's Smoke Out: the cloud trails him; veggies inside forget the chefs and turn on each other while they
+## smolder, and enemy shots that drift in fizzle out.
+static func _smoke_tick(g, tt: Dictionary, dt: float) -> void:
+	var o = tt.owner
+	tt.pos = tt.pos.lerp(o.pos, 1 - exp(-6 * dt))
+	for e in g.enemies:
+		if e.dead or e.state == "spawn" or e.pos.distance_to(tt.pos) > D.SMOKE_R: continue
+		e.charm_t = maxf(e.charm_t, 0.8)
+		if e.burn_t < 0.3:
+			e.burn_t = 1.0; e.burn_dps = maxf(e.burn_dps, 0.8 * o.dmg_mul)
+	for i in range(g.ebul.size() - 1, -1, -1):
+		if g.ebul[i].pos.distance_to(tt.pos) < D.SMOKE_R:
+			g.puff(g.ebul[i].pos, Color(0.72, 0.7, 0.76), 0.8); g.ebul.remove_at(i)
+	if g.rng.randf() < dt * 8:
+		g.puff(tt.pos + Vector2.from_angle(g.rng.randf() * TAU) * g.rng.randf_range(20, D.SMOKE_R * 0.85), Color(0.75, 0.73, 0.78), 1.6)
+
 ## Mei's Wok Tornado: drags every veggie in D.TORNADO_R toward its eye and scorches what's close (a boss too).
 static func _tornado_tick(g, tt: Dictionary, dt: float) -> void:
 	var o = tt.owner
@@ -195,6 +215,9 @@ static func update_turrets(g, dt: float) -> void:
 		if tt.t <= 0:
 			for k in 8: g.puff(tt.pos + Vector2(g.rng.randf_range(-20, 20), -10 + g.rng.randf_range(-10, 10)), Color.WHITE, 1.0)
 			g.turrets.remove_at(i)
+			continue
+		if tt.get("kind", "") == "smoke":
+			_smoke_tick(g, tt, dt)
 			continue
 		if tt.get("kind", "") == "tornado":
 			_tornado_tick(g, tt, dt)

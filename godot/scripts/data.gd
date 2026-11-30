@@ -141,12 +141,16 @@ const CHARS = {
 		"passive": "Comfort Food: the whole team heals half a heart after every cleared room.", "ult": "Caramel Glaze", "ult_desc": "Glazes every veggie in the room: stuck for 3.5 seconds and taking 50% more damage."},
 	"mei": {"name": "Mei", "title": "The Wok Master", "col": "#2fb38a", "hp": 6, "speed": 240.0, "weapon": "stirfry", "ult_cost": 110.0,
 		"passive": "Wok Toss: her shots bounce off walls one extra time.", "ult": "Wok Tornado", "ult_desc": "A blazing tornado spins for 6 seconds, pulling veggies in and scorching them."},
+	"tex": {"name": "Tex", "title": "The Pitmaster", "col": "#b8742e", "hp": 6, "speed": 225.0, "weapon": "bbq", "ult_cost": 115.0,
+		"passive": "Smokehouse: his shots can set veggies on fire, and burning veggies take 25% more damage.", "ult": "Smoke Out", "ult_desc": "Hickory smoke follows him for 6 seconds: veggies inside turn on each other and smolder, and their shots fizzle out."},
 }
 # Melee: every chef swings a kitchen tool at any veggie in reach, by itself and for free. Each hit gives back
 # MELEE_ENERGY, so a chef who dropped the free starter and ran dry can fight its way back.
 const MELEE = {"gusto": {"name": "Frying Pan", "sfx": "bonk"}, "rosa": {"name": "Rolling Pin", "sfx": "bonk"},
 	"brutus": {"name": "Meat Cleaver", "sfx": "slice"}, "yuki": {"name": "Chef's Knife", "sfx": "slice"}, "nonna": {"name": "Wooden Spoon", "sfx": "bonk"},
-	"coco": {"name": "Whisk", "sfx": "bonk"}, "mei": {"name": "Wok Spatula", "sfx": "bonk"}}
+	"coco": {"name": "Whisk", "sfx": "bonk"}, "mei": {"name": "Wok Spatula", "sfx": "bonk"},
+	"tex": {"name": "Grill Tongs", "sfx": "bonk"}}
+const SMOKE_R = 190.0     # Tex's Smoke Out cloud
 const TORNADO_R = 230.0   # Mei's Wok Tornado pulls veggies from this far
 const GLAZE_T = 3.5     # Coco's Caramel Glaze: veggies stuck this long, taking GLAZE_DMG x damage (a boss only takes the extra damage)
 const GLAZE_DMG = 1.5
@@ -154,7 +158,7 @@ const MELEE_DMG = 3.0       # x the chef's damage, +25% per kitchen
 const MELEE_CD = 0.45
 const MELEE_REACH = 34.0    # px between the chef's chest and the veggie's edge
 const MELEE_ENERGY = 4.0
-const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna", "coco", "mei"]
+const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna", "coco", "mei", "tex"]
 const UNLOCKS = {
 	"rosa": {"cost": 40, "goal": "boss1", "text": "Beat King Cabbage"},
 	"brutus": {"cost": 60, "goal": "boss2", "text": "Beat Sundae Supreme"},
@@ -162,6 +166,7 @@ const UNLOCKS = {
 	"nonna": {"cost": 100, "goal": "boss3", "text": "Beat Chili Con Carnage"},
 	"coco": {"cost": 150, "goal": "coop", "text": "Play a run in co-op"},
 	"mei": {"cost": 130, "goal": "challenge", "text": "Win a challenge room"},
+	"tex": {"cost": 160, "goal": "win", "text": "Win a run"},
 }
 const UPGRADES = [
 	{"id": "heart", "name": "Hearty Breakfast", "desc": "Start every run with +1 max heart.", "costs": [120]},

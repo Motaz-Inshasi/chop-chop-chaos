@@ -100,6 +100,7 @@ func _draw_all() -> void:
 			9:
 				if it[2].get("kind", "") == "drone": _draw_drone(it[2])
 				elif it[2].get("kind", "") == "tornado": _draw_tornado(it[2])
+				elif it[2].get("kind", "") == "smoke": _draw_smoke(it[2])
 				else: _draw_pot(it[2])
 			10: _draw_cleavers(it[2])
 			11: _draw_pan(it[2])
@@ -266,6 +267,19 @@ func _draw_pot(tt: Dictionary) -> void:
 	Art.draw(self, "pot", p, Art.frame_at("pot", game.t), false, 0, Vector2(s, 2.0 - s), Color(1, 1, 1, fade))
 	var k: float = tt.t / tt.max
 	draw_arc(p + Vector2(0, -78), 9, -PI / 2, -PI / 2 + TAU * k, 20, Color("#9b7fd1"), 3)
+
+## Tex's Smoke Out: soft grey puffs drifting around him and a faint ring where the cloud ends.
+func _draw_smoke(tt: Dictionary) -> void:
+	var t: float = game.t
+	var p: Vector2 = tt.pos
+	var fade = clampf(tt.t / 0.5, 0, 1) * clampf((tt.max - tt.t) / 0.4, 0, 1)
+	draw_set_transform(p, 0, Vector2(1, 0.4))
+	draw_arc(Vector2.ZERO, D.SMOKE_R, 0, TAU, 48, Color(0.82, 0.8, 0.86, 0.22 * fade), 3)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	for i in 14:
+		var a = i * TAU / 14.0 + t * 0.5 * (1.0 if i % 2 == 0 else -1.0)
+		var d = D.SMOKE_R * (0.3 + 0.6 * fmod(i * 0.37, 1.0))
+		draw_circle(p + Vector2(cos(a) * d, sin(a) * d * 0.42 - 26), 32.0 + 9.0 * sin(t * 2.0 + i), Color(0.74, 0.72, 0.78, 0.15 * fade))
 
 ## Mei's Wok Tornado: a ring of heat on the floor, a black wok at its foot and a funnel of fire spinning above it.
 func _draw_tornado(tt: Dictionary) -> void:

@@ -304,6 +304,7 @@ const LOOK = {
 	"nonna": {"coat": Color("#b7a2d9"), "skin": Color("#f0c8a8"), "w": 1.02},
 	"coco": {"coat": Color("#fff1e2"), "skin": Color("#d39a72"), "w": 0.97},
 	"mei": {"coat": Color("#d8342a"), "skin": Color("#f2d0b0"), "w": 0.95},
+	"tex": {"coat": Color("#4a6fa5"), "skin": Color("#e8b48c"), "w": 1.08},
 }
 
 ## Advance Gusto's rig one frame. Emits step dust through g.add_part.
@@ -414,6 +415,8 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			shade(ci, rrect(-7, -21, 14, 18, 5), Vector2(0, -12), 11, Color(ac if ac != "" else "#9a5a36"), mod, 2.2)
 			for d in [Vector2(-4, -20), Vector2(0, -19), Vector2(4, -20)]:
 				fill(ci, ell(d, 1.6, 2.6, 0, 0, 8), Color("#fff1e2"), mod, 0)
+		"tex":
+			for sus_x in [-6.0, 6.0]: ci.draw_line(Vector2(sus_x, -27), Vector2(sus_x * 0.8, -4), Color("#3b2a1f", mod.a), 3.0, true)
 		"yuki":
 			ci.draw_line(Vector2(-9, -27), Vector2(2, -14), Color(1, 1, 1, mod.a), 3, true)
 			ci.draw_line(Vector2(9, -27), Vector2(-2, -16), Color(1, 1, 1, mod.a), 3, true)
@@ -421,7 +424,7 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 		_:
 			for b in [Vector2(-3, -20), Vector2(-3, -13), Vector2(4, -20), Vector2(4, -13)]:
 				fill(ci, ell(b, 1.6, 1.6, 0, 0, 8), INK, mod, 0)
-	if id == "gusto" or id == "rosa":
+	if id == "gusto" or id == "rosa" or id == "tex":
 		var scarf = PackedVector2Array([Vector2(-9, -27)])
 		quad(scarf, Vector2(-9, -27), Vector2(0, -21), Vector2(9, -27))
 		scarf.append_array([Vector2(3, -22), Vector2(0, -17), Vector2(-3, -22)])
@@ -497,6 +500,11 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			arc(mh, Vector2(0, -37), 13.2, PI * 1.0, PI * 2.0)
 			mh.append(Vector2(12.8, -34)); mh.append(Vector2(10.5, -42)); mh.append(Vector2(-10.5, -42)); mh.append(Vector2(-12.8, -34))
 			shade(ci, mh, Vector2(0, -44), 12, Color("#1e1a22"), mod, 2.2)
+		"tex":
+			var th = PackedVector2Array()
+			arc(th, Vector2(0, -37), 13.2, PI * 1.02, PI * 1.98)
+			shade(ci, th, Vector2(0, -44), 12, Color("#6b3b23"), mod, 2.2)
+			for burn_x in [-12.5, 10.0]: fill(ci, rrect(burn_x, -41, 2.5, 8, 1), Color("#6b3b23"), mod, 1.2)
 		"coco":
 			var hr = PackedVector2Array()
 			arc(hr, Vector2(0, -37), 13.2, PI * 1.02, PI * 1.98)
@@ -561,9 +569,10 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			arc(sm, Vector2(1, -30.5), 3.6 if id == "nonna" else 3.0, 0.25, PI - 0.25, 8)
 			Puppet.stroke(ci, sm, 2, Color(INK, mod.a))
 			if id == "rosa": Puppet.fill(ci, ell(Vector2(1, -28.3), 2, 1.1, 0, 0, 10), Color("#e8325a", mod.a), Color.WHITE, 0)
+			if id == "tex": ci.draw_line(Vector2(4, -30), Vector2(11, -27.5), Color("#e0b070", mod.a), 1.6, true)
 	# hats flop on their own spring and fly off when the chef goes down
-	if id == "gusto" or id == "rosa":
-		var hp = Vector2(0, -49 if id == "gusto" else -52)
+	if id == "gusto" or id == "rosa" or id == "tex":
+		var hp = Vector2(0, -52 if id == "rosa" else -49)
 		var hat_rot: float = r.get("hat", 0.0) * 0.08 + ko * 0.9 * fsign
 		var hat_off = Vector2(ko * 16.0 * fsign, r.get("hat_y", 0.0) * 0.05 - ko * 6.0)
 		ci.draw_set_transform_matrix(head * Transform2D(hat_rot, hp + hat_off) * Transform2D(0.0, Vector2(1.0, 1.0 + r.get("hat_y_v", 0.0) * 0.0006), 0.0, Vector2.ZERO) * Transform2D(0.0, -hp))
@@ -575,6 +584,10 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			bez(hat, Vector2(8, -67), Vector2(19, -71), Vector2(21, -55), Vector2(10, -49))
 			shade(ci, hat, Vector2(0, -62), 16, Color.WHITE, mod, 2.5)
 			shade(ci, rrect(-10.5, -52, 21, 7, 2.5), Vector2(0, -48.5), 11, Color("#f4eefa"), mod, 2.5)
+		elif id == "tex":
+			shade(ci, rrect(-9.5, -64, 19, 17, 6), Vector2(-2, -60), 12, Color("#7a4a2a"), mod, 2.5)
+			fill(ci, rrect(-9.5, -52.5, 19, 3.5, 1.5), Color("#3b2418"), mod, 1.6)
+			shade(ci, ell(Vector2(0, -48), 21, 5), Vector2(-4, -49), 18, Color("#8a5632"), mod, 2.5)
 		else:
 			hat.append(Vector2(-8, -52))
 			bez(hat, Vector2(-8, -52), Vector2(-15, -56), Vector2(-10, -66), Vector2(-2, -62))

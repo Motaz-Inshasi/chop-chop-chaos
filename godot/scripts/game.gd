@@ -152,6 +152,7 @@ var parts: Array = []
 var texts: Array = []
 var turrets: Array = []
 var strikes: Array = []    # chili meteors on their way down
+var tex_team = false   # a Tex in the team: burning veggies take 25% more damage (Smokehouse)
 var pets: Array = []       # Pets.make dictionaries, one per chef that brought one
 var combo = 0              # veggies chopped in a chain (D.COMBO_TIME between kills); shared by the team
 var combo_t = 0.0
@@ -268,6 +269,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	pets.clear()
 	for p in players:
 		if D.PETS.has(p.pet): pets.append(Pets.make(p))
+	tex_team = players.any(func(q): return q.ch == "tex")
 	if not guest: start_floor(saved.get("fi", 0), saved.get("floor_n", 0), saved)
 
 func _new_player(cid: String) -> Player:
@@ -1826,6 +1828,8 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 		tg.burn_t = w.burn.t
 		tg.burn_dps = maxf(tg.burn_dps, w.burn.dps * b.dmg_mul)
 	if w.has("slow") and not is_boss: tg.slow_t = maxf(tg.slow_t, w.slow)
+	if b.owner != null and b.owner.ch == "tex" and rng.randf() < 0.2:   # Smokehouse
+		tg.burn_t = maxf(tg.burn_t, 2.0); tg.burn_dps = maxf(tg.burn_dps, 1.2 * b.dmg_mul)
 	if perk("chili") > 0 and rng.randf() < 0.15 * perk("chili"):   # Chili Glaze
 		tg.burn_t = maxf(tg.burn_t, 2.0); tg.burn_dps = maxf(tg.burn_dps, 1.5 * b.dmg_mul)
 	if w.has("chain"): _chain_zap(tg, is_boss, b.dmg * w.chain.mul, w.chain.n, w.chain.r, b.owner)
@@ -2103,6 +2107,7 @@ func _charmed(e: Enemy, dt: float) -> void:
 func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null, dot = false) -> void:
 	if e.dead: return
 	if e.glaze_t > 0: dmg *= D.GLAZE_DMG
+	if tex_team and e.burn_t > 0: dmg *= 1.25
 	add_ult(owner if owner else nearest_player(e.pos), minf(dmg, e.hp) / hp_scale())   # floor-1 health, no overkill: every weapon and floor charges alike
 	e.hp -= dmg; e.flash = maxf(e.flash, 0.04) if dot else 0.09
 	if not dot:

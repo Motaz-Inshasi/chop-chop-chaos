@@ -109,6 +109,7 @@ static func damage(g, dmg: float, crit: bool, dot = false, owner = null) -> void
 	var b = g.boss
 	if b == null or b.dead or b.dying: return
 	if b.get("glaze_t", 0.0) > 0: dmg *= D.GLAZE_DMG
+	if g.tex_team and b.burn_t > 0: dmg *= 1.25
 	var cap: float = b.max_hp * D.BOSS_DPS_CAP
 	b.recent += dmg
 	var mult: float = cap / b.recent if b.recent > cap else 1.0

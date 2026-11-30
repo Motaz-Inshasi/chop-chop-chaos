@@ -319,6 +319,9 @@ func _ult_gauge(c: Vector2, r: float, show_key: bool) -> void:
 	if not ready: draw_arc(c, r - 4, -PI / 2, -PI / 2 + TAU * clampf(k, 0, 1), 32, col if not active else Color("#ffdf5a"), 6)
 	var ia = Color(1, 1, 1, 1.0 if ready or active else 0.55)
 	if Art.info.has("ult_" + me.ch): Art.draw(self, "ult_" + me.ch, c, 0, false, 0, Vector2.ONE * (r / 30.0), ia)
+	elif me.ch == "tex":   # Smoke Out: a puff of smoke
+		for q in [Vector2(-0.2, 0.08), Vector2(0.2, 0.08), Vector2(0, -0.14)]: draw_circle(c + q * r, r * 0.27, Color(INK, ia.a))
+		for q in [Vector2(-0.2, 0.08), Vector2(0.2, 0.08), Vector2(0, -0.14)]: draw_circle(c + q * r, r * 0.22, Color(0.86, 0.84, 0.9, ia.a))
 	elif me.ch == "mei":   # Wok Tornado: a little spinning funnel
 		for i in 3:
 			var fr = r * (0.42 - i * 0.11)

@@ -731,6 +731,60 @@ func _test_hook(args: Array) -> void:
 		print("PIE bad=", bad, " prices=", prices, " offers=", offers)
 		get_tree().quit()
 		return
+	if "--textest" in args:   # Tex: BBQ starter, shots light veggies, burning ones take +25%, Smoke Out pacifies and eats enemy shots
+		var out: String = args[args.find("--textest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.tutorial_done = true
+		Meta.unlocked.erase("tex")
+		if not Meta.check_unlocks({"bosses": 0, "kills": 0}, true).has("tex"): bad.append("a win did not unlock Tex")
+		my_char = "tex"
+		_start_run()
+		await _wait(0.4)
+		var g = game
+		var p = g.me
+		if p.weapons != ["bbq"] or not g.tex_team: bad.append("starter %s team %s" % [p.weapons, g.tex_team])
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(0.3)
+		p = g.me
+		p.hp = 99; p.max_hp = 99
+		var dummy = g.spawn_enemy("tomato", p.pos + Vector2(260, 0))
+		dummy.state = "idle"; dummy.hp = 9999.0; dummy.max_hp = 9999.0
+		var lit = 0
+		for i in 300:
+			dummy.burn_t = 0.0
+			g._bullet_hit(_test_shot("bbq"), dummy, false)
+			if dummy.burn_t > 0: lit += 1
+		if lit < 35 or lit > 90: bad.append("lit %d of 300 (about 60 expected)" % lit)
+		dummy.burn_t = 1.0
+		var h0: float = dummy.hp
+		g.damage_enemy(dummy, 2.0, Vector2.ZERO, false, p)
+		if absf((h0 - dummy.hp) - 2.5) > 0.01: bad.append("burning damage %s, want 2.5" % (h0 - dummy.hp))
+		dummy.dead = true; g.enemies.erase(dummy)
+		var ins = []
+		for i in 3:
+			var e = g.spawn_enemy("onion", p.pos + Vector2.from_angle(i * 2.1) * 120)
+			e.state = "idle"; e.hp = 60.0; e.max_hp = 60.0; ins.append(e)
+		var outside = g.spawn_enemy("onion", p.pos + Vector2(0, 0) + Vector2(D.SMOKE_R + 140, 0).rotated(0.4))
+		outside.state = "idle"; outside.hp = 60.0
+		p.ult = 1.0
+		Ults.activate(g, p)
+		g.eshoot(p.pos + Vector2(80, -40), PI, 60.0, "tear")
+		await _wait(0.5)
+		if not ins.all(func(e): return e.charm_t > 0 or e.dead): bad.append("veggies in the smoke not turned")
+		if g.ebul.any(func(b): return b.pos.distance_to(p.pos) < D.SMOKE_R - 20): bad.append("a shot survived in the smoke")
+		await _wait(0.6)
+		get_viewport().get_texture().get_image().save_png(out + "/smoke.png")
+		leave_to_title()
+		Meta.unlocked["tex"] = true
+		menu.sel = "tex"; menu.show_chars("")
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/chars.png")
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("TEX bad=", bad, " lit=", lit)
+		get_tree().quit()
+		return
 	if "--meitest" in args:   # Mei: free Stir-Fry Flinger, her shots bounce once more, the Wok Tornado pulls and burns
 		var out: String = args[args.find("--meitest") + 1]
 		var bad = []
