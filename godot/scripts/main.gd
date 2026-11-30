@@ -5,6 +5,8 @@ var game: Game
 var hud
 var menu
 var post: ShaderMaterial
+var post_rect: ColorRect
+var env_e: Environment
 var playing = false
 var paused = false
 var coop = ""                 # "", "host", "guest"
@@ -27,7 +29,7 @@ func _ready() -> void:
 	e.glow_hdr_threshold = 1.6
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	for i in 7: e.set_glow_level(i, i >= 2 and i <= 3)
-	env.environment = e
+	env.environment = e; env_e = e
 	add_child(env)
 	game = Game.new(); add_child(game)
 	game.ended.connect(_on_ended)
@@ -35,12 +37,13 @@ func _ready() -> void:
 	var pl = CanvasLayer.new(); pl.layer = 5; add_child(pl)
 	var rect = ColorRect.new(); rect.set_anchors_preset(Control.PRESET_FULL_RECT); rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	post = ShaderMaterial.new(); post.shader = load("res://scripts/post.gdshader"); rect.material = post
-	pl.add_child(rect)
+	pl.add_child(rect); post_rect = rect
 	var hl = CanvasLayer.new(); hl.layer = 10; add_child(hl)
 	hud = preload("res://scripts/hud.gd").new(); hud.game = game; hud.main = self; hl.add_child(hud)
 	var ml = CanvasLayer.new(); ml.layer = 20; add_child(ml)
 	menu = preload("res://scripts/menu.gd").new(); menu.main = self; ml.add_child(menu)
 	hud.touch = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile")
+	apply_gfx()
 	Lan.connected.connect(_on_lan_connected)
 	Lan.disconnected.connect(_on_lan_lost)
 	Lan.packet.connect(_on_packet)
@@ -53,6 +56,11 @@ func _ready() -> void:
 
 func in_play() -> bool:
 	return playing and not paused
+
+## Settings > Graphics: Low drops the bloom, the screen shader and light shadows (see game.apply_gfx).
+func apply_gfx() -> void:
+	env_e.glow_enabled = not Meta.gfx_low; post_rect.visible = not Meta.gfx_low
+	game.apply_gfx()
 
 func _title_scene() -> void:
 	game.autosave = false
@@ -87,6 +95,12 @@ func start_pressed() -> void:
 		return
 	if coop == "host" and not partner_ready: Snd.sfx("deny"); return
 	_start_run()
+
+## --settingstest: press a setting's button until it shows choice i (at most one lap).
+func _set_opt(b: Button, id: String, i: int) -> void:
+	for n in menu.OPTS[id][1].size():
+		if menu._opt_get(id) == i: return
+		menu._opt_next(b, id)
 
 ## --ultbench: a veggie with mid-run health (twice floor 1-1), awake at once; every one is kept to count damage dealt.
 var _bench_all = []
@@ -275,7 +289,7 @@ func _act(a: String) -> void:
 func _process(dt: float) -> void:
 	if playing and coop == "host" and Lan.is_live(): game.host_tick(dt)
 	post.set_shader_parameter("hurt", game.hurt_flash * 2.0)
-	post.set_shader_parameter("aberration", clampf(game.shake / 6.0, 0, 3))
+	post.set_shader_parameter("aberration", clampf(game.shake / 6.0, 0, 3) if Meta.shake_on else 0.0)
 	if not in_play() or game.me == null: return
 	for a in hud.taps:
 		if a == "pause": toggle_pause()
@@ -424,6 +438,44 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--settingstest" in args:   # flip every setting, check it took effect and was saved, put them back; --settingstest <dir> saves High/Low shots
+		var out: String = args[args.find("--settingstest") + 1]
+		var bad = []
+		var was = {}
+		for id in menu.OPTS: was[id] = menu._opt_get(id)
+		_start_run()
+		var g = game
+		for r in g.rooms:
+			if r.type == "combat": g.enter_room(r, ""); r.pending_lock = false; break
+		await _wait(0.5)
+		var b = Button.new()
+		_set_opt(b, "music", 1)
+		var mi = AudioServer.get_bus_index("Music")
+		if AudioServer.is_bus_mute(mi) or absf(AudioServer.get_bus_volume_db(mi) - (Snd.BUS_DB.Music + linear_to_db(1 / 3.0))) > 0.01: bad.append("music Low not applied")
+		_set_opt(b, "music", 0)
+		if not AudioServer.is_bus_mute(mi): bad.append("music Off not muted")
+		if b.text != "Music: Off": bad.append("label says " + b.text)
+		get_viewport().get_texture().get_image().save_png(out + "/gfx_high.png")
+		_set_opt(b, "graphics", 0)
+		await _wait(0.2)
+		if env_e.glow_enabled or post_rect.visible or g.me_light.shadow_enabled or g.occluders.get_child_count() > 0: bad.append("Low graphics still has glow/shader/shadows")
+		get_viewport().get_texture().get_image().save_png(out + "/gfx_low.png")
+		_set_opt(b, "graphics", 1)
+		await _wait(0.2)
+		if not env_e.glow_enabled or not post_rect.visible or g.occluders.get_child_count() == 0: bad.append("High graphics not restored")
+		_set_opt(b, "shake", 0)
+		g.add_shake(12)
+		await get_tree().process_frame
+		if g.cam.offset != Vector2.ZERO: bad.append("camera shook with shake off")
+		_set_opt(b, "buttons", 2)
+		if absf(hud._buttons().fire[1] - 60.0) > 0.01: bad.append("Large buttons not bigger")
+		var saved = JSON.parse_string(FileAccess.get_file_as_string("user://meta.json"))
+		if saved.get("shake_on", true) or absf(saved.get("buttons", 1.0) - 1.2) > 0.01: bad.append("settings not saved: %s" % saved)
+		var cfg = ConfigFile.new(); cfg.load("user://settings.cfg")
+		if cfg.get_value("audio", "music_lv", -1) != 0: bad.append("music level not saved")
+		for id in was: _set_opt(b, id, was[id])
+		print("SETTINGS bad=", bad)
+		get_tree().quit()
 	if "--tuttest" in args:   # play the first-run tutorial through; --tuttest <dir> saves a shot of every step, --touch for phone wording
 		var out: String = args[args.find("--tuttest") + 1]
 		Meta.tutorial_done = false
@@ -450,7 +502,7 @@ func _test_hook(args: Array) -> void:
 				if g.tut_step != i: break
 				await _wait(0.1)
 			test_move = Vector2.ZERO; test_fire = false
-		print("TUT seen=", seen, " done=", Meta.tutorial_done, " step=", g.tut_step, " weapons=", g.me.weapons)
+		print("TUT seen=", seen, " done=", Meta.tutorial_done, " step=", g.tut_step, " weapons=", g.me.weapons, " room=", g.room.type, " pos=", g.me.pos)
 		get_tree().quit()
 	if "--ultbench" in args:   # each chef vs. a steady crowd of 10 mid-run veggies (dead ones replaced), same seeds,
 		# 10 s without the ult vs. with it -> extra health actually removed and hits taken (heals count as hits saved)

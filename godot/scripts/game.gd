@@ -298,6 +298,7 @@ func _restore_rooms(rs: Array) -> bool:
 # ================================================================ first-run tutorial (solo, the start room of floor 1-1)
 ## Each step waits for the player to really do the thing, then the next one sets itself up.
 func start_tutorial() -> void:
+	room.locked = true; room.lock_t = 0.0   # doors shut until the last step, so nobody wanders off mid-lesson
 	tut_step = -1; _tut_next()
 
 func _tut_next() -> void:
@@ -315,6 +316,8 @@ func _tut_next() -> void:
 		"ult":
 			tut_n = stats.ults; me.ult = 1.0
 			for off in [Vector2(150, -60), Vector2(-150, -50), Vector2(10, -150)]: _tut_dummy(off)
+		"go":
+			room.locked = false; sfx("open")
 
 func _tut_dummy(off: Vector2) -> void:
 	var e = spawn_enemy("tomato", World.move_box(room, me.pos, off, 16.0)[0])
@@ -343,6 +346,7 @@ func update_tutorial(dt: float) -> void:
 
 func end_tutorial() -> void:
 	tut_step = -1
+	if room.type == "start": room.locked = false
 	for e in enemies: e.tame = false   # leftover dummies wake up as normal veggies
 	Meta.tutorial_done = true; Meta.save()
 
@@ -404,8 +408,13 @@ func _find_grates(r: World.Room) -> void:
 		for x in D.RW:
 			if r.at(x, y) == D.T_FLOOR and World.floor_variant("grill", x, y, r.idx) == 1: r.lights.append(Vector2((x + 0.5) * T, (y + 0.5) * T))
 
+func apply_gfx() -> void:
+	me_light.shadow_enabled = not Meta.gfx_low
+	if room: _build_occluders()
+
 func _build_occluders() -> void:
 	for c in occluders.get_children(): c.queue_free()
+	if Meta.gfx_low: return   # no light shadows on Low graphics
 	for y in D.RH:
 		for x in D.RW:
 			var v = room.tiles[y * D.RW + x]
@@ -610,7 +619,7 @@ func _update_camera(dt: float) -> void:
 	target.x = rw / 2 if vs.x >= rw else clampf(target.x, vs.x / 2, rw - vs.x / 2)
 	target.y = rh / 2 if vs.y >= rh else clampf(target.y, vs.y / 2, rh - vs.y / 2)
 	cam.position = cam.position.lerp(target, 1 - exp(-8 * dt))
-	cam.offset = Vector2(rng.randf_range(-shake, shake), rng.randf_range(-shake, shake)) if shake > 0.1 else Vector2.ZERO
+	cam.offset = Vector2(rng.randf_range(-shake, shake), rng.randf_range(-shake, shake)) if shake > 0.1 and Meta.shake_on else Vector2.ZERO
 
 func snap_camera() -> void:
 	if me == null: return
@@ -653,7 +662,7 @@ func add_shake(v: float) -> void:
 	if Lan.role == "host" and Lan.is_live(): _net_shake = maxf(_net_shake, v)
 
 func add_part(o: Dictionary) -> void:
-	if parts.size() > 600: parts = parts.slice(60)
+	if parts.size() > (250 if Meta.gfx_low else 600): parts = parts.slice(60)
 	var p = {"pos": o.get("pos", Vector2()), "vel": o.get("vel", Vector2()), "z": o.get("z", 0.0), "vz": o.get("vz", 0.0), "g": o.get("g", 0.0),
 		"life": o.get("life", 0.5), "max": o.get("life", 0.5), "size": o.get("size", 4.0), "col": o.get("col", Color.WHITE), "type": o.get("type", "dot"),
 		"drag": o.get("drag", 3.0), "rot": o.get("rot", rng.randf() * TAU), "spin": o.get("spin", 0.0), "p2": o.get("p2", Vector2())}

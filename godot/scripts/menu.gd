@@ -189,33 +189,64 @@ func _hm(sec: int) -> String:
 	if sec >= 86400: return "%dd %dh" % [sec / 86400, (sec % 86400) / 3600]
 	return "%dh %02dm" % [sec / 3600, (sec % 3600) / 60]
 
-func show_settings() -> void:
+const LEVELS = ["Off", "Low", "Mid", "High"]
+const BTN_SIZES = [0.85, 1.0, 1.2]
+const OPTS = {   # setting id -> [label, choices]; _opt_get reads the current choice, _opt_next stores the next one
+	"music": ["Music", LEVELS], "sound": ["Sound", LEVELS], "graphics": ["Graphics", ["Low", "High"]],
+	"shake": ["Screen shake", ["Off", "On"]], "buttons": ["Buttons", ["Small", "Normal", "Large"]], "vibration": ["Vibration", ["Off", "On"]],
+}
+
+## Settings, from the title or from the pause menu (Back returns there).
+func show_settings(from_pause = false) -> void:
 	_clear(); screen = "settings"; _scrim()
-	var v = _column(12)
+	var v = _column(10)
 	v.add_child(label("Settings", 40, TOMATO, 10))
-	var mu = button("Music: on" if Snd.music_on else "Music: off", CREAM, 22, INK); v.add_child(mu)
-	mu.pressed.connect(_toggle_music.bind(mu))
-	var sf = button("Sound: on" if Snd.sfx_on else "Sound: off", CREAM, 22, INK); v.add_child(sf)
-	sf.pressed.connect(_toggle_sfx.bind(sf))
-	var vb = button("Vibration: on" if Meta.vibration else "Vibration: off", CREAM, 22, INK); v.add_child(vb)
-	vb.pressed.connect(_toggle_vib.bind(vb))
-	var tut = button("Replay tutorial" if Meta.tutorial_done else "Tutorial: on next run", CREAM, 22, INK); v.add_child(tut)
+	for pair in [["music", "sound"], ["graphics", "shake"], ["buttons", "vibration"]]:
+		var r = _row(12)
+		for id in pair:
+			var b = button("", CREAM, 20, INK); b.custom_minimum_size.x = 250
+			_opt_label(b, id); b.pressed.connect(_opt_next.bind(b, id)); r.add_child(b)
+	var r2 = _row(12)
+	var tut = button("Replay tutorial" if Meta.tutorial_done else "Tutorial: on next run", CREAM, 20, INK); r2.add_child(tut)
 	tut.pressed.connect(_replay_tutorial.bind(tut))
-	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(show_title.bind(""))
+	var back = button("Back", MINT, 22, INK); r2.add_child(back)
+	back.pressed.connect(show_pause if from_pause else show_title.bind(""))
 	back.grab_focus()
+
+func _opt_get(id: String) -> int:
+	match id:
+		"music": return Snd.music_lv
+		"sound": return Snd.sfx_lv
+		"graphics": return 0 if Meta.gfx_low else 1
+		"shake": return int(Meta.shake_on)
+		"vibration": return int(Meta.vibration)
+	var best = 0   # buttons: the closest size
+	for j in BTN_SIZES.size():
+		if absf(BTN_SIZES[j] - Meta.buttons) < absf(BTN_SIZES[best] - Meta.buttons): best = j
+	return best
+
+func _opt_next(b: Button, id: String) -> void:
+	var i = (_opt_get(id) + 1) % OPTS[id][1].size()
+	match id:
+		"music": Snd.set_music(i)
+		"sound":
+			Snd.set_sfx(i); Snd.sfx("coin")
+		"graphics":
+			Meta.gfx_low = i == 0; Meta.save(); main.apply_gfx()
+		"shake":
+			Meta.shake_on = i == 1; Meta.save()
+		"buttons":
+			Meta.buttons = BTN_SIZES[i]; Meta.save()
+		"vibration":
+			Meta.set_vibration(i == 1)
+			if i == 1: Haptic.buzz(40)
+	_opt_label(b, id)
+
+func _opt_label(b: Button, id: String) -> void:
+	b.text = "%s: %s" % [OPTS[id][0], OPTS[id][1][_opt_get(id)]]
 
 func _replay_tutorial(b: Button) -> void:
 	Meta.tutorial_done = false; Meta.save(); b.text = "Tutorial: on next run"
-
-func _toggle_music(b: Button) -> void:
-	Snd.set_music(not Snd.music_on); b.text = "Music: on" if Snd.music_on else "Music: off"
-
-func _toggle_sfx(b: Button) -> void:
-	Snd.set_sfx(not Snd.sfx_on); b.text = "Sound: on" if Snd.sfx_on else "Sound: off"
-
-func _toggle_vib(b: Button) -> void:
-	Meta.set_vibration(not Meta.vibration); b.text = "Vibration: on" if Meta.vibration else "Vibration: off"
-	if Meta.vibration: Haptic.buzz(40)
 
 ## Kitchen upgrades bought with stars; they apply to every future run.
 func show_kitchen() -> void:
@@ -401,6 +432,7 @@ func show_pause() -> void:
 	var res = button("Resume", TOMATO, 28); v.add_child(res); res.pressed.connect(main.toggle_pause)
 	if main.game.tut_step >= 0:
 		var sk = button("Skip tutorial", MUSTARD, 20, INK); v.add_child(sk); sk.pressed.connect(main.skip_tutorial)
+	var st = button("Settings", CREAM, 20, INK); v.add_child(st); st.pressed.connect(show_settings.bind(true))
 	var quit = button("Save & quit" if main.coop == "" else "Quit run", MINT, 20, INK); v.add_child(quit); quit.pressed.connect(main.leave_to_title)
 	res.grab_focus()
 

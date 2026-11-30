@@ -1,8 +1,9 @@
 extends Node
 ## Sound effects and music exported from the web game's synth (tools/bake).
 
-var music_on = true
-var sfx_on = true
+var music_lv = 3   # volume steps: 0 off, 1 low, 2 mid, 3 full
+var sfx_lv = 3
+const BUS_DB = {"Music": -4.0, "SFX": 6.0}   # each bus's full volume
 var _sfx = {}
 var _last = {}
 var _pool: Array[AudioStreamPlayer] = []
@@ -12,15 +13,17 @@ var _song = ""
 var _boss_next = ""
 
 func _ready() -> void:
-	_add_bus("Music", -4.0)
-	_add_bus("SFX", 6.0)
+	_add_bus("Music", BUS_DB.Music)
+	_add_bus("SFX", BUS_DB.SFX)
 	for i in 14:
 		var p = AudioStreamPlayer.new(); p.bus = "SFX"; add_child(p); _pool.append(p)
 	_music = AudioStreamPlayer.new(); _music.bus = "Music"; add_child(_music)
 	_music.finished.connect(_on_music_finished)
 	var cfg = ConfigFile.new()
 	if cfg.load("user://settings.cfg") == OK:
-		music_on = cfg.get_value("audio", "music", true); sfx_on = cfg.get_value("audio", "sfx", true)
+		# older saves only had on/off: on means full
+		music_lv = cfg.get_value("audio", "music_lv", 3 if cfg.get_value("audio", "music", true) else 0)
+		sfx_lv = cfg.get_value("audio", "sfx_lv", 3 if cfg.get_value("audio", "sfx", true) else 0)
 	_apply()
 
 func _add_bus(name: String, db: float) -> void:
@@ -30,18 +33,20 @@ func _add_bus(name: String, db: float) -> void:
 	AudioServer.set_bus_name(i, name); AudioServer.set_bus_volume_db(i, db); AudioServer.set_bus_send(i, "Master")
 
 func _apply() -> void:
-	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), not music_on)
-	AudioServer.set_bus_mute(AudioServer.get_bus_index("SFX"), not sfx_on)
+	for b in [["Music", music_lv], ["SFX", sfx_lv]]:
+		var i = AudioServer.get_bus_index(b[0])
+		AudioServer.set_bus_mute(i, b[1] == 0)
+		if b[1] > 0: AudioServer.set_bus_volume_db(i, BUS_DB[b[0]] + linear_to_db(b[1] / 3.0))
 
-func set_music(on: bool) -> void:
-	music_on = on; _apply(); _save()
+func set_music(lv: int) -> void:
+	music_lv = lv; _apply(); _save()
 
-func set_sfx(on: bool) -> void:
-	sfx_on = on; _apply(); _save()
+func set_sfx(lv: int) -> void:
+	sfx_lv = lv; _apply(); _save()
 
 func _save() -> void:
 	var cfg = ConfigFile.new(); cfg.load("user://settings.cfg")
-	cfg.set_value("audio", "music", music_on); cfg.set_value("audio", "sfx", sfx_on); cfg.save("user://settings.cfg")
+	cfg.set_value("audio", "music_lv", music_lv); cfg.set_value("audio", "sfx_lv", sfx_lv); cfg.save("user://settings.cfg")
 
 func _stream(path: String, loop: bool) -> AudioStream:
 	if not ResourceLoader.exists(path): return null
@@ -54,7 +59,7 @@ func _stream(path: String, loop: bool) -> AudioStream:
 	return s
 
 func sfx(name: String, vol_db = 0.0) -> void:
-	if not sfx_on: return
+	if sfx_lv == 0: return
 	var now = Time.get_ticks_msec()
 	if _last.get(name, -1000) > now - 40: return
 	_last[name] = now
@@ -65,7 +70,7 @@ func sfx(name: String, vol_db = 0.0) -> void:
 	p.stream = s; p.volume_db = vol_db; p.pitch_scale = randf_range(0.96, 1.04); p.play()
 
 func jingle(name: String) -> void:
-	if not sfx_on: return
+	if sfx_lv == 0: return
 	var s = _stream("res://assets/audio/jingle_%s.wav" % name, false)
 	if s == null: return
 	var p = _pool[_pi]; _pi = (_pi + 1) % _pool.size()

@@ -75,13 +75,14 @@ func move_vec() -> Vector2:
 
 func _buttons() -> Dictionary:
 	var s = get_viewport_rect().size
+	var k: float = Meta.buttons   # Settings > Buttons: each button grows or shrinks from its corner
 	return {
-		"fire": [Vector2(s.x - 80, s.y - 80), 50.0, "FIRE", Color("#ef4b3f")],
-		"dash": [Vector2(s.x - 184, s.y - 58), 36.0, "DASH", Color("#8fdcc8")],
-		"ult": [Vector2(s.x - 190, s.y - 160), 32.0, "ULT", Color("#ffc23d")],
-		"swap": [Vector2(s.x - 74, s.y - 188), 28.0, "SWAP", Color("#ffc23d")],
-		"use": [Vector2(s.x - 292, s.y - 70), 32.0, "USE", CREAM],
-		"pause": [Vector2(s.x - 34, 34), 24.0, "II", CREAM],
+		"fire": [s - Vector2(80, 80) * k, 50.0 * k, "FIRE", Color("#ef4b3f")],
+		"dash": [s - Vector2(184, 58) * k, 36.0 * k, "DASH", Color("#8fdcc8")],
+		"ult": [s - Vector2(190, 160) * k, 32.0 * k, "ULT", Color("#ffc23d")],
+		"swap": [s - Vector2(74, 188) * k, 28.0 * k, "SWAP", Color("#ffc23d")],
+		"use": [s - Vector2(292, 70) * k, 32.0 * k, "USE", CREAM],
+		"pause": [Vector2(s.x - 34 * k, 34 * k), 24.0 * k, "II", CREAM],
 	}
 
 func _input(ev: InputEvent) -> void:
