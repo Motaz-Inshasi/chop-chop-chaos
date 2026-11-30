@@ -242,6 +242,11 @@ const ITEMS = {
 }
 # Heart Pie was too strong (half of all shops, same price every time): now 30% of shops, +60% price for each pie
 # the team already bought this run, and no more than 3 a run.
+# Hearts on the floor took the danger out of a run (5% per veggie + 18% per room, a whole heart each): now rarer
+# and worth half a heart.
+const HEART_DROP_KILL = 0.02
+const HEART_DROP_ROOM = 0.1
+const HEART_PICKUP_HP = 1
 const HEART_PIE_SHOP = 0.3
 const HEART_PIE_STEP = 0.6
 const HEART_PIE_MAX = 3

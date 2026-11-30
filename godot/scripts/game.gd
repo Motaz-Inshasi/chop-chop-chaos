@@ -502,7 +502,7 @@ func room_cleared() -> void:
 	revive_all()
 	float_text(me.pos + Vector2(0, -84), D.QUIPS_CLEAR.pick_random(), Color("#ffdf5a"), 1.2, 24)
 	drop_coins(Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T), rng.randi_range(1, 2))
-	if rng.randf() < 0.18: room.pickups.append(_pickup("heart", "", Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T), 200.0))
+	if rng.randf() < D.HEART_DROP_ROOM: room.pickups.append(_pickup("heart", "", Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T), 200.0))
 	later(0.5, _room_chest.bind(room))
 
 func _room_chest(rr: World.Room) -> void:
@@ -1454,7 +1454,7 @@ func update_pickups(dt: float) -> void:
 					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color("#4fc3ff")})
 			"heart":
 				if k.t > 0.4 and d < 24 and p.hp < p.max_hp:
-					room.pickups.remove_at(i); p.hp = mini(p.max_hp, p.hp + 2); sfx("heal")
+					room.pickups.remove_at(i); p.hp = mini(p.max_hp, p.hp + D.HEART_PICKUP_HP); sfx("heal")
 					float_text(p.pos + Vector2(0, -80), "YUM!", Color("#ff8a9a"), 0.9, 20)
 			"item":
 				if k.t > 0.5 and d < 28 and p.belt.size() < D.BELT_MAX:
@@ -2017,7 +2017,7 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	if rng.randf() < D.COIN_KILL: drop_coins(e.pos, 1)
 	if rng.randf() < 0.6: drop_energy(e.pos, 1)
 	drop_power(e.pos, 0.2 if e.type == "broccoli" else 0.13)
-	if rng.randf() < 0.05: room.pickups.append(_pickup("heart", "", e.pos, 220.0, Vector2.ZERO, 0.0))
+	if rng.randf() < D.HEART_DROP_KILL: room.pickups.append(_pickup("heart", "", e.pos, 220.0, Vector2.ZERO, 0.0))
 
 # ================================================================ co-op: host side
 var _net_fx: Array = []
