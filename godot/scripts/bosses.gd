@@ -82,7 +82,7 @@ static func _explode(g, b) -> void:
 	for i in 3: g.add_part({"pos": b.pos, "type": "wave", "size": 220.0 + i * 120, "life": 0.5 + i * 0.15, "col": Color(g.theme.accent) if i == 1 else Color.WHITE})
 	var cols = [Color("#ffdf5a"), Color("#ef4b3f"), Color("#8fdcc8"), Color.WHITE, Color("#ff8ad8")]
 	for i in 50: g.add_part({"pos": b.pos + Vector2(g.rng.randf_range(-60, 60), -b.r * 2), "z": g.rng.randf_range(20, 80), "vel": Vector2(g.rng.randf_range(-260, 260), g.rng.randf_range(-200, 120)), "vz": g.rng.randf_range(200, 520), "g": 700.0, "type": "confetti", "size": g.rng.randf_range(4, 7), "life": g.rng.randf_range(1.4, 2.4), "col": cols.pick_random(), "drag": 1.2})
-	g.drop_coins(b.pos, 15)
+	g.drop_coins(b.pos, 10)
 	g.float_text(b.pos + Vector2(0, -b.r * 2.4), "BOSS COOKED!", Color("#ffdf5a"), 2.0, 34)
 
 ## After the death show: the last boss wins the run; otherwise a boss chest and the dish cloche appear.

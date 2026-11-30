@@ -942,7 +942,7 @@ func _test_hook(args: Array) -> void:
 			var k = g.roll_weapon(0)
 			if p.weapons.has(k): copies += 1
 			if k == "honey": maxed += 1
-		if copies < 60 or maxed > 0: bad.append("rolls: %d copies, %d maxed ones in 400" % [copies, maxed])
+		if copies < 12 or copies > 60 or maxed > 0: bad.append("rolls: %d copies, %d maxed ones in 400 (about %d expected)" % [copies, maxed, int(400 * D.UPGRADE_DROP)])
 		g.room.pickups.append(g._pickup("weapon", D.CHARS[my_char].weapon, p.pos + Vector2(30, 0), 0.0, Vector2.ZERO, 0.0))
 		g.room.pickups[-1].t = 1.0
 		await _wait(0.2)
@@ -1326,6 +1326,10 @@ func _test_hook(args: Array) -> void:
 		p.weapons = ["meteor"]; p.energy = 0.0; g.pbul.clear()
 		g.fire_weapon(p)
 		if not g.strikes.is_empty() or not g.pbul.is_empty(): bad.append("dry with no starter still fired")
+		p.weapons = ["meteor"]; p.wi = 0; p.energy = 50.0; p.ult_kind = "sugar"
+		g.fire_weapon(p)
+		if p.energy >= 50.0: bad.append("Sugar Rush shots were free")
+		p.ult_kind = ""
 		if D.shot_cost(starter) != 0.0: bad.append("starter is not free")
 		p.energy = 20.0; p.belt = ["energy"]
 		g.use_item(p, 0)

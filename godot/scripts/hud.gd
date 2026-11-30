@@ -26,17 +26,11 @@ var fire_id = -1
 var taps = []          # one-shot actions: "dash", "swap", "use", "ult", "pause", "wi0".."wi3", "item0".."item3"
 var _slot_rects = []
 var _belt_rects = []
-var _vig: GradientTexture2D
 
 func _ready() -> void:
 	font = ThemeDB.fallback_font
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var gr = Gradient.new()
-	gr.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1)])
-	gr.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
-	_vig = GradientTexture2D.new(); _vig.gradient = gr; _vig.width = 128; _vig.height = 128
-	_vig.fill = GradientTexture2D.FILL_RADIAL; _vig.fill_from = Vector2(0.5, 0.5); _vig.fill_to = Vector2(1.05, 0.5)
 
 # little reactions in the HUD: hearts jolt when hit and bounce when healed, tips pop and count up, the held
 # weapon's slot pops on a swap
@@ -166,7 +160,6 @@ func _draw() -> void:
 	var me = g.me
 	var L = 16.0
 	var Tp = 12.0
-	_screen_fx(s)
 	# hearts and tips
 	var hearts = int(ceil(me.max_hp / 2.0))
 	var t = Time.get_ticks_msec() / 1000.0
@@ -238,11 +231,6 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0.09, 0.06, 0.1, clampf(a, 0, 1)))
 	if g.white_flash > 0: draw_rect(Rect2(Vector2.ZERO, s), Color(1, 0.98, 0.92, minf(0.35, g.white_flash * 0.35)))   # soft, never a full white-out
 	if touch: _touch_controls(s)
-
-## A faint cold edge while the freeze power-up runs. Ultimates no longer tint or flash the screen: the user
-## found the coloured flashes (Rosa's cycled colours 4 times a second) hard on the eyes.
-func _screen_fx(s: Vector2) -> void:
-	if game.any_pw("freeze"): draw_texture_rect(_vig, Rect2(Vector2.ZERO, s), false, Color(0.6, 0.9, 1.0, 0.18))
 
 func _power_timers(at: Vector2) -> void:
 	var me = game.me

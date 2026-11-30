@@ -266,7 +266,8 @@ const COMBO_TIME = 2.2
 const WEAPON_MAX_LV = 3
 const LV_DMG = 0.25
 const LV_RATE = 0.10
-const UPGRADE_DROP = 0.25
+const UPGRADE_DROP = 0.08   # was 0.25: copies of a carried weapon came up far too often
+const COIN_KILL = 0.6      # chance a chopped veggie drops a coin (was 1-2 every time: far too many tips)
 const MAXED_TIPS = 15
 # Altars: some floors have an extra room with one pact: a price and a gift, taken once (game.take_pact).
 const ALTAR_CHANCE = 0.35
@@ -286,8 +287,8 @@ const MIMIC_CHANCE = 0.15   # a cleared room's chest has teeth (from floor 1-2 o
 const SECRET_CHANCE = 0.5   # a floor hides a treasure room behind a cracked wall
 const SECRET_HP = 10.0      # damage that wall takes before it crumbles
 const COMBO_TIERS = [   # [kills, name, colour, tips, energy orbs]
-	[5, "NICE!", "#ffdf5a", 2, 0], [10, "GREAT!", "#ff9a2a", 4, 1], [20, "SIZZLING!", "#ff5a3c", 8, 2],
-	[35, "CHAOS!", "#b48cff", 12, 3], [50, "MASTER CHEF!", "#ff5ad8", 20, 4],
+	[5, "NICE!", "#ffdf5a", 1, 0], [10, "GREAT!", "#ff9a2a", 2, 1], [20, "SIZZLING!", "#ff5a3c", 4, 2],
+	[35, "CHAOS!", "#b48cff", 6, 3], [50, "MASTER CHEF!", "#ff5ad8", 10, 4],
 ]
 
 ## The highest tier a combo of n has reached, or [] below the first.

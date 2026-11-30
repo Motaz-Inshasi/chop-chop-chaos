@@ -501,7 +501,7 @@ func room_cleared() -> void:
 	sfx("open"); World.compute_flow(room, me.pos)
 	revive_all()
 	float_text(me.pos + Vector2(0, -84), D.QUIPS_CLEAR.pick_random(), Color("#ffdf5a"), 1.2, 24)
-	drop_coins(Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T), rng.randi_range(2, 4))
+	drop_coins(Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T), rng.randi_range(1, 2))
 	if rng.randf() < 0.18: room.pickups.append(_pickup("heart", "", Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T), 200.0))
 	later(0.5, _room_chest.bind(room))
 
@@ -938,7 +938,7 @@ func max_weapons(p: Player) -> int:
 ## still carries it), or "" when nothing can fire (then only the melee swing is left).
 func shot_weapon(p: Player) -> String:
 	var k: String = p.weapons[p.wi]
-	if p.ult_kind == "sugar" or p.energy >= D.shot_cost(k): return k
+	if p.energy >= D.shot_cost(k): return k
 	var st: String = D.CHARS[p.ch].weapon
 	return st if p.weapons.has(st) else ""
 
@@ -973,11 +973,10 @@ func fire_weapon(p: Player) -> void:
 	if wk == "": return
 	var w: Dictionary = D.WEAPONS[wk]
 	var lv = int(p.wlv.get(wk, 0))
-	if p.ult_kind != "sugar":
-		var cost = D.shot_cost(wk)
-		p.energy -= cost
-		if cost > 0 and p.energy < cost:
-			float_text(p.pos + Vector2(0, -84), "OUT OF ENERGY!", Color("#4fc3ff"), 1.2, 17); sfx("deny")
+	var cost = D.shot_cost(wk)
+	p.energy -= cost
+	if cost > 0 and p.energy < cost:
+		float_text(p.pos + Vector2(0, -84), "OUT OF ENERGY!", Color("#4fc3ff"), 1.2, 17); sfx("deny")
 	p.fire_cd = 1.0 / (w.rate * p.rate_mul * (1.0 + D.LV_RATE * lv) * (2.0 if pw(p, "rapid") else 1.0) * (3.0 if p.ult_kind == "sugar" else 1.0))
 	var extra = 2 if pw(p, "spread") else 0
 	var n: int = w.count + p.multishot + extra
@@ -1367,7 +1366,9 @@ func roll_weapon(min_tier: int, bonus = 0.0, avoid = []) -> String:
 		for p in players:
 			for w in p.weapons:
 				if D.WEAPONS[w].tier >= min_tier and int(p.wlv.get(w, 0)) < D.WEAPON_MAX_LV and not avoid.has(w): held.append(w)
-		if held.size(): return held[rng.randi_range(0, held.size() - 1)]
+		if held.size():
+			var pick: String = held[rng.randi_range(0, held.size() - 1)]
+			if D.WEAPONS[pick].tier < 3 or rng.randf() < 0.4: return pick   # epic and legendary copies are rarer still
 	var taken = {}
 	for p in players:
 		for w in p.weapons: taken[w] = true
@@ -1407,14 +1408,14 @@ func open_chest(ch: Dictionary) -> void:
 	flash_light(cp + Vector2(0, -20), col, 1.2, 1.6)
 	var wp = cp + Vector2(0, 48)
 	if ch.tier == "boss":
-		room.pickups.append(_pickup("weapon", roll_weapon(3, 0.5 + _luck()), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 10); drop_energy(cp + Vector2(0, 30), 8)
+		room.pickups.append(_pickup("weapon", roll_weapon(3, 0.5 + _luck()), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 6); drop_energy(cp + Vector2(0, 30), 8)
 	elif ch.tier == "treasure":
-		room.pickups.append(_pickup("weapon", roll_weapon(2, _luck()), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 4); drop_energy(cp + Vector2(0, 30), 5)
+		room.pickups.append(_pickup("weapon", roll_weapon(2, _luck()), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 3); drop_energy(cp + Vector2(0, 30), 5)
 	else:
 		var r = rng.randf()
 		if r < 0.5: room.pickups.append(_pickup("weapon", roll_weapon(0, _luck()), wp, 260.0, Vector2.ZERO, 30.0))
 		elif r < 0.8:
-			drop_coins(cp + Vector2(0, 30), rng.randi_range(5, 9))
+			drop_coins(cp + Vector2(0, 30), rng.randi_range(3, 5))
 			if rng.randf() < 0.35: drop_power(cp + Vector2(0, 40), 1.0)
 		else:
 			room.pickups.append(_pickup("item", "heal", cp + Vector2(0, 44), 240.0, Vector2(rng.randf_range(-40, 40), 30), 20.0)); drop_coins(cp + Vector2(0, 30), 3)
@@ -1809,7 +1810,7 @@ func hit_prop(pr: Dictionary, dmg: float) -> void:
 			splat(p, 18, Color(1, 1, 1, 0.8))
 		else:
 			juice(p + Vector2(0, -16), Color("#a86d36"), 10, 1.0); juice(p + Vector2(0, -16), Color("#ef4b3f"), 4, 0.8); splat(p, 14, Color(0.47, 0.27, 0.12, 0.45))
-		if rng.randf() < 0.4: drop_coins(p, rng.randi_range(1, 2))
+		if rng.randf() < 0.25: drop_coins(p, 1)
 		drop_power(p, 0.06)
 		World.compute_flow(room, me.pos)
 		_build_occluders(); room_view.queue_redraw()
@@ -2004,14 +2005,14 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 		"mouse": sfx("squeak")
 		"mimic":   # its belly was full of loot
 			room.pickups.append(_pickup("weapon", roll_weapon(2, 0.3 + _luck()), e.pos, 260.0, Vector2.ZERO, 30.0))
-			drop_coins(e.pos, 8); drop_energy(e.pos, 3)
+			drop_coins(e.pos, 5); drop_energy(e.pos, 3)
 			float_text(e.pos + Vector2(0, -70), "TREASURE!", Color("#ffdf5a"), 1.3, 22)
 	if e.elite:
-		drop_coins(e.pos, 3); drop_power(e.pos, 0.5); drop_energy(e.pos, 3)
+		drop_coins(e.pos, 2); drop_power(e.pos, 0.5); drop_energy(e.pos, 3)
 		float_text(e.pos + Vector2(0, -e.r * 2.6), "ELITE DOWN!", Color("#ffdf5a"), 1.1, 20)
 	sfx("splat"); add_shake(2)
 	if rng.randf() < 0.3: float_text(e.pos + Vector2(0, -e.r * 2 - 14), D.QUIPS_KILL.pick_random(), Color("#ffdf5a"), 0.7, 18)
-	drop_coins(e.pos, rng.randi_range(1, 2))
+	if rng.randf() < D.COIN_KILL: drop_coins(e.pos, 1)
 	if rng.randf() < 0.6: drop_energy(e.pos, 1)
 	drop_power(e.pos, 0.2 if e.type == "broccoli" else 0.13)
 	if rng.randf() < 0.05: room.pickups.append(_pickup("heart", "", e.pos, 220.0, Vector2.ZERO, 0.0))
