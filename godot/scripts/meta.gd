@@ -17,7 +17,9 @@ var pets_owned = {"peep": true}
 var spice = 0       # Spice level picked for the next run
 var spice_max = 0   # highest Spice level open (the first win opens 1)
 var achs = {}       # trophy id -> true once earned
+var guide = {}      # Veggie Guide: veggie type or "boss:<kind>" -> times chopped (filled at the end of each run)
 const CODEX_STARS = 5   # paid for each weapon found for the first time
+const GUIDE_STARS = 5   # paid for each new Veggie Guide entry (a boss pays 3x)
 var missions = {"day": -1, "week": -1, "daily": [], "weekly": []}   # entries: {"id", "prog", "done"}
 var daily = {"day": -1, "best": 0, "runs": 0, "streak": 0, "last": -1}
 
@@ -35,14 +37,14 @@ func _ready() -> void:
 			gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
 			codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
 			spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
-			achs = d.get("achs", {})
+			achs = d.get("achs", {}); guide = d.get("guide", {})
 	unlocked["gusto"] = true
 	Haptic.on = vibration
 	refresh_missions()
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
@@ -193,6 +195,11 @@ func check_unlocks(stats: Dictionary, win: bool, counted_kills := false) -> Arra
 ## End-of-run reward: stars for tips, bosses, veggies and winning.
 func settle(stats: Dictionary, win: bool) -> Dictionary:
 	var parts = [["Tips earned", int(stats.get("tips_earned", 0) / 4)], ["Bosses", stats.bosses * 8], ["Veggies", int(stats.kills / 10)], ["Victory", 40 if win else 0]]
+	var fresh = 0
+	for k in stats.get("by", {}):
+		if not guide.has(k): fresh += GUIDE_STARS * (3 if k.begins_with("boss:") else 1)
+		guide[k] = int(guide.get(k, 0)) + int(stats.by[k])
+	if fresh > 0: parts.append(["Veggie Guide", fresh])
 	var earned = 0
 	for p in parts: earned += p[1]
 	var sp = int(stats.get("spice", 0))

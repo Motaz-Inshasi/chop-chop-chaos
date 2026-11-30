@@ -127,6 +127,7 @@ static func _kill(g) -> void:
 	var b = g.boss
 	if b.dying: return
 	b.dying = true; b.hp = 0.0; b.z = 0.0; b.atk = ""; b.roar_t = 1.7; g.stats.bosses += 1
+	g.stats.by["boss:" + b.kind] = int(g.stats.by.get("boss:" + b.kind, 0)) + 1   # for the Veggie Guide
 	g.ebul.clear(); g.mortars.clear(); g.hazards.clear(); g.pbul.clear()
 	for e in g.enemies: g.kill_enemy(e, true)
 	g.enemies.clear()

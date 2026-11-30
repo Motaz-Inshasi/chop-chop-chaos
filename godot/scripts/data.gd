@@ -167,6 +167,27 @@ const ENEMY = {
 	"bubbly": {"hp": 6.0, "r": 15.0, "speed": 55.0, "juice": "#fff3b0", "body": "#2f6b3a", "bit": "#ffcf5a"},
 	"mimic": {"hp": 30.0, "r": 20.0, "speed": 95.0, "juice": "#ffb52e", "body": "#a86d36", "bit": "#ffdf5a"},   # a room chest with teeth (game._mimic_reveal)
 }
+# Veggie Guide entries in screen order (bosses take their names from BOSS_DEF).
+const GUIDE = {
+	"tomato": {"name": "Tomato", "desc": "Hops your way, then winds up a headbutt. Dodge when it shows the \"!\"."},
+	"onion": {"name": "Onion", "desc": "Keeps its distance and cries rings of tears at you."},
+	"egg": {"name": "Egg", "desc": "Runs right up and lights its own fuse. Back off before it blows!"},
+	"sausage": {"name": "Sausage", "desc": "Winds up, then zooms across the room in a straight line."},
+	"broccoli": {"name": "Broccoli", "desc": "Flexes and throws a fan of florets. Tough to chop."},
+	"cone": {"name": "Ice Cream Cone", "desc": "Never moves. Lobs a spread of scoops instead."},
+	"pea": {"name": "Pea Pod", "desc": "A slow pod. Pop it and three little peas burst out."},
+	"peaMini": {"name": "Little Pea", "desc": "Tiny, quick and fragile. Comes in threes."},
+	"carrot": {"name": "Carrot", "desc": "Takes careful aim, then fires one very fast dart."},
+	"jalapeno": {"name": "Jalapeno", "desc": "Chases you hot on your heels, leaving puddles of fire."},
+	"burger": {"name": "Burger", "desc": "Hops high and slams down, spraying sesame seeds all around."},
+	"mouse": {"name": "Kitchen Mouse", "desc": "Scurries fast and pounces. Never comes alone."},
+	"bubbly": {"name": "Bubbly", "desc": "Shakes itself up, pops its cork at you, then a ring of bubbles."},
+	"mimic": {"name": "Mimic", "desc": "Looks just like a chest until you get close. Then it bites. Great loot inside."},
+	"boss:cabbage": {"name": "", "desc": "Spins leaf spirals, calls in salad guards and slams the floor."},
+	"boss:sundae": {"name": "", "desc": "Rings of sprinkles, scoops raining down and a double spiral."},
+	"boss:chili": {"name": "", "desc": "Dashes through the room in flames and spits fireballs that split."},
+	"boss:fromage": {"name": "", "desc": "Rolls like a wheel of cheese, sends his mice and fires holey Swiss shots."},
+}
 const FLOOR_POOL = [
 	["tomato", "tomato", "onion", "egg", "sausage"],
 	["tomato", "onion", "broccoli", "cone", "pea", "pea"],

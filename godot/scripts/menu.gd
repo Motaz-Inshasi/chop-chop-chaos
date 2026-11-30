@@ -22,6 +22,7 @@ func _clear() -> void:
 	_box = null; _anim_pics.clear()
 
 func _process(_dt: float) -> void:
+	_anim_pics = _anim_pics.filter(func(c): return is_instance_valid(c))   # the guide swaps its big picture
 	for c in _anim_pics: c.queue_redraw()
 
 func _scrim() -> void:
@@ -278,8 +279,9 @@ func show_codex() -> void:
 	for k in keys:
 		var b = _codex_cell(k); grid.add_child(b)
 		if first == null: first = b
-	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(show_title.bind(""))
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var br = _row(12)
+	var vg = button("Veggie Guide", MUSTARD, 20, INK); br.add_child(vg); vg.pressed.connect(show_guide)
+	var back = button("Back", MINT, 20, INK); br.add_child(back); back.pressed.connect(show_title.bind(""))
 	_codex_show(keys[0]); first.grab_focus()
 
 func _codex_cell(k: String) -> Button:
@@ -347,6 +349,102 @@ func show_pets() -> void:
 	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(show_title.bind(""))
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	(focus_b if focus_b else back).grab_focus()
+
+## Veggie Guide (from the Codex): every veggie and boss as a live puppet. Chopped ones show their tricks and count;
+## the rest are dark shapes.
+var _guide_info: VBoxContainer
+func show_guide() -> void:
+	_clear(); screen = "guide"; _scrim()
+	var v = _column(6)
+	v.add_child(label("Veggie Guide", 32, MUSTARD, 8))
+	var found = D.GUIDE.keys().filter(func(k): return Meta.guide.has(k)).size()
+	v.add_child(label("%d / %d chopped   ·   ★ %d for each new one (bosses ★ %d)" % [found, D.GUIDE.size(), Meta.GUIDE_STARS, Meta.GUIDE_STARS * 3], 14, CREAM, 4))
+	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
+	var grid = GridContainer.new(); grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4); h.add_child(grid)
+	_guide_info = VBoxContainer.new(); _guide_info.custom_minimum_size = Vector2(300, 0); _guide_info.add_theme_constant_override("separation", 2); h.add_child(_guide_info)
+	var first = null
+	for k in D.GUIDE:
+		var b = _guide_cell(k); grid.add_child(b)
+		if first == null: first = b
+	var br = _row(12)
+	var wc = button("Weapon Codex", MINT, 20, INK); br.add_child(wc); wc.pressed.connect(show_codex)
+	var back = button("Back", MINT, 20, INK); br.add_child(back); back.pressed.connect(show_title.bind(""))
+	_guide_show(D.GUIDE.keys()[0]); first.grab_focus()
+
+func _guide_cell(k: String) -> Button:
+	var known = Meta.guide.has(k)
+	var b = Button.new(); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(76, 76); b.clip_contents = true
+	for st in ["normal", "hover", "pressed", "focus"]:
+		var sb = StyleBoxFlat.new(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9 if known else 0.55)
+		sb.border_color = MUSTARD if st == "focus" or st == "hover" else Color(TOMATO if k.begins_with("boss:") else CREAM, 0.8 if known else 0.25)
+		sb.set_border_width_all(3 if st == "focus" or st == "hover" else 2); sb.set_corner_radius_all(10)
+		b.add_theme_stylebox_override(st, sb)
+	var boss = k.begins_with("boss:")
+	var pic = _guide_pic(k, Vector2(76, 76), 0.46 if boss else minf(1.35, 21.0 / D.ENEMY[k].r))
+	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not known: pic.modulate = Color(0, 0, 0, 0.55)
+	b.add_child(pic)
+	b.pressed.connect(_guide_show.bind(k)); b.focus_entered.connect(_guide_show.bind(k)); b.mouse_entered.connect(_guide_show.bind(k))
+	return b
+
+func _guide_show(k: String) -> void:
+	for c in _guide_info.get_children(): c.queue_free()
+	var known = Meta.guide.has(k)
+	var boss = k.begins_with("boss:")
+	var bd = {}
+	var bi = 0
+	for i in D.BOSS_DEF.size():
+		if boss and D.BOSS_DEF[i].kind == k.substr(5):
+			bd = D.BOSS_DEF[i]; bi = i
+	var pic = _guide_pic(k, Vector2(300, 140), 1.0 if boss else minf(3.4, 46.0 / D.ENEMY[k].r))
+	if not known: pic.modulate = Color(0, 0, 0, 0.6)
+	_guide_info.add_child(pic)
+	var col = Color(bd.color) if boss else Color(D.ENEMY[k].body).lightened(0.15)
+	var lines = [[(bd.name if boss else D.GUIDE[k].name) if known else "???", 22, col]]
+	var home = ""
+	if boss: home = "%s  ·  boss of %s" % [bd.title, D.THEMES[bi].name]
+	else:
+		for i in D.FLOOR_POOL.size():
+			if home == "" and D.FLOOR_POOL[i].has(k): home = "First seen in " + D.THEMES[i].name
+	if known:
+		if home != "": lines.append([home, 12, MUSTARD])
+		lines.append([D.GUIDE[k].desc, 14, CREAM])
+		var n = int(Meta.guide[k])
+		lines.append([("Beaten %d time%s" if boss else "Chopped %d time%s") % [n, "" if n == 1 else "s"], 13, MINT])
+	else:
+		lines.append(["Beat it once to fill in its page." if boss else "Chop one to fill in its page.", 14, CREAM])
+	for ln in lines:
+		var l = label(ln[0], ln[1], ln[2], 4); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.custom_minimum_size.x = 300
+		_guide_info.add_child(l)
+
+## A veggie or boss puppet idling in place (redrawn every frame with the pets).
+func _guide_pic(k: String, size: Vector2, s: float) -> Control:
+	var c = Control.new(); c.custom_minimum_size = size; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var body = null
+	if k.begins_with("boss:"):
+		var r = 44.0
+		for d in D.BOSS_DEF:
+			if d.kind == k.substr(5): r = d.r
+		body = {"kind": k.substr(5), "r": r, "pos": Vector2.ZERO, "z": 0.0, "flash": 0.0, "land_t": 0.0, "roar_t": 0.0, "state": "idle", "atk": "", "sub": 0, "phase2": false, "aim_a": 0.0, "roll_spin": 0.0}
+	else:
+		body = Game.Enemy.new(); body.type = k; body.r = D.ENEMY[k].r; body.base_r = body.r; body.state = "idle"; body.wob = randf() * TAU
+	c.draw.connect(_draw_guide_pic.bind(c, body, s, {}))
+	_anim_pics.append(c)
+	return c
+
+func _draw_guide_pic(c: Control, body, s: float, rig: Dictionary) -> void:
+	var at = Vector2(c.size.x / 2, c.size.y * 0.86)
+	var t = Time.get_ticks_msec() / 1000.0
+	var dt = get_process_delta_time()
+	if body is Dictionary:
+		body.pos = at
+		BossPuppets.update(rig, body, dt)
+		BossPuppets.draw(c, rig, body, t, Transform2D(0.0, Vector2(s, s), 0.0, at), Vector2(0, 1), Color.WHITE)
+	else:
+		body.pos = at
+		Veggies.update(rig, body, dt)
+		Veggies.draw(c, rig, body, t, Vector2(s, s), Color.WHITE)
 
 func _pick_pet(id: String) -> void:
 	Snd.sfx("buy" if Meta.pick_pet(id) else "deny")

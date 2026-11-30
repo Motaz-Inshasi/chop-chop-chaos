@@ -448,6 +448,46 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--guidetest" in args:   # chops and boss wins fill the Veggie Guide at the end of a run, new pages pay once; <dir> gets shots
+		var out: String = args[args.find("--guidetest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.guide = {}; Meta.tutorial_done = true
+		_start_run()
+		await _wait(0.4)
+		var e = game.spawn_enemy("tomato", game.me.pos + Vector2(150, 0))
+		game.kill_enemy(e)
+		game.start_floor(0, D.FLOORS_PER_KITCHEN - 1)
+		await _wait(0.3)
+		Bosses.spawn(game)
+		Bosses._kill(game)
+		if int(game.stats.by.get("tomato", 0)) != 1 or int(game.stats.by.get("boss:cabbage", 0)) != 1: bad.append("run counts %s" % [game.stats.by])
+		var r1 = Meta.settle(game.stats, false)
+		var gp = r1.parts.filter(func(p): return p[0] == "Veggie Guide")
+		if gp.is_empty() or gp[0][1] != Meta.GUIDE_STARS * 4: bad.append("first pay %s" % [r1.parts])
+		var r2 = Meta.settle(game.stats, false)
+		if r2.parts.any(func(p): return p[0] == "Veggie Guide") or int(Meta.guide.get("tomato", 0)) != 2: bad.append("paid twice or lost count %s" % [Meta.guide])
+		var saved = JSON.parse_string(FileAccess.get_file_as_string("user://meta.json"))
+		if not saved.get("guide", {}).has("boss:cabbage"): bad.append("guide not saved")
+		leave_to_title()
+		await _wait(0.4)
+		Meta.guide = {"tomato": 12, "onion": 3, "egg": 5, "pea": 2, "peaMini": 6, "burger": 7, "mouse": 9, "mimic": 1, "bubbly": 4, "boss:cabbage": 1, "boss:sundae": 2}
+		menu.show_guide()
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/guide.png")
+		menu._guide_show("boss:sundae")
+		await _wait(0.5)
+		get_viewport().get_texture().get_image().save_png(out + "/guide_boss.png")
+		menu._guide_show("mimic")
+		await _wait(0.5)
+		get_viewport().get_texture().get_image().save_png(out + "/guide_mimic.png")
+		menu.show_codex()
+		await _wait(0.5)
+		get_viewport().get_texture().get_image().save_png(out + "/codex.png")
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("GUIDE bad=", bad)
+		get_tree().quit()
+		return
 	if "--achtest" in args:   # trophies pop mid-run one at a time and pay once, counters tick, win-only ones settle at the end; <dir> gets shots
 		var out: String = args[args.find("--achtest") + 1]
 		var bad = []
