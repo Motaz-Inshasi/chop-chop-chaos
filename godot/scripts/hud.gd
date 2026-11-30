@@ -319,6 +319,11 @@ func _ult_gauge(c: Vector2, r: float, show_key: bool) -> void:
 	if not ready: draw_arc(c, r - 4, -PI / 2, -PI / 2 + TAU * clampf(k, 0, 1), 32, col if not active else Color("#ffdf5a"), 6)
 	var ia = Color(1, 1, 1, 1.0 if ready or active else 0.55)
 	if Art.info.has("ult_" + me.ch): Art.draw(self, "ult_" + me.ch, c, 0, false, 0, Vector2.ONE * (r / 30.0), ia)
+	elif me.ch == "mei":   # Wok Tornado: a little spinning funnel
+		for i in 3:
+			var fr = r * (0.42 - i * 0.11)
+			var fa = game.t * 6.0 + i * 1.7
+			draw_arc(c + Vector2(0, -r * 0.18 + i * r * 0.2), fr, fa, fa + PI * 1.4, 14, Color(Color("#ff6a2a").lerp(Color("#ffd25a"), i / 2.0), ia.a), maxf(2.5, r * 0.1))
 	elif me.ch == "coco":   # Caramel Glaze: a caramel drop
 		var dc = c + Vector2(0, r * 0.14)
 		var drop = Puppet.arc_pts(dc, r * 0.32, -0.45, PI + 0.45, 14)

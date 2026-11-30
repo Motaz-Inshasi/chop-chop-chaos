@@ -1021,7 +1021,7 @@ func fire_weapon(p: Player) -> void:
 			b.pos = hand; b.vel = Vector2.from_angle(a) * w.speed * rng.randf_range(0.92, 1.05); b.r = w.r * rmul; b.r0 = b.r
 			b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.life = w.life * rng.randf_range(0.9, 1.1); b.kind = w.kind; b.key = wk; b.w = w
 			b.col = Color(D.SPRINKLES.pick_random()) if w.kind == "sprinkle" else Color(w.col)
-			b.pierce = w.get("pierce", 0) + p.pierce; b.bounce = w.get("bounce", 0); b.rot = a; b.ang = a; b.owner = p
+			b.pierce = w.get("pierce", 0) + p.pierce; b.bounce = w.get("bounce", 0) + (1 if p.ch == "mei" else 0); b.rot = a; b.ang = a; b.owner = p
 			if w.has("fortune"):
 				var f: Dictionary = D.FORTUNES[rng.randi() % D.FORTUNES.size()]
 				b.w = w.merged(f, true); b.col = Color(f.col)

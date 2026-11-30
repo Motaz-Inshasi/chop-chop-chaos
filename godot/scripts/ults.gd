@@ -45,6 +45,11 @@ static func activate(g, p) -> void:
 			p.ult_kind = "cleavers"; p.ult_t = 7.0; p.ult_dur = 7.0
 		"yuki":
 			p.ult_seq = {"targets": targets, "i": 0, "t": 0.0, "start": p.pos, "from": p.pos, "back": false}
+		"mei":
+			p.ult_kind = "tornado"; p.ult_t = 6.0; p.ult_dur = 6.0   # active while it spins, so it can't charge the next one
+			var wp = Vector2(clampf(p.pos.x + cos(p.aim) * 90, D.TILE * 2, (D.RW - 2) * D.TILE), clampf(p.pos.y + sin(p.aim) * 70, D.TILE * 2, (D.RH - 1.5) * D.TILE))
+			g.turrets.append({"kind": "tornado", "pos": wp, "t": 6.0, "max": 6.0, "cd": 0.0, "recoil": 0.0, "owner": p, "ang": 0.0})
+			g.sfx("whoosh")
 		"coco":
 			p.ult_kind = "glaze"; p.ult_t = 0.6; p.ult_dur = 0.6
 			glaze_all(g, p)
@@ -164,6 +169,25 @@ static func omakase_tick(g, p, dt: float) -> void:
 			g.add_part({"pos": p.pos, "type": "wave", "size": 120.0, "life": 0.35, "col": Color("#3a6ad6")})
 
 ## Nonna's pot: fires homing meatballs at the nearest veggie.
+## Mei's Wok Tornado: drags every veggie in D.TORNADO_R toward its eye and scorches what's close (a boss too).
+static func _tornado_tick(g, tt: Dictionary, dt: float) -> void:
+	var o = tt.owner
+	for e in g.enemies:
+		if e.dead or e.state == "spawn" or e.type == "cone": continue
+		var d: Vector2 = tt.pos - e.pos
+		var L = d.length()
+		if L < D.TORNADO_R and L > 10: e.kb += d / L * 1500.0 * dt
+	if tt.cd <= 0:
+		tt.cd = 0.3
+		for e in g.enemies.duplicate():
+			if e.dead or e.state == "spawn" or e.pos.distance_to(tt.pos) > 74: continue
+			g.damage_enemy(e, 1.3 * o.dmg_mul, Vector2.ZERO, false, o)
+			e.burn_t = maxf(e.burn_t, 1.5); e.burn_dps = maxf(e.burn_dps, 1.0 * o.dmg_mul)
+		if g.boss_hittable() and g.boss.pos.distance_to(tt.pos) < 74 + g.boss.r: Bosses.damage(g, 1.3 * o.dmg_mul, false, false, o)
+	if g.rng.randf() < dt * 24:
+		var a = g.rng.randf() * TAU
+		g.add_part({"pos": tt.pos + Vector2(cos(a) * 40, -g.rng.randf_range(10, 90)), "vel": Vector2(-sin(a) * 160, g.rng.randf_range(-120, -40)), "type": "ember", "size": g.rng.randf_range(2, 4), "life": 0.5, "col": Color("#ff8a2a"), "drag": 1.0})
+
 static func update_turrets(g, dt: float) -> void:
 	for i in range(g.turrets.size() - 1, -1, -1):
 		var tt: Dictionary = g.turrets[i]
@@ -171,6 +195,9 @@ static func update_turrets(g, dt: float) -> void:
 		if tt.t <= 0:
 			for k in 8: g.puff(tt.pos + Vector2(g.rng.randf_range(-20, 20), -10 + g.rng.randf_range(-10, 10)), Color.WHITE, 1.0)
 			g.turrets.remove_at(i)
+			continue
+		if tt.get("kind", "") == "tornado":
+			_tornado_tick(g, tt, dt)
 			continue
 		var drone = tt.get("kind", "") == "drone"
 		if drone:   # pizza drone: circles its chef

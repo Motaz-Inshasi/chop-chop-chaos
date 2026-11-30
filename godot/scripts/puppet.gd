@@ -303,6 +303,7 @@ const LOOK = {
 	"yuki": {"coat": Color("#2b3a67"), "skin": Color("#f2d2b6"), "w": 0.92},
 	"nonna": {"coat": Color("#b7a2d9"), "skin": Color("#f0c8a8"), "w": 1.02},
 	"coco": {"coat": Color("#fff1e2"), "skin": Color("#d39a72"), "w": 0.97},
+	"mei": {"coat": Color("#d8342a"), "skin": Color("#f2d0b0"), "w": 0.95},
 }
 
 ## Advance Gusto's rig one frame. Emits step dust through g.add_part.
@@ -406,6 +407,9 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			shade(ci, rrect(-9, -23, 18, 21, 6), Vector2(0, -13), 13, Color(ac if ac != "" else "#fff8ee"), mod, 2.2)
 			for d in [Vector2(-4, -17), Vector2(3, -11), Vector2(-2, -7), Vector2(5, -19)]:
 				fill(ci, ell(d, 1.6, 1.6, 0, 0, 8), Color("#ff8a9a"), mod, 0)
+		"mei":
+			fill(ci, rrect(-8, -29, 16, 4.5, 2), Color(ac if ac != "" else "#ffc23d"), mod, 1.6)
+			for y in [-21.0, -14.0]: fill(ci, ell(Vector2(0, y), 2.0, 2.0, 0, 0, 8), Color(ac if ac != "" else "#ffc23d"), mod, 1.2)
 		"coco":
 			shade(ci, rrect(-7, -21, 14, 18, 5), Vector2(0, -12), 11, Color(ac if ac != "" else "#9a5a36"), mod, 2.2)
 			for d in [Vector2(-4, -20), Vector2(0, -19), Vector2(4, -20)]:
@@ -437,6 +441,12 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			ci.draw_set_transform_matrix(head)
 		"nonna":
 			shade(ci, ell(Vector2(-4 + tail * 0.03, -49), 6, 6), Vector2(-4, -49), 6, Color("#dcd7e0"), mod, 2.2)
+		"mei":
+			var mb = Vector2(tail * 0.03, -51)
+			for sk in [[Vector2(-10, -6), Vector2(9, 5)], [Vector2(-9, 5), Vector2(10, -6)]]:
+				ci.draw_line(mb + sk[0], mb + sk[1], Color(INK, mod.a), 4.0, true)
+				ci.draw_line(mb + sk[0], mb + sk[1], Color("#c98a4a", mod.a), 2.0, true)
+			shade(ci, ell(mb, 8, 7), mb, 8, Color("#1e1a22"), mod, 2.2)
 		"coco":
 			var bp = Vector2(tail * 0.04, -52)
 			shade(ci, ell(bp, 10, 8.5), bp, 9.5, Color("#3b2418"), mod, 2.2)
@@ -482,6 +492,11 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			hr.remove_at(hr.size() - 1)
 			shade(ci, hr, Vector2(0, -46), 12, Color("#262033"), mod, 2.2)
 			fill(ci, rrect(-13.5, -45, 27, 5, 2), Color.WHITE, mod, 2)
+		"mei":
+			var mh = PackedVector2Array()
+			arc(mh, Vector2(0, -37), 13.2, PI * 1.0, PI * 2.0)
+			mh.append(Vector2(12.8, -34)); mh.append(Vector2(10.5, -42)); mh.append(Vector2(-10.5, -42)); mh.append(Vector2(-12.8, -34))
+			shade(ci, mh, Vector2(0, -44), 12, Color("#1e1a22"), mod, 2.2)
 		"coco":
 			var hr = PackedVector2Array()
 			arc(hr, Vector2(0, -37), 13.2, PI * 1.02, PI * 1.98)

@@ -99,6 +99,7 @@ func _draw_all() -> void:
 			8: _draw_shop_item(it[2])
 			9:
 				if it[2].get("kind", "") == "drone": _draw_drone(it[2])
+				elif it[2].get("kind", "") == "tornado": _draw_tornado(it[2])
 				else: _draw_pot(it[2])
 			10: _draw_cleavers(it[2])
 			11: _draw_pan(it[2])
@@ -265,6 +266,26 @@ func _draw_pot(tt: Dictionary) -> void:
 	Art.draw(self, "pot", p, Art.frame_at("pot", game.t), false, 0, Vector2(s, 2.0 - s), Color(1, 1, 1, fade))
 	var k: float = tt.t / tt.max
 	draw_arc(p + Vector2(0, -78), 9, -PI / 2, -PI / 2 + TAU * k, 20, Color("#9b7fd1"), 3)
+
+## Mei's Wok Tornado: a ring of heat on the floor, a black wok at its foot and a funnel of fire spinning above it.
+func _draw_tornado(tt: Dictionary) -> void:
+	var t: float = game.t
+	var p: Vector2 = tt.pos
+	var fade = clampf(tt.t / 0.4, 0, 1) * clampf((tt.max - tt.t) / 0.3, 0, 1)
+	draw_set_transform(p, 0, Vector2(1, 0.34))
+	draw_arc(Vector2.ZERO, D.TORNADO_R, 0, TAU, 56, Color(1, 0.55, 0.2, 0.22 * fade), 3)
+	draw_circle(Vector2.ZERO, 74, Color(1, 0.5, 0.15, 0.12 * fade))
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	ellipse(p + Vector2(0, -4), 32, 9, Color("#2a2a33", fade)); ellipse_ring(p + Vector2(0, -4), 32, 9, Color(INK, fade), 3)
+	for i in 8:
+		var k = i / 7.0
+		var rx = 14.0 + k * 50.0
+		var a0 = t * (8.0 + i * 0.7) + i * 1.3
+		draw_set_transform(p + Vector2(sin(t * 3.0 + i) * 7.0 * k, -12.0 - k * 118.0), 0, Vector2(1, 0.3))
+		var col = Color("#ff6a2a").lerp(Color("#ffd25a"), k)
+		draw_arc(Vector2.ZERO, rx, a0, a0 + PI * 1.25, 18, Color(col, 0.85 * fade), 7.0)
+		draw_arc(Vector2.ZERO, rx, a0 + PI * 1.1, a0 + PI * 1.75, 10, Color(1, 0.95, 0.8, 0.6 * fade), 3.0)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 ## A challenge room's service bell on a pedestal: it hops while ready, shakes during the try, then goes gold or grey.
 func _draw_challenge(ch: Dictionary) -> void:

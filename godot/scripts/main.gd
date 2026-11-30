@@ -731,6 +731,53 @@ func _test_hook(args: Array) -> void:
 		print("PIE bad=", bad, " prices=", prices, " offers=", offers)
 		get_tree().quit()
 		return
+	if "--meitest" in args:   # Mei: free Stir-Fry Flinger, her shots bounce once more, the Wok Tornado pulls and burns
+		var out: String = args[args.find("--meitest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.tutorial_done = true
+		Meta.unlocked.erase("mei")
+		if not Meta.check_unlocks({"bosses": 0, "kills": 0, "challenges": 1}, false).has("mei"): bad.append("a won challenge did not unlock Mei")
+		my_char = "mei"
+		_start_run()
+		await _wait(0.4)
+		var g = game
+		var p = g.me
+		if p.weapons != ["stirfry"] or D.shot_cost("stirfry") != 0.0: bad.append("starter %s" % [p.weapons])
+		g.pbul.clear(); p.fire_cd = 0.0
+		g.fire_weapon(p)
+		if g.pbul.size() != 2 or not g.pbul.all(func(b): return b.bounce == 1): bad.append("shots %d, bounce %s" % [g.pbul.size(), g.pbul.map(func(b): return b.bounce)])
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(0.3)
+		p = g.me
+		p.aim = 0.0; p.hp = 99; p.max_hp = 99
+		var es = []
+		var tc = Vector2(clampf(p.pos.x + 90, D.TILE * 2, (D.RW - 2) * D.TILE), clampf(p.pos.y, D.TILE * 2, (D.RH - 1.5) * D.TILE))
+		for i in 4:
+			var e = g.spawn_enemy("onion", tc + Vector2.from_angle(i * PI / 2 + 0.3) * 170)
+			e.state = "idle"; e.hp = 60.0; e.max_hp = 60.0; es.append(e)
+		var d0 = es.map(func(e): return e.pos.distance_to(tc))
+		p.ult = 1.0
+		Ults.activate(g, p)
+		if not g.turrets.any(func(tt): return tt.get("kind", "") == "tornado"): bad.append("no tornado")
+		await _wait(0.9)
+		get_viewport().get_texture().get_image().save_png(out + "/tornado.png")
+		await _wait(1.2)
+		var pulled = 0
+		for i in es.size():
+			if es[i].pos.distance_to(tc) < d0[i] - 30: pulled += 1
+		if pulled < 3: bad.append("pulled only %d of 4" % pulled)
+		if not es.any(func(e): return e.hp < 60.0 or e.dead): bad.append("nothing got scorched")
+		leave_to_title()
+		Meta.unlocked["mei"] = true
+		menu.sel = "mei"; menu.show_chars("")
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/chars.png")
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("MEI bad=", bad)
+		get_tree().quit()
+		return
 	if "--cocotest" in args:   # Coco: her free Cocoa Cannon, Comfort Food heals on a cleared room, Caramel Glaze sticks veggies and softens a boss
 		var out: String = args[args.find("--cocotest") + 1]
 		var bad = []
