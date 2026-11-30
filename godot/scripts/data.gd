@@ -238,8 +238,13 @@ const ITEMS = {
 	"heal": {"name": "Health Potion", "desc": "Restores 1 heart. Use any time.", "price": 15, "col": "#ff4a5a"},
 	"bigheal": {"name": "Grand Health Potion", "desc": "Restores all hearts. Use any time.", "price": 35, "col": "#ff2a6a"},
 	"energy": {"name": "Energy Drink", "desc": "Refills half your energy. Use any time.", "price": 18, "col": "#4fc3ff"},
-	"heart": {"name": "Heart Pie", "desc": "+1 max heart, right away.", "price": 60, "col": "#ff8a9a", "instant": true},
+	"heart": {"name": "Heart Pie", "desc": "+1 max heart, right away. Pricier each time (3 a run).", "price": 80, "col": "#ff8a9a", "instant": true},
 }
+# Heart Pie was too strong (half of all shops, same price every time): now 30% of shops, +60% price for each pie
+# the team already bought this run, and no more than 3 a run.
+const HEART_PIE_SHOP = 0.3
+const HEART_PIE_STEP = 0.6
+const HEART_PIE_MAX = 3
 const PW_PRICE = {"rapid": 20, "power": 22, "spread": 22, "speed": 18, "shield": 25, "freeze": 28, "magnet": 18}
 const BELT_MAX = 4
 

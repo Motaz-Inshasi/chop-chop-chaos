@@ -574,6 +574,30 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--pietest" in args:   # Heart Pie: in about 30% of shops, pricier after each one, none after 3 a run
+		var bad = []
+		Meta.tutorial_done = true
+		_start_run()
+		await _wait(0.3)
+		var g = game
+		var offers = 0
+		for i in 300:
+			if g.make_shop_stock(0)[1].id == "heart": offers += 1
+		if offers < 60 or offers > 120: bad.append("offered in %d of 300 shops" % offers)
+		var prices = []
+		for n in 3:
+			var it = {}
+			while it.is_empty() or it.id != "heart": it = g.make_shop_stock(0)[1]
+			prices.append(it.price)
+			g.stats.coins = 999; g.me.max_hp = 6
+			g.buy_item(g.me, it)
+			if g.me.max_hp != 8: bad.append("pie %d gave max_hp %d" % [n, g.me.max_hp])
+		if not (prices[0] < prices[1] and prices[1] < prices[2]): bad.append("prices %s" % [prices])
+		for i in 200:
+			if g.make_shop_stock(0)[1].id == "heart": bad.append("a 4th pie on sale"); break
+		print("PIE bad=", bad, " prices=", prices, " offers=", offers)
+		get_tree().quit()
+		return
 	if "--cocotest" in args:   # Coco: her free Cocoa Cannon, Comfort Food heals on a cleared room, Caramel Glaze sticks veggies and softens a boss
 		var out: String = args[args.find("--cocotest") + 1]
 		var bad = []

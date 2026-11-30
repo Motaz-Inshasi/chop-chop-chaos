@@ -1495,12 +1495,13 @@ func make_shop_stock(f: int) -> Array:
 	pws.shuffle()
 	var w1 = roll_weapon(1, 0.3 + 0.2 * f)
 	var w2 = roll_weapon(1, 0.3 + 0.2 * f, [w1])
-	var goods = [["item", "heal"], ["item", "bigheal" if rng.randf() < 0.5 else "heart"], ["item", "pw:" + pws[0]], ["item", "pw:" + pws[1]], ["item", "energy"], ["weapon", w1], ["weapon", w2]]
+	var goods = [["item", "heal"], ["item", "heart" if rng.randf() < D.HEART_PIE_SHOP and int(stats.get("pies", 0)) < D.HEART_PIE_MAX else "bigheal"], ["item", "pw:" + pws[0]], ["item", "pw:" + pws[1]], ["item", "energy"], ["weapon", w1], ["weapon", w2]]
 	var out = []
 	for i in goods.size():
 		var kind: String = goods[i][0]
 		var id: String = goods[i][1]
 		var base = D.RARITY[D.WEAPONS[id].tier].price if kind == "weapon" else D.item_info(id).price
+		if id == "heart": base *= 1.0 + D.HEART_PIE_STEP * int(stats.get("pies", 0))
 		out.append({"kind": kind, "id": id, "price": int(round(base * mul)), "x": (xs[i] + 0.5) * T, "y": y, "sold": false})
 	return out
 
@@ -1522,6 +1523,7 @@ func buy_item(p: Player, it: Dictionary) -> void:
 	if it.kind == "weapon": equip_weapon(p, it.id)
 	elif it.id == "heart":
 		p.max_hp += 2; p.hp = mini(p.max_hp, p.hp + 2); sfx("heal"); float_text(p.pos + Vector2(0, -84), "+1 MAX HEART!", Color("#ff8a9a"), 1.4, 20)
+		stats.pies = int(stats.get("pies", 0)) + 1
 	else:
 		p.belt.append(it.id); float_text(p.pos + Vector2(0, -84), "+ " + inf.name, Color(inf.col), 1.2, 15)
 
