@@ -183,12 +183,14 @@ window.BAKE = (() => {
     }
     return res;
   }
-  // shots for the Godot weapon table (dump_weapons.gd), which has weapons the web game never had
+  // icons and shots for the Godot weapon table (dump_weapons.gd), which has weapons the web game never had
   function bulletsFor(list) {
     const made = [];
     quiet(true);
     try {
       for (const k in list) {
+        sheet('weapon_' + k, 1, 76, 40, 14, 20, c => { drawWeaponShape(c, k); circ(c, 0, 2, 4.5); fs(c, '#ffffff', 2.2); });
+        made.push('weapon_' + k);
         const w = list[k], long = w.kind === 'baguette';
         sheet('pb_' + k, 1, long ? 170 : 64, long ? 48 : 64, long ? 140 : 32, long ? 24 : 32, c => drawPBullet(c, { x: 0, y: 0, vx: 1, vy: 0, r: w.r, r0: w.r, kind: w.kind, col: w.col, skin: w.skin || undefined, rot: 0, age: 0, life: 1 }));
         made.push('pb_' + k);

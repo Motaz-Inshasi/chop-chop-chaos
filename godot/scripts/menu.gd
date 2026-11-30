@@ -27,7 +27,57 @@ func _column(sep = 12) -> VBoxContainer:
 	var center = CenterContainer.new(); center.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(center)
 	var v = VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", sep)
 	center.add_child(v); _box = v
+	_pop_in.call_deferred(v)
 	return v
+
+## Every screen's rows drop in one after another with a little overshoot, once the screen is built.
+func _pop_in(box: Control) -> void:
+	var kids = box.get_children()
+	for c in kids: c.modulate.a = 0.0
+	await get_tree().process_frame   # let the containers place them first
+	var i = 0
+	for c in kids:
+		if not is_instance_valid(c): continue
+		c.pivot_offset = c.size / 2
+		c.scale = Vector2(0.75, 0.75)
+		var tw = c.create_tween().set_parallel()
+		tw.tween_property(c, "modulate:a", 1.0, 0.16).set_delay(i * 0.045)
+		tw.tween_property(c, "scale", Vector2.ONE, 0.34).set_delay(i * 0.045).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		i += 1
+
+## A dish card turns over into view, one after another.
+func _flip_in(b: Control, i: int) -> void:
+	b.modulate.a = 0.0   # hidden until its turn (containers reset scale on every sort, so scale can't hide it)
+	await get_tree().process_frame
+	if not is_instance_valid(b): return
+	b.pivot_offset = b.size / 2
+	var tw = b.create_tween()
+	tw.tween_interval(0.35 + i * 0.16)
+	tw.tween_callback(Snd.sfx.bind("swap"))
+	tw.tween_property(b, "modulate:a", 1.0, 0.05)
+	tw.tween_property(b, "scale", Vector2(1.08, 1.0), 0.18).from(Vector2(0.0, 1.0)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(b, "scale", Vector2.ONE, 0.12)
+
+## Count a label's number up from 0 (the star reward), with a pop at the end.
+func _count_up(l: Label, fmt: String, to: int, args: Array) -> void:
+	var tw = l.create_tween()
+	tw.tween_interval(0.5)
+	tw.tween_method(func(v: float): l.text = fmt % ([int(v)] + args), 0.0, float(to), clampf(to * 0.04, 0.4, 1.4))
+	tw.tween_callback(_bump.bind(l, 1.25))
+	tw.tween_callback(_bump.bind(l, 1.0)).set_delay(0.15)
+
+## Springy buttons: grow under the pointer or focus, squash when pressed.
+func _bump(b: Control, s: float) -> void:
+	b.pivot_offset = b.size / 2
+	b.create_tween().tween_property(b, "scale", Vector2(s, s), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _springy(b: Control, big = 1.07) -> void:
+	b.mouse_entered.connect(_bump.bind(b, big))
+	b.mouse_exited.connect(_bump.bind(b, 1.0))
+	b.focus_entered.connect(_bump.bind(b, big))
+	b.focus_exited.connect(_bump.bind(b, 1.0))
+	b.button_down.connect(_bump.bind(b, 0.9))
+	b.button_up.connect(_bump.bind(b, big))
 
 func label(txt: String, size: int, col = CREAM, outline = 8) -> Label:
 	var l = Label.new(); l.text = txt; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -50,6 +100,7 @@ func button(txt: String, col = TOMATO, size = 24, fg = CREAM) -> Button:
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, fg)
 	b.add_theme_color_override("font_outline_color", INK); b.add_theme_constant_override("outline_size", 6 if fg == CREAM else 0)
 	b.pressed.connect(func(): Snd.sfx("swap"))
+	_springy(b)
 	return b
 
 func _row(sep = 10) -> HBoxContainer:
@@ -238,6 +289,8 @@ func show_recipes(ids: Array, can_pick: bool) -> void:
 		b.add_child(col)
 		b.pressed.connect(main.pick_recipe.bind(id))
 		r.add_child(b)
+		_springy(b, 1.05)
+		_flip_in.call_deferred(b, r.get_child_count() - 1)
 		if first == null: first = b
 	if first and can_pick: first.grab_focus()
 
@@ -303,7 +356,9 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 		var parts = []
 		for p in reward.parts:
 			if p[1] > 0: parts.append("%s +%d" % [p[0], p[1]])
-		v.add_child(label("★ +%d stars   (%s)" % [reward.earned, ",  ".join(parts) if parts.size() else "keep cooking!"], 18, MUSTARD, 6))
+		var sl = label("★ +0 stars", 18, MUSTARD, 6)
+		v.add_child(sl)
+		_count_up(sl, "★ +%d stars   (%s)", reward.earned, [",  ".join(parts) if parts.size() else "keep cooking!"])
 		v.add_child(label("You have ★ %d" % Meta.stars, 14, CREAM, 4))
 		for id in reward.newly:
 			v.add_child(label("NEW CHEF UNLOCKED: %s!" % D.CHARS[id].name.to_upper(), 20, Color(D.CHARS[id].col), 7))

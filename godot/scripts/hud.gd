@@ -28,7 +28,32 @@ func _ready() -> void:
 	_vig = GradientTexture2D.new(); _vig.gradient = gr; _vig.width = 128; _vig.height = 128
 	_vig.fill = GradientTexture2D.FILL_RADIAL; _vig.fill_from = Vector2(0.5, 0.5); _vig.fill_to = Vector2(1.05, 0.5)
 
-func _process(_d: float) -> void:
+# little reactions in the HUD: hearts jolt when hit and bounce when healed, tips pop and count up, the held
+# weapon's slot pops on a swap
+var _last_hp = -1
+var _hurt_k = 0.0
+var _heal_k = 0.0
+var _coins_shown = 0.0
+var _coin_k = 0.0
+var _last_wk = ""
+var _swap_k = 0.0
+
+func _process(d: float) -> void:
+	var me = game.me if game else null
+	if me:
+		if _last_hp >= 0 and me.hp < _last_hp: _hurt_k = 1.0
+		elif _last_hp >= 0 and me.hp > _last_hp: _heal_k = 1.0
+		_last_hp = me.hp
+		var coins: float = game.stats.coins
+		if coins > _coins_shown + 0.5: _coin_k = 1.0
+		_coins_shown = coins if coins < _coins_shown else minf(coins, _coins_shown + maxf(1.0, (coins - _coins_shown) * 10.0 * d))
+		var wk: String = me.weapons[me.wi]
+		if _last_wk != "" and wk != _last_wk: _swap_k = 1.0
+		_last_wk = wk
+	_hurt_k = maxf(0.0, _hurt_k - d * 2.5)
+	_heal_k = maxf(0.0, _heal_k - d * 2.0)
+	_coin_k = maxf(0.0, _coin_k - d * 4.0)
+	_swap_k = maxf(0.0, _swap_k - d * 4.0)
 	queue_redraw()
 
 func move_vec() -> Vector2:
@@ -130,9 +155,16 @@ func _draw() -> void:
 	_screen_fx(s)
 	# hearts and tips
 	var hearts = int(ceil(me.max_hp / 2.0))
-	for i in hearts: _heart(Vector2(L + 14 + i * 30, Tp + 16), clampf((me.hp - i * 2) / 2.0, 0, 1), 1.5)
-	Art.draw(self, "coin", Vector2(L + 12, Tp + 48), 0, false, 0, Vector2(1.3, 1.3))
-	otext(Vector2(L + 28, Tp + 48), str(g.stats.coins), 20, CREAM, -1)
+	var t = Time.get_ticks_msec() / 1000.0
+	for i in hearts:
+		var jolt = Vector2(sin(t * 70.0 + i) * 4.0, cos(t * 55.0 + i * 2.0) * 2.0) * _hurt_k
+		var hop = -absf(sin(_heal_k * PI * 2.0 + i * 0.6)) * 6.0 * _heal_k
+		_heart(Vector2(L + 14 + i * 30, Tp + 16 + hop) + jolt, clampf((me.hp - i * 2) / 2.0, 0, 1), 1.5 * (1.0 + 0.2 * _heal_k))
+	var cp = 1.0 + 0.45 * sin(_coin_k * PI)
+	Art.draw(self, "coin", Vector2(L + 12, Tp + 48), 0, false, 0, Vector2(1.3, 1.3) * cp)
+	draw_set_transform(Vector2(L + 28, Tp + 48), 0, Vector2(cp, cp))
+	otext(Vector2.ZERO, str(int(_coins_shown)), 20, CREAM.lerp(Color("#ffc23d"), _coin_k), -1)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	_power_timers(Vector2(L + 92, Tp + 48))
 	# weapons: the held one big, the rest small (tap to switch, or Q)
 	_slot_rects.clear()
@@ -140,8 +172,11 @@ func _draw() -> void:
 	var wy = Tp + 66
 	var wk: String = me.weapons[me.wi]
 	var rc: Color = D.RARITY[D.WEAPONS[wk].tier].col
-	_shape(Rect2(wx, wy, 46, 46), Color(0.11, 0.08, 0.13, 0.75), rc, 3, 12)
-	Art.draw(self, "weapon_" + wk, Vector2(wx + 8, wy + 23), 0, false, 0, Vector2(0.86, 0.86))
+	var sp = 1.0 + 0.25 * sin(_swap_k * PI)   # the slot pops and the new weapon spins in on a swap
+	draw_set_transform(Vector2(wx + 23, wy + 23), 0, Vector2(sp, sp))
+	_shape(Rect2(-23, -23, 46, 46), Color(0.11, 0.08, 0.13, 0.75), rc, 3, 12)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	Art.draw(self, "weapon_" + wk, Vector2(wx + 8, wy + 23), 0, false, -_swap_k * 0.8, Vector2(0.86, 0.86) * sp)
 	var sx = wx + 52
 	for i in me.weapons.size():
 		if i == me.wi: continue
