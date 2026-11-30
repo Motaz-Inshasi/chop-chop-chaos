@@ -659,6 +659,68 @@ func _unlock_chef(id: String, coop_role: String) -> void:
 	show_chars(coop_role)
 
 ## After a boss: three dishes under the cloche; one is picked for the whole team.
+## Every 2 floors: three perks to pick from (the host picks for a co-op team). Card colour = tier.
+func show_perks(ids: Array, can_pick: bool) -> void:
+	_clear(); screen = "perks"; _scrim()
+	var v = _column(12)
+	v.add_child(label("Kitchen secrets!", 38, MUSTARD, 10))
+	v.add_child(label("Pick one. It lasts the rest of the run." if can_pick else "Your partner is picking for the team…", 16, CREAM, 5))
+	var r = _row(14)
+	var first: Button = null
+	for id in ids:
+		var d: Dictionary = D.PERKS[id]
+		var tier: Dictionary = D.PERK_TIERS[d.tier]
+		var tc = Color(tier.col)
+		var b = Button.new(); b.custom_minimum_size = Vector2(200, 240); b.disabled = not can_pick
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			var sb = StyleBoxFlat.new(); sb.bg_color = CREAM.darkened(0.06) if st == "hover" else CREAM
+			sb.border_color = MUSTARD if (st == "focus" or st == "hover") else (INK if d.tier == "common" else tc)
+			sb.set_border_width_all(6 if st == "focus" or d.tier != "common" else 4); sb.set_corner_radius_all(18)
+			b.add_theme_stylebox_override(st, sb)
+		var col = VBoxContainer.new(); col.set_anchors_preset(Control.PRESET_FULL_RECT); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.alignment = BoxContainer.ALIGNMENT_CENTER; col.add_theme_constant_override("separation", 4)
+		col.offset_left = 10; col.offset_right = -10
+		col.add_child(_perk_pic(d.icon, Vector2(180, 96)))
+		var tl = label(tier.name + ("  ·  x%d" % (main.game.perk(id) + 1) if main.game.perk(id) > 0 else ""), 12, tc, 0); tl.mouse_filter = Control.MOUSE_FILTER_IGNORE; col.add_child(tl)
+		var nm = label(d.name, 18, INK, 0); nm.mouse_filter = Control.MOUSE_FILTER_IGNORE; col.add_child(nm)
+		var ds = label(d.desc, 13, INK, 0); ds.mouse_filter = Control.MOUSE_FILTER_IGNORE; ds.custom_minimum_size = Vector2(180, 0); col.add_child(ds)
+		b.add_child(col)
+		b.pressed.connect(main.pick_perk.bind(id))
+		r.add_child(b)
+		_springy(b, 1.05)
+		_flip_in.call_deferred(b, r.get_child_count() - 1)
+		if first == null: first = b
+	if first and can_pick: first.grab_focus()
+
+## A perk's picture: baked art when there is some, else a drawn bolt (energy), star, or skull (cursed).
+func _perk_pic(icon: String, size: Vector2) -> Control:
+	if Art.info.has(icon):
+		var pic = _pic(icon, size)
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		return pic
+	var c = Control.new(); c.custom_minimum_size = size; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(_draw_perk_icon.bind(c, icon))
+	return c
+
+func _draw_perk_icon(c: Control, icon: String) -> void:
+	var m = c.size / 2
+	var s = minf(c.size.x, c.size.y) * 0.42
+	var pts = PackedVector2Array()
+	var fill = Color("#ffdf5a")
+	match icon:
+		"bolt":
+			fill = Color("#4fc3ff")
+			for q in [Vector2(0.15, -1), Vector2(-0.45, 0.12), Vector2(-0.02, 0.12), Vector2(-0.2, 1), Vector2(0.45, -0.18), Vector2(0.03, -0.18)]: pts.append(m + q * s)
+		"star":
+			for i in 10: pts.append(m + Vector2.from_angle(-PI / 2 + i * PI / 5) * s * (1.0 if i % 2 == 0 else 0.45))
+		"skull":
+			Puppet.fill(c, Puppet.ell(m + Vector2(0, -0.12) * s, s * 0.78, s * 0.7), Color("#f4efe6"), Color.WHITE, 3.0)
+			Puppet.fill(c, Puppet.rrect(m.x - s * 0.42, m.y + s * 0.3, s * 0.84, s * 0.5, s * 0.12), Color("#f4efe6"), Color.WHITE, 3.0)
+			for dx in [-0.3, 0.3]: Puppet.fill(c, Puppet.ell(m + Vector2(dx, -0.1) * s, s * 0.2, s * 0.24), INK, Color.WHITE, 0)
+			for dx in [-0.22, 0.0, 0.22]: c.draw_line(m + Vector2(dx, 0.38) * s, m + Vector2(dx, 0.78) * s, INK, 3.0)
+			return
+	Puppet.fill(c, pts, fill, Color.WHITE, 3.0)
+
 func show_recipes(ids: Array, can_pick: bool) -> void:
 	_clear(); screen = "recipe"; _scrim()
 	var v = _column(12)
@@ -759,6 +821,11 @@ func show_pause() -> void:
 	_clear(); screen = "pause"; _scrim()
 	var v = _column(12)
 	v.add_child(label("Paused", 44, TOMATO, 10))
+	var pk: Dictionary = main.game.stats.get("perks", {})
+	if pk.size():
+		var names = []
+		for id in pk: names.append(D.PERKS[id].name + (" x%d" % pk[id] if int(pk[id]) > 1 else ""))
+		var pl = label("Perks: " + ",  ".join(names), 14, MUSTARD, 4); pl.custom_minimum_size.x = 480; v.add_child(pl)
 	var res = button("Resume", TOMATO, 28); v.add_child(res); res.pressed.connect(main.toggle_pause)
 	if main.game.tut_step >= 0:
 		var sk = button("Skip tutorial", MUSTARD, 20, INK); v.add_child(sk); sk.pressed.connect(main.skip_tutorial)

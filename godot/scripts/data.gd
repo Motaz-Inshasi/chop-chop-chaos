@@ -244,7 +244,50 @@ const ITEMS = {
 # the team already bought this run, and no more than 3 a run.
 # Hearts on the floor took the danger out of a run (5% per veggie + 18% per room, a whole heart each): now rarer
 # and worth half a heart.
+# Perks: after the 2nd and 4th floor of each kitchen the team picks one of three (game.open_perks). Counts live in
+# stats.perks (saved, and seen by the co-op guest); "max" caps how often one can be taken.
+const PERKS = {
+	"holster": {"name": "Extra Holster", "desc": "Carry one more weapon.", "tier": "epic", "max": 1, "icon": "weapon_fork"},
+	"sharpen": {"name": "Sharpening Stone", "desc": "Every weapon you carry goes up a level.", "tier": "rare", "max": 3, "icon": "cleaver"},
+	"ladle": {"name": "Lucky Ladle", "desc": "Chests and shops hold rarer weapons.", "tier": "common", "max": 3, "icon": "chest_treasure"},
+	"saver": {"name": "Energy Saver", "desc": "Shots cost 20% less energy.", "tier": "common", "max": 3, "icon": "bolt"},
+	"battery": {"name": "Big Battery", "desc": "+50 max energy, and a full refill.", "tier": "common", "max": 3, "icon": "bolt"},
+	"orbs": {"name": "Orb Collector", "desc": "Energy orbs give 50% more.", "tier": "common", "max": 2, "icon": "bolt"},
+	"apron": {"name": "Thick Apron", "desc": "+1 max heart.", "tier": "rare", "max": 3, "icon": "item_heart"},
+	"garden": {"name": "Heart Garden", "desc": "Hearts drop twice as often.", "tier": "common", "max": 2, "icon": "heart"},
+	"recipe": {"name": "Grandma's Recipe", "desc": "Health potions heal 1 more heart.", "tier": "common", "max": 2, "icon": "item_bigheal"},
+	"lunch": {"name": "Lunch Box", "desc": "A health potion, right now.", "tier": "common", "max": 9, "icon": "item_heal"},
+	"mitts": {"name": "Oven Mitts", "desc": "The first hit in every fight is blocked.", "tier": "rare", "max": 1, "icon": "power_shield"},
+	"second": {"name": "Second Chance", "desc": "Once this run, getting knocked out leaves you on 1 heart instead.", "tier": "epic", "max": 1, "icon": "heart"},
+	"feet": {"name": "Quick Feet", "desc": "Dash comes back 30% sooner.", "tier": "common", "max": 2, "icon": "power_speed"},
+	"coupon": {"name": "Coupon Book", "desc": "Shop prices 25% lower.", "tier": "rare", "max": 2, "icon": "coin"},
+	"tipjar": {"name": "Tip Jar", "desc": "Every coin has a 40% chance to count twice.", "tier": "common", "max": 2, "icon": "coin"},
+	"savings": {"name": "Savings Account", "desc": "Each new floor pays 10% of your tips (up to 20).", "tier": "rare", "max": 2, "icon": "coin"},
+	"vip": {"name": "VIP Card", "desc": "The cheapest thing in every shop is free.", "tier": "epic", "max": 1, "icon": "shop_stand"},
+	"slotclub": {"name": "Lucky Spoon Club", "desc": "Slot machine spins cost half.", "tier": "common", "max": 1, "icon": "coin"},
+	"hunter": {"name": "Elite Hunter", "desc": "Elites always drop a power-up and twice the coins.", "tier": "rare", "max": 1, "icon": "crown"},
+	"knives": {"name": "Sharp Knives", "desc": "+15% damage.", "tier": "common", "max": 4, "icon": "power_power"},
+	"hands": {"name": "Fast Hands", "desc": "+12% fire rate.", "tier": "common", "max": 4, "icon": "power_rapid"},
+	"chili": {"name": "Chili Glaze", "desc": "Shots have a 15% chance to set veggies on fire.", "tier": "rare", "max": 3, "icon": "dish_chili"},
+	"portion": {"name": "Extra Portion", "desc": "One more projectile on every shot.", "tier": "epic", "max": 1, "icon": "power_spread"},
+	"splash": {"name": "Big Splash", "desc": "Shots are 20% bigger.", "tier": "common", "max": 3, "icon": "dish_casserole"},
+	"strike": {"name": "Lucky Strike", "desc": "10% chance to hit for double damage.", "tier": "rare", "max": 3, "icon": "star"},
+	"heavy": {"name": "Heavy Hand", "desc": "Melee hits twice as hard and gives twice the energy.", "tier": "common", "max": 2, "icon": "pan"},
+	"combo": {"name": "Long Combo", "desc": "Combos wait 1 more second before they break.", "tier": "common", "max": 2, "icon": "star"},
+	"charge": {"name": "Quick Charge", "desc": "Ultimate charges 25% faster.", "tier": "rare", "max": 2, "icon": "star"},
+	"warm": {"name": "Warm Start", "desc": "Start every floor with 30% ultimate.", "tier": "common", "max": 3, "icon": "dish_espresso"},
+	"shoes": {"name": "Light Shoes", "desc": "+10% move speed.", "tier": "common", "max": 3, "icon": "power_speed"},
+	"lasting": {"name": "Long Lasting", "desc": "Power-ups last 50% longer.", "tier": "common", "max": 2, "icon": "power_magnet"},
+	"treats": {"name": "Pet Treats", "desc": "Your pet works twice as fast.", "tier": "common", "max": 1, "icon": "dish_pancakes"},
+	"glass": {"name": "Glass Cannon", "desc": "+40% damage, but 1 max heart less.", "tier": "cursed", "max": 1, "icon": "skull"},
+	"greedy": {"name": "Greedy Chef", "desc": "60% more coins, but veggies have 15% more health.", "tier": "cursed", "max": 1, "icon": "skull"},
+	"reckless": {"name": "Reckless", "desc": "+30% fire rate, but dash comes back 50% slower.", "tier": "cursed", "max": 1, "icon": "skull"},
+}
+const PERK_TIERS = {"common": {"w": 60.0, "col": "#8a7f8c", "name": "COMMON"}, "rare": {"w": 25.0, "col": "#3a8ee8", "name": "RARE"},
+	"epic": {"w": 8.0, "col": "#a35ee8", "name": "EPIC"}, "cursed": {"w": 7.0, "col": "#e0402f", "name": "CURSED"}}
 const HEART_DROP_KILL = 0.02
+# Power-ups were everywhere (13% per veggie, 20% per broccoli): now 4% (6%), elites 35%, props 3%, chests 25%.
+const POWER_KILL = 0.04
 const HEART_DROP_ROOM = 0.1
 const HEART_PICKUP_HP = 1
 const HEART_PIE_SHOP = 0.3

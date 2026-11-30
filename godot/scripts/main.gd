@@ -38,6 +38,7 @@ func _ready() -> void:
 	game = Game.new(); add_child(game)
 	game.ended.connect(_on_ended)
 	game.recipes_offered.connect(_on_recipes)
+	game.perks_offered.connect(_on_perks)
 	var pl = CanvasLayer.new(); pl.layer = 5; add_child(pl)
 	var rect = ColorRect.new(); rect.set_anchors_preset(Control.PRESET_FULL_RECT); rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	post = ShaderMaterial.new(); post.shader = load("res://scripts/post.gdshader"); rect.material = post
@@ -170,7 +171,7 @@ func leave_to_title() -> void:
 	_title_scene(); menu.show_title(); Snd.play("menu")
 
 func toggle_pause() -> void:
-	if not playing or game.state == "recipe" or waiting or rejoin_t > 0: return
+	if not playing or game.state == "recipe" or game.state == "perk" or waiting or rejoin_t > 0: return
 	if coop == "guest": Lan.send(["pause", not paused]); return
 	_set_paused(not paused)
 
@@ -189,6 +190,16 @@ func _on_ended(win: bool) -> void:
 	reward.missions = Meta.track_run(game.stats, win, solo_daily)
 	reward.achs = Meta.check_achievements(game.stats, win, true)
 	menu.show_end(win, game.stats, coop != "guest", reward)
+
+func _on_perks(ids: Array) -> void:
+	menu.show_perks(ids, coop != "guest")
+	if coop == "host": Lan.send(["perks", ids])
+
+func pick_perk(id: String) -> void:
+	if coop == "guest": return
+	menu.hide_all()
+	game.choose_perk(id)
+	if coop == "host": Lan.send(["perk_done", id])
 
 func _on_recipes(ids: Array) -> void:
 	menu.show_recipes(ids, true)
@@ -300,6 +311,9 @@ func _on_packet(m: Array) -> void:
 			game.new_run(m[1], 1, true, m[2] if m.size() > 2 else [])
 			playing = true; paused = false
 		"recipes": if coop == "guest": menu.show_recipes(m[1], false)
+		"perks": if coop == "guest": menu.show_perks(m[1], false)
+		"perk_done":
+			if coop == "guest" and menu.screen == "perks": menu.hide_all()
 		"recipe_done":
 			if coop == "guest" and menu.screen == "recipe": menu.hide_all()
 		"floor": game.guest_floor(m)
@@ -574,6 +588,66 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--perktest" in args:   # perks: the screen opens after floor 2, caps hold, and each perk does what it says; <dir> gets shots
+		var out: String = args[args.find("--perktest") + 1]
+		var bad = []
+		Meta.tutorial_done = true; my_char = "gusto"
+		_start_run()
+		await _wait(0.4)
+		var g = game
+		var r3 = g.roll_perks(3)
+		if r3.size() != 3 or r3[0] == r3[1] or r3[1] == r3[2] or r3[0] == r3[2]: bad.append("roll %s" % [r3])
+		g.start_floor(0, 1)
+		await _wait(0.4)
+		g.room.hatch = {"x": g.me.pos.x, "y": g.me.pos.y, "t": 1.0, "used": false}
+		await _wait(0.4)
+		if g.state != "perk" or menu.screen != "perks": bad.append("no perk screen after floor 2: %s %s" % [g.state, menu.screen])
+		await _wait(1.2)
+		get_viewport().get_texture().get_image().save_png(out + "/perks.png")
+		var first: String = g.perk_opts[0] if g.perk_opts.size() else ""
+		pick_perk(first)
+		await _wait(0.2)
+		if g.state != "play" or g.trans == null or g.perk(first) != 1: bad.append("picking %s did not stick or go down" % first)
+		await _wait(1.5)
+		if g.floor_n != 2: bad.append("now on floor_n %d" % g.floor_n)
+		var p = g.me
+		var e0 = {"slots": g.max_weapons(p), "dmg": p.dmg_mul, "rate": p.rate_mul, "hp": p.max_hp, "en": p.max_energy, "spd": p.speed,
+			"heal": g.make_shop_stock(0)[0].price, "hps": g.hp_scale(), "cost": g.shot_cost("meteor"), "slot": g.slot_cost()}
+		for id in ["holster", "knives", "hands", "apron", "battery", "shoes", "coupon", "greedy", "saver", "slotclub"]:
+			if g.perk(id) < D.PERKS[id].max: g.take_perk(id)
+		if g.max_weapons(p) != e0.slots + 1: bad.append("holster: %d slots" % g.max_weapons(p))
+		if p.dmg_mul <= e0.dmg or p.rate_mul <= e0.rate or p.speed <= e0.spd: bad.append("knives/hands/shoes")
+		if p.max_hp != e0.hp + 2 or p.max_energy != e0.en + 50.0: bad.append("apron/battery: hp %d energy %s" % [p.max_hp, p.max_energy])
+		if g.make_shop_stock(0)[0].price >= e0.heal: bad.append("coupon: heal %d" % g.make_shop_stock(0)[0].price)
+		if g.hp_scale() <= e0.hps or g.shot_cost("meteor") >= e0.cost or g.slot_cost() != D.SLOT_COST / 2: bad.append("greedy/saver/slotclub")
+		g.take_perk("vip")
+		if not g.make_shop_stock(0).any(func(it): return it.price == 0): bad.append("vip: nothing free")
+		for i in 150:
+			var r = g.roll_perks(3)
+			if r.has("holster") or r.has("vip"): bad.append("a capped perk came back: %s" % [r]); break
+		var w0: String = p.weapons[0]
+		var l0 = int(p.wlv.get(w0, 0))
+		g.take_perk("sharpen")
+		if int(p.wlv.get(w0, 0)) != mini(D.WEAPON_MAX_LV, l0 + 1): bad.append("sharpen")
+		p.ult = 0.0; p.ult_t = 0.0; g.add_ult(p, 10.0)
+		var u1: float = p.ult
+		g.take_perk("charge"); p.ult = 0.0; g.add_ult(p, 10.0)
+		if p.ult < u1 * 1.2: bad.append("charge: %s vs %s" % [p.ult, u1])
+		g.take_perk("mitts"); g.take_perk("second")
+		g.lock_room()
+		p.iframes = 0.0; p.dash_t = 0.0; p.hp = 4
+		g.hurt_player(p, 1, p.pos + Vector2(30, 0))
+		if p.hp != 4: bad.append("mitts did not block (hp %d)" % p.hp)
+		p.iframes = 0.0; p.hp = 1
+		g.hurt_player(p, 1, p.pos + Vector2(30, 0))
+		if p.hp != 2 or not p.second_used or g.state != "play": bad.append("second chance: hp %d state %s" % [p.hp, g.state])
+		g.room.locked = false
+		_set_paused(true)
+		await _wait(0.6)
+		get_viewport().get_texture().get_image().save_png(out + "/pause.png")
+		print("PERK bad=", bad, " offered=", r3, " first=", first)
+		get_tree().quit()
+		return
 	if "--pietest" in args:   # Heart Pie: in about 30% of shops, pricier after each one, none after 3 a run
 		var bad = []
 		Meta.tutorial_done = true

@@ -442,8 +442,8 @@ func _tooltip_box(s: Vector2, a: Dictionary, key: String) -> void:
 	else:
 		title = "Lucky Spoon Slots"; tcol = Color("#ffc23d"); tag = "SLOT MACHINE"
 		body = ["Three alike: big prizes (a star is a jackpot weapon)", "A pair: 12 tips back"]
-		var afford: bool = g.stats.coins >= D.SLOT_COST
-		foot = key + "SPIN  ·  %d tips" % D.SLOT_COST + ("" if afford else "  (you have %d)" % g.stats.coins)
+		var afford: bool = g.stats.coins >= g.slot_cost()
+		foot = key + "SPIN  ·  %d tips" % g.slot_cost() + ("" if afford else "  (you have %d)" % g.stats.coins)
 		if not afford: foot_col = Color("#ff6a5e")
 	var w = 284.0
 	var lines = []

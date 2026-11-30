@@ -20,7 +20,7 @@ static func regroup(g) -> void:
 static func update(g, dt: float) -> void:
 	for pt in g.pets:
 		var o = pt.owner
-		pt.cd -= dt; pt.act = maxf(0.0, pt.act - dt * 3.0)
+		pt.cd -= dt * (1 + g.perk("treats")); pt.act = maxf(0.0, pt.act - dt * 3.0)
 		var home: Vector2 = o.pos + Vector2(-30 * o.facing, 12)
 		match pt.kind:
 			"peep": _peep_tick(g, pt, o, home, dt)

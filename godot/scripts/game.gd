@@ -6,6 +6,7 @@ extends Node2D
 
 signal ended(win: bool)
 signal recipes_offered(ids: Array)
+signal perks_offered(ids: Array)
 
 const T = D.TILE
 
@@ -64,6 +65,8 @@ class Player:
 	var pet = ""         # D.PETS id of the pet following this chef
 	var wlv = {}         # weapon key -> upgrade level, 0..D.WEAPON_MAX_LV
 	var outfit = ""      # D.OUTFITS id this chef wears (looks only)
+	var mitt = false      # Oven Mitts perk: blocks the first hit of a fight
+	var second_used = false   # Second Chance perk spent
 	var energy = D.ENERGY_MAX
 	var max_energy = D.ENERGY_MAX
 	var target = Vector2()     # guest: where the host says this chef is
@@ -166,7 +169,7 @@ var tut_step = -1     # first-run tutorial: index into TUT, -1 when off
 var tut_t = 0.0
 var tut_n = 0.0      # progress inside the step (distance walked, dashes/ults when it began)
 const TUT = ["move", "shoot", "dash", "weapon", "ult", "go"]
-const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv", "outfit"]   # the chef's kit a saved run keeps
+const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv", "outfit", "second_used"]   # the chef's kit a saved run keeps
 var daily_seed = 0   # daily runs reseed every floor from this, so everyone gets the same floors
 var t = 0.0
 var hitstop = 0.0
@@ -230,7 +233,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	daily_seed = int(daily.get("seed", 0))
 	fi = 0; floor_n = 0
 	if daily_seed != 0: rng.seed = daily_seed
-	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}, "combo": 0, "spice": spice,
+	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}, "combo": 0, "spice": spice, "perks": {},
 		"pacts": 0, "jackpots": 0, "secrets": 0, "maxed": 0, "clean": 0, "coop": 1 if chars.size() > 1 else 0}
 	for i in chars.size():
 		var p = _new_player(chars[i]); p.pid = i
@@ -303,7 +306,12 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 	me.pos = Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T + 86); me.vel = Vector2.ZERO; me.enter_t = 0.0; me.enter_dir = Vector2.ZERO
 	for p in players:
 		p.ult_t = 0.0; p.ult_kind = ""; p.ult_seq = null
-		if saved.is_empty(): p.energy = minf(p.max_energy, p.energy + p.max_energy * 0.5)
+		if saved.is_empty():
+			p.energy = minf(p.max_energy, p.energy + p.max_energy * 0.5)
+			if perk("warm") > 0: p.ult = maxf(p.ult, minf(1.0, 0.3 * perk("warm")))
+	if saved.is_empty() and perk("savings") > 0:   # Savings Account
+		var gain = mini(20, int(stats.coins * 0.1 * perk("savings")))
+		if gain > 0: stats.coins += gain; stats.tips_earned += gain
 	boss = null; cine = null
 	if Lan.role == "host": _send_floor()
 	_spread_team(Vector2(1, 0))
@@ -462,6 +470,7 @@ func _build_occluders() -> void:
 
 func lock_room() -> void:
 	room.pending_lock = false; room.locked = true; room.lock_t = 0.0
+	for q in players: q.mitt = perk("mitts") > 0
 	for p in players:
 		if p != me and not _inside(p.pos, p.r):
 			p.pos = me.pos + Vector2(rng.randf_range(-20, 20), 0); p.warp += 1; p.remote_t = 0.0
@@ -502,7 +511,7 @@ func room_cleared() -> void:
 	revive_all()
 	float_text(me.pos + Vector2(0, -84), D.QUIPS_CLEAR.pick_random(), Color("#ffdf5a"), 1.2, 24)
 	drop_coins(Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T), rng.randi_range(1, 2))
-	if rng.randf() < D.HEART_DROP_ROOM: room.pickups.append(_pickup("heart", "", Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T), 200.0))
+	if rng.randf() < D.HEART_DROP_ROOM * (1 + perk("garden")): room.pickups.append(_pickup("heart", "", Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T), 200.0))
 	later(0.5, _room_chest.bind(room))
 
 func _room_chest(rr: World.Room) -> void:
@@ -775,6 +784,9 @@ func _pickup(type: String, id: String, p: Vector2, vz = 260.0, vel = Vector2.ZER
 	return {"type": type, "id": id, "pos": p, "z": z, "vel": vel, "vz": vz, "t": 0.0, "seed": rng.randf() * 10, "uid": _next_uid()}
 
 func drop_coins(p: Vector2, n: int) -> void:
+	if perk("greedy") > 0:   # Greedy Chef: each coin may bring a friend
+		for i in n:
+			if rng.randf() < 0.6: n += 1
 	for i in n: room.pickups.append(_pickup("coin", "", p, rng.randf_range(160, 280), Vector2(rng.randf_range(-130, 130), rng.randf_range(-130, 130)), 2.0))
 
 func drop_energy(p: Vector2, n: int) -> void:
@@ -844,7 +856,7 @@ func _steer(p: Player, dt: float) -> void:
 	if p.inp.dash and p.dash_cd <= 0:
 		p.dash_dir = mv.normalized() if mv.length() > 0.1 else Vector2.from_angle(p.aim)
 		stats.dashes += 1
-		p.dash_t = 0.17; p.dash_cd = p.dash_cd_max * (0.5 if pw(p, "speed") else 1.0); p.iframes = maxf(p.iframes, 0.24); p.dash_hit = {}
+		p.dash_t = 0.17; p.dash_cd = p.dash_cd_max * (0.5 if pw(p, "speed") else 1.0) * pow(0.7, perk("feet")) * (1.5 if perk("reckless") > 0 else 1.0); p.iframes = maxf(p.iframes, 0.24); p.dash_hit = {}
 		if coast: Snd.sfx("dash")
 		else: sfx("dash")
 		if p == me: Haptic.buzz(12)
@@ -932,15 +944,19 @@ func _yuki_dash_cut(p: Player) -> void:
 			add_part({"pos": e.pos + Vector2(0, -e.r), "type": "slash", "size": e.r * 3, "life": 0.22, "rot": p.dash_dir.angle(), "col": Color.WHITE})
 
 func max_weapons(p: Player) -> int:
-	return 3 if p.ch == "gusto" else 2
+	return (3 if p.ch == "gusto" else 2) + perk("holster")
 
 ## The weapon a shot really uses: the held one, the free starter when energy runs short (only while the chef
 ## still carries it), or "" when nothing can fire (then only the melee swing is left).
 func shot_weapon(p: Player) -> String:
 	var k: String = p.weapons[p.wi]
-	if p.energy >= D.shot_cost(k): return k
+	if p.energy >= shot_cost(k): return k
 	var st: String = D.CHARS[p.ch].weapon
 	return st if p.weapons.has(st) else ""
+
+## Energy per shot after the Energy Saver perk.
+func shot_cost(k: String) -> float:
+	return D.shot_cost(k) * pow(0.8, perk("saver"))
 
 ## Melee: the chef swings its kitchen tool (D.MELEE) at the nearest veggie or boss in reach, by itself and for
 ## free; each hit gives back D.MELEE_ENERGY. The host swings for every chef.
@@ -959,11 +975,11 @@ func _melee(p: Player, dt: float) -> void:
 	if best == null and not on_boss: return
 	var tp: Vector2 = bc if on_boss else best.pos + Vector2(0, -best.r)
 	var dir = (tp - eye).normalized()
-	var dmg = D.MELEE_DMG * p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * (1.0 + 0.25 * fi)
+	var dmg = D.MELEE_DMG * p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * (1.0 + 0.25 * fi) * (1 + perk("heavy"))
 	if on_boss: Bosses.damage(self, dmg, false, false, p)
 	else: damage_enemy(best, dmg, dir, false, p)
 	p.melee_cd = D.MELEE_CD
-	p.energy = minf(p.max_energy, p.energy + D.MELEE_ENERGY)
+	p.energy = minf(p.max_energy, p.energy + D.MELEE_ENERGY * (1 + perk("heavy")))
 	sfx(D.MELEE.get(p.ch, {"sfx": "bonk"}).sfx)
 	add_part({"pos": eye + dir * 24, "type": "slash", "size": 50.0, "life": 0.2, "rot": dir.angle(), "col": Color(D.CHARS[p.ch].col).lightened(0.45)})
 	add_shake(2)
@@ -973,7 +989,7 @@ func fire_weapon(p: Player) -> void:
 	if wk == "": return
 	var w: Dictionary = D.WEAPONS[wk]
 	var lv = int(p.wlv.get(wk, 0))
-	var cost = D.shot_cost(wk)
+	var cost = shot_cost(wk)
 	p.energy -= cost
 	if cost > 0 and p.energy < cost:
 		float_text(p.pos + Vector2(0, -84), "OUT OF ENERGY!", Color("#4fc3ff"), 1.2, 17); sfx("deny")
@@ -1086,6 +1102,10 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 		for i in 8: add_part({"pos": p.pos + Vector2(0, -24), "vel": Vector2(rng.randf_range(-160, 160), rng.randf_range(-160, 160)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.35, "col": Color.WHITE})
 		if p.shield_hits <= 0: p.pw.shield = 0.0
 		return true
+	if p.mitt:   # Oven Mitts
+		p.mitt = false; p.iframes = 0.7; sfx("clang")
+		float_text(p.pos + Vector2(0, -70), "MITTS!", Color("#cfe8ff"), 0.8, 16)
+		return true
 	p.hp -= dmg; p.iframes = 1.0; sfx("hurt"); add_ult(p, D.ULT_HURT); floor_hit = true
 	if p == me:
 		add_shake(9); hitstop = 0.05; hurt_flash = 0.35; Haptic.buzz(70 if p.hp > 2 else 140)
@@ -1093,6 +1113,10 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 	p.vel += (p.pos - src).normalized() * 320
 	float_text(p.pos + Vector2(0, -70), D.QUIPS_HURT.pick_random(), Color("#ff6a5e"), 0.8, 18)
 	juice(p.pos + Vector2(0, -20), Color.WHITE, 6, 0.7)
+	if p.hp <= 0 and perk("second") > 0 and not p.second_used:   # Second Chance
+		p.second_used = true; p.hp = 2; p.iframes = 2.0; sfx("ready")
+		float_text(p.pos + Vector2(0, -90), "SECOND CHANCE!", Color("#ffdf5a"), 1.6, 22)
+		return true
 	if p.hp <= 0:
 		if players.size() > 1: _player_down(p)
 		else: game_over()
@@ -1162,7 +1186,7 @@ func _emit_end(win: bool) -> void:
 
 func add_ult(p, v: float) -> void:
 	if p == null or p.ult_t > 0 or p.ult_seq != null or state != "play" or p.ult >= 1: return
-	p.ult = minf(1.0, p.ult + v / D.CHARS[p.ch].ult_cost)   # v in ult points (see D.ULT_*)
+	p.ult = minf(1.0, p.ult + v * pow(1.25, perk("charge")) / D.CHARS[p.ch].ult_cost)   # v in ult points (see D.ULT_*)
 	if p.ult >= 1:
 		sfx("ready"); float_text(p.pos + Vector2(0, -92), "ULTIMATE READY!", Color(D.CHARS[p.ch].col), 1.4, 20)
 
@@ -1178,7 +1202,7 @@ func roll_power() -> String:
 
 func grant_power(p: Player, id: String) -> void:
 	var d: Dictionary = D.POWERUPS[id]
-	p.pw[id] = d.dur * (1.5 if p.ch == "rosa" else 1.0)
+	p.pw[id] = d.dur * (1.5 if p.ch == "rosa" else 1.0) * (1.0 + 0.5 * perk("lasting"))
 	if id == "shield": p.shield_hits = 3
 	sfx("powerup")
 	if id == "freeze": sfx("freeze")
@@ -1224,7 +1248,7 @@ func _find_interact(p: Player) -> void:
 		bd = p.pos.distance_squared_to(Vector2(al.x, al.y)); p.act = {"kind": "altar", "x": al.x, "y": al.y - 90, "verb": "ACCEPT"}
 	var sl = room.slot
 	if sl and sl.spin <= 0 and p.pos.distance_squared_to(Vector2(sl.x, sl.y + 20)) < 60 * 60:
-		bd = p.pos.distance_squared_to(Vector2(sl.x, sl.y + 20)); p.act = {"kind": "slot", "x": sl.x, "y": sl.y - 80, "verb": "SPIN %d" % D.SLOT_COST, "price": D.SLOT_COST}
+		bd = p.pos.distance_squared_to(Vector2(sl.x, sl.y + 20)); p.act = {"kind": "slot", "x": sl.x, "y": sl.y - 80, "verb": "SPIN %d" % slot_cost(), "price": slot_cost()}
 	if room.shop:
 		for i in room.shop.size():
 			var it: Dictionary = room.shop[i]
@@ -1281,13 +1305,16 @@ func take_pact(p: Player) -> void:
 	save_run()
 
 ## Slot machine: pay, and the reels land 1.3 s later (decided now; sometimes rigged to three alike).
+func slot_cost() -> int:
+	return D.SLOT_COST / 2 if perk("slotclub") > 0 else D.SLOT_COST
+
 func spin_slot() -> void:
 	var sl = room.slot
 	if sl == null or sl.spin > 0: return
-	if stats.coins < D.SLOT_COST:
-		sfx("deny"); float_text(Vector2(sl.x, sl.y - 90), "%d TIPS A SPIN" % D.SLOT_COST, Color("#ff6a5e"), 1.0, 15)
+	if stats.coins < slot_cost():
+		sfx("deny"); float_text(Vector2(sl.x, sl.y - 90), "%d TIPS A SPIN" % slot_cost(), Color("#ff6a5e"), 1.0, 15)
 		return
-	stats.coins -= D.SLOT_COST
+	stats.coins -= slot_cost()
 	var sy = D.SLOT_SYMBOLS
 	if rng.randf() < D.SLOT_RIG:
 		var one = sy[rng.randi_range(0, sy.size() - 1)]
@@ -1385,7 +1412,7 @@ func roll_weapon(min_tier: int, bonus = 0.0, avoid = []) -> String:
 	return pool[rng.randi_range(0, pool.size() - 1)]
 
 func _luck() -> float:
-	return 0.3 * Meta.lv("luck")
+	return 0.3 * Meta.lv("luck") + 0.15 * perk("ladle")
 
 ## A room chest that was a mimic all along: it becomes the veggie and the room locks until it's chopped.
 func _mimic_reveal(ch: Dictionary) -> void:
@@ -1416,7 +1443,7 @@ func open_chest(ch: Dictionary) -> void:
 		if r < 0.5: room.pickups.append(_pickup("weapon", roll_weapon(0, _luck()), wp, 260.0, Vector2.ZERO, 30.0))
 		elif r < 0.8:
 			drop_coins(cp + Vector2(0, 30), rng.randi_range(3, 5))
-			if rng.randf() < 0.35: drop_power(cp + Vector2(0, 40), 1.0)
+			if rng.randf() < 0.25: drop_power(cp + Vector2(0, 40), 1.0)
 		else:
 			room.pickups.append(_pickup("item", "heal", cp + Vector2(0, 44), 240.0, Vector2(rng.randf_range(-40, 40), 30), 20.0)); drop_coins(cp + Vector2(0, 30), 3)
 
@@ -1444,13 +1471,13 @@ func update_pickups(dt: float) -> void:
 				if k.t > 0.45 and (d < 110 or mag): k.pos = k.pos.lerp(p.pos, minf(1, dt * (5.0 if mag else 9.0)))
 				if k.t > 0.45 and d < 20:
 					room.pickups.remove_at(i)
-					var v = 2 if mag else 1
+					var v = (2 if mag else 1) * (2 if rng.randf() < 0.4 * perk("tipjar") else 1)
 					stats.coins += v; stats.tips_earned += v; sfx("coin")
 					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color("#ffdf5a")})
 			"energy":
 				if k.t > 0.45 and d < 110 and p.energy < p.max_energy: k.pos = k.pos.lerp(p.pos, minf(1, dt * 9.0))
 				if k.t > 0.45 and d < 20 and p.energy < p.max_energy:
-					room.pickups.remove_at(i); p.energy = minf(p.max_energy, p.energy + D.ENERGY_ORB); sfx("pip")
+					room.pickups.remove_at(i); p.energy = minf(p.max_energy, p.energy + D.ENERGY_ORB * (1.0 + 0.5 * perk("orbs"))); sfx("pip")
 					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color("#4fc3ff")})
 			"heart":
 				if k.t > 0.4 and d < 24 and p.hp < p.max_hp:
@@ -1485,10 +1512,12 @@ func update_interact(dt: float) -> void:
 	if h:
 		h.t += dt
 		if h.t > 0.8 and not h.used and _near_any(h.x, h.y, 34):
-			h.used = true; next_floor()
+			h.used = true
+			if floor_n == 1 or floor_n == 3: open_perks()
+			else: next_floor()
 
 func make_shop_stock(f: int) -> Array:
-	var mul = (1.0 + 0.15 * f + 0.03 * floor_n) * (0.5 if mod == "sale" else 1.0) * (1.25 if spice >= 3 else 1.0)
+	var mul = (1.0 + 0.15 * f + 0.03 * floor_n) * (0.5 if mod == "sale" else 1.0) * (1.25 if spice >= 3 else 1.0) * pow(0.75, perk("coupon"))
 	var xs = [3, 5, 7, 9, 11, 13, 15]
 	var y = (D.CY + 1) * T + 6
 	var pws = D.POWERUPS.keys()
@@ -1503,6 +1532,11 @@ func make_shop_stock(f: int) -> Array:
 		var base = D.RARITY[D.WEAPONS[id].tier].price if kind == "weapon" else D.item_info(id).price
 		if id == "heart": base *= 1.0 + D.HEART_PIE_STEP * int(stats.get("pies", 0))
 		out.append({"kind": kind, "id": id, "price": int(round(base * mul)), "x": (xs[i] + 0.5) * T, "y": y, "sold": false})
+	if perk("vip") > 0:   # VIP Card: the cheapest thing on sale is free
+		var lo = out[0]
+		for it in out:
+			if it.price < lo.price: lo = it
+		lo.price = 0
 	return out
 
 func vendor_say(s: String, dur = 2.2) -> void:
@@ -1526,6 +1560,66 @@ func buy_item(p: Player, it: Dictionary) -> void:
 		stats.pies = int(stats.get("pies", 0)) + 1
 	else:
 		p.belt.append(it.id); float_text(p.pos + Vector2(0, -84), "+ " + inf.name, Color(inf.col), 1.2, 15)
+
+# ================================================================ perks
+var perk_opts = []
+
+func perk(id: String) -> int:
+	return int(stats.get("perks", {}).get(id, 0))
+
+## n different perks, weighted by tier, leaving out ones already taken as often as they can be.
+func roll_perks(n: int) -> Array:
+	var pool = D.PERKS.keys().filter(func(id): return perk(id) < D.PERKS[id].max)
+	var out = []
+	while out.size() < n and pool.size() > 0:
+		var tot = 0.0
+		for id in pool: tot += D.PERK_TIERS[D.PERKS[id].tier].w
+		var r = rng.randf() * tot
+		for id in pool:
+			r -= D.PERK_TIERS[D.PERKS[id].tier].w
+			if r <= 0:
+				out.append(id); pool.erase(id)
+				break
+	return out
+
+## The hatch after a kitchen's 2nd and 4th floor: pick a perk (the host picks for a co-op team), then go down.
+func open_perks() -> void:
+	perk_opts = roll_perks(3)
+	if perk_opts.is_empty():
+		next_floor()
+		return
+	state = "perk"
+	for p in players: p.inp.fire = false
+	perks_offered.emit(perk_opts)
+
+func choose_perk(id: String) -> void:
+	if state != "perk" or not D.PERKS.has(id): return
+	state = "play"
+	take_perk(id)
+	next_floor()
+
+## Count a perk and apply the ones that change the chefs at once; the rest are read where they matter (perk()).
+func take_perk(id: String) -> void:
+	if not stats.has("perks"): stats.perks = {}
+	stats.perks[id] = perk(id) + 1
+	for p in players:
+		match id:
+			"sharpen":
+				for w in p.weapons: p.wlv[w] = mini(D.WEAPON_MAX_LV, int(p.wlv.get(w, 0)) + 1)
+			"battery": p.max_energy += 50.0; p.energy = p.max_energy
+			"apron": p.max_hp += 2; p.hp += 2
+			"lunch":
+				if p.belt.size() < D.BELT_MAX: p.belt.append("heal")
+				else: room.pickups.append(_pickup("item", "heal", p.pos + Vector2(0, 30), 200.0, Vector2.ZERO, 0.0))
+			"knives": p.dmg_mul *= 1.15
+			"hands": p.rate_mul *= 1.12
+			"portion": p.multishot += 1
+			"splash": p.bullet_scale *= 1.2
+			"shoes": p.speed *= 1.1
+			"glass": p.dmg_mul *= 1.4; p.max_hp = maxi(2, p.max_hp - 2); p.hp = mini(p.hp, p.max_hp)
+			"reckless": p.rate_mul *= 1.3
+		float_text(p.pos + Vector2(0, -86), D.PERKS[id].name.to_upper() + "!", Color(D.PERK_TIERS[D.PERKS[id].tier].col).lightened(0.3), 1.6, 22)
+	sfx("buff")
 
 func open_recipes() -> void:
 	var ids = []
@@ -1664,7 +1758,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	var w = b.w
 	var dmg = b.dmg
 	var crit = false
-	if w.has("crit") and rng.randf() < w.crit:
+	if (w.has("crit") and rng.randf() < w.crit) or rng.randf() < 0.1 * perk("strike"):
 		dmg *= 2; crit = true
 	if dmg > 0:
 		if is_boss: Bosses.damage(self, dmg, crit, false, b.owner)
@@ -1674,6 +1768,8 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 		tg.burn_t = w.burn.t
 		tg.burn_dps = maxf(tg.burn_dps, w.burn.dps * b.dmg_mul)
 	if w.has("slow") and not is_boss: tg.slow_t = maxf(tg.slow_t, w.slow)
+	if perk("chili") > 0 and rng.randf() < 0.15 * perk("chili"):   # Chili Glaze
+		tg.burn_t = maxf(tg.burn_t, 2.0); tg.burn_dps = maxf(tg.burn_dps, 1.5 * b.dmg_mul)
 	if w.has("chain"): _chain_zap(tg, is_boss, b.dmg * w.chain.mul, w.chain.n, w.chain.r, b.owner)
 	if w.has("coin") and not is_boss:
 		drop_coins(tg.pos, 1); float_text(tg.pos + Vector2(0, -tg.r * 2 - 24), "LUCKY!", Color("#ffd23d"), 0.8, 16)
@@ -1813,7 +1909,7 @@ func hit_prop(pr: Dictionary, dmg: float) -> void:
 		else:
 			juice(p + Vector2(0, -16), Color("#a86d36"), 10, 1.0); juice(p + Vector2(0, -16), Color("#ef4b3f"), 4, 0.8); splat(p, 14, Color(0.47, 0.27, 0.12, 0.45))
 		if rng.randf() < 0.25: drop_coins(p, 1)
-		drop_power(p, 0.06)
+		drop_power(p, 0.03)
 		World.compute_flow(room, me.pos)
 		_build_occluders(); room_view.queue_redraw()
 
@@ -1863,7 +1959,7 @@ func spawn_enemy(type: String, p: Vector2, elite = false) -> Enemy:
 
 ## How much tougher veggies are here (and in a Brawl daily, or with Spice) than on floor 1-1.
 func hp_scale() -> float:
-	return (1 + 0.3 * fi + 0.05 * floor_n) * (1.5 if mod == "brawl" else 1.0) * (1.25 if spice >= 1 else 1.0)
+	return (1 + 0.3 * fi + 0.05 * floor_n) * (1.5 if mod == "brawl" else 1.0) * (1.25 if spice >= 1 else 1.0) * (1.15 if perk("greedy") > 0 else 1.0)
 
 func move_e(e, d: Vector2) -> bool:
 	var res = World.move_box(room, e.pos, d, e.r)
@@ -1992,7 +2088,7 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	add_part({"pos": c, "type": "ring", "size": e.r * 3, "life": 0.3, "col": Color.WHITE})
 	flash_light(c, Color(d.juice).lightened(0.3), 0.9, 1.0)
 	if quiet: return
-	combo += 1; combo_t = D.COMBO_TIME; stats.combo = maxi(int(stats.get("combo", 0)), combo)
+	combo += 1; combo_t = D.COMBO_TIME + perk("combo"); stats.combo = maxi(int(stats.get("combo", 0)), combo)
 	_combo_payout()
 	match e.type:
 		"egg": EnemyAI.egg_boom(self, e)
@@ -2010,14 +2106,14 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 			drop_coins(e.pos, 5); drop_energy(e.pos, 3)
 			float_text(e.pos + Vector2(0, -70), "TREASURE!", Color("#ffdf5a"), 1.3, 22)
 	if e.elite:
-		drop_coins(e.pos, 2); drop_power(e.pos, 0.5); drop_energy(e.pos, 3)
+		drop_coins(e.pos, 2 * (1 + perk("hunter"))); drop_power(e.pos, 1.0 if perk("hunter") > 0 else 0.35); drop_energy(e.pos, 3)
 		float_text(e.pos + Vector2(0, -e.r * 2.6), "ELITE DOWN!", Color("#ffdf5a"), 1.1, 20)
 	sfx("splat"); add_shake(2)
 	if rng.randf() < 0.3: float_text(e.pos + Vector2(0, -e.r * 2 - 14), D.QUIPS_KILL.pick_random(), Color("#ffdf5a"), 0.7, 18)
 	if rng.randf() < D.COIN_KILL: drop_coins(e.pos, 1)
 	if rng.randf() < 0.6: drop_energy(e.pos, 1)
-	drop_power(e.pos, 0.2 if e.type == "broccoli" else 0.13)
-	if rng.randf() < D.HEART_DROP_KILL: room.pickups.append(_pickup("heart", "", e.pos, 220.0, Vector2.ZERO, 0.0))
+	drop_power(e.pos, D.POWER_KILL * (1.5 if e.type == "broccoli" else 1.0))
+	if rng.randf() < D.HEART_DROP_KILL * (1 + perk("garden")): room.pickups.append(_pickup("heart", "", e.pos, 220.0, Vector2.ZERO, 0.0))
 
 # ================================================================ co-op: host side
 var _net_fx: Array = []

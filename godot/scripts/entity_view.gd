@@ -308,7 +308,7 @@ func _draw_slot(sl: Dictionary) -> void:
 	draw_line(p + Vector2(26, -40), p + Vector2(34, -40), INK, 4)
 	draw_line(p + Vector2(34, -40), p + Vector2(34, -40 + lever), INK, 4)
 	draw_circle(p + Vector2(34, -40 + lever), 5, Color("#ef4b3f")); draw_arc(p + Vector2(34, -40 + lever), 5, 0, TAU, 12, INK, 2)
-	text(p + Vector2(0, -22), "%d" % D.SLOT_COST, 12, Color("#ffdf5a"), 3)
+	text(p + Vector2(0, -22), "%d" % game.slot_cost(), 12, Color("#ffdf5a"), 3)
 
 func _slot_sym(c: Vector2, sym: String) -> void:
 	match sym:
