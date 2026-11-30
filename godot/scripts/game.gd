@@ -169,6 +169,8 @@ var shake = 0.0
 var hurt_flash = 0.0
 var white_flash = 0.0
 var toast = null
+var floor_hit = false   # someone got hurt on this floor (no Clean Plate)
+var _ach_t = 0.0
 var trans = null
 var banner = null
 var cine = null
@@ -223,7 +225,8 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	daily_seed = int(daily.get("seed", 0))
 	fi = 0; floor_n = 0
 	if daily_seed != 0: rng.seed = daily_seed
-	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}, "combo": 0, "spice": spice}
+	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}, "combo": 0, "spice": spice,
+		"pacts": 0, "jackpots": 0, "secrets": 0, "maxed": 0, "clean": 0, "coop": 1 if chars.size() > 1 else 0}
 	for i in chars.size():
 		var p = _new_player(chars[i]); p.pid = i
 		var u: Dictionary = ups[i] if i < ups.size() and ups[i] is Dictionary else {}
@@ -273,7 +276,7 @@ func boss_floor() -> bool:
 	return floor_n == D.FLOORS_PER_KITCHEN - 1
 
 func start_floor(f: int, n = 0, saved = {}) -> void:
-	fi = f; floor_n = n; theme = D.THEMES[f]; stats.floor = abs_floor() + 1
+	fi = f; floor_n = n; theme = D.THEMES[f]; stats.floor = abs_floor() + 1; floor_hit = false
 	if daily_seed != 0: rng.seed = hash([daily_seed, f, n])
 	elif saved.has("rng"): rng.state = saved.rng
 	floor_rng = rng.state
@@ -383,6 +386,7 @@ func save_run() -> void:
 	Meta.save_run(d)
 
 func next_floor() -> void:
+	if not floor_hit: stats.clean = int(stats.get("clean", 0)) + 1
 	Snd.jingle("floor"); sfx("jump")
 	var next = start_floor.bind(fi, floor_n + 1) if floor_n < D.FLOORS_PER_KITCHEN - 1 else start_floor.bind(fi + 1, 0)
 	trans = {"t": 0.0, "dur": 1.0, "did": false, "mid": next}
@@ -519,6 +523,7 @@ func later(s: float, fn: Callable) -> void:
 # ================================================================ main loop
 func _process(delta: float) -> void:
 	var dt = minf(delta, 0.05)
+	_ach_tick(dt)
 	if guest:
 		guest_step(dt)
 		return
@@ -728,6 +733,14 @@ func splat(p: Vector2, r: float, col: Color) -> void:
 
 func glow_burst(p: Vector2) -> void:
 	add_part({"pos": p, "type": "flare", "size": 70.0, "life": 0.25, "col": Color("#fff1b0")})
+
+## Trophies earned mid-run pop up one at a time on this phone (Meta pays them at once); win-only ones wait for the end screen.
+func _ach_tick(dt: float) -> void:
+	_ach_t -= dt
+	if _ach_t > 0 or toast != null or state != "play" or tut_step >= 0: return
+	_ach_t = 0.5
+	for a in Meta.check_achievements(stats, false, false, 1):
+		toast_for(me, "TROPHY!", "%s   ★ +%d" % [a.name, a.stars], Color("#ffdf5a"), 2.6); sfx("ready")
 
 ## A big centred message on one chef's phone (power-ups, ultimates, dishes).
 func toast_for(p, title: String, sub: String, col: Color, dur = 2.2) -> void:
@@ -1010,7 +1023,7 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 		for i in 8: add_part({"pos": p.pos + Vector2(0, -24), "vel": Vector2(rng.randf_range(-160, 160), rng.randf_range(-160, 160)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.35, "col": Color.WHITE})
 		if p.shield_hits <= 0: p.pw.shield = 0.0
 		return true
-	p.hp -= dmg; p.iframes = 1.0; sfx("hurt"); add_ult(p, D.ULT_HURT)
+	p.hp -= dmg; p.iframes = 1.0; sfx("hurt"); add_ult(p, D.ULT_HURT); floor_hit = true
 	if p == me:
 		add_shake(9); hitstop = 0.05; hurt_flash = 0.35; Haptic.buzz(70 if p.hp > 2 else 140)
 	elif Lan.role == "host": Lan.send(["fx", "hurt", p.hp <= 2])
@@ -1188,7 +1201,7 @@ func take_pact(p: Player) -> void:
 				p.hp = maxi(1, p.hp - 2); said = "TAILS... lost a heart"
 		"kind":
 			p.hp = p.max_hp; p.ult = minf(1.0, p.ult + 0.2)
-	al.used = true
+	al.used = true; stats.pacts = int(stats.get("pacts", 0)) + 1
 	sfx("ult"); add_shake(5); buzz_for(p, 80)
 	toast_for(p, pact.name.to_upper(), said, Color(pact.col), 2.6)
 	add_part({"pos": at, "type": "wave", "size": 160.0, "life": 0.5, "col": Color(pact.col)})
@@ -1228,7 +1241,7 @@ func _slot_payout(sl: Dictionary) -> void:
 				msg = "FULL HEALTH!"
 			"bolt":
 				drop_energy(at, 8); msg = "POWER SURGE!"
-		sfx("ready"); add_shake(6); buzz_all(90)
+		sfx("ready"); add_shake(6); buzz_all(90); stats.jackpots = int(stats.get("jackpots", 0)) + 1
 		for i in 20: add_part({"pos": at + Vector2(0, -60), "vel": Vector2(rng.randf_range(-200, 200), rng.randf_range(-260, -60)), "type": "confetti", "size": rng.randf_range(5, 9), "life": 0.9, "col": [Color("#ffdf5a"), Color("#ef4b3f"), Color("#8fdcc8")].pick_random(), "drag": 1.5})
 	elif r[0] == r[1] or r[1] == r[2] or r[0] == r[2]:
 		drop_coins(at, 12); msg = "A PAIR! +12"; sfx("coin")
@@ -1248,6 +1261,7 @@ func equip_weapon(p: Player, id: String) -> void:
 			float_text(p.pos + Vector2(0, -88), "MAXED!  +%d TIPS" % D.MAXED_TIPS, Color("#ffdf5a"), 1.4, 20)
 			return
 		p.wlv[id] = lv + 1
+		if lv + 1 >= D.WEAPON_MAX_LV: stats.maxed = 1
 		sfx("powerup"); buzz_for(p, 40)
 		float_text(p.pos + Vector2(0, -88), "%s +%d!" % [d.name.to_upper(), lv + 1], Color("#ffdf5a"), 1.6, 22)
 		add_part({"pos": p.pos, "type": "wave", "size": 120.0, "life": 0.45, "col": Color("#ffdf5a")})
@@ -1696,7 +1710,7 @@ func hit_secret(dmg: float) -> void:
 	puff(c + Vector2(rng.randf_range(-30, 30), rng.randf_range(-20, 20)), Color(theme.dust), 1.0)
 	if room.secret_hp > 0: return
 	for i in World.door_tiles(room.secret): room.tiles[i] = D.T_DOOR
-	room.doors[room.secret].seen = true; room.secret = ""
+	room.doors[room.secret].seen = true; room.secret = ""; stats.secrets = int(stats.get("secrets", 0)) + 1
 	sfx("breakit"); add_shake(8); buzz_all(60)
 	float_text(c + Vector2(0, -40), "SECRET ROOM!", Color("#ffdf5a"), 1.6, 24)
 	for i in 14: puff(c + Vector2(rng.randf_range(-50, 50), rng.randf_range(-40, 40)), Color.WHITE, 1.4)

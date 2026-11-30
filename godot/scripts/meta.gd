@@ -16,6 +16,7 @@ var pet = "peep"     # the pet that comes along on runs
 var pets_owned = {"peep": true}
 var spice = 0       # Spice level picked for the next run
 var spice_max = 0   # highest Spice level open (the first win opens 1)
+var achs = {}       # trophy id -> true once earned
 const CODEX_STARS = 5   # paid for each weapon found for the first time
 var missions = {"day": -1, "week": -1, "daily": [], "weekly": []}   # entries: {"id", "prog", "done"}
 var daily = {"day": -1, "best": 0, "runs": 0, "streak": 0, "last": -1}
@@ -34,13 +35,14 @@ func _ready() -> void:
 			gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
 			codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
 			spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
+			achs = d.get("achs", {})
 	unlocked["gusto"] = true
 	Haptic.on = vibration
 	refresh_missions()
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
@@ -209,6 +211,29 @@ func settle(stats: Dictionary, win: bool) -> Dictionary:
 		best.fastest = stats.time if best.fastest == 0 else min(best.fastest, stats.time)
 	save()
 	return {"earned": earned, "parts": parts, "newly": newly, "spice_up": spice_up}
+
+## Trophies newly earned by this run's stats (paid and saved at once), at most `limit` of them.
+## counted: the run's kills are already in total_kills (after settle).
+func check_achievements(stats: Dictionary, win: bool, counted = false, limit = 99) -> Array:
+	var got = []
+	for a in D.ACHIEVEMENTS:
+		if got.size() >= limit: break
+		if achs.has(a.id) or ach_value(a.stat, stats, win, counted) < a.goal: continue
+		achs[a.id] = true; stars += a.stars; got.append(a)
+	if got.size(): save()
+	return got
+
+func ach_value(stat: String, stats: Dictionary, win: bool, counted = true) -> int:
+	match stat:
+		"wins": return 1 if win else 0
+		"fast_win": return 1 if win and float(stats.get("time", 9999.0)) < 1500.0 else 0
+		"spice_win": return int(stats.get("spice", 0)) if win else 0
+		"total_kills": return total_kills + (0 if counted else int(stats.get("kills", 0)))
+		"codex": return codex.size()
+		"pets": return pets_owned.size()
+		"streak": return int(daily.streak)
+	if stat.begins_with("by:"): return int(stats.get("by", {}).get(stat.substr(3), 0))
+	return int(stats.get(stat, 0))
 
 ## Pets screen: choose an owned pet, or buy it with stars (then it's chosen). False when stars are short.
 func pick_pet(id: String) -> bool:

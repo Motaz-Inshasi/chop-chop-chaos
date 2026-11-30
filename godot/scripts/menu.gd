@@ -144,6 +144,7 @@ func show_title(msg = "") -> void:
 	var kit = button("Kitchen", MUSTARD, 20, INK); r.add_child(kit); kit.pressed.connect(show_kitchen)
 	var cx = button("Codex", MINT, 20, INK); r.add_child(cx); cx.pressed.connect(show_codex)
 	var pt = button("Pets", MUSTARD, 20, INK); r.add_child(pt); pt.pressed.connect(show_pets)
+	var tr = button("Trophies", MINT, 20, INK); r.add_child(tr); tr.pressed.connect(show_trophies)
 	var st = button("Settings", CREAM, 20, INK); r.add_child(st); st.pressed.connect(show_settings)
 	v.add_child(_stars_label())
 	var best = "Best: floor %s  ·  wins %d" % [D.floor_name(int(Meta.best.floor)), Meta.best.wins]
@@ -360,6 +361,35 @@ func _pet_pic(id: String, size: Vector2, s: float) -> Control:
 
 func _draw_pet_pic(c: Control, id: String, s: float) -> void:
 	Pets.draw_icon(c, id, Vector2(c.size.x / 2, c.size.y * 0.86), s, Time.get_ticks_msec() / 1000.0)
+
+## Trophies: every one with its stars; earned ones glow, lifetime ones show how far along you are.
+func show_trophies() -> void:
+	_clear(); screen = "trophies"; _scrim()
+	var v = _column(6)
+	var done = D.ACHIEVEMENTS.filter(func(a): return Meta.achs.has(a.id)).size()
+	v.add_child(label("Trophies", 32, MUSTARD, 8))
+	v.add_child(label("%d / %d earned" % [done, D.ACHIEVEMENTS.size()], 14, CREAM, 4))
+	var grid = GridContainer.new(); grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 6); v.add_child(grid)
+	for a in D.ACHIEVEMENTS: grid.add_child(_trophy_cell(a))
+	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(show_title.bind(""))
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; back.grab_focus()
+
+func _trophy_cell(a: Dictionary) -> Control:
+	var got: bool = Meta.achs.has(a.id)
+	var box = PanelContainer.new(); box.custom_minimum_size = Vector2(300, 0)
+	var sb = StyleBoxFlat.new(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.92 if got else 0.6); sb.set_corner_radius_all(10)
+	sb.border_color = MUSTARD if got else Color(INK, 0.8); sb.set_border_width_all(3 if got else 2)
+	sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 4; sb.content_margin_bottom = 5
+	box.add_theme_stylebox_override("panel", sb)
+	var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 0); box.add_child(c)
+	var nm = label("%s%s   ★ %d" % ["✓ " if got else "", a.name, a.stars], 15, MUSTARD if got else CREAM, 4)
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; c.add_child(nm)
+	var prog = ""
+	if not got and a.stat in D.ACH_LIFETIME: prog = "  (%d/%d)" % [mini(Meta.ach_value(a.stat, {}, false), a.goal), a.goal]
+	var ds = label(a.desc + prog, 12, CREAM if got else Color(CREAM, 0.7), 3)
+	ds.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; c.add_child(ds)
+	return box
 
 ## Kitchen upgrades bought with stars; they apply to every future run.
 func show_kitchen() -> void:
@@ -592,6 +622,8 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 		v.add_child(dl)
 		_count_up(dl, "Daily score %d%s", dr.score, ["   NEW BEST!" if dr.new_best else "   (best %d)" % dr.best])
 		if dr.bonus > 0: v.add_child(label("★ +%d for today's run  ·  %d-day streak" % [dr.bonus, dr.streak], 15, CREAM, 4))
+	for a in reward.get("achs", []):
+		v.add_child(label("TROPHY: %s   ★ +%d" % [a.name, a.stars], 17, Color("#ffdf5a"), 6))
 	for m in reward.get("missions", []):
 		v.add_child(label("MISSION DONE: %s   ★ +%d" % [m.text, m.stars], 17, MINT, 6))
 	var r = _row(14)

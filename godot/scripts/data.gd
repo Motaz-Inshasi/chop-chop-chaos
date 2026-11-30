@@ -347,6 +347,33 @@ const SPICE = [
 const SPICE_STARS = 0.25
 const SPICE_COL = "#ff7a2e"
 
+# Trophies: earned once each, paying stars. "stat" is read by Meta.ach_value: most are one run's stats,
+# ACH_LIFETIME ones add up across runs (and show progress on the Trophies screen).
+const ACHIEVEMENTS = [
+	{"id": "first_chop", "name": "First Chop", "desc": "Chop your first veggie", "stat": "kills", "goal": 1, "stars": 10},
+	{"id": "boss1", "name": "Sous Chef", "desc": "Beat a boss", "stat": "bosses", "goal": 1, "stars": 15},
+	{"id": "win", "name": "Dinner Is Served", "desc": "Win a run", "stat": "wins", "goal": 1, "stars": 50},
+	{"id": "rush", "name": "Rush Hour", "desc": "Win a run in under 25 minutes", "stat": "fast_win", "goal": 1, "stars": 60},
+	{"id": "combo20", "name": "On a Roll", "desc": "Reach a x20 combo", "stat": "combo", "goal": 20, "stars": 20},
+	{"id": "combo50", "name": "Chop Frenzy", "desc": "Reach a x50 combo", "stat": "combo", "goal": 50, "stars": 50},
+	{"id": "tips300", "name": "Big Tipper", "desc": "Earn 300 tips in one run", "stat": "tips_earned", "goal": 300, "stars": 25},
+	{"id": "maxed", "name": "Fully Seasoned", "desc": "Level a weapon up to +3", "stat": "maxed", "goal": 1, "stars": 25},
+	{"id": "pact", "name": "Sealed the Deal", "desc": "Accept an altar's pact", "stat": "pacts", "goal": 1, "stars": 15},
+	{"id": "jackpot", "name": "Jackpot!", "desc": "Three alike on the Lucky Spoon", "stat": "jackpots", "goal": 1, "stars": 25},
+	{"id": "secret", "name": "Behind the Wall", "desc": "Break into a secret room", "stat": "secrets", "goal": 1, "stars": 20},
+	{"id": "mimic", "name": "Not My Lunch", "desc": "Chop a mimic chest", "stat": "by:mimic", "goal": 1, "stars": 20},
+	{"id": "clean", "name": "Clean Plate", "desc": "Clear a floor without a scratch", "stat": "clean", "goal": 1, "stars": 30},
+	{"id": "coop", "name": "Kitchen Crew", "desc": "Play a run in co-op", "stat": "coop", "goal": 1, "stars": 20},
+	{"id": "kills1000", "name": "Veggie Slayer", "desc": "Chop 1,000 veggies in all", "stat": "total_kills", "goal": 1000, "stars": 40},
+	{"id": "codex30", "name": "Collector", "desc": "Find 30 different weapons", "stat": "codex", "goal": 30, "stars": 30},
+	{"id": "codex60", "name": "Armory Master", "desc": "Find 60 different weapons", "stat": "codex", "goal": 60, "stars": 80},
+	{"id": "pets", "name": "Petting Zoo", "desc": "Own every pet", "stat": "pets", "goal": 4, "stars": 30},
+	{"id": "spice3", "name": "Turn Up the Heat", "desc": "Win on Spice 3 or hotter", "stat": "spice_win", "goal": 3, "stars": 60},
+	{"id": "spice5", "name": "Inferno Chef", "desc": "Win on Spice 5", "stat": "spice_win", "goal": 5, "stars": 150},
+	{"id": "streak7", "name": "Regular", "desc": "Play the daily 7 days in a row", "stat": "streak", "goal": 7, "stars": 50},
+]
+const ACH_LIFETIME = ["total_kills", "codex", "pets", "streak"]
+
 static func item_info(id: String) -> Dictionary:
 	if id.begins_with("pw:"):
 		var k = id.substr(3)

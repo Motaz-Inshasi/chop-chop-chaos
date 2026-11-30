@@ -177,6 +177,7 @@ func _on_ended(win: bool) -> void:
 	var solo_daily = daily_run and coop == ""
 	if solo_daily: reward.daily = Meta.finish_daily(game.stats, win)
 	reward.missions = Meta.track_run(game.stats, win, solo_daily)
+	reward.achs = Meta.check_achievements(game.stats, win, true)
 	menu.show_end(win, game.stats, coop != "guest", reward)
 
 func _on_recipes(ids: Array) -> void:
@@ -260,6 +261,7 @@ func _on_packet(m: Array) -> void:
 			else: Snd.jingle("lose")
 			var reward = Meta.settle(m[2], m[1])
 			reward.missions = Meta.track_run(m[2], m[1], false)
+			reward.achs = Meta.check_achievements(m[2], m[1], true)
 			menu.show_end(m[1], m[2], false, reward)
 		"bye":
 			if coop == "guest": Lan.stop_soon()
@@ -446,6 +448,66 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--achtest" in args:   # trophies pop mid-run one at a time and pay once, counters tick, win-only ones settle at the end; <dir> gets shots
+		var out: String = args[args.find("--achtest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.achs = {}; Meta.codex = {}; Meta.tutorial_done = true; Meta.pets_owned = {"peep": true}; Meta.total_kills = 0; Meta.daily.streak = 0
+		_start_run()
+		await _wait(3.0)   # past the floor banner's toast-free start
+		var g = game
+		var s0 = Meta.stars
+		g.stats.kills = 1; g.stats.combo = 20
+		await _wait(0.7)
+		if not Meta.achs.has("first_chop") or g.toast == null or g.toast.title != "TROPHY!": bad.append("no first_chop toast: %s" % [g.toast])
+		get_viewport().get_texture().get_image().save_png(out + "/trophy_toast.png")
+		if Meta.achs.has("combo20"): bad.append("two trophies at once")
+		g.toast = null
+		await _wait(0.7)
+		if not Meta.achs.has("combo20"): bad.append("second trophy never came")
+		if Meta.stars != s0 + 10 + 20: bad.append("stars %d -> %d" % [s0, Meta.stars])
+		g.toast = null
+		await _wait(0.7)
+		if Meta.stars != s0 + 30: bad.append("paid twice")
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		g.room.altar = {"x": c.x, "y": c.y, "pact": "kind", "used": false}
+		g.take_pact(g.me)
+		g.room.altar = null
+		g.room.slot = {"x": c.x, "y": c.y, "spin": 0.0, "reels": ["star", "star", "star"]}
+		g.stats.coins = 100; g.spin_slot(); g.room.slot.reels = ["coin", "coin", "coin"]
+		var wk: String = g.me.weapons[0]
+		for i in D.WEAPON_MAX_LV: g.equip_weapon(g.me, wk)
+		await _wait(1.8)
+		g.next_floor()
+		await _wait(1.5)
+		g.me.iframes = 0.0; g.me.dash_t = 0.0; g.me.hp = 6
+		g.hurt_player(g.me, 1, g.me.pos + Vector2(40, 0))
+		g.next_floor()
+		await _wait(1.5)
+		var st = g.stats
+		if st.pacts != 1 or st.jackpots != 1 or st.maxed != 1 or st.clean != 1: bad.append("counters pacts %d jackpots %d maxed %d clean %d" % [st.pacts, st.jackpots, st.maxed, st.clean])
+		g.state = "over"   # no more mid-run pops
+		var end = Meta.check_achievements(st.merged({"time": 900.0, "spice": 5}, true), true, true)
+		var ids = end.map(func(a): return a.id)
+		for k in ["win", "rush", "spice3", "spice5", "pact", "jackpot", "maxed", "clean"]:
+			if not Meta.achs.has(k): bad.append("missing " + k)
+		print("  end trophies ", ids)
+		leave_to_title()
+		await _wait(0.4)
+		menu.show_trophies()
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/trophies.png")
+		menu.show_end(true, st, true, {"earned": 100, "parts": [["Victory", 40]], "newly": [], "achs": end.slice(0, 3)})
+		await _wait(1.2)
+		get_viewport().get_texture().get_image().save_png(out + "/trophy_end.png")
+		menu.show_title()
+		await _wait(0.6)
+		get_viewport().get_texture().get_image().save_png(out + "/title.png")
+		Meta.clear_run()
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("ACH bad=", bad)
+		get_tree().quit()
+		return
 	if "--spicetest" in args:   # each Spice level's rules, the star bonus and unlocks, Spice surviving save/continue; <dir> gets menu shots
 		var out: String = args[args.find("--spicetest") + 1]
 		var bad = []
