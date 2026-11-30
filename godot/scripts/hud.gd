@@ -7,10 +7,10 @@ const CREAM = Color("#fff4e0")
 # first-run tutorial: [title, touch wording, keyboard wording, optional note] per step, and the touch button each step needs
 const TUT_TEXT = {
 	"move": ["MOVE", "Put your left thumb down and drag", "WASD or the arrow keys"],
-	"shoot": ["SHOOT", "Hold FIRE - it aims for you. Chop the training tomato!", "Aim with the mouse, hold left click. Chop the training tomato!"],
-	"dash": ["DASH", "Tap DASH to zip through danger", "SPACE or right click to zip through danger"],
-	"weapon": ["NEW WEAPON", "Walk to the weapon and tap TAKE", "Walk to the weapon and press E", "Fancy weapons spend ENERGY (the blue bar). Your starter gun is always free."],
-	"ult": ["ULTIMATE", "It's charged! Tap ULT", "It's charged! Press R"],
+	"shoot": ["SHOOT", "Hold the crosshair button - it aims for you. Chop the training tomato!", "Aim with the mouse, hold left click. Chop the training tomato!"],
+	"dash": ["DASH", "Tap the arrows button to zip through danger", "SPACE or right click to zip through danger"],
+	"weapon": ["NEW WEAPON", "Walk to the weapon and tap the hand button", "Walk to the weapon and press E", "Fancy weapons spend ENERGY (the blue bar). Your starter gun is always free."],
+	"ult": ["ULTIMATE", "It's charged! Tap the glowing button", "It's charged! Press R"],
 	"go": ["GO COOK!", "Clear rooms, grab loot, find the exit hatch. Floor 5 has a boss!", "Clear rooms, grab loot, find the exit hatch. Floor 5 has a boss!"],
 }
 const TUT_BTN = {"shoot": "fire", "dash": "dash", "weapon": "use", "ult": "ult"}
@@ -259,6 +259,52 @@ func _belt(at: Vector2) -> void:
 			_belt_rects.append([r.grow(3), i])
 		if not touch: otext(r.position + Vector2(8, 8), str(i + 1), 10, Color(CREAM, 0.8 if has else 0.35), 0, 3)
 
+## Touch buttons show pictures, not words: a crosshair (fire), speed arrows (dash), turning arrows (swap),
+## a hand (take / buy / open), and pause bars.
+func _btn_icon(k: String, c: Vector2, r: float) -> void:
+	var w = maxf(2.5, r * 0.12)
+	var lines = []   # polylines drawn cream over a thick ink edge
+	match k:
+		"fire":
+			lines.append(Puppet.arc_pts(c, r * 0.4, 0, TAU, 28))
+			for i in 4:
+				var d = Vector2.from_angle(i * PI / 2)
+				lines.append(PackedVector2Array([c + d * r * 0.2, c + d * r * 0.64]))
+		"dash":
+			for dx in [-0.2, 0.14]:
+				lines.append(PackedVector2Array([c + Vector2(dx - 0.14, -0.34) * r, c + Vector2(dx + 0.16, 0) * r, c + Vector2(dx - 0.14, 0.34) * r]))
+		"swap":
+			for a0 in [PI * 1.1, PI * 0.1]:
+				var arc = Puppet.arc_pts(c, r * 0.4, a0, a0 + PI * 0.75, 12)
+				lines.append(arc)
+				var e: Vector2 = arc[arc.size() - 1]
+				var t = Vector2.from_angle(a0 + PI * 0.75 + PI / 2)   # the way the arc is heading at its end
+				var n = t.orthogonal()
+				lines.append(PackedVector2Array([e - t * r * 0.2 + n * r * 0.18, e + t * r * 0.06, e - t * r * 0.2 - n * r * 0.18]))
+		"pause":
+			for dx in [-0.17, 0.17]:
+				draw_rect(Rect2(c + Vector2(dx - 0.08, -0.32) * r, Vector2(0.16, 0.64) * r), INK)
+		"use":
+			_hand(c, r)
+	for pl in lines:
+		draw_polyline(pl, INK, w + 4, true)
+		for q in [pl[0], pl[pl.size() - 1]]: draw_circle(q, (w + 4) / 2, INK)
+	for pl in lines:
+		draw_polyline(pl, CREAM, w, true)
+		for q in [pl[0], pl[pl.size() - 1]]: draw_circle(q, w / 2, CREAM)
+	if k == "fire":
+		draw_circle(c, w * 0.8 + 2, INK); draw_circle(c, w * 0.8, CREAM)
+
+## An open hand reaching to grab: four fingers, a thumb and a palm.
+func _hand(c: Vector2, r: float) -> void:
+	r *= 1.2
+	var skin = Color("#ffd2b0")
+	for i in 4:
+		var fh = [0.36, 0.44, 0.42, 0.34][i]
+		Puppet.fill(self, Puppet.rrect(c.x + (-0.31 + i * 0.155) * r, c.y - (0.02 + fh) * r, 0.14 * r, (fh + 0.12) * r, 0.07 * r), skin, Color.WHITE, 2.0)
+	Puppet.fill(self, Transform2D(-0.7, c + Vector2(-0.3, 0.12) * r) * Puppet.rrect(-0.07 * r, -0.26 * r, 0.14 * r, 0.3 * r, 0.07 * r), skin, Color.WHITE, 2.0)
+	Puppet.fill(self, Puppet.rrect(c.x - 0.32 * r, c.y - 0.06 * r, 0.6 * r, 0.42 * r, 0.14 * r), skin, Color.WHITE, 2.0)
+
 func _ult_gauge(c: Vector2, r: float, show_key: bool) -> void:
 	var me = game.me
 	var ch: Dictionary = D.CHARS[me.ch]
@@ -270,7 +316,14 @@ func _ult_gauge(c: Vector2, r: float, show_key: bool) -> void:
 	draw_circle(c, r * pulse, Color(0.2, 0.15, 0.22) if not ready else col)
 	var k = me.ult_t / maxf(me.ult_dur, 0.01) if me.ult_t > 0 else me.ult
 	if not ready: draw_arc(c, r - 4, -PI / 2, -PI / 2 + TAU * clampf(k, 0, 1), 32, col if not active else Color("#ffdf5a"), 6)
-	Art.draw(self, "ult_" + me.ch, c, 0, false, 0, Vector2.ONE * (r / 30.0), Color(1, 1, 1, 1.0 if ready or active else 0.55))
+	var ia = Color(1, 1, 1, 1.0 if ready or active else 0.55)
+	if Art.info.has("ult_" + me.ch): Art.draw(self, "ult_" + me.ch, c, 0, false, 0, Vector2.ONE * (r / 30.0), ia)
+	elif me.ch == "coco":   # Caramel Glaze: a caramel drop
+		var dc = c + Vector2(0, r * 0.14)
+		var drop = Puppet.arc_pts(dc, r * 0.32, -0.45, PI + 0.45, 14)
+		drop.append(c + Vector2(0, -r * 0.55))
+		Puppet.shade(self, drop, dc, r * 0.34, Color("#c0703a"), ia, 2.5)
+		Puppet.fill(self, Puppet.ell(dc + Vector2(-r * 0.12, -r * 0.08), r * 0.06, r * 0.1), Color(1, 1, 1, 0.7), ia, 0)
 	draw_arc(c, r * pulse, 0, TAU, 40, INK, 3)
 	if show_key:
 		otext(c + Vector2(r + 8, -8), ch.ult, 13, col if ready else Color(CREAM, 0.7), -1, 3)
@@ -542,9 +595,7 @@ func _touch_controls(s: Vector2) -> void:
 		else:
 			draw_circle(c + Vector2(0, 0 if pressed else 4), r, INK)
 			draw_circle(c + Vector2(0, 3 if pressed else 0), r - 2, Color(b[k][3], 0.92))
-		var lbl: String = b[k][2]
-		if k == "use": lbl = game.me.act.verb.split(" ")[0]
-		otext(c, lbl, int(r * 0.42) + 4, INK if k in ["dash", "swap", "use", "pause"] else CREAM, 0, 0 if k != "fire" else 3)
+		_btn_icon(k, c + Vector2(0, 3 if pressed else 0), r)
 	if joy_id >= 0:
 		draw_circle(joy_o, 56, Color(1, 0.96, 0.88, 0.16)); draw_arc(joy_o, 56, 0, TAU, 40, Color(1, 0.96, 0.88, 0.55), 3)
 		draw_circle(joy_p, 26, Color(CREAM, 0.9)); draw_arc(joy_p, 26, 0, TAU, 32, INK, 3)
