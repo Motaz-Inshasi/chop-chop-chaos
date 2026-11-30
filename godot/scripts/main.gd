@@ -477,6 +477,54 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--meleetest" in args:   # two weapon slots (Gusto three), no free shots once the starter is dropped, melee hits refill energy; <dir> gets a shot
+		var out: String = args[args.find("--meleetest") + 1]
+		var bad = []
+		Meta.tutorial_done = true; my_char = "rosa"
+		_start_run()
+		await _wait(0.4)
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(0.3)
+		var p = g.me
+		var st: String = D.CHARS["rosa"].weapon
+		g.equip_weapon(p, "honey"); g.equip_weapon(p, "meteor")
+		if p.weapons.size() != 2: bad.append("rosa carries %d" % p.weapons.size())
+		if not g.room.pickups.any(func(q): return q.type == "weapon" and q.id == "honey"): bad.append("swapped weapon not dropped")
+		p.energy = 0.0
+		if g.shot_weapon(p) != st: bad.append("starter in the bag should fire for free, got %s" % g.shot_weapon(p))
+		p.wi = p.weapons.find(st); g.equip_weapon(p, "gum")
+		if p.weapons.has(st): bad.append("starter still carried")
+		p.energy = 0.0
+		if g.shot_weapon(p) != "": bad.append("a dry chef with no starter still shoots %s" % g.shot_weapon(p))
+		g.room.pickups.clear(); g.pbul.clear()
+		p.hp = 99; p.max_hp = 99
+		var e = g.spawn_enemy("broccoli", p.pos + Vector2(34, 0))
+		e.state = "idle"; e.hp = 60.0; e.max_hp = 60.0
+		test_fire = true
+		await _wait(0.25)
+		get_viewport().get_texture().get_image().save_png(out + "/melee.png")
+		await _wait(1.0)
+		test_fire = false
+		if e.hp >= 60.0: bad.append("no melee hit")
+		if p.energy < D.MELEE_ENERGY: bad.append("melee gave no energy: %s" % p.energy)
+		if g.pbul.size() > 0: bad.append("a dry chef fired %d shots" % g.pbul.size())
+		if not g.texts.any(func(tx): return tx.txt.begins_with("OUT OF ENERGY")): bad.append("no out-of-energy note")
+		g.new_run(["gusto"], 0)
+		for k in ["honey", "meteor", "gum", "tesla"]: g.equip_weapon(g.me, k)
+		if g.me.weapons.size() != 3: bad.append("gusto carries %d" % g.me.weapons.size())
+		g.start_floor(0, D.FLOORS_PER_KITCHEN - 1)
+		await _wait(0.3)
+		Bosses.spawn(g)
+		g.boss.state = "idle"; g.boss.z = 0.0; g.cine = null
+		g.me.pos = g.boss.pos + Vector2(0, 30); g.me.melee_cd = 0.0
+		var bhp: float = g.boss.hp
+		g._melee(g.me, 0.016)
+		if g.boss.hp >= bhp: bad.append("no melee on the boss")
+		print("MELEE bad=", bad)
+		get_tree().quit()
+		return
 	if "--outfittest" in args:   # buy and wear outfits, the run's chef wears it and keeps it through save/continue; <dir> gets shots
 		var out: String = args[args.find("--outfittest") + 1]
 		var bad = []
@@ -1124,10 +1172,13 @@ func _test_hook(args: Array) -> void:
 		p.weapons = ["meteor"]; p.energy = 50.0; g.strikes.clear(); g.pbul.clear()
 		g.fire_weapon(p)
 		if g.strikes.is_empty() or absf(p.energy - (50.0 - D.shot_cost("meteor"))) > 0.01: bad.append("meteor shot cost: energy %s" % p.energy)
-		p.energy = 0.0; g.strikes.clear()
-		g.fire_weapon(p)
 		var starter: String = D.CHARS[p.ch].weapon
+		p.weapons = ["meteor", starter]; p.wi = 0; p.energy = 0.0; g.strikes.clear(); g.pbul.clear()
+		g.fire_weapon(p)
 		if not g.strikes.is_empty() or g.pbul.is_empty() or g.pbul[-1].key != starter or p.energy != 0.0: bad.append("empty energy did not fall back to " + starter)
+		p.weapons = ["meteor"]; p.energy = 0.0; g.pbul.clear()
+		g.fire_weapon(p)
+		if not g.strikes.is_empty() or not g.pbul.is_empty(): bad.append("dry with no starter still fired")
 		if D.shot_cost(starter) != 0.0: bad.append("starter is not free")
 		p.energy = 20.0; p.belt = ["energy"]
 		g.use_item(p, 0)

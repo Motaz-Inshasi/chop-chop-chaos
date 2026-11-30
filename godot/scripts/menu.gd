@@ -599,7 +599,7 @@ func show_chars(coop_role = "") -> void:
 		b.pressed.connect(_pick_chef.bind(id, coop_role))
 		cards.add_child(b)
 	var c: Dictionary = D.CHARS[sel]
-	var info = label("%s - %s\n%d hearts · starts with %s\n%s\nULT: %s (charges %s) - %s\nPET: %s the %s (change it on the Pets screen)" % [c.name, c.title, c.hp / 2, D.WEAPONS[c.weapon].name, c.passive, c.ult, D.ult_speed(c), c.ult_desc, D.PETS[Meta.pet].name, D.PETS[Meta.pet].what.to_lower()], 14, CREAM, 5)
+	var info = label("%s - %s\n%d hearts · starts with %s · swings a %s\n%s\nULT: %s (charges %s) - %s\nPET: %s the %s (change it on the Pets screen)" % [c.name, c.title, c.hp / 2, D.WEAPONS[c.weapon].name, D.MELEE[sel].name.to_lower(), c.passive, c.ult, D.ult_speed(c), c.ult_desc, D.PETS[Meta.pet].name, D.PETS[Meta.pet].what.to_lower()], 14, CREAM, 5)
 	info.custom_minimum_size = Vector2(600, 0); v.add_child(info)
 	if Meta.spice_max > 0 and coop_role != "guest" and not main.daily_run: _spice_row(v, coop_role)
 	var r = _row(14)

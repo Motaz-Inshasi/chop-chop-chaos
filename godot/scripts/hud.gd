@@ -203,13 +203,15 @@ func _draw() -> void:
 		sx += 42
 	var lvk = int(me.wlv.get(wk, 0))
 	if not touch: otext(Vector2(sx + 4, wy + 23), D.WEAPONS[wk].name + (" +%d" % lvk if lvk > 0 else ""), 13, rc, -1, 3)
-	# energy: blinks red when the held weapon can't afford a shot (it fires the free starter instead)
+	# energy: blinks red when the held weapon can't afford a shot (the free starter fires instead, or only melee is left)
 	var ey = wy + 52
 	var dry = g.shot_weapon(me) != wk
 	_shape(Rect2(L, ey, 132, 12), Color(0.11, 0.08, 0.13, 0.75), Color("#ff6a5e") if dry and int(t * 4) % 2 == 0 else Color(1, 0.96, 0.88, 0.35), 2, 6)
 	var ek = clampf(me.energy / me.max_energy, 0, 1)
 	if ek > 0.01: _shape(Rect2(L + 2, ey + 2, 128 * ek, 8), Color("#4fc3ff"), Color("#4fc3ff"), 0, 4)
-	otext(Vector2(L + 140, ey + 6), "FREE" if D.shot_cost(wk) == 0 else str(int(me.energy)), 12, Color("#9fe0ff"), -1, 3)
+	var etxt = "FREE" if D.shot_cost(wk) == 0 else str(int(me.energy))
+	if g.shot_weapon(me) == "": etxt = "MELEE ONLY"
+	otext(Vector2(L + 140, ey + 6), etxt, 12, Color("#ff9a8a") if etxt == "MELEE ONLY" else Color("#9fe0ff"), -1, 3)
 	_belt(Vector2(L, wy + 70))
 	if not touch: _ult_gauge(Vector2(L + 30, s.y - 44), 26.0, true)
 	_partner(L + hearts * 30 + 34, Tp)

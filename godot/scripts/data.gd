@@ -126,7 +126,7 @@ const MEATBALL = {"kind": "blob", "col": "#9a5530", "r": 7.0, "life": 1.3, "homi
 
 const CHARS = {
 	"gusto": {"name": "Gusto", "title": "The Head Chef", "col": "#ef4b3f", "hp": 6, "speed": 230.0, "weapon": "ketchup", "ult_cost": 75.0,
-		"passive": "Head Chef: carries 4 weapons instead of 3.", "ult": "Order Up!", "ult_desc": "Slams a giant frying pan. Huge damage all around him and nearby bullets are wiped away."},
+		"passive": "Head Chef: carries 3 weapons instead of 2.", "ult": "Order Up!", "ult_desc": "Slams a giant frying pan. Huge damage all around him and nearby bullets are wiped away."},
 	"rosa": {"name": "Rosa", "title": "The Pastry Ace", "col": "#ff6fa8", "hp": 6, "speed": 245.0, "weapon": "cream", "ult_cost": 155.0,
 		"passive": "Sweet Tooth: power-ups last 50% longer.", "ult": "Sugar Rush", "ult_desc": "6 seconds of triple fire rate, extra speed, and nothing can hurt her."},
 	"brutus": {"name": "Brutus", "title": "The Butcher", "col": "#b8363a", "hp": 8, "speed": 205.0, "dmg_mul": 1.2, "weapon": "cleaver", "ult_cost": 125.0,
@@ -136,6 +136,14 @@ const CHARS = {
 	"nonna": {"name": "Nonna Pepa", "title": "The Grandma", "col": "#9b7fd1", "hp": 6, "speed": 220.0, "weapon": "pepper", "ult_cost": 115.0, "belt": ["heal"],
 		"passive": "Grandma's Remedy: health potions heal twice as much. Starts with one.", "ult": "Sunday Feast", "ult_desc": "Heals 1 heart and sets down a pot that fires meatballs at veggies for 9 seconds."},
 }
+# Melee: every chef swings a kitchen tool at any veggie in reach, by itself and for free. Each hit gives back
+# MELEE_ENERGY, so a chef who dropped the free starter and ran dry can fight its way back.
+const MELEE = {"gusto": {"name": "Frying Pan", "sfx": "bonk"}, "rosa": {"name": "Rolling Pin", "sfx": "bonk"},
+	"brutus": {"name": "Meat Cleaver", "sfx": "slice"}, "yuki": {"name": "Chef's Knife", "sfx": "slice"}, "nonna": {"name": "Wooden Spoon", "sfx": "bonk"}}
+const MELEE_DMG = 3.0       # x the chef's damage, +25% per kitchen
+const MELEE_CD = 0.45
+const MELEE_REACH = 34.0    # px between the chef's chest and the veggie's edge
+const MELEE_ENERGY = 4.0
 const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna"]
 const UNLOCKS = {
 	"rosa": {"cost": 40, "goal": "boss1", "text": "Beat King Cabbage"},

@@ -39,6 +39,7 @@ class Player:
 	var weapons = ["ketchup"]
 	var wi = 0
 	var fire_cd = 0.0
+	var melee_cd = 0.0
 	var dead = false
 	var ko_t = 0.0
 	var revive_t = 0.0
@@ -898,16 +899,23 @@ func update_player(p: Player, dt: float) -> void:
 	if p.inp.ult:
 		p.inp.ult = false; Ults.activate(self, p)
 	p.fire_cd -= dt; p.beam_t -= dt
-	var cw: Dictionary = D.WEAPONS[shot_weapon(p)]
-	if cw.has("charge"):
+	var sk = shot_weapon(p)
+	if sk == "":   # dry and the free starter was dropped: the gun just clicks, the melee swing still works
 		if p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0:
-			p.charge = minf(cw.charge, p.charge + dt)
-			if rng.randf() < dt * 14 * p.charge: puff(p.pos + Vector2(0, -18) + Vector2.from_angle(p.aim) * 20 + Vector2(0, -10), Color.WHITE, 0.6)
-			if p.charge >= cw.charge: fire_weapon(p)   # full: blows by itself, so holding fire on a phone still works
-		elif not p.inp.fire:
-			if p.charge > 0.12: fire_weapon(p)
-			p.charge = 0.0
-	elif p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0: fire_weapon(p)
+			p.fire_cd = 0.8; p.charge = 0.0; sfx("deny")
+			float_text(p.pos + Vector2(0, -84), "OUT OF ENERGY!  GET CLOSE!", Color("#4fc3ff"), 1.0, 16)
+	else:
+		var cw: Dictionary = D.WEAPONS[sk]
+		if cw.has("charge"):
+			if p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0:
+				p.charge = minf(cw.charge, p.charge + dt)
+				if rng.randf() < dt * 14 * p.charge: puff(p.pos + Vector2(0, -18) + Vector2.from_angle(p.aim) * 20 + Vector2(0, -10), Color.WHITE, 0.6)
+				if p.charge >= cw.charge: fire_weapon(p)   # full: blows by itself, so holding fire on a phone still works
+			elif not p.inp.fire:
+				if p.charge > 0.12: fire_weapon(p)
+				p.charge = 0.0
+		elif p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0: fire_weapon(p)
+	_melee(p, dt)
 	_find_interact(p)
 	if p.inp.use and p.act != null: _do_interact(p, p.act)
 	p.inp.use = false
@@ -922,16 +930,45 @@ func _yuki_dash_cut(p: Player) -> void:
 			add_part({"pos": e.pos + Vector2(0, -e.r), "type": "slash", "size": e.r * 3, "life": 0.22, "rot": p.dash_dir.angle(), "col": Color.WHITE})
 
 func max_weapons(p: Player) -> int:
-	return 4 if p.ch == "gusto" else 3
+	return 3 if p.ch == "gusto" else 2
 
-## The weapon a shot really uses: the held one, or the chef's free starter when energy runs short.
+## The weapon a shot really uses: the held one, the free starter when energy runs short (only while the chef
+## still carries it), or "" when nothing can fire (then only the melee swing is left).
 func shot_weapon(p: Player) -> String:
 	var k: String = p.weapons[p.wi]
 	if p.ult_kind == "sugar" or p.energy >= D.shot_cost(k): return k
-	return D.CHARS[p.ch].weapon
+	var st: String = D.CHARS[p.ch].weapon
+	return st if p.weapons.has(st) else ""
+
+## Melee: the chef swings its kitchen tool (D.MELEE) at the nearest veggie or boss in reach, by itself and for
+## free; each hit gives back D.MELEE_ENERGY. The host swings for every chef.
+func _melee(p: Player, dt: float) -> void:
+	p.melee_cd -= dt
+	if p.melee_cd > 0 or p.dash_t > 0 or guest: return
+	var eye: Vector2 = p.pos + Vector2(0, -16)
+	var best = null
+	var bd = D.MELEE_REACH
+	for e in enemies:
+		if e.dead or e.state == "spawn" or e.charm_t > 0: continue
+		var d = eye.distance_to(e.pos + Vector2(0, -e.r)) - e.r
+		if d < bd: bd = d; best = e
+	var bc = Vector2(boss.pos.x, boss.pos.y - boss.r) if boss != null else Vector2.ZERO
+	var on_boss = best == null and boss_hittable() and eye.distance_to(bc) - boss.r < D.MELEE_REACH
+	if best == null and not on_boss: return
+	var tp: Vector2 = bc if on_boss else best.pos + Vector2(0, -best.r)
+	var dir = (tp - eye).normalized()
+	var dmg = D.MELEE_DMG * p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * (1.0 + 0.25 * fi)
+	if on_boss: Bosses.damage(self, dmg, false, false, p)
+	else: damage_enemy(best, dmg, dir, false, p)
+	p.melee_cd = D.MELEE_CD
+	p.energy = minf(p.max_energy, p.energy + D.MELEE_ENERGY)
+	sfx(D.MELEE.get(p.ch, {"sfx": "bonk"}).sfx)
+	add_part({"pos": eye + dir * 24, "type": "slash", "size": 50.0, "life": 0.2, "rot": dir.angle(), "col": Color(D.CHARS[p.ch].col).lightened(0.45)})
+	add_shake(2)
 
 func fire_weapon(p: Player) -> void:
 	var wk = shot_weapon(p)
+	if wk == "": return
 	var w: Dictionary = D.WEAPONS[wk]
 	var lv = int(p.wlv.get(wk, 0))
 	if p.ult_kind != "sugar":
