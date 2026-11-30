@@ -131,6 +131,7 @@ func _start_run() -> void:
 	game.autosave = coop == ""
 	game.new_run(chars, 0, false, ups, Meta.daily_info() if daily_run and coop == "" else {})
 	if not Meta.tutorial_done and coop == "" and not daily_run: game.start_tutorial()
+	for k in game.me.weapons: Meta.discover(k)   # the kit you start with counts as found
 	playing = true; paused = false
 
 ## Title's Continue: picks the saved solo run back up in the room it was saved in.
@@ -325,6 +326,10 @@ var test_fire = false
 func _wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
 
+## A test launch (it has user args) clears the run it saved, so this laptop's real Continue isn't touched.
+func _exit_tree() -> void:
+	if OS.get_cmdline_user_args().size() > 0: Meta.clear_run()
+
 func _test_hook(args: Array) -> void:
 	await get_tree().create_timer(0.6).timeout
 	if "--host-test" in args:
@@ -437,6 +442,33 @@ func _test_hook(args: Array) -> void:
 		for i in 30: game.spawn_enemy(types[i % types.size()], game.me.pos + Vector2(-300 + (i % 10) * 65, -200 + int(i / 10) * 70), i % 5 == 0)
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
+		get_tree().quit()
+	if "--codextest" in args:   # finding weapons fills the codex and pays stars once; --codextest <dir> saves shots of the screen
+		var out: String = args[args.find("--codextest") + 1]
+		var bad = []
+		var keep = [Meta.codex.duplicate(), Meta.stars]
+		Meta.codex = {}
+		_start_run()
+		await _wait(0.3)
+		var s0 = Meta.stars
+		if not Meta.codex.has(D.CHARS[my_char].weapon): bad.append("starting weapon not in the codex")
+		game.equip_weapon(game.me, "meteor")
+		if Meta.codex.get("meteor", 0) != 1 or Meta.stars != s0 + Meta.CODEX_STARS: bad.append("first meteor: %s, stars +%d" % [Meta.codex.get("meteor"), Meta.stars - s0])
+		game.equip_weapon(game.me, "meteor")
+		if Meta.codex.get("meteor", 0) != 2 or Meta.stars != s0 + Meta.CODEX_STARS: bad.append("second meteor paid again or wasn't counted")
+		for k in ["gum", "drone", "ghost", "honey", "goldegg", "tesla"]: game.equip_weapon(game.me, k)
+		var saved = JSON.parse_string(FileAccess.get_file_as_string("user://meta.json"))
+		if not saved.get("codex", {}).has("drone"): bad.append("codex not saved")
+		leave_to_title()
+		await _wait(0.3)
+		menu.show_codex()
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/codex.png")
+		menu._codex_show("drone")
+		await _wait(0.3)
+		get_viewport().get_texture().get_image().save_png(out + "/codex_drone.png")
+		Meta.codex = keep[0]; Meta.stars = keep[1]; Meta.save()
+		print("CODEX bad=", bad)
 		get_tree().quit()
 	if "--settingstest" in args:   # flip every setting, check it took effect and was saved, put them back; --settingstest <dir> saves High/Low shots
 		var out: String = args[args.find("--settingstest") + 1]

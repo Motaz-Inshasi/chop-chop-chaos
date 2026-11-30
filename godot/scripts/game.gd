@@ -1119,6 +1119,8 @@ func _do_interact(p: Player, a: Dictionary) -> void:
 	elif a.kind == "buy": buy_item(p, room.shop[a.i])
 
 func equip_weapon(p: Player, id: String) -> void:
+	if p == me and Meta.discover(id):
+		float_text(p.pos + Vector2(0, -108), "NEW IN CODEX!  +%d ★" % Meta.CODEX_STARS, Color("#ffc23d"), 1.6, 18); sfx("ready")
 	var d: Dictionary = D.WEAPONS[id]
 	var col: Color = D.RARITY[d.tier].col
 	if p.weapons.has(id): p.wi = p.weapons.find(id)
@@ -1860,6 +1862,9 @@ func apply_snapshot(s: Array) -> void:
 		p.dash_t = a[10]; p.iframes = a[11]; p.recoil = a[12]; p.muzzle_t = a[13]; p.dead = a[14]; p.ko_t = a[15]; p.revive_t = a[16]
 		p.weapons = a[17]; p.wi = a[18]; p.dash_cd = a[19]; p.dash_cd_max = a[20]; p.act = a[21]; p.pw = a[22]; p.shield_hits = a[23]; p.belt = a[24]
 		p.ult = a[25]; p.ult_t = a[26]; p.ult_dur = a[27]; p.ult_kind = a[28]; p.ult_seq = {} if a[29] else null; p.buffs = a[30]
+		if p.pid == Lan.my_pid():   # the guest's own codex: a weapon it hasn't met yet just showed up in its hands
+			for k in p.weapons:
+				if not Meta.codex.has(k) and Meta.discover(k): float_text(p.pos + Vector2(0, -108), "NEW IN CODEX!  +%d ★" % Meta.CODEX_STARS, Color("#ffc23d"), 1.6, 18)
 		p.beam_t = a[31]; p.beam_len = a[32]; p.charge = a[33]; p.energy = a[34]; p.max_energy = a[35]
 		if p.pid == Lan.my_pid(): me = p
 	var by_id = {}

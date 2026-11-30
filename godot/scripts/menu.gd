@@ -137,6 +137,7 @@ func show_title(msg = "") -> void:
 	var dl = button("Daily!" if not Meta.daily_played_today() else "Daily", MUSTARD, 20, INK); r.add_child(dl); dl.pressed.connect(show_daily)
 	var coop = button("Co-op", MINT, 20, INK); r.add_child(coop); coop.pressed.connect(show_coop)
 	var kit = button("Kitchen", MUSTARD, 20, INK); r.add_child(kit); kit.pressed.connect(show_kitchen)
+	var cx = button("Codex", MINT, 20, INK); r.add_child(cx); cx.pressed.connect(show_codex)
 	var st = button("Settings", CREAM, 20, INK); r.add_child(st); st.pressed.connect(show_settings)
 	v.add_child(_stars_label())
 	var best = "Best: floor %s  ·  wins %d" % [D.floor_name(int(Meta.best.floor)), Meta.best.wins]
@@ -247,6 +248,68 @@ func _opt_label(b: Button, id: String) -> void:
 
 func _replay_tutorial(b: Button) -> void:
 	Meta.tutorial_done = false; Meta.save(); b.text = "Tutorial: on next run"
+
+## Weapon Codex: every weapon grouped by rarity. Found ones show their icon and stats, the rest a dark silhouette.
+var _codex_info: VBoxContainer
+func show_codex() -> void:
+	_clear(); screen = "codex"; _scrim()
+	var v = _column(6)
+	var order = []
+	var i = 0
+	for k in D.WEAPONS:
+		order.append([D.WEAPONS[k].tier * 1000 + i, k]); i += 1
+	order.sort()
+	var keys = order.map(func(o): return o[1])
+	var found = keys.filter(func(k): return Meta.codex.has(k)).size()
+	v.add_child(label("Weapon Codex", 32, TOMATO, 8))
+	v.add_child(label("%d / %d found   ·   ★ %d for each new one" % [found, keys.size(), Meta.CODEX_STARS], 14, MUSTARD, 4))
+	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
+	var grid = GridContainer.new(); grid.columns = 9
+	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4); h.add_child(grid)
+	_codex_info = VBoxContainer.new(); _codex_info.custom_minimum_size = Vector2(280, 0); h.add_child(_codex_info)
+	var first = null
+	for k in keys:
+		var b = _codex_cell(k); grid.add_child(b)
+		if first == null: first = b
+	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(show_title.bind(""))
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_codex_show(keys[0]); first.grab_focus()
+
+func _codex_cell(k: String) -> Button:
+	var known = Meta.codex.has(k)
+	var rc: Color = D.RARITY[D.WEAPONS[k].tier].col
+	var b = Button.new(); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(52, 40)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		var sb = StyleBoxFlat.new(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9 if known else 0.55)
+		sb.border_color = MUSTARD if st == "focus" or st == "hover" else Color(rc, 1.0 if known else 0.35)
+		sb.set_border_width_all(3 if st == "focus" or st == "hover" else 2); sb.set_corner_radius_all(8)
+		b.add_theme_stylebox_override(st, sb)
+	var pic = _pic("weapon_" + k, Vector2(48, 30)); pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not known: pic.modulate = Color(0, 0, 0, 0.6)
+	b.add_child(pic)
+	b.pressed.connect(_codex_show.bind(k)); b.focus_entered.connect(_codex_show.bind(k)); b.mouse_entered.connect(_codex_show.bind(k))
+	return b
+
+func _codex_show(k: String) -> void:
+	for c in _codex_info.get_children(): c.queue_free()
+	var d: Dictionary = D.WEAPONS[k]
+	var known = Meta.codex.has(k)
+	var rc: Color = D.RARITY[d.tier].col
+	var pic = _pic("weapon_" + k, Vector2(200, 96))
+	if not known: pic.modulate = Color(0, 0, 0, 0.6)
+	_codex_info.add_child(pic)
+	var lines = [[d.name if known else "???", 22, rc], [D.RARITY[d.tier].name.to_upper(), 12, rc]]
+	if known:
+		var cost = D.shot_cost(k)
+		lines.append(["DMG %s%s   ·   RATE %s/s" % [main.game.fmt(d.dmg), (" x%d" % d.count) if d.count > 1 else "", main.game.fmt(d.rate)], 14, CREAM])
+		lines.append(["ENERGY  free (a chef's starter)" if cost == 0 else "ENERGY  %s per shot" % main.game.fmt(cost), 14, Color("#9fe0ff")])
+		lines.append([d.trait, 14, CREAM])
+		lines.append(["Picked up %d time%s" % [Meta.codex[k], "" if int(Meta.codex[k]) == 1 else "s"], 12, MUSTARD])
+	else:
+		lines.append(["Not found yet. Look in chests, shops and on the floor.", 14, CREAM])
+	for ln in lines:
+		var l = label(ln[0], ln[1], ln[2], 4); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.custom_minimum_size.x = 280
+		_codex_info.add_child(l)
 
 ## Kitchen upgrades bought with stars; they apply to every future run.
 func show_kitchen() -> void:

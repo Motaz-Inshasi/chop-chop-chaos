@@ -11,6 +11,8 @@ var tutorial_done = false
 var gfx_low = false   # Settings > Graphics: Low drops glow, the screen shader, light shadows and some particles
 var shake_on = true
 var buttons = 1.0     # touch button scale: 0.85 / 1.0 / 1.2
+var codex = {}       # Weapon Codex: weapon key -> times picked up
+const CODEX_STARS = 5   # paid for each weapon found for the first time
 var missions = {"day": -1, "week": -1, "daily": [], "weekly": []}   # entries: {"id", "prog", "done"}
 var daily = {"day": -1, "best": 0, "runs": 0, "streak": 0, "last": -1}
 
@@ -26,13 +28,14 @@ func _ready() -> void:
 			missions = d.get("missions", missions); daily = d.get("daily", daily)
 			tutorial_done = d.get("tutorial_done", total_kills > 0)   # players from before the tutorial skip it
 			gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
+			codex = d.get("codex", {})
 	unlocked["gusto"] = true
 	Haptic.on = vibration
 	refresh_missions()
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
@@ -51,6 +54,19 @@ func load_run() -> Dictionary:
 	if not (d is Dictionary) or d.get("v", 0) != 1 or not D.CHARS.has(d.get("ch", "")): return {}
 	if d.daily and d.day != today(): return {}
 	return d
+
+## A weapon picked up: counts toward its codex page. The first time pays CODEX_STARS (chef starters are free pages).
+## True when that happened, so the game can cheer.
+func discover(k: String) -> bool:
+	var first = not codex.has(k)
+	codex[k] = int(codex.get(k, 0)) + 1
+	var paid = first and not _starters().has(k)
+	if paid: stars += CODEX_STARS
+	save()
+	return paid
+
+func _starters() -> Array:
+	return D.CHARS.values().map(func(c): return c.weapon)
 
 func clear_run() -> void:
 	if FileAccess.file_exists(RUN_PATH): DirAccess.remove_absolute(RUN_PATH)
