@@ -1342,6 +1342,7 @@ function drawWeaponShape(c, k) {
 function nozzle(c, x, col) { c.beginPath(); c.moveTo(x, -4); c.lineTo(x + 9, -1.5); c.lineTo(x + 9, 1.5); c.lineTo(x, 4); c.closePath(); fs(c, col, 2.2); }
 function handle(c, len, col) { rr(c, -2, -2.5, len, 5, 2.5); fs(c, col || '#5c341f', 2.2); }
 const WEAPON_ART2 = {
+  cocoa: c => { rr(c, -2, -7, 24, 14, 5); sfill(c, 10, 0, 13, '#6b3a22', 2.5); rr(c, 5, -7, 5, 14, 1.5); fs(c, '#fff3e6', 1.6); nozzle(c, 22, '#3b2418'); rr(c, 9, -12.5, 8, 6, 2.5); fs(c, '#ffffff', 1.8); },
   bbq: c => { rr(c, 0, -6.5, 22, 13, 5); sfill(c, 11, 0, 12, '#7a3a1e', 2.5); rr(c, 5, -3, 10, 6, 2); fs(c, '#ff9a2a', 1.5); nozzle(c, 22, '#2a1d2e'); },
   olive: c => { rr(c, -2, -5, 24, 10, 4); sfill(c, 10, 0, 12, '#5d6e2a', 2.5); ell(c, 27, 0, 6, 4.5); sfill(c, 27, 0, 6, '#3d4a1a', 2.2); circ(c, 29, -0.5, 1.8); c.fillStyle = '#ef4b3f'; c.fill(); },
   spatula: c => { handle(c, 17); rr(c, 14, -8, 19, 16, 3); sfill(c, 23, 0, 12, '#c9d2dc', 2.5); c.fillStyle = INK; for (const y of [-4, 0, 4]) c.fillRect(19, y - 0.8, 10, 1.6); },

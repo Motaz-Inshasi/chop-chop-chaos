@@ -101,6 +101,7 @@ class Enemy:
 	var stun_t = 0.0     # dizzy: no AI, no contact damage
 	var charm_t = 0.0    # fights other veggies
 	var gum_t = 0.0      # stuck in a bubble that pops when this runs out
+	var glaze_t = 0.0    # Coco's caramel: stuck (stun_t) and soft (D.GLAZE_DMG)
 	var gum_dmg = 0.0
 	var gum_owner = null
 	var heat = 0.0       # microwave ray ramp
@@ -496,6 +497,7 @@ func spawn_wave() -> void:
 
 func room_cleared() -> void:
 	room.locked = false; room.cleared = true; icicles.clear(); vents.clear()
+	if players.any(func(q): return q.ch == "coco" and not q.dead): _comfort_food()
 	sfx("open"); World.compute_flow(room, me.pos)
 	revive_all()
 	float_text(me.pos + Vector2(0, -84), D.QUIPS_CLEAR.pick_random(), Color("#ffdf5a"), 1.2, 24)
@@ -1114,6 +1116,15 @@ func revive(p: Player, hp = 2) -> void:
 	sfx("heal"); float_text(p.pos + Vector2(0, -86), "BACK ON THE LINE!", Color("#8fdcc8"), 1.4, 18)
 	add_part({"pos": p.pos, "type": "wave", "size": 120.0, "life": 0.45, "col": Color("#8fdcc8")})
 	for i in 12: add_part({"pos": p.pos + Vector2(rng.randf_range(-20, 20), -rng.randf_range(10, 40)), "vel": Vector2(0, rng.randf_range(-90, -40)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.7, "col": Color("#8fdcc8")})
+
+## Coco's Comfort Food: a cleared room heals every chef half a heart.
+func _comfort_food() -> void:
+	for q in players:
+		if q.dead or q.hp >= q.max_hp: continue
+		q.hp += 1
+		float_text(q.pos + Vector2(0, -80), "COMFORT FOOD", Color("#ff9ac4"), 1.2, 16)
+		for i in 8: add_part({"pos": q.pos + Vector2(rng.randf_range(-16, 16), -rng.randf_range(10, 40)), "vel": Vector2(0, rng.randf_range(-90, -40)), "type": "star", "size": rng.randf_range(3, 5), "life": 0.6, "col": Color("#ff9ac4")})
+	sfx("heal")
 
 func revive_all() -> void:
 	for p in players:
@@ -1885,6 +1896,7 @@ func update_enemies(dt: float) -> void:
 			if e.gum_t <= 0:
 				explode_at(e.pos + Vector2(0, -e.r), D.WEAPONS.gum.gum.r, e.gum_dmg, Color("#ff7ac8"), e.gum_owner); sfx("pop")
 				if e.dead: continue
+		e.glaze_t -= dt
 		if e.stun_t > 0:
 			e.stun_t -= dt
 			continue
@@ -1933,6 +1945,7 @@ func _charmed(e: Enemy, dt: float) -> void:
 
 func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null, dot = false) -> void:
 	if e.dead: return
+	if e.glaze_t > 0: dmg *= D.GLAZE_DMG
 	add_ult(owner if owner else nearest_player(e.pos), minf(dmg, e.hp) / hp_scale())   # floor-1 health, no overkill: every weapon and floor charges alike
 	e.hp -= dmg; e.flash = maxf(e.flash, 0.04) if dot else 0.09
 	if not dot:
@@ -2029,7 +2042,7 @@ func _snapshot() -> Array:
 		pl.append([p.pid, p.ch, p.pos, p.vel, p.hp, p.max_hp, p.aim, p.facing, p.moving, p.walk_t, p.dash_t, p.iframes, p.recoil, p.muzzle_t, p.dead, p.ko_t, p.revive_t,
 			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir])
 	var en = []
-	for e in enemies: en.append([e.uid, e.type, e.pos, _q(e.r), e.state, _q(e.st), _q(e.flash), e.look, e.elite, _q(e.hit_t), _q(e.pop_t), _q(e.dir), _q(e.aim_a), e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, _q(e.gum_t), snappedf(e.heat, 1)])
+	for e in enemies: en.append([e.uid, e.type, e.pos, _q(e.r), e.state, _q(e.st), _q(e.flash), e.look, e.elite, _q(e.hit_t), _q(e.pop_t), _q(e.dir), _q(e.aim_a), e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, _q(e.gum_t), snappedf(e.heat, 1), e.glaze_t > 0])
 	var pb = []
 	for b in pbul: pb.append([b.pos, b.vel, b.key, b.kind, b.rot, b.life, b.col.to_html(), b.r, b.age])
 	var eb = []
@@ -2037,7 +2050,7 @@ func _snapshot() -> Array:
 	var bo = null
 	if boss:
 		bo = [boss.kind, boss.pos, boss.z, boss.r, boss.hp, boss.max_hp, boss.state, boss.atk, boss.sub, boss.phase2, boss.flash, boss.land_t, boss.roar_t, boss.dead, boss.dying, boss.name, boss.title, boss.color,
-			boss.tx, boss.ty, boss.at, boss.resist_t, boss.aim_a, boss.roll_spin, boss.burn_t > 0]
+			boss.tx, boss.ty, boss.at, boss.resist_t, boss.aim_a, boss.roll_spin, boss.burn_t > 0, boss.glaze_t > 0]
 	var pk = []
 	for k in room.pickups: pk.append([k.uid, k.type, k.id, k.pos, k.z, k.t, k.seed])
 	var rm = [room.locked, room.lock_t, room.chest, room.hatch, room.props, room.cloche, room.vendor, _shop_sold(), room.altar, room.slot]
@@ -2165,7 +2178,7 @@ func apply_snapshot(s: Array) -> void:
 			e = Enemy.new(); e.uid = a[0]; e.pos = a[2]; e.t = rng.randf() * 10
 		e.type = a[1]; e.target = a[2]; e.r = a[3]; e.base_r = D.ENEMY[e.type].r; e.state = a[4]; e.st = a[5]; e.flash = a[6]; e.look = a[7]; e.elite = a[8]
 		e.hit_t = a[9]; e.pop_t = a[10]; e.dir = a[11]; e.aim_a = a[12]; e.burn_t = 1.0 if a[13] else 0.0; e.slow_t = 1.0 if a[14] else 0.0
-		e.stun_t = 1.0 if a[15] else 0.0; e.charm_t = 1.0 if a[16] else 0.0; e.gum_t = a[17]; e.heat = a[18]
+		e.stun_t = 1.0 if a[15] else 0.0; e.charm_t = 1.0 if a[16] else 0.0; e.gum_t = a[17]; e.heat = a[18]; e.glaze_t = 1.0 if a.size() > 19 and a[19] else 0.0
 		if e.pos.distance_to(e.target) > 140: e.pos = e.target
 		en.append(e)
 	enemies = en
@@ -2185,7 +2198,7 @@ func apply_snapshot(s: Array) -> void:
 		if boss == null: boss = {"pos": a[1], "target": a[1], "t": 0.0, "bar_k": 1.0}
 		boss.kind = a[0]; boss.target = a[1]; boss.z = a[2]; boss.r = a[3]; boss.hp = a[4]; boss.max_hp = a[5]; boss.state = a[6]; boss.atk = a[7]; boss.sub = a[8]
 		boss.phase2 = a[9]; boss.flash = a[10]; boss.land_t = a[11]; boss.roar_t = a[12]; boss.dead = a[13]; boss.dying = a[14]; boss.name = a[15]; boss.title = a[16]; boss.color = a[17]
-		boss.tx = a[18]; boss.ty = a[19]; boss.at = a[20]; boss.resist_t = a[21]; boss.aim_a = a[22]; boss.roll_spin = a[23]; boss.burn_t = 1.0 if a[24] else 0.0
+		boss.tx = a[18]; boss.ty = a[19]; boss.at = a[20]; boss.resist_t = a[21]; boss.aim_a = a[22]; boss.roll_spin = a[23]; boss.burn_t = 1.0 if a[24] else 0.0; boss.glaze_t = 1.0 if a.size() > 25 and a[25] else 0.0
 	var pk = []
 	for a in s[8]: pk.append({"uid": a[0], "type": a[1], "id": a[2], "pos": a[3], "z": a[4], "t": a[5], "seed": a[6], "vel": Vector2.ZERO, "vz": 0.0})
 	room.pickups = pk

@@ -13,7 +13,7 @@ static func spawn(g) -> void:
 		"pos": Vector2((D.CX + 0.5) * T, by), "hp": hp, "max_hp": hp, "state": "drop", "st": 0.7, "vz": 0.0, "z": 620.0, "t": 0.0, "flash": 0.0,
 		"queue": [], "atk": "", "at": 0.0, "n": 0, "sub": 0, "phase2": false, "spin": 0.0, "cool": 0.0, "land_t": 0.0, "roar_t": 0.0,
 		"dead": false, "dying": false, "recent": 0.0, "resist_t": 0.0, "tgt": null, "tgt_t": 0.0, "tx": 0.0, "ty": 0.0, "sx": 0.0, "sy": 0.0,
-		"bar_k": 1.0, "aim_a": 0.0, "roll_spin": 0.0, "bounces": 0, "bounce_cd": 0.0, "trail_t": 0.0, "burn_t": 0.0, "burn_dps": 0.0, "burn_tick": 0.0,
+		"bar_k": 1.0, "aim_a": 0.0, "roll_spin": 0.0, "bounces": 0, "bounce_cd": 0.0, "trail_t": 0.0, "burn_t": 0.0, "burn_dps": 0.0, "burn_tick": 0.0, "glaze_t": 0.0,
 		"cleave_cd": 0.0, "target": Vector2()}
 	g.cine = {"kind": "intro", "t": 0.0, "dur": 3.6}
 	g.banner = null
@@ -108,6 +108,7 @@ static func _rewards(g, rr) -> void:
 static func damage(g, dmg: float, crit: bool, dot = false, owner = null) -> void:
 	var b = g.boss
 	if b == null or b.dead or b.dying: return
+	if b.get("glaze_t", 0.0) > 0: dmg *= D.GLAZE_DMG
 	var cap: float = b.max_hp * D.BOSS_DPS_CAP
 	b.recent += dmg
 	var mult: float = cap / b.recent if b.recent > cap else 1.0
@@ -158,6 +159,7 @@ static func update(g, dt: float) -> void:
 		var up = round(b.roll_spin / TAU) * TAU
 		b.roll_spin += (up - b.roll_spin) * minf(1, dt * 7)
 		if absf(up - b.roll_spin) < 0.01: b.roll_spin = 0.0
+	b.glaze_t -= dt
 	if b.burn_t > 0:
 		b.burn_t -= dt; b.burn_tick -= dt
 		if g.rng.randf() < dt * 14: g.add_part({"pos": b.pos + Vector2(g.rng.randf_range(-b.r, b.r), -b.z - g.rng.randf_range(0, b.r * 2)), "vel": Vector2(0, g.rng.randf_range(-90, -40)), "type": "ember", "size": g.rng.randf_range(2, 4), "life": 0.5, "col": Color("#ff8a2a"), "drag": 0.5})

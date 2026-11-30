@@ -302,6 +302,7 @@ const LOOK = {
 	"brutus": {"coat": Color("#efe6d8"), "skin": Color("#e0a27a"), "w": 1.22},
 	"yuki": {"coat": Color("#2b3a67"), "skin": Color("#f2d2b6"), "w": 0.92},
 	"nonna": {"coat": Color("#b7a2d9"), "skin": Color("#f0c8a8"), "w": 1.02},
+	"coco": {"coat": Color("#fff1e2"), "skin": Color("#d39a72"), "w": 0.97},
 }
 
 ## Advance Gusto's rig one frame. Emits step dust through g.add_part.
@@ -405,6 +406,10 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			shade(ci, rrect(-9, -23, 18, 21, 6), Vector2(0, -13), 13, Color(ac if ac != "" else "#fff8ee"), mod, 2.2)
 			for d in [Vector2(-4, -17), Vector2(3, -11), Vector2(-2, -7), Vector2(5, -19)]:
 				fill(ci, ell(d, 1.6, 1.6, 0, 0, 8), Color("#ff8a9a"), mod, 0)
+		"coco":
+			shade(ci, rrect(-7, -21, 14, 18, 5), Vector2(0, -12), 11, Color(ac if ac != "" else "#9a5a36"), mod, 2.2)
+			for d in [Vector2(-4, -20), Vector2(0, -19), Vector2(4, -20)]:
+				fill(ci, ell(d, 1.6, 2.6, 0, 0, 8), Color("#fff1e2"), mod, 0)
 		"yuki":
 			ci.draw_line(Vector2(-9, -27), Vector2(2, -14), Color(1, 1, 1, mod.a), 3, true)
 			ci.draw_line(Vector2(9, -27), Vector2(-2, -16), Color(1, 1, 1, mod.a), 3, true)
@@ -432,6 +437,13 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			ci.draw_set_transform_matrix(head)
 		"nonna":
 			shade(ci, ell(Vector2(-4 + tail * 0.03, -49), 6, 6), Vector2(-4, -49), 6, Color("#dcd7e0"), mod, 2.2)
+		"coco":
+			var bp = Vector2(tail * 0.04, -52)
+			shade(ci, ell(bp, 10, 8.5), bp, 9.5, Color("#3b2418"), mod, 2.2)
+			var stem = PackedVector2Array([bp + Vector2(5, -6)])
+			quad(stem, bp + Vector2(5, -6), bp + Vector2(7, -11), bp + Vector2(10, -12))
+			Puppet.stroke(ci, stem, 1.6, Color("#4e9a3a", mod.a))
+			fill(ci, ell(bp + Vector2(5, -6), 3, 3, 0, 0, 10), Color("#e8323a"), mod, 1.5)
 		"yuki":
 			var w = sin(t * 14.0) * 3.0 * (0.3 + mv) + tail * 0.4
 			var tb = Vector2(-12, -40.5)
@@ -470,6 +482,13 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			hr.remove_at(hr.size() - 1)
 			shade(ci, hr, Vector2(0, -46), 12, Color("#262033"), mod, 2.2)
 			fill(ci, rrect(-13.5, -45, 27, 5, 2), Color.WHITE, mod, 2)
+		"coco":
+			var hr = PackedVector2Array()
+			arc(hr, Vector2(0, -37), 13.2, PI * 1.02, PI * 1.98)
+			quad(hr, hr[hr.size() - 1], Vector2(6, -43), Vector2(-1, -42))
+			quad(hr, Vector2(-1, -42), Vector2(-9, -41), Vector2(-13, -35))
+			shade(ci, hr, Vector2(0, -44), 12, Color("#3b2418"), mod, 2.2)
+			fill(ci, rrect(-7, -50, 14, 4, 2), Color("#ff8fb8"), mod, 1.8)   # a pink ribbon under the bun
 		"brutus":
 			var hr = PackedVector2Array()
 			arc(hr, Vector2(0, -37), 13.2, PI * 1.02, PI * 1.98)
@@ -499,7 +518,7 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 		Puppet.stroke(ci, Puppet.ell(Vector2(5.5, -38.5), 5.3, 5.3, 0, 0, 20), 1.8, Color("#5c4033", mod.a), true)
 		ci.draw_line(Vector2(1.3, -38.5), Vector2(0.2, -38.5), Color("#5c4033", mod.a), 1.8)
 	var nr = 3.5 if id == "brutus" else 3.0
-	fill(ci, ell(Vector2(1.5 + look.x * 1.2, -33.5), nr, nr, 0, 0, 14), Color("#f0b898") if id == "yuki" else Color("#ffb08a"), mod, 2)
+	fill(ci, ell(Vector2(1.5 + look.x * 1.2, -33.5), nr, nr, 0, 0, 14), Color("#f0b898") if id == "yuki" else (Color("#e8a07a") if id == "coco" else Color("#ffb08a")), mod, 2)
 	# mouth, mustache and beard; facial hair bounces on its own spring
 	var mp = Vector2(1.5, -30)
 	var ms: float = r.get("stache", 0.0)

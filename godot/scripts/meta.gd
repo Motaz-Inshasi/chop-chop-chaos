@@ -187,7 +187,7 @@ func set_vibration(on: bool) -> void:
 ## Chefs earned during or after a run (returns the ids newly unlocked).
 func check_unlocks(stats: Dictionary, win: bool, counted_kills := false) -> Array:
 	var goals = {"boss1": stats.bosses >= 1, "boss2": stats.bosses >= 2, "boss3": stats.bosses >= 3,
-		"kills": total_kills + (0 if counted_kills else stats.kills) >= 250, "win": win}
+		"kills": total_kills + (0 if counted_kills else stats.kills) >= 250, "win": win, "coop": int(stats.get("coop", 0)) > 0}
 	var newly = []
 	for id in D.UNLOCKS:
 		if not unlocked.get(id, false) and goals[D.UNLOCKS[id].goal]:

@@ -272,7 +272,7 @@ func show_codex() -> void:
 	v.add_child(label("Weapon Codex", 32, TOMATO, 8))
 	v.add_child(label("%d / %d found   ·   ★ %d for each new one" % [found, keys.size(), Meta.CODEX_STARS], 14, MUSTARD, 4))
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
-	var grid = GridContainer.new(); grid.columns = 9
+	var grid = GridContainer.new(); grid.columns = 10
 	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4); h.add_child(grid)
 	_codex_info = VBoxContainer.new(); _codex_info.custom_minimum_size = Vector2(280, 0); h.add_child(_codex_info)
 	var first = null

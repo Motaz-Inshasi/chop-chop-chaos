@@ -54,6 +54,7 @@ const WEAPONS = {
 	# ---- second menu (2026-11-29). New traits: "wave" (weave sideways), "orbit" (circle the chef),
 	# "drag" (slow down; negative speeds up) and "knock" (extra knockback).
 	# Common
+	"cocoa": {"name": "Cocoa Cannon", "tier": 0, "rate": 4.5, "dmg": 1.3, "speed": 520.0, "spread": 0.05, "count": 1, "life": 0.85, "kind": "blob", "col": "#6b3a22", "r": 7.0, "slow": 0.8, "sfx": "squirt", "kick": 3.0, "trait": "Warm cocoa globs that make veggies sluggish."},
 	"bbq": {"name": "BBQ Sauce Splasher", "tier": 0, "rate": 5.0, "dmg": 1.4, "speed": 540.0, "spread": 0.06, "count": 1, "life": 0.85, "kind": "blob", "col": "#7a3a1e", "r": 7.0, "knock": 1.8, "sfx": "squirt", "kick": 4.0, "trait": "Smoky globs that shove veggies back."},
 	"olive": {"name": "Olive Pitter", "tier": 0, "rate": 9.0, "dmg": 0.75, "speed": 680.0, "spread": 0.08, "count": 1, "life": 0.8, "kind": "pea", "col": "#4b5d23", "r": 4.5, "sfx": "pip", "kick": 2.0, "trait": "Rapid-fire olive pits."},
 	"spatula": {"name": "Spatula Slapper", "tier": 0, "rate": 2.4, "dmg": 2.2, "speed": 480.0, "spread": 0.04, "count": 1, "life": 0.55, "kind": "cleaver", "col": "#b9c2cc", "r": 10.0, "knock": 3.0, "sfx": "whir", "kick": 5.0, "trait": "Short range, huge knockback."},
@@ -135,21 +136,27 @@ const CHARS = {
 		"passive": "Shadow Step: a quicker dash that slices veggies you pass through.", "ult": "Omakase", "ult_desc": "Blinks between up to 8 enemies, slicing each one, then reappears where she started."},
 	"nonna": {"name": "Nonna Pepa", "title": "The Grandma", "col": "#9b7fd1", "hp": 6, "speed": 220.0, "weapon": "pepper", "ult_cost": 115.0, "belt": ["heal"],
 		"passive": "Grandma's Remedy: health potions heal twice as much. Starts with one.", "ult": "Sunday Feast", "ult_desc": "Heals 1 heart and sets down a pot that fires meatballs at veggies for 9 seconds."},
+	"coco": {"name": "Coco", "title": "The Chocolatier", "col": "#d9894a", "hp": 6, "speed": 235.0, "weapon": "cocoa", "ult_cost": 120.0,
+		"passive": "Comfort Food: the whole team heals half a heart after every cleared room.", "ult": "Caramel Glaze", "ult_desc": "Glazes every veggie in the room: stuck for 3.5 seconds and taking 50% more damage."},
 }
 # Melee: every chef swings a kitchen tool at any veggie in reach, by itself and for free. Each hit gives back
 # MELEE_ENERGY, so a chef who dropped the free starter and ran dry can fight its way back.
 const MELEE = {"gusto": {"name": "Frying Pan", "sfx": "bonk"}, "rosa": {"name": "Rolling Pin", "sfx": "bonk"},
-	"brutus": {"name": "Meat Cleaver", "sfx": "slice"}, "yuki": {"name": "Chef's Knife", "sfx": "slice"}, "nonna": {"name": "Wooden Spoon", "sfx": "bonk"}}
+	"brutus": {"name": "Meat Cleaver", "sfx": "slice"}, "yuki": {"name": "Chef's Knife", "sfx": "slice"}, "nonna": {"name": "Wooden Spoon", "sfx": "bonk"},
+	"coco": {"name": "Whisk", "sfx": "bonk"}}
+const GLAZE_T = 3.5     # Coco's Caramel Glaze: veggies stuck this long, taking GLAZE_DMG x damage (a boss only takes the extra damage)
+const GLAZE_DMG = 1.5
 const MELEE_DMG = 3.0       # x the chef's damage, +25% per kitchen
 const MELEE_CD = 0.45
 const MELEE_REACH = 34.0    # px between the chef's chest and the veggie's edge
 const MELEE_ENERGY = 4.0
-const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna"]
+const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna", "coco"]
 const UNLOCKS = {
 	"rosa": {"cost": 40, "goal": "boss1", "text": "Beat King Cabbage"},
 	"brutus": {"cost": 60, "goal": "boss2", "text": "Beat Sundae Supreme"},
 	"yuki": {"cost": 80, "goal": "kills", "text": "Chop 250 veggies in total"},
 	"nonna": {"cost": 100, "goal": "boss3", "text": "Beat Chili Con Carnage"},
+	"coco": {"cost": 150, "goal": "coop", "text": "Play a run in co-op"},
 }
 const UPGRADES = [
 	{"id": "heart", "name": "Hearty Breakfast", "desc": "Start every run with +1 max heart.", "costs": [120]},

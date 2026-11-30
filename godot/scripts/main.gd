@@ -574,6 +574,56 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--cocotest" in args:   # Coco: her free Cocoa Cannon, Comfort Food heals on a cleared room, Caramel Glaze sticks veggies and softens a boss
+		var out: String = args[args.find("--cocotest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.tutorial_done = true
+		Meta.unlocked.erase("coco")
+		if not Meta.check_unlocks({"bosses": 0, "kills": 0, "coop": 1}, false).has("coco"): bad.append("co-op run did not unlock Coco")
+		my_char = "coco"
+		_start_run()
+		await _wait(0.4)
+		var g = game
+		var p = g.me
+		if p.weapons != ["cocoa"] or D.shot_cost("cocoa") != 0.0: bad.append("starter %s" % [p.weapons])
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(0.3)
+		p = g.me
+		p.hp = p.max_hp - 3
+		g.room_cleared()
+		if p.hp != p.max_hp - 2: bad.append("comfort food: hp %d/%d" % [p.hp, p.max_hp])
+		var es = []
+		for i in 4:
+			var e = g.spawn_enemy(["tomato", "onion", "burger", "carrot"][i], p.pos + Vector2(-180 + i * 120, -150))
+			e.state = "idle"; e.hp = 40.0; e.max_hp = 40.0; es.append(e)
+		p.ult = 1.0
+		Ults.activate(g, p)
+		if not es.all(func(e): return e.glaze_t > 0 and e.stun_t >= D.GLAZE_T - 0.01): bad.append("not every veggie glazed")
+		var hp0: float = es[0].hp
+		g.damage_enemy(es[0], 2.0, Vector2.ZERO, false, p)
+		if absf((hp0 - es[0].hp) - 2.0 * D.GLAZE_DMG) > 0.01: bad.append("glazed damage %s" % (hp0 - es[0].hp))
+		await _wait(1.2)
+		get_viewport().get_texture().get_image().save_png(out + "/glaze.png")
+		g.start_floor(0, D.FLOORS_PER_KITCHEN - 1)
+		await _wait(0.3)
+		Bosses.spawn(g)
+		g.boss.state = "idle"; g.boss.z = 0.0; g.cine = null
+		g.me.ult = 1.0; g.me.ult_t = 0.0
+		Ults.activate(g, g.me)
+		var bhp: float = g.boss.hp
+		Bosses.damage(g, 4.0, false)
+		if g.boss.glaze_t <= 0 or bhp - g.boss.hp < 4.0 * D.GLAZE_DMG - 0.01: bad.append("boss glaze: %s dmg %s" % [g.boss.glaze_t, bhp - g.boss.hp])
+		leave_to_title()
+		Meta.unlocked["coco"] = true
+		menu.sel = "coco"; menu.show_chars("")
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/chars.png")
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("COCO bad=", bad)
+		get_tree().quit()
+		return
 	if "--meleetest" in args:   # two weapon slots (Gusto three), no free shots once the starter is dropped, melee hits refill energy; <dir> gets a shot
 		var out: String = args[args.find("--meleetest") + 1]
 		var bad = []

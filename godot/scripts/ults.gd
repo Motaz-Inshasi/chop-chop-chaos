@@ -45,12 +45,26 @@ static func activate(g, p) -> void:
 			p.ult_kind = "cleavers"; p.ult_t = 7.0; p.ult_dur = 7.0
 		"yuki":
 			p.ult_seq = {"targets": targets, "i": 0, "t": 0.0, "start": p.pos, "from": p.pos, "back": false}
+		"coco":
+			p.ult_kind = "glaze"; p.ult_t = 0.6; p.ult_dur = 0.6
+			glaze_all(g, p)
 		"nonna":
 			p.ult_kind = "pot"; p.ult_t = 9.0; p.ult_dur = 9.0   # counts as active, so the pot can't charge her next ult
 			p.hp = mini(p.max_hp, p.hp + 2); g.sfx("heal")
 			var tp = Vector2(clampf(p.pos.x + p.facing * 46, D.TILE * 1.6, (D.RW - 1.6) * D.TILE), clampf(p.pos.y, D.TILE * 1.8, (D.RH - 1.3) * D.TILE))
 			g.turrets.append({"pos": tp, "t": 9.0, "max": 9.0, "cd": 0.4, "recoil": 0.0, "owner": p})
 			for i in 12: g.puff(tp + Vector2(g.rng.randf_range(-24, 24), g.rng.randf_range(-10, 10)), Color.WHITE, 1.2)
+
+## Coco's Caramel Glaze: every veggie in the room sticks in place (D.GLAZE_T) and takes D.GLAZE_DMG x damage;
+## a boss can't be held, but takes the extra damage too.
+static func glaze_all(g, p) -> void:
+	g.sfx("slam"); g.add_shake(6)
+	g.add_part({"pos": p.pos, "type": "wave", "size": 900.0, "life": 0.7, "col": Color("#c0703a")})
+	for e in g.enemies:
+		if e.dead or e.state == "spawn": continue
+		e.stun_t = maxf(e.stun_t, D.GLAZE_T); e.glaze_t = D.GLAZE_T
+		for i in 4: g.puff(e.pos + Vector2(g.rng.randf_range(-e.r, e.r), -g.rng.randf_range(0, e.r * 2)), Color("#c0703a"), 1.0)
+	if g.boss != null and not g.boss.dead: g.boss.glaze_t = D.GLAZE_T
 
 ## Runs every frame for each chef: the active ultimate, or slow passive charging.
 static func update(g, p, dt: float) -> void:
