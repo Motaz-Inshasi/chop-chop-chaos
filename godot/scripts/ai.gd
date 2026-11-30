@@ -17,6 +17,7 @@ static func run(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
 		"burger": _burger(g, e, dt, tg, d)
 		"mouse": _mouse(g, e, dt, tg, dv, d)
 		"bubbly": _bubbly(g, e, dt, tg, d)
+		"mimic": _mimic(g, e, dt, tg, dv, d)
 
 static func sees(g, a: Vector2, b: Vector2) -> bool:
 	return World.los(g.room, a, b)
@@ -201,6 +202,23 @@ static func _mouse(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
 		e.st -= dt; g.move_e(e, Vector2.from_angle(e.dir) * 430 * dt)
 		if e.st <= 0:
 			e.state = "idle"; e.cd = g.rng.randf_range(1.3, 2.3)
+
+## Mimic: hops after the chef, chomping; now and then crouches, shivers, and leaps mouth-first.
+static func _mimic(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
+	if e.state == "idle":
+		chase(g, e, dt, tg); e.cd -= dt
+		if e.cd <= 0 and d < 280 and sees(g, e.pos + Vector2(0, -10), tg.pos + Vector2(0, -10)):
+			e.state = "crouch"; e.st = 0.45; g.sfx("chest")
+	elif e.state == "crouch":
+		e.st -= dt; e.dir = dv.angle()
+		if e.st <= 0:
+			e.state = "leap"; e.st = 0.42; g.sfx("whoosh")
+	elif e.state == "leap":
+		e.st -= dt
+		var hit = g.move_e(e, Vector2.from_angle(e.dir) * 470 * dt)
+		if e.st <= 0 or hit:
+			e.state = "idle"; e.cd = g.rng.randf_range(1.2, 2.0); g.add_shake(3)
+			for i in 5: g.puff(e.pos + Vector2(g.rng.randf_range(-20, 20), 0), Color(g.theme.dust), 0.9)
 
 ## Champagne bottle: keeps its distance, shakes, then pops a fast cork at you plus a ring of fizz.
 static func _bubbly(g, e, dt: float, tg, d: float) -> void:

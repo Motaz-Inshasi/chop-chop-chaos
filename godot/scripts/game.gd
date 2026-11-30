@@ -277,6 +277,7 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 		if r.type == "treasure": r.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "treasure"}
 		if r.type == "shop": r.shop = make_shop_stock(f)
 		if r.type == "exit": r.hatch = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T, "t": 0.0, "used": false}
+		if r.type == "secret": r.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "boss"}   # the golden chest
 	var back = _restore_rooms(saved.get("rooms", []))
 	room = rooms[0]
 	me.pos = Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T + 86); me.vel = Vector2.ZERO; me.enter_t = 0.0; me.enter_dir = Vector2.ZERO
@@ -301,6 +302,7 @@ func _restore_rooms(rs: Array) -> bool:
 		var r: World.Room = rooms[i]
 		var a: Array = rs[i]
 		r.seen = a[0]; r.visited = a[1]; r.cleared = a[2]; r.tiles = a[3]; r.props = a[4]; r.chest = a[5]; r.hatch = a[6]; r.cloche = a[7]; r.shop = a[8]
+		if a.size() > 10: r.secret = a[10]
 	return true
 
 # ================================================================ first-run tutorial (solo, the start room of floor 1-1)
@@ -362,7 +364,7 @@ func end_tutorial() -> void:
 func save_run() -> void:
 	if not autosave or guest or Lan.role != "" or players.size() != 1 or state != "play": return
 	var rs = []
-	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type])
+	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type, r.secret])
 	var d = {"v": 1, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
 		"rng": floor_rng, "room": room.idx, "pos": me.pos, "stats": stats, "rooms": rs, "ch": me.ch}
 	for k in RUN_FIELDS: d[k] = me.get(k)
@@ -385,7 +387,8 @@ func _spread_team(side: Vector2) -> void:
 
 func enter_room(r: World.Room, moved: String) -> void:
 	room = r; r.visited = true; r.seen = true
-	for d in r.doors: r.doors[d].seen = true
+	for d in r.doors:
+		if d != r.secret: r.doors[d].seen = true   # the secret room stays off the map until its wall breaks
 	enemies.clear(); pbul.clear(); ebul.clear(); mortars.clear(); hazards.clear(); turrets.clear(); strikes.clear(); icicles.clear(); vents.clear(); hazard_t = 2.0
 	if moved != "":
 		var ent: String = World.OPP[moved]
@@ -479,7 +482,8 @@ func room_cleared() -> void:
 	later(0.5, _room_chest.bind(room))
 
 func _room_chest(rr: World.Room) -> void:
-	rr.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "room"}
+	rr.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "room",
+		"mimic": abs_floor() >= 1 and rng.randf() < D.MIMIC_CHANCE}   # never on the very first floor
 	if room == rr: save_run()   # saved once the chest is out, so a restore keeps it
 	if room == rr:
 		sfx("pop")
@@ -547,6 +551,8 @@ func _process(delta: float) -> void:
 		World.compute_flow(room, _flow_target()); flow_t = 0.25
 	if room.pending_lock and _inside(me.pos, me.r): lock_room()
 	if room.locked: room.lock_t += dt
+	if room.ambush and enemies.is_empty():
+		room.ambush = false; room.locked = false; sfx("open"); World.compute_flow(room, me.pos); save_run()
 	if room.locked and room.type == "combat" and enemies.is_empty():
 		room.wave_t -= dt
 		if room.wave_t <= 0:
@@ -1177,7 +1183,20 @@ func roll_weapon(min_tier: int, bonus = 0.0, avoid = []) -> String:
 func _luck() -> float:
 	return 0.3 * Meta.lv("luck")
 
+## A room chest that was a mimic all along: it becomes the veggie and the room locks until it's chopped.
+func _mimic_reveal(ch: Dictionary) -> void:
+	room.chest = null
+	var e = spawn_enemy("mimic", Vector2(ch.x, ch.y + 4))
+	e.state = "idle"; e.cd = 1.2; e.pop_t = 0.3
+	room.locked = true; room.lock_t = 0.0; room.ambush = true
+	sfx("roar"); add_shake(8); buzz_all(90)
+	float_text(Vector2(ch.x, ch.y - 74), "IT'S A MIMIC!", Color("#ff6a5e"), 1.5, 26)
+	for i in 10: puff(Vector2(ch.x + rng.randf_range(-30, 30), ch.y - rng.randf_range(0, 30)), Color.WHITE, 1.2)
+
 func open_chest(ch: Dictionary) -> void:
+	if ch.get("mimic", false):
+		_mimic_reveal(ch)
+		return
 	ch.open = true; ch.t = 0.0; sfx("chest"); buzz_all(25)
 	var col = Color("#ffb52e") if ch.tier == "boss" else Color("#ffdf5a")
 	var cp = Vector2(ch.x, ch.y)
@@ -1378,6 +1397,7 @@ func update_pbullets(dt: float) -> void:
 			for q in room.props:
 				if q.tx == tx and q.ty == ty: pr = q
 			if pr: hit_prop(pr, maxf(1, b.dmg))
+			elif room.secret != "" and World.door_tiles(room.secret).has(ty * D.RW + tx): hit_secret(b.dmg)
 			if w.has("vortex"):
 				b.pos = o; b.vel = Vector2.ZERO
 			elif b.bounce > 0 and pr == null:
@@ -1493,6 +1513,7 @@ func explode_at(p: Vector2, r: float, dmg: float, col: Color, owner = null, stun
 	if boss_hittable() and p.distance_to(Vector2(boss.pos.x, boss.pos.y - boss.r)) < r + boss.r: Bosses.damage(self, dmg, false, false, owner)
 	for pr in room.props.duplicate():
 		if p.distance_to(Vector2((pr.tx + 0.5) * T, (pr.ty + 0.5) * T)) < r: hit_prop(pr, dmg)
+	if room.secret != "" and p.distance_to(secret_center()) < r + 40: hit_secret(dmg * 2)
 	add_part({"pos": p, "type": "flare", "size": r * 1.3, "life": 0.3, "col": Color("#fff1b0")})
 	add_part({"pos": p + Vector2(0, 12), "type": "wave", "size": r * 1.5, "life": 0.35, "col": col})
 	for i in 8: puff(p + Vector2(rng.randf_range(-r, r) * 0.5, rng.randf_range(-r, r) * 0.4), Color.WHITE, 1.3)
@@ -1547,6 +1568,26 @@ func _vortex_tick(b: Bullet, dt: float) -> void:
 		var a = rng.randf() * TAU
 		var rd = rng.randf_range(40, v.r)
 		add_part({"pos": b.pos + Vector2(cos(a) * rd, sin(a) * rd * 0.6), "vel": Vector2(-cos(a) * 120 - sin(a) * 90, -sin(a) * 80 + cos(a) * 60), "type": "dot", "size": rng.randf_range(2, 3.5), "life": 0.4, "col": [Color("#b48cff"), Color("#e0c8ff"), Color.WHITE].pick_random(), "drag": 0.0})
+
+## Shots and blasts chip a cracked wall; at 0 it crumbles into the door to the floor's secret room.
+func hit_secret(dmg: float) -> void:
+	room.secret_hp -= dmg; sfx("tink"); room_view.queue_redraw()
+	var c = secret_center()
+	puff(c + Vector2(rng.randf_range(-30, 30), rng.randf_range(-20, 20)), Color(theme.dust), 1.0)
+	if room.secret_hp > 0: return
+	for i in World.door_tiles(room.secret): room.tiles[i] = D.T_DOOR
+	room.doors[room.secret].seen = true; room.secret = ""
+	sfx("breakit"); add_shake(8); buzz_all(60)
+	float_text(c + Vector2(0, -40), "SECRET ROOM!", Color("#ffdf5a"), 1.6, 24)
+	for i in 14: puff(c + Vector2(rng.randf_range(-50, 50), rng.randf_range(-40, 40)), Color.WHITE, 1.4)
+	World.compute_flow(room, me.pos); _build_occluders()
+	if Lan.role == "host": _send_room()
+	save_run()
+
+func secret_center() -> Vector2:
+	var c = Vector2.ZERO
+	for i in World.door_tiles(room.secret): c += Vector2((i % D.RW + 0.5) * T, (i / D.RW + 0.5) * T)
+	return c / 3.0
 
 func hit_prop(pr: Dictionary, dmg: float) -> void:
 	if not room.props.has(pr): return
@@ -1751,6 +1792,10 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 			for i in 12: add_part({"pos": e.pos + Vector2(rng.randf_range(-10, 10), -e.r * 2), "vel": Vector2(rng.randf_range(-120, 120), rng.randf_range(-220, -40)), "type": "dot", "size": rng.randf_range(2, 4), "life": rng.randf_range(0.4, 0.8), "col": Color("#e8fbff"), "drag": 1.0})
 			sfx("cork")
 		"mouse": sfx("squeak")
+		"mimic":   # its belly was full of loot
+			room.pickups.append(_pickup("weapon", roll_weapon(2, 0.3 + _luck()), e.pos, 260.0, Vector2.ZERO, 30.0))
+			drop_coins(e.pos, 8); drop_energy(e.pos, 3)
+			float_text(e.pos + Vector2(0, -70), "TREASURE!", Color("#ffdf5a"), 1.3, 22)
 	if e.elite:
 		drop_coins(e.pos, 3); drop_power(e.pos, 0.5); drop_energy(e.pos, 3)
 		float_text(e.pos + Vector2(0, -e.r * 2.6), "ELITE DOWN!", Color("#ffdf5a"), 1.1, 20)
@@ -1825,7 +1870,7 @@ func _send_floor() -> void:
 	for r in rooms:
 		var doors = {}
 		for k in r.doors: doors[k] = r.doors[k].idx
-		rs.append([r.gx, r.gy, r.type, doors])
+		rs.append([r.gx, r.gy, r.type, doors, r.secret])
 	Lan.send(["floor", fi, rs, floor_n])
 
 func _send_room() -> void:
@@ -1857,7 +1902,7 @@ func guest_floor(m: Array) -> void:
 	rooms = []
 	for i in m[2].size():
 		var r = World.Room.new(); r.idx = i
-		r.gx = m[2][i][0]; r.gy = m[2][i][1]; r.type = m[2][i][2]
+		r.gx = m[2][i][0]; r.gy = m[2][i][1]; r.type = m[2][i][2]; r.secret = m[2][i][4] if m[2][i].size() > 4 else ""
 		var tiles = PackedByteArray(); tiles.resize(D.RW * D.RH); r.tiles = tiles
 		rooms.append(r)
 	for i in m[2].size():

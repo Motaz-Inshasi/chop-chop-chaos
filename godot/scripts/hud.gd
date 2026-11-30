@@ -341,6 +341,7 @@ func _minimap(top_right: Vector2) -> void:
 		elif r.type == "treasure": col = Color("#ffc23d")
 		elif r.type == "shop": col = Color("#8fdcc8")
 		elif r.type == "exit": col = Color("#b48cff")
+		elif r.type == "secret": col = Color("#ffdf5a")
 		_shape(Rect2(p, Vector2(cw, ch)), col, INK if r == g.room else Color(0, 0, 0, 0), 2 if r == g.room else 0, 3)
 		if r == g.room: draw_circle(p + Vector2(cw, ch) / 2, 3, INK)
 

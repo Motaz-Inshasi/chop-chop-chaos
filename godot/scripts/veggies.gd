@@ -7,7 +7,7 @@ extends RefCounted
 const INK = Color("#2b1d2e")
 # how fast each veggie's idle bounce/step cycle runs (from the old drawings' timings)
 const RATE = {"tomato": 7.0, "onion": 5.0, "egg": 9.0, "sausage": 22.0, "cone": 3.0, "pea": 4.0, "peaMini": 12.0,
-	"jalapeno": 16.0, "burger": 5.0, "broccoli": 6.0, "carrot": 8.0, "mouse": 22.0, "bubbly": 3.0}
+	"jalapeno": 16.0, "burger": 5.0, "broccoli": 6.0, "carrot": 8.0, "mouse": 22.0, "bubbly": 3.0, "mimic": 6.0}
 const STILL = ["wind", "charge", "stun"]   # tomato states that plant its feet
 # one small flame (base at the origin), stretched and swayed by its transform
 const FLAME = [Vector2(-4, 0), Vector2(-2.667, -4.167), Vector2(-1.333, -6.667), Vector2(0, -7.5), Vector2(1.333, -6.667), Vector2(2.667, -4.167), Vector2(4, 0)]
@@ -68,6 +68,7 @@ static func draw(ci: CanvasItem, r: Dictionary, e, t: float, scale: Vector2, mod
 		"carrot": _carrot(ci, r, e, t, k, mod)
 		"mouse": _mouse(ci, r, e, t, k, mod)
 		"bubbly": _bubbly(ci, r, e, t, k, mod)
+		"mimic": _mimic(ci, r, e, t, k, mod)
 	ci.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 # ------------------------------------------------------------------ helpers
@@ -369,6 +370,50 @@ static func _carrot(ci: CanvasItem, r: Dictionary, e, t: float, k: Dictionary, m
 	ci.draw_line(Vector2(-9 + gl * 0.5, gy - 2), Vector2(-6 + gl * 0.5, gy - 2), Color(1, 1, 1, 0.8 * mod.a), 1.5)
 	ci.draw_line(Vector2(3.5 + gl * 0.5, gy - 2), Vector2(6.5 + gl * 0.5, gy - 2), Color(1, 1, 1, 0.8 * mod.a), 1.5)
 	_line(ci, _curve(Vector2(-3, -rr * 1.3), Vector2(1, -rr * 1.12), Vector2(5, -rr * 1.42)), INK, 2.2, mod)
+
+## Mimic: the room's picnic basket (same shapes as the chest art, at its 0.85 scale) with its lid as a jaw.
+## It chomps as it hops, shivers shut before a leap, then flies mouth-wide.
+static var _wicker = []
+static func _mimic(ci: CanvasItem, r: Dictionary, e, t: float, k: Dictionary, mod: Color) -> void:
+	var f = -1.0 if k.look.x < 0 else 1.0
+	var crouch = e.state == "crouch"
+	var leap = e.state == "leap"
+	var s = Vector2(1.16, 0.82) if crouch else (Vector2(0.92, 1.1) if leap else _squash(k.phase, 0.8))
+	var lift = 14.0 if leap else absf(sin(k.phase)) * 6.0
+	var shiver = sin(t * 70.0) * 2.0 if crouch else 0.0
+	var m = _root(ci, e.pos + Vector2(shiver, -lift), 0.0, k.scl * s * Vector2(f, 1) * 0.85)
+	var open = 0.06 if crouch else (0.95 if leap else 0.22 + 0.28 * maxf(0.0, sin(t * 8.0)))
+	open += r.get("hit", 0.0) * 0.4
+	var bright = Color("#fffaf0")
+	# the mouth behind everything: a dark ellipse stretched open as the lid lifts
+	ci.draw_set_transform_matrix(m * Transform2D(0.0, Vector2(1.0, 0.1 + open * 0.55), 0.0, Vector2(0, -30)))
+	Puppet.fill(ci, Puppet.ell(Vector2.ZERO, 23, 26), Color("#5a1424"), mod, 0)
+	ci.draw_set_transform_matrix(m * Transform2D(sin(t * 10.0) * 0.15, Vector2(8, -29)))
+	Puppet.fill(ci, Puppet.ell(Vector2(0, -3), 9, 5.5), Color("#ff6a8a"), mod, 1.6)
+	ci.draw_set_transform_matrix(m)
+	for i in 4:   # bottom teeth on the basket's rim
+		var tx = -15.0 + i * 10.0
+		Puppet.fill(ci, PackedVector2Array([Vector2(tx - 4, -30), Vector2(tx, -37), Vector2(tx + 4, -30)]), bright, mod, 1.6)
+	var body = Puppet.rrect(-26, -30, 52, 30, 7)
+	Puppet.shade(ci, body, Vector2(0, -15), 30, Color("#d39a5a"), mod, 3.0)
+	if _wicker.is_empty():   # the basket weave, clipped to the body once
+		for i in range(-36, 30, 8):
+			for seg in [[Vector2(i, -30), Vector2(i + 10, 0)], [Vector2(i + 10, -30), Vector2(i, 0)]]:
+				_wicker.append_array(Geometry2D.intersect_polyline_with_polygon(PackedVector2Array(seg), body))
+	for seg in _wicker: Puppet.stroke(ci, seg, 2.0, Color(0.43, 0.24, 0.08, 0.45 * mod.a))
+	Puppet.fill(ci, PackedVector2Array([Vector2(-18, -30), Vector2(-4, -30), Vector2(-12, -18)]), Color("#ef4b3f"), mod, 2.0)
+	# the lid swings up from its back hinge, carrying the handle, top teeth and angry eyes
+	ci.draw_set_transform_matrix(m * Transform2D(-open, Vector2(-26, -30)))
+	for i in 4:
+		var tx = 11.0 + i * 10.0
+		Puppet.fill(ci, PackedVector2Array([Vector2(tx - 4, 1), Vector2(tx, 8), Vector2(tx + 4, 1)]), bright, mod, 1.6)
+	var handle = Puppet.arc_pts(Vector2(26, -6), 16, PI, TAU, 14)
+	Puppet.stroke(ci, handle, 7.0, Color(INK, mod.a)); Puppet.stroke(ci, handle, 3.5, Color(Color("#b97a3d"), mod.a))
+	Puppet.shade(ci, Puppet.rrect(0, -10, 52, 12, 6), Vector2(26, -4), 26, Color("#b97a3d"), mod, 3.0)
+	Puppet.eye(ci, Vector2(31, -4), 3.6, Vector2(0.8, 0.3), k.closed, mod)
+	Puppet.eye(ci, Vector2(41, -4), 3.6, Vector2(0.8, 0.3), k.closed, mod)
+	Puppet.brow(ci, Vector2(31, -9), 7, 0.55, mod)
+	Puppet.brow(ci, Vector2(41, -9), 7, -0.55, mod)
 
 static func _mouse(ci: CanvasItem, r: Dictionary, e, t: float, k: Dictionary, mod: Color) -> void:
 	var rr: float = k.r

@@ -30,6 +30,10 @@ func _draw() -> void:
 		var sb = StyleBoxFlat.new()
 		sb.bg_color = Color(Color(thd.accent), 0.45); sb.set_corner_radius_all(40); sb.border_color = Color(1, 1, 1, 0.6); sb.set_border_width_all(4)
 		draw_style_box(sb, Rect2((D.CX + 0.5) * T - 150, (D.CY + 0.5) * T - 86, 300, 172))
+	if r.type == "secret":   # a golden rug under the treasure
+		var sb3 = StyleBoxFlat.new()
+		sb3.bg_color = Color(1.0, 0.85, 0.3, 0.2); sb3.set_corner_radius_all(40); sb3.border_color = Color(1, 0.87, 0.35, 0.6); sb3.set_border_width_all(4)
+		draw_style_box(sb3, Rect2((D.CX + 0.5) * T - 120, (D.CY + 0.5) * T - 70, 240, 150))
 	if r.type == "shop":
 		var sb2 = StyleBoxFlat.new()
 		sb2.bg_color = Color(0.56, 0.86, 0.78, 0.18); sb2.set_corner_radius_all(30); sb2.border_color = Color(1, 0.87, 0.35, 0.45); sb2.set_border_width_all(3)
@@ -60,6 +64,7 @@ func _draw() -> void:
 			if open.call(x, y - 1): draw_rect(Rect2(px, py, T, 2.5), INK)
 			if open.call(x - 1, y): draw_rect(Rect2(px, py, 2.5, T), INK)
 			if open.call(x + 1, y): draw_rect(Rect2(px + T - 2.5, py, 2.5, T), INK)
+	if r.secret != "" and r.tiles[World.door_tiles(r.secret)[0]] == D.T_WALL: _draw_cracks(r)   # over the wall tiles
 	for y in D.RH:
 		for x in D.RW:
 			if r.at(x, y) != D.T_COUNTER: continue
@@ -70,6 +75,21 @@ func _shadow(p: Vector2, rx: float, ry: float, a: float) -> void:
 	draw_set_transform(p, 0, Vector2(1, ry / rx))
 	draw_circle(Vector2.ZERO, rx, Color(0.1, 0.04, 0.12, a))
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
+## A cracked stretch of wall where a secret door hides; more cracks as it takes damage.
+func _draw_cracks(r: World.Room) -> void:
+	var dmg = 1.0 - clampf(r.secret_hp / D.SECRET_HP, 0.0, 1.0) if r.secret_hp > 0 else 0.0
+	var ink = Color(0.16, 0.1, 0.12, 0.85)
+	var rng = RandomNumberGenerator.new(); rng.seed = r.idx * 7 + 3   # the same cracks every redraw
+	for i in World.door_tiles(r.secret):
+		var c = Vector2((i % D.RW + 0.5) * T, (i / D.RW + 0.5) * T)
+		for n in 2 + int(dmg * 4):
+			var p = c + Vector2(rng.randf_range(-T * 0.35, T * 0.35), rng.randf_range(-T * 0.35, T * 0.35))
+			var pts = PackedVector2Array([p])
+			for s in 3:
+				p += Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(6, 12); pts.append(p)
+			draw_polyline(pts, Color(1, 0.93, 0.8, 0.45), 4.0 + dmg * 1.5)   # a pale edge so it reads on dark walls
+			draw_polyline(pts, ink, 2.0 + dmg * 1.5)
 
 func _draw_decals(r: World.Room) -> void:
 	var g = RandomNumberGenerator.new()

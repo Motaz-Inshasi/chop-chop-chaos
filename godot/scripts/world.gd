@@ -30,6 +30,9 @@ class Room:
 	var vendor = null         # {x, y, say, say_t}
 	var shop = null           # [{kind, id, price, x, y, sold}]
 	var cloche = null         # {x, y, open, t}
+	var ambush = false        # locked by a mimic in an already cleared room; opens when it's gone
+	var secret = ""           # door direction still hidden behind a cracked wall ("" if none or already broken)
+	var secret_hp = 0.0
 	var lights = []           # grill grates: Vector2
 
 	func at(x: int, y: int) -> int:
@@ -95,18 +98,37 @@ static func make_floor(fi: int, rng: RandomNumberGenerator, boss_floor = true) -
 		for r in rooms:
 			if r.type == "combat": sh = r; break
 	if sh: sh.type = "shop"
+	# some floors hide a treasure room behind a cracked wall of an ordinary fight room
+	var hosts = rooms.filter(func(r): return r.type == "combat")
+	if hosts.size() > 0 and rng.randf() < D.SECRET_CHANCE:
+		for tries in 16:
+			var h: Room = hosts[rng.randi_range(0, hosts.size() - 1)]
+			var dk: String = DIRS.keys()[rng.randi_range(0, 3)]
+			var n: Vector2i = Vector2i(h.gx, h.gy) + DIRS[dk]
+			if map.has(n): continue
+			var sr: Room = add.call(n.x, n.y); sr.type = "secret"
+			h.doors[dk] = sr; sr.doors[OPP[dk]] = h
+			h.secret = dk; h.secret_hp = D.SECRET_HP
+			break
 	for r in rooms: build_room(r, rng)
 	return rooms
+
+## The three wall tiles a door in direction d opens.
+static func door_tiles(d: String) -> Array:
+	match d:
+		"N": return [D.CX - 1, D.CX, D.CX + 1]
+		"S": return [(D.RH - 1) * D.RW + D.CX - 1, (D.RH - 1) * D.RW + D.CX, (D.RH - 1) * D.RW + D.CX + 1]
+		"W": return [(D.CY - 1) * D.RW, D.CY * D.RW, (D.CY + 1) * D.RW]
+	return [(D.CY - 1) * D.RW + D.RW - 1, D.CY * D.RW + D.RW - 1, (D.CY + 1) * D.RW + D.RW - 1]
 
 static func build_room(r: Room, rng: RandomNumberGenerator) -> void:
 	var t = PackedByteArray(); t.resize(D.RW * D.RH)
 	for y in D.RH:
 		for x in D.RW:
 			t[y * D.RW + x] = D.T_WALL if (x == 0 or y == 0 or x == D.RW - 1 or y == D.RH - 1) else D.T_FLOOR
-	if r.doors.has("N"): for x in range(D.CX - 1, D.CX + 2): t[x] = D.T_DOOR
-	if r.doors.has("S"): for x in range(D.CX - 1, D.CX + 2): t[(D.RH - 1) * D.RW + x] = D.T_DOOR
-	if r.doors.has("W"): for y in range(D.CY - 1, D.CY + 2): t[y * D.RW] = D.T_DOOR
-	if r.doors.has("E"): for y in range(D.CY - 1, D.CY + 2): t[y * D.RW + D.RW - 1] = D.T_DOOR
+	for d in r.doors:
+		if d != r.secret:   # a secret door stays wall until it's broken
+			for i in door_tiles(d): t[i] = D.T_DOOR
 	r.tiles = t; r.props = []
 	if r.type == "combat":
 		var layouts = [

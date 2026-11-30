@@ -165,6 +165,7 @@ const ENEMY = {
 	"burger": {"hp": 12.0, "r": 21.0, "speed": 40.0, "juice": "#9a5530", "body": "#d39a5a", "bit": "#7cc96b"},
 	"mouse": {"hp": 2.0, "r": 11.0, "speed": 150.0, "juice": "#d9c7cf", "body": "#a39aa6", "bit": "#ffb3c7"},
 	"bubbly": {"hp": 6.0, "r": 15.0, "speed": 55.0, "juice": "#fff3b0", "body": "#2f6b3a", "bit": "#ffcf5a"},
+	"mimic": {"hp": 30.0, "r": 20.0, "speed": 95.0, "juice": "#ffb52e", "body": "#a86d36", "bit": "#ffdf5a"},   # a room chest with teeth (game._mimic_reveal)
 }
 const FLOOR_POOL = [
 	["tomato", "tomato", "onion", "egg", "sausage"],
@@ -224,6 +225,9 @@ const FLOORS_PER_KITCHEN = 5
 # Combo: veggies chopped in a chain, each within COMBO_TIME of the last. Reaching a tier pays out once per chain
 # (past the last tier, every 25 more pays it again).
 const COMBO_TIME = 2.2
+const MIMIC_CHANCE = 0.15   # a cleared room's chest has teeth (from floor 1-2 on)
+const SECRET_CHANCE = 0.5   # a floor hides a treasure room behind a cracked wall
+const SECRET_HP = 10.0      # damage that wall takes before it crumbles
 const COMBO_TIERS = [   # [kills, name, colour, tips, energy orbs]
 	[5, "NICE!", "#ffdf5a", 2, 0], [10, "GREAT!", "#ff9a2a", 4, 1], [20, "SIZZLING!", "#ff5a3c", 8, 2],
 	[35, "CHAOS!", "#b48cff", 12, 3], [50, "MASTER CHEF!", "#ff5ad8", 20, 4],

@@ -188,7 +188,13 @@ func _draw_chest(ch: Dictionary) -> void:
 	var p = Vector2(ch.x, ch.y)
 	shadow(p, 30 * (0.85 if ch.tier == "room" else 1.0), 8)
 	if ch.open: Art.draw(self, "chest_%s_open" % ch.tier, p, mini(5, int(ch.t * 30)))
-	else: Art.draw(self, "chest_" + ch.tier, p)
+	else:
+		var off = Vector2.ZERO
+		var rot = 0.0
+		var ph = fmod(game.t + ch.x * 0.013, 3.4)
+		if ch.get("mimic", false) and ph < 0.35:   # the tell: every few seconds a mimic twitches
+			rot = sin(ph * 60.0) * 0.07; off.y = -absf(sin(ph * 28.0)) * 3.0
+		Art.draw(self, "chest_" + ch.tier, p + off, 0, false, rot)
 
 func _draw_hatch(h: Dictionary) -> void:
 	var p = Vector2(h.x, h.y)

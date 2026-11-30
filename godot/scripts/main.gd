@@ -443,6 +443,88 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--secrettest" in args:   # find a floor with a cracked wall, shoot it open, step into the treasure room
+		var out: String = args[args.find("--secrettest") + 1]
+		var bad = []
+		_start_run()
+		await _wait(0.3)
+		var g = game
+		var host = null
+		var floors = 0
+		for n in 20:
+			g.start_floor(n / 5, n % 5)
+			floors += 1
+			for r in g.rooms:
+				if r.secret != "": host = r
+			if host: break
+		if host == null:
+			bad.append("no secret room in 20 floors")
+		else:
+			var dir: String = host.secret
+			var sr = host.doors[dir]
+			g.enter_room(host, ""); host.pending_lock = false; host.cleared = true
+			g.enemies.clear(); g.me.hp = 99
+			var mid = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+			g.me.pos = g.secret_center() + (mid - g.secret_center()).normalized() * 70   # right up to the wall, nothing in between
+			await _wait(2.8)
+			if sr.seen: bad.append("secret room on the map before it was found")
+			get_viewport().get_texture().get_image().save_png(out + "/secret_0_cracked.png")
+			for i in 14:   # real ketchup shots at the cracked wall
+				var b = Game.Bullet.new()
+				var to = g.secret_center() if host.secret != "" else g.me.pos
+				b.pos = g.me.pos + Vector2(0, -18); b.vel = (to - b.pos).normalized() * 560; b.r = 6.0; b.r0 = 6.0
+				b.dmg = 1.0; b.dmg_mul = 1.0; b.life = 2.0; b.kind = "blob"; b.key = "ketchup"; b.w = D.WEAPONS.ketchup; b.col = Color("#ef4b3f"); b.owner = g.me
+				g.pbul.append(b)
+				await _wait(0.15)
+			await _wait(0.6)
+			if host.secret != "" or g.room.tiles[World.door_tiles(dir)[0]] != D.T_DOOR: bad.append("wall still standing (hp %s)" % host.secret_hp)
+			if not sr.seen: bad.append("secret room not on the map after opening")
+			get_viewport().get_texture().get_image().save_png(out + "/secret_1_open.png")
+			var sv = Meta.load_run()
+			if sv.is_empty() or sv.rooms[host.idx][10] != "": bad.append("opened wall not saved")
+			g.enter_room(sr, dir)
+			await _wait(0.8)
+			if g.room.chest == null or g.room.chest.tier != "boss": bad.append("no golden chest inside")
+			get_viewport().get_texture().get_image().save_png(out + "/secret_2_inside.png")
+		print("SECRET bad=", bad, " floors searched=", floors)
+		get_tree().quit()
+	if "--mimictest" in args:   # a mimic chest: walk up, it bites, the room locks, chop it, loot and the doors open again
+		var out: String = args[args.find("--mimictest") + 1]
+		var bad = []
+		_start_run()
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(0.3)
+		g.demo_zoom = 1.8; g.me.hp = 99; g.me.max_hp = 99
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		g.me.pos = c + Vector2(110, 80)
+		g.room.chest = {"x": c.x, "y": c.y + 14, "open": false, "t": 0.0, "tier": "room", "mimic": true}
+		await _wait(2.8)   # past the floor banner
+		get_viewport().get_texture().get_image().save_png(out + "/mimic_0_chest.png")
+		g.me.pos = c + Vector2(0, 60)
+		await _wait(0.4)
+		var m = g.enemies.filter(func(e): return e.type == "mimic")
+		if m.is_empty() or not g.room.locked or not g.room.ambush: bad.append("no mimic / room not locked")
+		get_viewport().get_texture().get_image().save_png(out + "/mimic_1_reveal.png")
+		if not m.is_empty():   # pose it for the camera: chomping, then crouched to leap
+			g.me.pos = c + Vector2(110, 80); m[0].pos = c + Vector2(0, 20); m[0].tame = true   # tame: it holds still but still animates
+			await _wait(2.4)
+			get_viewport().get_texture().get_image().save_png(out + "/mimic_2_chomp.png")
+			m[0].state = "crouch"; m[0].st = 9.0
+			await _wait(0.2)
+			get_viewport().get_texture().get_image().save_png(out + "/mimic_3_crouch.png")
+			m[0].state = "leap"; m[0].st = 9.0
+			await _wait(0.1)
+			get_viewport().get_texture().get_image().save_png(out + "/mimic_4_leap.png")
+		if not m.is_empty():
+			m[0].tame = false
+			g.damage_enemy(m[0], 999.0, Vector2.ZERO, false, g.me)
+			await _wait(0.3)
+			if g.room.pickups.filter(func(k): return k.type == "weapon").is_empty(): bad.append("mimic dropped no weapon")
+			if g.room.locked or g.room.ambush: bad.append("room still locked after the mimic died")
+		print("MIMIC bad=", bad)
+		get_tree().quit()
 	if "--combotest" in args:   # chop a quick chain: tiers announce and pay, the chain breaks on time; --combotest <dir> saves the meter
 		var out: String = args[args.find("--combotest") + 1]
 		var bad = []
