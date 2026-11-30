@@ -17,6 +17,10 @@ var partner_ready = false
 var partner_up = {}
 var i_am_ready = false
 var _in_t = 0.0
+var waiting = false         # host: the run is paused until the guest's phone reconnects
+var rejoin_t = 0.0          # guest: seconds left to keep trying the host again
+var _rejoin_try = 0.0
+var _run_msg = []           # host: the run's start message, sent again to a returning guest
 
 func _ready() -> void:
 	var env = WorldEnvironment.new()
@@ -46,6 +50,7 @@ func _ready() -> void:
 	apply_gfx()
 	Lan.connected.connect(_on_lan_connected)
 	Lan.disconnected.connect(_on_lan_lost)
+	Lan.partner_lost.connect(_on_partner_lost)
 	Lan.packet.connect(_on_packet)
 	Lan.hosts_changed.connect(func(): menu.refresh_hosts(Lan.hosts))
 	_title_scene()
@@ -132,7 +137,8 @@ func _start_run() -> void:
 	var chars = [my_char]
 	var ups = [_my_ups()]
 	if coop == "host":
-		chars.append(partner_char); ups.append(partner_up); Lan.send(["start", chars, ups, game.spice])
+		chars.append(partner_char); ups.append(partner_up)
+		_run_msg = ["start", chars, ups, game.spice]; Lan.send(_run_msg)
 	menu.hide_all()
 	game.autosave = coop == ""
 	game.new_run(chars, 0, false, ups, Meta.daily_info() if daily_run and coop == "" else {})
@@ -159,12 +165,12 @@ func again_pressed() -> void:
 
 func leave_to_title() -> void:
 	if Lan.role != "": Lan.send(["bye"]); Lan.stop()
-	coop = ""; partner_char = ""; partner_ready = false; i_am_ready = false
+	coop = ""; partner_char = ""; partner_ready = false; i_am_ready = false; waiting = false; rejoin_t = 0.0
 	playing = false; paused = false; daily_run = false
 	_title_scene(); menu.show_title(); Snd.play("menu")
 
 func toggle_pause() -> void:
-	if not playing or game.state == "recipe": return
+	if not playing or game.state == "recipe" or waiting or rejoin_t > 0: return
 	if coop == "guest": Lan.send(["pause", not paused]); return
 	_set_paused(not paused)
 
@@ -210,15 +216,72 @@ func coop_connect(ip: String) -> void:
 
 func _on_lan_connected() -> void:
 	Snd.sfx("buff")
+	if coop == "host" and playing:   # the guest is back (or a fresh line replaced its old one): hand it the run
+		_resync_partner()
+		return
+	if coop == "guest" and rejoin_t > 0:
+		rejoin_t = 0.0; menu.set_status("Back in! Loading the kitchen…")
+		return
 	if coop == "host": Lan.send(["pick", my_char])
 	open_chars()
 
-func _on_lan_lost(reason: String) -> void:
-	if coop == "host" and playing:
-		# keep cooking alone
-		game.players = game.players.filter(func(p): return p == game.me)
-		coop = ""; game.float_text(game.me.pos + Vector2(0, -90), "PARTNER LEFT", Color("#ff6a5e"), 2.0, 22)
+## Host: send a returning guest the whole run (chefs, floor, room); snapshots fill in the rest.
+func _resync_partner() -> void:
+	Lan.send(_run_msg); game._send_floor(); game._send_room()
+	waiting = false
+	_set_paused(false)
+	game.float_text(game.me.pos + Vector2(0, -90), "PARTNER IS BACK!", Color("#8fdcc8"), 1.6, 22)
+
+## Host: the guest's line dropped mid-run. Pause and wait; the guest's phone keeps trying to come back.
+func _on_partner_lost() -> void:
+	if coop != "host": return
+	if playing:
+		if not waiting: _wait_partner()
+	else: _on_lan_lost("Your partner left the kitchen.")
+
+func _wait_partner() -> void:
+	waiting = true; paused = true; game.state = "pause"
+	menu.show_waiting()
+
+## Host: stop waiting and finish the run alone.
+func go_solo() -> void:
+	Lan.stop()
+	game.players = game.players.filter(func(p): return p == game.me)
+	game.pets = game.pets.filter(func(pt): return pt.pid == game.me.pid)
+	coop = ""; waiting = false; paused = false; game.state = "play"; menu.hide_all()
+	game.float_text(game.me.pos + Vector2(0, -90), "COOKING SOLO", Color("#ff6a5e"), 2.0, 22)
+
+## Guest: lost the host mid-run. Keep trying it for a minute; the host sends the run again on reconnect.
+func _start_rejoin() -> void:
+	rejoin_t = 60.0; _rejoin_try = 0.5
+	paused = true; game.state = "pause"
+	menu.show_rejoin()
+
+## Co-op link watch. ENet can take half a minute to notice a dead hotspot, so 4 s without a word counts as a drop.
+func _net_watch(dt: float) -> void:
+	if rejoin_t > 0:
+		rejoin_t -= dt; _rejoin_try -= dt
+		if rejoin_t <= 0:
+			Lan.stop(); coop = ""; playing = false; paused = false
+			_title_scene(); menu.show_title("Lost the connection to your partner.")
+		elif _rejoin_try <= 0 and Lan.role == "":
+			_rejoin_try = 2.5; Lan.join(Lan.last_ip)
 		return
+	if not playing or not Lan.is_live() or Time.get_ticks_msec() - Lan.last_heard < 4000: return
+	if coop == "host" and not waiting:
+		Lan.drop_partner(); _wait_partner()
+	elif coop == "guest":
+		Lan.stop(); _start_rejoin()
+
+func _on_lan_lost(reason: String) -> void:
+	if rejoin_t > 0: return   # a reconnect attempt failed: _net_watch tries again
+	if coop == "guest" and playing and Lan.last_ip != "":
+		_start_rejoin()
+		return
+	if coop == "host" and playing:   # the guest quit on purpose: keep cooking alone
+		go_solo()
+		return
+	Lan.stop()
 	coop = ""; playing = false; paused = false; partner_ready = false; i_am_ready = false
 	_title_scene(); menu.show_title(reason)
 
@@ -269,8 +332,9 @@ func _on_packet(m: Array) -> void:
 			reward.missions = Meta.track_run(m[2], m[1], false)
 			reward.achs = Meta.check_achievements(m[2], m[1], true)
 			menu.show_end(m[1], m[2], false, reward)
-		"bye":
-			if coop == "guest": Lan.stop_soon()
+		"bye":   # left on purpose: no reconnecting
+			if coop == "guest":
+				Lan.stop_soon(); playing = false
 			_on_lan_lost("Your partner left the kitchen.")
 
 # ------------------------------------------------------------------ this phone's controls
@@ -302,6 +366,7 @@ func _act(a: String) -> void:
 	elif a.begins_with("item"): p.inp.item = int(a.substr(4))
 
 func _process(dt: float) -> void:
+	_net_watch(dt)
 	if playing and coop == "host" and Lan.is_live(): game.host_tick(dt)
 	post.set_shader_parameter("hurt", game.hurt_flash * 2.0)
 	post.set_shader_parameter("aberration", clampf(game.shake / 6.0, 0, 3) if Meta.shake_on else 0.0)
@@ -371,6 +436,21 @@ func _test_hook(args: Array) -> void:
 		print("HOST snap_max=", Lan.max_sent, " bytes")
 		print("HOST players=", game.players.size(), " enemies=", game.enemies.size(), " room=", game.room.type, " guest_pos=", p2.pos if p2 else "-", " guest_bullets=", game.pbul.filter(func(b): return b.owner == p2).size())
 		get_viewport().get_texture().get_image().save_png(out)
+		if "--drop" in args:   # the guest's line goes dead mid-run: wait for it, take it back in
+			game.me.pos = Vector2(2.5 * D.TILE, (D.CY + 0.5) * D.TILE); game.snap_camera()
+			await _wait(0.3)
+			get_viewport().get_texture().get_image().save_png(out.get_basename() + "_arrow.png")
+			for i in 200:
+				if waiting: break
+				await _wait(0.1)
+			print("HOST waiting=", waiting, " screen=", menu.screen)
+			get_viewport().get_texture().get_image().save_png(out.get_basename() + "_wait.png")
+			for i in 300:
+				if not waiting: break
+				await _wait(0.1)
+			await _wait(1.5)
+			print("HOST resumed=", not waiting and not paused, " live=", Lan.is_live(), " players=", game.players.size(), " state=", game.state)
+			await _wait(4.0)
 		await _wait(1.0)
 		Lan.stop(); get_tree().quit()
 	if "--join-test" in args:
@@ -405,6 +485,23 @@ func _test_hook(args: Array) -> void:
 		print("GUEST warp=", game.me.warp, " sync_err=", snappedf(game.me.pos.distance_to(game.me.target), 0.1))
 		print("GUEST playing=", playing, " got_snap=", game.got_snap, " players=", game.players.size(), " me=", game.me.ch if game.me else "-", " me_pos=", game.me.pos if game.me else "-", " enemies=", game.enemies.size(), " room=", game.room.type if game.room else "-", " bullets=", game.pbul.size())
 		get_viewport().get_texture().get_image().save_png(out)
+		if "--drop" in args:   # the hotspot dies for a moment: nothing in or out, no goodbye
+			Lan.mute = true
+			for i in 150:
+				if rejoin_t > 0: break
+				await _wait(0.1)
+			print("GUEST noticed=", rejoin_t > 0, " screen=", menu.screen)
+			get_viewport().get_texture().get_image().save_png(out.get_basename() + "_rejoin.png")
+			Lan.mute = false
+			for i in 300:
+				if playing and not paused and game.got_snap and Lan.is_live() and game.state == "play": break
+				await _wait(0.1)
+			await _wait(1.0)
+			var q0: Vector2 = game.me.pos
+			test_move = Vector2(-1, 0)
+			await _wait(0.5)
+			test_move = Vector2.ZERO
+			print("GUEST rejoined=", Lan.is_live(), " playing=", playing, " paused=", paused, " players=", game.players.size(), " me=", game.me.ch, " moved=", game.me.pos.distance_to(q0) > 20)
 		await _wait(1.5)
 		get_tree().quit()
 	if "--demo" in args:   # scripted walk/shoot/dash/hit for recording the puppets (pair with --write-movie)

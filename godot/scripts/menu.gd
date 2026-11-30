@@ -734,6 +734,27 @@ func refresh_hosts(hosts: Dictionary) -> void:
 		var b = button("Join %s's kitchen  (%s)" % [hosts[ip].name, ip], TOMATO, 20)
 		b.pressed.connect(main.coop_connect.bind(ip)); list.add_child(b)
 
+## Co-op host: the guest's phone dropped off the network mid-run.
+func show_waiting() -> void:
+	_clear(); screen = "waiting"; _scrim()
+	var v = _column(12)
+	v.add_child(label("Partner disconnected", 36, MUSTARD, 10))
+	var tx = label("The run waits for them. Their phone reconnects by itself,\nor they can open Co-op > Join again.", 16, CREAM, 5); tx.custom_minimum_size.x = 600; v.add_child(tx)
+	var r = _row(14)
+	var solo = button("Keep cooking alone", MINT, 20, INK); r.add_child(solo); solo.pressed.connect(main.go_solo)
+	var quit = button("Quit run", CREAM, 20, INK); r.add_child(quit); quit.pressed.connect(main.leave_to_title)
+	solo.grab_focus()
+
+## Co-op guest: lost the host mid-run; this phone keeps trying to reconnect.
+func show_rejoin() -> void:
+	_clear(); screen = "rejoin"; _scrim()
+	var v = _column(12)
+	v.add_child(label("Connection lost", 36, MUSTARD, 10))
+	var tx = label("Reconnecting to your partner's kitchen…\nStay on the same Wi-Fi or hotspot.", 16, CREAM, 5); tx.custom_minimum_size.x = 600; v.add_child(tx)
+	var st = label("", 16, MINT, 5); st.name = "Status"; v.add_child(st)
+	var quit = button("Quit", CREAM, 20, INK); v.add_child(quit); quit.pressed.connect(main.leave_to_title)
+	quit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+
 func show_pause() -> void:
 	_clear(); screen = "pause"; _scrim()
 	var v = _column(12)

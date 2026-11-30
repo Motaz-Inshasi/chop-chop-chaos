@@ -215,6 +215,7 @@ func _draw() -> void:
 	_belt(Vector2(L, wy + 70))
 	if not touch: _ult_gauge(Vector2(L + 30, s.y - 44), 26.0, true)
 	_partner(L + hearts * 30 + 34, Tp)
+	_partner_arrow(s)
 	# floor title, boss bar
 	if s.x >= 700 and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "FLOOR %s  ·  %s%s" % [D.floor_name(g.abs_floor() + 1), g.theme.name.to_upper(), "  ·  SPICE %d" % g.spice if g.spice > 0 else ""], 16, CREAM)
 	_boss_bar(s, Tp)
@@ -298,6 +299,26 @@ func _partner(x0: float, Tp: float) -> void:
 		if p.dead: otext(Vector2(x0 + 50, Tp + 16), "DOWN!", 12, Color("#ff6a5e") if int(g.t * 4) % 2 else CREAM, -1, 3)
 		else:
 			for i in int(ceil(p.max_hp / 2.0)): _heart(Vector2(x0 + 56 + i * 17, Tp + 16), clampf((p.hp - i * 2) / 2.0, 0, 1), 0.85)
+
+## Co-op: an arrow on the screen edge points at a partner out of view (red and pulsing while they're down).
+func _partner_arrow(s: Vector2) -> void:
+	var g = game
+	var xf = g.get_viewport().get_canvas_transform()
+	for p in g.players:
+		if p == g.me: continue
+		var sp: Vector2 = xf * (p.pos + Vector2(0, -24))
+		var m = 44.0
+		if Rect2(Vector2(m, m), s - Vector2(m, m) * 2).has_point(sp): continue
+		var c = s / 2
+		var d = sp - c
+		var at = c + d * minf((s.x / 2 - m) / maxf(absf(d.x), 0.001), (s.y / 2 - m) / maxf(absf(d.y), 0.001))
+		var col = Color("#ff6a5e") if p.dead else Color(D.CHARS[p.ch].col)
+		var k = 1.0 + (0.18 * sin(g.t * 10.0) if p.dead else 0.0)
+		draw_set_transform(at, d.angle(), Vector2(k, k))
+		draw_colored_polygon(PackedVector2Array([Vector2(26, 0), Vector2(10, -11), Vector2(10, 11)]), col)
+		draw_circle(Vector2.ZERO, 15, Color(0.11, 0.08, 0.13, 0.85)); draw_arc(Vector2.ZERO, 15, 0, TAU, 24, col, 3)
+		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+		otext(at, "!" if p.dead else D.CHARS[p.ch].name.substr(0, 1), 15, col, 0, 3)
 
 func _boss_bar(s: Vector2, Tp: float) -> void:
 	var g = game
