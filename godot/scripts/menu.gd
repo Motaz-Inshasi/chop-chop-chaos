@@ -15,9 +15,14 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+var _anim_pics = []   # pet pictures on screen, redrawn every frame so they idle
+
 func _clear() -> void:
 	for c in get_children(): c.queue_free()
-	_box = null
+	_box = null; _anim_pics.clear()
+
+func _process(_dt: float) -> void:
+	for c in _anim_pics: c.queue_redraw()
 
 func _scrim() -> void:
 	var bg = ColorRect.new(); bg.color = Color(0.11, 0.08, 0.13, 0.72); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -138,6 +143,7 @@ func show_title(msg = "") -> void:
 	var coop = button("Co-op", MINT, 20, INK); r.add_child(coop); coop.pressed.connect(show_coop)
 	var kit = button("Kitchen", MUSTARD, 20, INK); r.add_child(kit); kit.pressed.connect(show_kitchen)
 	var cx = button("Codex", MINT, 20, INK); r.add_child(cx); cx.pressed.connect(show_codex)
+	var pt = button("Pets", MUSTARD, 20, INK); r.add_child(pt); pt.pressed.connect(show_pets)
 	var st = button("Settings", CREAM, 20, INK); r.add_child(st); st.pressed.connect(show_settings)
 	v.add_child(_stars_label())
 	var best = "Best: floor %s  ·  wins %d" % [D.floor_name(int(Meta.best.floor)), Meta.best.wins]
@@ -311,6 +317,50 @@ func _codex_show(k: String) -> void:
 		var l = label(ln[0], ln[1], ln[2], 4); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.custom_minimum_size.x = 280
 		_codex_info.add_child(l)
 
+## Pets: one comes along on every run. Owned ones can be chosen, the rest bought with stars.
+func show_pets() -> void:
+	_clear(); screen = "pets"; _scrim()
+	var v = _column(8)
+	v.add_child(label("Pets", 36, TOMATO, 9))
+	v.add_child(_stars_label())
+	var r = _row(12)
+	var focus_b = null
+	for id in D.PETS:
+		var d: Dictionary = D.PETS[id]
+		var owned: bool = Meta.pets_owned.get(id, false)
+		var card = PanelContainer.new()
+		var sb = StyleBoxFlat.new(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9); sb.set_corner_radius_all(14); sb.set_border_width_all(3)
+		sb.border_color = MUSTARD if Meta.pet == id else INK
+		sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 8; sb.content_margin_bottom = 10
+		card.add_theme_stylebox_override("panel", sb); r.add_child(card)
+		var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 4); card.add_child(c)
+		c.add_child(_pet_pic(id, Vector2(180, 110), 2.1))
+		c.add_child(label(d.name, 22, Color(d.col), 6))
+		c.add_child(label(d.what, 12, CREAM, 3))
+		var ds = label(d.desc, 13, CREAM, 3); ds.custom_minimum_size = Vector2(180, 54); c.add_child(ds)
+		var txt = "Chosen" if Meta.pet == id else ("Choose" if owned else "★ %d" % d.cost)
+		var b = button(txt, MUSTARD if Meta.pet == id else (MINT if owned else CREAM), 18, INK)
+		b.disabled = Meta.pet == id or (not owned and Meta.stars < d.cost)
+		b.pressed.connect(_pick_pet.bind(id)); c.add_child(b)
+		if focus_b == null and not b.disabled: focus_b = b
+	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(show_title.bind(""))
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	(focus_b if focus_b else back).grab_focus()
+
+func _pick_pet(id: String) -> void:
+	Snd.sfx("buy" if Meta.pick_pet(id) else "deny")
+	show_pets()
+
+## An idling pet drawn by Pets.draw_icon (redrawn every frame while on screen).
+func _pet_pic(id: String, size: Vector2, s: float) -> Control:
+	var c = Control.new(); c.custom_minimum_size = size; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(_draw_pet_pic.bind(c, id, s))
+	_anim_pics.append(c)
+	return c
+
+func _draw_pet_pic(c: Control, id: String, s: float) -> void:
+	Pets.draw_icon(c, id, Vector2(c.size.x / 2, c.size.y * 0.86), s, Time.get_ticks_msec() / 1000.0)
+
 ## Kitchen upgrades bought with stars; they apply to every future run.
 func show_kitchen() -> void:
 	_clear(); screen = "kitchen"; _scrim()
@@ -371,7 +421,7 @@ func show_chars(coop_role = "") -> void:
 		b.pressed.connect(_pick_chef.bind(id, coop_role))
 		cards.add_child(b)
 	var c: Dictionary = D.CHARS[sel]
-	var info = label("%s - %s\n%d hearts · starts with %s\n%s\nULT: %s (charges %s) - %s" % [c.name, c.title, c.hp / 2, D.WEAPONS[c.weapon].name, c.passive, c.ult, D.ult_speed(c), c.ult_desc], 14, CREAM, 5)
+	var info = label("%s - %s\n%d hearts · starts with %s\n%s\nULT: %s (charges %s) - %s\nPET: %s the %s (change it on the Pets screen)" % [c.name, c.title, c.hp / 2, D.WEAPONS[c.weapon].name, c.passive, c.ult, D.ult_speed(c), c.ult_desc, D.PETS[Meta.pet].name, D.PETS[Meta.pet].what.to_lower()], 14, CREAM, 5)
 	info.custom_minimum_size = Vector2(600, 0); v.add_child(info)
 	var r = _row(14)
 	var back = button("Back", MINT, 22, INK); r.add_child(back); back.pressed.connect(main.leave_to_title)

@@ -58,6 +58,7 @@ class Player:
 	var beam_t = 0.0     # microwave ray: >0 while it is on
 	var beam_len = 0.0
 	var charge = 0.0     # pressure cooker: seconds held
+	var pet = ""         # D.PETS id of the pet following this chef
 	var energy = D.ENERGY_MAX
 	var max_energy = D.ENERGY_MAX
 	var target = Vector2()     # guest: where the host says this chef is
@@ -142,6 +143,7 @@ var parts: Array = []
 var texts: Array = []
 var turrets: Array = []
 var strikes: Array = []    # chili meteors on their way down
+var pets: Array = []       # Pets.make dictionaries, one per chef that brought one
 var mortars: Array = []
 var hazards: Array = []
 var icicles: Array = []
@@ -155,7 +157,7 @@ var tut_step = -1     # first-run tutorial: index into TUT, -1 when off
 var tut_t = 0.0
 var tut_n = 0.0      # progress inside the step (distance walked, dashes/ults when it began)
 const TUT = ["move", "shoot", "dash", "weapon", "ult", "go"]
-const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy"]   # the chef's kit a saved run keeps
+const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet"]   # the chef's kit a saved run keeps
 var daily_seed = 0   # daily runs reseed every floor from this, so everyone gets the same floors
 var t = 0.0
 var hitstop = 0.0
@@ -224,6 +226,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 		if u.get("heart", 0): p.max_hp += 2; p.hp += 2
 		if u.get("ult", 0): p.ult = maxf(p.ult, 0.7)
 		if u.get("potion", 0) and p.belt.size() < D.BELT_MAX: p.belt.append("heal")
+		p.pet = u.get("pet", "")   # each phone sends its own pet with its upgrades
 		stats.coins += 15 * int(u.get("tips", 0))
 		if mod == "glass":
 			p.max_hp = 2; p.hp = 2
@@ -243,6 +246,9 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 		me.weapons = me.weapons.filter(func(w): return D.WEAPONS.has(w))   # an update may have renamed a weapon
 		if me.weapons.is_empty(): me.weapons = [D.CHARS[me.ch].weapon]
 		me.wi = clampi(me.wi, 0, me.weapons.size() - 1)
+	pets.clear()
+	for p in players:
+		if D.PETS.has(p.pet): pets.append(Pets.make(p))
 	if not guest: start_floor(saved.get("fi", 0), saved.get("floor_n", 0), saved)
 
 func _new_player(cid: String) -> Player:
@@ -389,6 +395,7 @@ func enter_room(r: World.Room, moved: String) -> void:
 		p.enter_t = 0.32; p.enter_dir = -Vector2(World.DIRS[ent])
 		_spread_team(Vector2(p.enter_dir.y, p.enter_dir.x))
 	_find_grates(r)
+	Pets.regroup(self)
 	if not r.cleared and (r.type == "combat" or r.type == "boss"): r.pending_lock = true
 	if r.type == "shop":
 		Snd.play("menu")
@@ -526,6 +533,7 @@ func _process(delta: float) -> void:
 		_fx_step(dt)
 		return
 	for p in players: update_player(p, dt)
+	Pets.update(self, dt)
 	if tut_step >= 0: update_tutorial(dt)
 	if state != "play": return
 	if players.size() > 1: _update_revive(dt)
@@ -1782,8 +1790,10 @@ func _snapshot() -> Array:
 	for v in vents: ve.append([v.pos, v.t, v.warn])
 	var st = []
 	for k in strikes: st.append([k.pos, k.t, k.dur, k.r])
+	var pe = []
+	for k in pets: pe.append([k.pid, k.kind, k.pos, k.face, k.state, k.act])
 	var s = [_snap_n, state, room.idx, pl, en, pb, eb, bo, pk, rm, flags, stats.coins, banner, cine, (trans.t if trans != null else -1.0), white_flash,
-		_net_fx, _net_sfx, _net_shake, tu, mo, hz, ic, ve, abs_floor(), stats, st]
+		_net_fx, _net_sfx, _net_shake, tu, mo, hz, ic, ve, abs_floor(), stats, st, pe]
 	_net_fx = []; _net_sfx = []; _net_shake = 0.0
 	return s
 
@@ -1930,6 +1940,8 @@ func apply_snapshot(s: Array) -> void:
 	for a in s[19]: turrets.append({"pos": a[0], "t": a[1], "max": a[2], "recoil": a[3], "kind": a[4]})
 	strikes = []
 	for a in s[26]: strikes.append({"pos": a[0], "t": a[1], "dur": a[2], "r": a[3]})
+	pets = []
+	for a in s[27]: pets.append({"pid": a[0], "kind": a[1], "pos": a[2], "face": a[3], "state": a[4], "act": a[5]})
 	mortars = []
 	for a in s[20]: mortars.append({"s": a[0], "e": a[1], "t": a[2], "dur": a[3], "col": Color(a[4])})
 	hazards = []

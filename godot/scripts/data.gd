@@ -221,6 +221,14 @@ const BOSS_DPS_CAP = 0.055
 # Each kitchen is 5 floors: 4 normal floors that end at an exit hatch, then a 5th floor with the boss.
 const FLOORS_PER_KITCHEN = 5
 
+# Pets follow their chef and help (pets.gd); bought with stars on the Pets screen, one per run.
+const PETS = {
+	"peep": {"name": "Peep", "what": "Chick", "cost": 0, "col": "#ffd23d", "desc": "Fetches coins, orbs and hearts for you."},
+	"whisk": {"name": "Whisk", "what": "Cat", "cost": 80, "col": "#f2a65a", "desc": "Pounces on nearby veggies every few seconds."},
+	"buzz": {"name": "Buzz", "what": "Bee", "cost": 120, "col": "#ffc23d", "desc": "Fires little stingers at the nearest veggie."},
+	"shelly": {"name": "Shelly", "what": "Turtle", "cost": 150, "col": "#6cc456", "desc": "Blocks an enemy bullet every few seconds."},
+}
+
 # Ultimate charge, in points: veggie damage counts as floor-1 health (no overkill), a whole boss is worth ULT_BOSS,
 # each hit taken gives ULT_HURT, and fights trickle ULT_FIGHT a second. CHARS[*].ult_cost comes from --ultbench.
 const ULT_BOSS = 250.0

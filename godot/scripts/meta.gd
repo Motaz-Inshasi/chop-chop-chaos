@@ -12,6 +12,8 @@ var gfx_low = false   # Settings > Graphics: Low drops glow, the screen shader, 
 var shake_on = true
 var buttons = 1.0     # touch button scale: 0.85 / 1.0 / 1.2
 var codex = {}       # Weapon Codex: weapon key -> times picked up
+var pet = "peep"     # the pet that comes along on runs
+var pets_owned = {"peep": true}
 const CODEX_STARS = 5   # paid for each weapon found for the first time
 var missions = {"day": -1, "week": -1, "daily": [], "weekly": []}   # entries: {"id", "prog", "done"}
 var daily = {"day": -1, "best": 0, "runs": 0, "streak": 0, "last": -1}
@@ -28,14 +30,14 @@ func _ready() -> void:
 			missions = d.get("missions", missions); daily = d.get("daily", daily)
 			tutorial_done = d.get("tutorial_done", total_kills > 0)   # players from before the tutorial skip it
 			gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
-			codex = d.get("codex", {})
+			codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
 	unlocked["gusto"] = true
 	Haptic.on = vibration
 	refresh_missions()
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
@@ -196,6 +198,14 @@ func settle(stats: Dictionary, win: bool) -> Dictionary:
 		best.fastest = stats.time if best.fastest == 0 else min(best.fastest, stats.time)
 	save()
 	return {"earned": earned, "parts": parts, "newly": newly}
+
+## Pets screen: choose an owned pet, or buy it with stars (then it's chosen). False when stars are short.
+func pick_pet(id: String) -> bool:
+	if not pets_owned.get(id, false):
+		if stars < D.PETS[id].cost: return false
+		stars -= D.PETS[id].cost; pets_owned[id] = true
+	pet = id; save()
+	return true
 
 func buy_upgrade(id: String) -> bool:
 	for u in D.UPGRADES:

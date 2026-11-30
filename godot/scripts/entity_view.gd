@@ -75,6 +75,7 @@ func _draw_all() -> void:
 		for it in r.shop: list.append([it.y, 8, it])
 	for e in g.enemies: list.append([e.pos.y, 3, e])
 	for tt in g.turrets: list.append([tt.pos.y, 9, tt])
+	for pt in g.pets: list.append([pt.pos.y, 13, pt])
 	for p in g.players:
 		list.append([p.pos.y, 4, p])
 		if p.ult_kind == "cleavers": list.append([p.pos.y + 0.6, 10, p])
@@ -99,6 +100,7 @@ func _draw_all() -> void:
 			10: _draw_cleavers(it[2])
 			11: _draw_pan(it[2])
 			12: _draw_shield(it[2])
+			13: _draw_pet(it[2])
 	_draw_telegraphs()
 	_draw_falling()
 	for st in g.strikes:
@@ -251,6 +253,13 @@ func _draw_pot(tt: Dictionary) -> void:
 	Art.draw(self, "pot", p, Art.frame_at("pot", game.t), false, 0, Vector2(s, 2.0 - s), Color(1, 1, 1, fade))
 	var k: float = tt.t / tt.max
 	draw_arc(p + Vector2(0, -78), 9, -PI / 2, -PI / 2 + TAU * k, 20, Color("#9b7fd1"), 3)
+
+func _draw_pet(pt: Dictionary) -> void:
+	if pt.kind == "buzz": shadow(pt.pos, 6, 2, 0.12)
+	else: shadow(pt.pos, 10, 3.5)
+	var rg = _rig("pet%d" % pt.pid)
+	Pets.animate(rg, pt, get_process_delta_time())
+	Pets.draw(self, rg, pt, game.t, Color.WHITE)
 
 ## Pizza drone: a delivery box on two rotors, bobbing above its shadow.
 func _draw_drone(tt: Dictionary) -> void:

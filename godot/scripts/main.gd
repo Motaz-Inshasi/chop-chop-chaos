@@ -91,7 +91,7 @@ func coop_status() -> String:
 
 func start_pressed() -> void:
 	if coop == "guest":
-		i_am_ready = true; Lan.send(["ready", my_char, Meta.up]); Snd.sfx("buy"); menu.show_chars(coop)
+		i_am_ready = true; Lan.send(["ready", my_char, Meta.up.merged({"pet": Meta.pet})]); Snd.sfx("buy"); menu.show_chars(coop)
 		return
 	if coop == "host" and not partner_ready: Snd.sfx("deny"); return
 	_start_run()
@@ -124,7 +124,7 @@ func _test_shot(k: String):
 
 func _start_run() -> void:
 	var chars = [my_char]
-	var ups = [Meta.up]
+	var ups = [Meta.up.merged({"pet": Meta.pet})]   # the pet rides along with this phone's upgrades
 	if coop == "host":
 		chars.append(partner_char); ups.append(partner_up); Lan.send(["start", chars, ups])
 	menu.hide_all()
@@ -442,6 +442,38 @@ func _test_hook(args: Array) -> void:
 		for i in 30: game.spawn_enemy(types[i % types.size()], game.me.pos + Vector2(-300 + (i % 10) * 65, -200 + int(i / 10) * 70), i % 5 == 0)
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
+		get_tree().quit()
+	if "--pettest" in args:   # each pet does its job with the chef standing still; --pettest <dir> saves a close-up of each
+		var out: String = args[args.find("--pettest") + 1]
+		var bad = []
+		_start_run()
+		var g = game
+		for r in g.rooms:
+			if r.type == "combat": g.enter_room(r, ""); r.pending_lock = false; break
+		await _wait(0.3)
+		g.demo_zoom = 2.2; g.me.hp = 99; g.me.max_hp = 99
+		for id in D.PETS:
+			g.enemies.clear(); g.ebul.clear(); g.room.pickups.clear()
+			g.me.pet = id; g.pets = [Pets.make(g.me)]
+			var c: Vector2 = g.me.pos
+			match id:
+				"peep":
+					var c0 = g.stats.coins
+					g.drop_coins(c + Vector2(190, 40), 3)
+					await _wait(4.0)
+					if g.stats.coins - c0 < 3: bad.append("peep fetched %d of 3 coins" % (g.stats.coins - c0))
+				"whisk", "buzz":
+					var e = _test_veg(c + Vector2(150 if id == "whisk" else 260, -20))
+					e.tame = true
+					await _wait(3.0)
+					if e.hp >= e.max_hp: bad.append(id + " never hit the veggie")
+				"shelly":
+					g.me.hp = 6; g.me.iframes = 0.0
+					g.eshoot(c + Vector2(220, -14), PI, 260, "tear")
+					await _wait(1.2)
+					if g.me.hp != 6: bad.append("shelly let the bullet through")
+			get_viewport().get_texture().get_image().save_png("%s/pet_%s.png" % [out, id])
+		print("PETS bad=", bad)
 		get_tree().quit()
 	if "--codextest" in args:   # finding weapons fills the codex and pays stars once; --codextest <dir> saves shots of the screen
 		var out: String = args[args.find("--codextest") + 1]
