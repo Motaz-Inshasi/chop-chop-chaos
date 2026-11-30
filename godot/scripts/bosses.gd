@@ -102,6 +102,7 @@ static func _rewards(g, rr) -> void:
 	g.sfx("chest")
 	for i in 12: g.puff(Vector2((D.CX + 0.5) * T + g.rng.randf_range(-40, 40), (D.CY + 0.5) * T + g.rng.randf_range(-14, 14)), Color.WHITE, 1.4)
 	for i in 10: g.puff(Vector2(rr.chest.x + g.rng.randf_range(-30, 30), rr.chest.y - 10 + g.rng.randf_range(-10, 10)), Color("#ffdf5a"), 1.2)
+	if g.room == rr: g.save_run()   # a beaten boss stays beaten
 
 ## Boss armor: a boss loses at most ~5.5% of its max health per second, and phase 1 can't be skipped.
 static func damage(g, dmg: float, crit: bool, dot = false, owner = null) -> void:

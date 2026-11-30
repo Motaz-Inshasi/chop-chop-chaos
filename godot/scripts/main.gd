@@ -55,6 +55,7 @@ func in_play() -> bool:
 	return playing and not paused
 
 func _title_scene() -> void:
+	game.autosave = false
 	game.new_run(["gusto"], 0)
 	game.state = "title"
 	for e in game.enemies: e.state = "idle"
@@ -105,7 +106,18 @@ func _start_run() -> void:
 	if coop == "host":
 		chars.append(partner_char); ups.append(partner_up); Lan.send(["start", chars, ups])
 	menu.hide_all()
+	game.autosave = coop == ""
 	game.new_run(chars, 0, false, ups, Meta.daily_info() if daily_run and coop == "" else {})
+	playing = true; paused = false
+
+## Title's Continue: picks the saved solo run back up in the room it was saved in.
+func continue_run() -> void:
+	var s = Meta.load_run()
+	if s.is_empty(): menu.show_title("That saved run can't be loaded."); return
+	coop = ""; my_char = s.ch; daily_run = s.daily
+	menu.hide_all()
+	game.autosave = true
+	game.new_run([s.ch], 0, false, [], {"seed": s.seed, "mod": {"id": s.mod}} if s.daily else {}, s)
 	playing = true; paused = false
 
 func again_pressed() -> void:
@@ -399,6 +411,40 @@ func _test_hook(args: Array) -> void:
 		for i in 30: game.spawn_enemy(types[i % types.size()], game.me.pos + Vector2(-300 + (i % 10) * 65, -200 + int(i / 10) * 70), i % 5 == 0)
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
+		get_tree().quit()
+	if "--savetest" in args:   # play a bit, quit to the title, continue: the run comes back as it was
+		Meta.clear_run()
+		_start_run()
+		await _wait(0.5)
+		var bad = []
+		if Meta.load_run().is_empty(): bad.append("no save at the first door")
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		g.me.hp = 3; g.me.weapons = [g.me.weapons[0], "meteor"]; g.me.wi = 1; g.me.energy = 77.0; g.me.buffs = ["chili"]; g.stats.coins = 55
+		g.enter_room(cr, ""); cr.pending_lock = false
+		g.room_cleared()
+		await _wait(0.8)   # the room chest pops out, then it saves
+		var pos: Vector2 = g.me.pos
+		var types = g.rooms.map(func(r): return r.type)
+		leave_to_title()
+		await _wait(0.3)
+		if Meta.load_run().is_empty(): bad.append("the title screen wiped the save")
+		continue_run()
+		await _wait(0.3)
+		g = game
+		if g.room.idx != cr.idx or not g.room.cleared or g.room.chest == null: bad.append("room not restored")
+		if g.rooms.map(func(r): return r.type) != types: bad.append("floor layout differs")
+		if g.me.hp != 3 or g.me.weapons != [D.CHARS[my_char].weapon, "meteor"] or g.me.wi != 1 or g.me.energy != 77.0 or g.me.buffs != ["chili"] or g.stats.coins != 55:
+			bad.append("kit not restored: hp %s %s e%s %s coins %s" % [g.me.hp, g.me.weapons, g.me.energy, g.me.buffs, g.stats.coins])
+		if g.me.pos.distance_to(pos) > 1: bad.append("position %s vs %s" % [g.me.pos, pos])
+		g.start_floor(0, 1)
+		var e1 = g.me.energy
+		leave_to_title(); continue_run()
+		await _wait(0.3)
+		if game.floor_n != 1 or game.me.energy != e1: bad.append("floor 1-2: floor %d energy %s vs %s" % [game.floor_n, game.me.energy, e1])
+		game.game_over()
+		if not Meta.load_run().is_empty(): bad.append("save survived the chef getting cooked")
+		print("SAVE bad=", bad)
 		get_tree().quit()
 	if "--weirdtest" in args:   # the weird weapons' mechanics, poked directly in one frame
 		_start_run()

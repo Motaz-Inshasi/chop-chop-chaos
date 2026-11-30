@@ -127,7 +127,12 @@ func show_title(msg = "") -> void:
 	var l1 = label("Chop Chop", 46, CREAM, 12); v.add_child(l1)
 	var l2 = label("CHAOS!", 92, MUSTARD, 18); l2.rotation = -0.06; l2.pivot_offset = Vector2(160, 50); v.add_child(l2)
 	v.add_child(label("The dinner rush has gone rogue. Grab your ketchup!", 18, CREAM, 6))
-	var play = button("PLAY", TOMATO, 36); v.add_child(play); play.pressed.connect(main.open_chars.bind(false))
+	var saved = Meta.load_run()
+	var cont = null
+	if not saved.is_empty():   # a solo run left mid-way: offer it first
+		cont = button("CONTINUE", MINT, 32, INK); v.add_child(cont); cont.pressed.connect(main.continue_run)
+		v.add_child(label("%s  ·  floor %s%s" % [D.CHARS[saved.ch].name, D.floor_name(saved.fi * D.FLOORS_PER_KITCHEN + saved.floor_n + 1), "  ·  daily" if saved.daily else ""], 14, CREAM, 4))
+	var play = button("NEW RUN" if cont else "PLAY", TOMATO, 28 if cont else 36); v.add_child(play); play.pressed.connect(main.open_chars.bind(false))
 	var r = _row()
 	var dl = button("Daily!" if not Meta.daily_played_today() else "Daily", MUSTARD, 20, INK); r.add_child(dl); dl.pressed.connect(show_daily)
 	var coop = button("Co-op", MINT, 20, INK); r.add_child(coop); coop.pressed.connect(show_coop)
@@ -138,7 +143,7 @@ func show_title(msg = "") -> void:
 	if Meta.best.wins > 0 and Meta.best.fastest > 0: best += "  ·  fastest %d:%02d" % [int(Meta.best.fastest) / 60, int(Meta.best.fastest) % 60]
 	var hint = label(msg if msg != "" else best, 14, CREAM if msg == "" else Color("#ff8a6a"), 5)
 	v.add_child(hint)
-	play.grab_focus()
+	(cont if cont else play).grab_focus()
 
 ## Today's challenge (same floors for everyone, one twist) and the daily and weekly missions.
 func show_daily() -> void:
@@ -389,7 +394,7 @@ func show_pause() -> void:
 	var v = _column(12)
 	v.add_child(label("Paused", 44, TOMATO, 10))
 	var res = button("Resume", TOMATO, 28); v.add_child(res); res.pressed.connect(main.toggle_pause)
-	var quit = button("Quit run", MINT, 20, INK); v.add_child(quit); quit.pressed.connect(main.leave_to_title)
+	var quit = button("Save & quit" if main.coop == "" else "Quit run", MINT, 20, INK); v.add_child(quit); quit.pressed.connect(main.leave_to_title)
 	res.grab_focus()
 
 func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> void:

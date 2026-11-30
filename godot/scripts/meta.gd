@@ -28,6 +28,27 @@ func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
 	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily}))
 
+# ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
+const RUN_PATH = "user://run.save"
+
+func save_run(d: Dictionary) -> void:
+	var f = FileAccess.open(RUN_PATH + ".tmp", FileAccess.WRITE)
+	if f == null: return
+	f.store_var(d); f.close()
+	DirAccess.rename_absolute(RUN_PATH + ".tmp", RUN_PATH)   # whole file or nothing, even if the app dies mid-write
+
+## The saved run, or {} when there is none or it no longer fits (another version, or a daily run from another day).
+func load_run() -> Dictionary:
+	if not FileAccess.file_exists(RUN_PATH): return {}
+	var f = FileAccess.open(RUN_PATH, FileAccess.READ)
+	var d = f.get_var() if f else null   # objects stay off: the file is plain data
+	if not (d is Dictionary) or d.get("v", 0) != 1 or not D.CHARS.has(d.get("ch", "")): return {}
+	if d.daily and d.day != today(): return {}
+	return d
+
+func clear_run() -> void:
+	if FileAccess.file_exists(RUN_PATH): DirAccess.remove_absolute(RUN_PATH)
+
 # ------------------------------------------------------------------ missions and the daily challenge
 
 ## Days and weeks count from the Unix epoch in UTC, so everyone's daily flips at the same moment.

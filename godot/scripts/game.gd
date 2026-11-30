@@ -148,6 +148,9 @@ var vents: Array = []
 var hazard_t = 2.0
 var stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}}
 var mod = ""        # today's daily-challenge twist ("" in a normal run)
+var floor_rng = 0   # rng state this floor was built from, so a saved run can rebuild it
+var autosave = false   # only a real solo run saves (never the title screen's background kitchen)
+const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy"]   # the chef's kit a saved run keeps
 var daily_seed = 0   # daily runs reseed every floor from this, so everyone gets the same floors
 var t = 0.0
 var hitstop = 0.0
@@ -201,7 +204,8 @@ func _light(col: Color, energy: float, scl: float, shadows: bool) -> PointLight2
 
 # ================================================================ run / floors / rooms
 ## chars: chef per player; ups: each player's kitchen upgrades (from their own phone).
-func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}) -> void:
+## saved: a run from save_run to pick back up (then the chef's kit, stats and floor come from it).
+func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, saved = {}) -> void:
 	guest = is_guest
 	players.clear()
 	mod = daily.mod.id if daily.has("mod") else ""
@@ -228,7 +232,13 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}) 
 	hitstop = 0.0; shake = 0.0; hurt_flash = 0.0; white_flash = 0.0; t = 0.0
 	_last_snap = 0; got_snap = false; _last_room = -1
 	state = "play"
-	if not guest: start_floor(0)
+	if not saved.is_empty():
+		stats = saved.stats
+		for k in RUN_FIELDS: me.set(k, saved.get(k, me.get(k)))
+		me.weapons = me.weapons.filter(func(w): return D.WEAPONS.has(w))   # an update may have renamed a weapon
+		if me.weapons.is_empty(): me.weapons = [D.CHARS[me.ch].weapon]
+		me.wi = clampi(me.wi, 0, me.weapons.size() - 1)
+	if not guest: start_floor(saved.get("fi", 0), saved.get("floor_n", 0), saved)
 
 func _new_player(cid: String) -> Player:
 	var c: Dictionary = D.CHARS.get(cid, D.CHARS.gusto)
@@ -244,26 +254,51 @@ func abs_floor() -> int:
 func boss_floor() -> bool:
 	return floor_n == D.FLOORS_PER_KITCHEN - 1
 
-func start_floor(f: int, n = 0) -> void:
+func start_floor(f: int, n = 0, saved = {}) -> void:
 	fi = f; floor_n = n; theme = D.THEMES[f]; stats.floor = abs_floor() + 1
 	if daily_seed != 0: rng.seed = hash([daily_seed, f, n])
+	elif saved.has("rng"): rng.state = saved.rng
+	floor_rng = rng.state
 	rooms = World.make_floor(f, rng, boss_floor())
 	for r in rooms:
 		if r.type == "treasure": r.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "treasure"}
 		if r.type == "shop": r.shop = make_shop_stock(f)
 		if r.type == "exit": r.hatch = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T, "t": 0.0, "used": false}
+	var back = _restore_rooms(saved.get("rooms", []))
 	room = rooms[0]
 	me.pos = Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T + 86); me.vel = Vector2.ZERO; me.enter_t = 0.0; me.enter_dir = Vector2.ZERO
 	for p in players:
 		p.ult_t = 0.0; p.ult_kind = ""; p.ult_seq = null
-		p.energy = minf(p.max_energy, p.energy + p.max_energy * 0.5)
+		if saved.is_empty(): p.energy = minf(p.max_energy, p.energy + p.max_energy * 0.5)
 	boss = null; cine = null
 	if Lan.role == "host": _send_floor()
 	_spread_team(Vector2(1, 0))
-	enter_room(rooms[0], "")
+	if back: me.pos = saved.pos
+	enter_room(rooms[saved.room] if back else rooms[0], "")
 	Snd.play(theme.song)
 	banner = {"title": "FLOOR " + D.floor_name(abs_floor() + 1), "sub": theme.name + ("  ·  BOSS FLOOR" if boss_floor() else ""), "t": 0.0, "dur": 2.6}
 	snap_camera()
+
+## Lays a saved floor's room states over the freshly rebuilt floor; false if the layout no longer matches.
+func _restore_rooms(rs: Array) -> bool:
+	if rs.size() != rooms.size(): return false
+	for i in rs.size():
+		if rs[i][9] != rooms[i].type: return false   # a game update changed how floors are built: start it fresh
+	for i in rs.size():
+		var r: World.Room = rooms[i]
+		var a: Array = rs[i]
+		r.seen = a[0]; r.visited = a[1]; r.cleared = a[2]; r.tiles = a[3]; r.props = a[4]; r.chest = a[5]; r.hatch = a[6]; r.cloche = a[7]; r.shop = a[8]
+	return true
+
+## Solo runs are saved at every door, room clear and dish, so closing the app costs at most the room you're in.
+func save_run() -> void:
+	if not autosave or guest or Lan.role != "" or players.size() != 1 or state != "play": return
+	var rs = []
+	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type])
+	var d = {"v": 1, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
+		"rng": floor_rng, "room": room.idx, "pos": me.pos, "stats": stats, "rooms": rs, "ch": me.ch}
+	for k in RUN_FIELDS: d[k] = me.get(k)
+	Meta.save_run(d)
 
 func next_floor() -> void:
 	Snd.jingle("floor"); sfx("jump")
@@ -303,6 +338,7 @@ func enter_room(r: World.Room, moved: String) -> void:
 	_build_occluders()
 	room_view.queue_redraw()
 	if Lan.role == "host": _send_room()
+	save_run()
 
 ## On the grill, the glowing grates are where flame vents erupt (and they cast a warm light).
 func _find_grates(r: World.Room) -> void:
@@ -370,6 +406,7 @@ func room_cleared() -> void:
 
 func _room_chest(rr: World.Room) -> void:
 	rr.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "room"}
+	if room == rr: save_run()   # saved once the chest is out, so a restore keeps it
 	if room == rr:
 		sfx("pop")
 		for i in 10: puff(Vector2(rr.chest.x + rng.randf_range(-30, 30), rr.chest.y - 10), Color.WHITE, 1.2)
@@ -925,12 +962,14 @@ func _update_revive(dt: float) -> void:
 func game_over() -> void:
 	if state != "play": return
 	state = "over"; Snd.stop(); Snd.jingle("lose"); add_shake(12); buzz_all(260)
+	if not guest and Lan.role == "": Meta.clear_run()
 	if Lan.role == "host": Lan.send(["end", false, stats])
 	get_tree().create_timer(1.2).timeout.connect(_emit_end.bind(false))
 
 func victory() -> void:
 	if state != "play": return
 	state = "win"; Snd.stop(); Snd.jingle("win"); buzz_all(200)
+	if not guest and Lan.role == "": Meta.clear_run()
 	for i in 40: add_part({"pos": me.pos + Vector2(rng.randf_range(-120, 120), -rng.randf_range(40, 160)), "vel": Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 20)), "type": "star", "size": rng.randf_range(5, 9), "life": rng.randf_range(0.8, 1.6), "col": [Color("#ffdf5a"), Color("#ef4b3f"), Color("#8fdcc8"), Color.WHITE].pick_random()})
 	if Lan.role == "host": Lan.send(["end", true, stats])
 	get_tree().create_timer(1.4).timeout.connect(_emit_end.bind(true))
@@ -1211,6 +1250,7 @@ func choose_recipe(id: String) -> void:
 	var cl = room.cloche
 	room.cloche = null
 	room.hatch = {"x": cl.x if cl else (D.CX + 0.5) * T, "y": cl.y if cl else (D.CY + 0.5) * T, "t": 0.0, "used": false}
+	save_run()
 
 # ================================================================ bullets
 func update_pbullets(dt: float) -> void:
