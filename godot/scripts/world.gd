@@ -33,6 +33,7 @@ class Room:
 	var ambush = false        # locked by a mimic in an already cleared room; opens when it's gone
 	var secret = ""           # door direction still hidden behind a cracked wall ("" if none or already broken)
 	var altar = null          # {x, y, pact, used}
+	var challenge = null      # {x, y, kind, state: ready/running/won/lost, t, n, spawn}
 	var slot = null           # shop slot machine {x, y, spin, reels}
 	var secret_hp = 0.0
 	var lights = []           # grill grates: Vector2
@@ -108,6 +109,7 @@ static func make_floor(fi: int, rng: RandomNumberGenerator, boss_floor = true) -
 			var h: Room = sr.doors[back]
 			h.secret = OPP[back]; h.secret_hp = D.SECRET_HP
 	if rng.randf() < D.ALTAR_CHANCE: _attach(rooms, map, rng, "altar")
+	if rng.randf() < D.CHALLENGE_CHANCE: _attach(rooms, map, rng, "challenge")
 	for r in rooms: build_room(r, rng)
 	return rooms
 

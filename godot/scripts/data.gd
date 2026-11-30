@@ -285,6 +285,21 @@ const PERKS = {
 }
 const PERK_TIERS = {"common": {"w": 60.0, "col": "#8a7f8c", "name": "COMMON"}, "rare": {"w": 25.0, "col": "#3a8ee8", "name": "RARE"},
 	"epic": {"w": 8.0, "col": "#a35ee8", "name": "EPIC"}, "cursed": {"w": 7.0, "col": "#e0402f", "name": "CURSED"}}
+# Challenge rooms: ring the service bell for one timed try; win it for a treasure chest (game.start_challenge).
+const CHALLENGE_CHANCE = 0.4
+const CHALLENGES = {
+	"survive": {"name": "Untouchable", "t": 20.0, "goal": 0, "col": "#8fdcc8"},
+	"speed": {"name": "Rush Order", "t": 22.0, "goal": 14, "col": "#ffc23d"},
+	"knife": {"name": "Knife Fight", "t": 30.0, "goal": 7, "col": "#ef4b3f"},
+}
+
+static func challenge_text(kind: String) -> String:
+	var d: Dictionary = CHALLENGES[kind]
+	match kind:
+		"survive": return "Survive %d seconds without getting hit." % int(d.t)
+		"speed": return "Chop %d veggies in %d seconds." % [d.goal, int(d.t)]
+	return "Guns are off! Chop %d veggies with your kitchen tool in %d seconds." % [d.goal, int(d.t)]
+
 const HEART_DROP_KILL = 0.02
 # Power-ups were everywhere (13% per veggie, 20% per broccoli): now 4% (6%), elites 35%, props 3%, chests 25%.
 const POWER_KILL = 0.04

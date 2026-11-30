@@ -208,6 +208,7 @@ func _draw() -> void:
 	_belt(Vector2(L, wy + 70))
 	if not touch: _ult_gauge(Vector2(L + 30, s.y - 44), 26.0, true)
 	_partner(L + hearts * 30 + 34, Tp)
+	_challenge_bar(s, Tp)
 	_partner_arrow(s)
 	# floor title, boss bar
 	if s.x >= 700 and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "FLOOR %s  ·  %s%s" % [D.floor_name(g.abs_floor() + 1), g.theme.name.to_upper(), "  ·  SPICE %d" % g.spice if g.spice > 0 else ""], 16, CREAM)
@@ -341,6 +342,21 @@ func _partner(x0: float, Tp: float) -> void:
 		else:
 			for i in int(ceil(p.max_hp / 2.0)): _heart(Vector2(x0 + 56 + i * 17, Tp + 16), clampf((p.hp - i * 2) / 2.0, 0, 1), 0.85)
 
+## A running challenge: its name, the count toward the goal and the seconds left, under the floor name.
+func _challenge_bar(s: Vector2, Tp: float) -> void:
+	var ch = game.room.challenge if game.room else null
+	if ch == null or ch.state != "running": return
+	var d: Dictionary = D.CHALLENGES[ch.kind]
+	var col = Color(d.col)
+	var secs = maxi(0, int(ceil(ch.t)))
+	var txt = "%s  ·  %d/%d  ·  %ds" % [d.name.to_upper(), ch.n, d.goal, secs] if d.goal > 0 else "%s  ·  %ds" % [d.name.to_upper(), secs]
+	var w = 300.0
+	var r = Rect2(s.x / 2 - w / 2, Tp + 34, w, 34)
+	_shape(r, Color(0.09, 0.06, 0.11, 0.88), col, 3, 12)
+	var k = clampf(ch.t / d.t, 0, 1)
+	draw_rect(Rect2(r.position.x + 8, r.end.y - 9, (w - 16) * k, 4), Color("#ff6a5e") if secs <= 5 else col)
+	otext(Vector2(s.x / 2, r.position.y + 14), txt, 15, Color("#ff6a5e") if secs <= 5 and int(game.t * 4) % 2 == 0 else CREAM, 0, 3)
+
 ## Co-op: an arrow on the screen edge points at a partner out of view (red and pulsing while they're down).
 func _partner_arrow(s: Vector2) -> void:
 	var g = game
@@ -410,6 +426,7 @@ func _minimap(top_right: Vector2) -> void:
 		elif r.type == "exit": col = Color("#b48cff")
 		elif r.type == "secret": col = Color("#ffdf5a")
 		elif r.type == "altar": col = Color("#ff7ab0")
+		elif r.type == "challenge": col = Color("#7fd8ff")
 		_shape(Rect2(p, Vector2(cw, ch)), col, INK if r == g.room else Color(0, 0, 0, 0), 2 if r == g.room else 0, 3)
 		if r == g.room: draw_circle(p + Vector2(cw, ch) / 2, 3, INK)
 
@@ -434,7 +451,12 @@ func _tooltip_box(s: Vector2, a: Dictionary, key: String) -> void:
 	var body = []
 	var foot: String
 	var foot_col = Color("#ffdf5a")
-	if a.kind == "altar":
+	if a.kind == "challenge":
+		var cd: Dictionary = D.CHALLENGES[g.room.challenge.kind]
+		title = cd.name; tcol = Color(cd.col); tag = "CHALLENGE ROOM  ·  ONE TRY"
+		body = [D.challenge_text(g.room.challenge.kind), "Win: a treasure chest."]
+		foot = key + "RING THE BELL"
+	elif a.kind == "altar":
 		var pact: Dictionary = D.PACTS[g.room.altar.pact]
 		title = pact.name; tcol = Color(pact.col); tag = "ALTAR  ·  ONE PACT ONLY"
 		body = ["PRICE:  " + pact.cost, "GIFT:  " + pact.gain]
@@ -469,7 +491,7 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 	var foot_col = Color("#ffdf5a")
 	var key = "TAP " if touch else "[E] "
 	var wid = ""
-	if a.kind == "altar" or a.kind == "slot":
+	if a.kind == "altar" or a.kind == "slot" or a.kind == "challenge":
 		_tooltip_box(s, a, key)
 		return
 	if a.kind == "weapon": wid = a.id

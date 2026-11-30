@@ -588,6 +588,65 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--challengetest" in args:   # challenge rooms: found on some floors; ring, win (chest) or lose; Knife Fight turns guns off; <dir> gets shots
+		var out: String = args[args.find("--challengetest") + 1]
+		var bad = []
+		Meta.tutorial_done = true; my_char = "gusto"
+		_start_run()
+		await _wait(0.3)
+		var g = game
+		var found = 0
+		var cr = null
+		for n in 12:
+			g.start_floor(n / 5, n % 5)
+			for r in g.rooms:
+				if r.type == "challenge" and r.challenge != null:
+					found += 1; cr = r
+		if cr == null: bad.append("no challenge room in 12 floors")
+		else:
+			cr.cleared = true; g.enter_room(cr, "")
+			await _wait(0.3)
+			var ch = g.room.challenge
+			g.me.pos = Vector2(ch.x, ch.y + 40); g.me.hp = 99; g.me.max_hp = 99
+			await _wait(2.6)
+			if g.me.act == null or g.me.act.kind != "challenge": bad.append("no RING prompt by the bell")
+			get_viewport().get_texture().get_image().save_png(out + "/bell.png")
+			ch.kind = "speed"
+			g.start_challenge()
+			if ch.state != "running" or not g.room.locked: bad.append("speed did not start")
+			for i in 40:
+				for e in g.enemies.duplicate(): g.kill_enemy(e)
+				if ch.state != "running": break
+				ch.spawn = 0.0
+				await get_tree().process_frame
+			await _wait(1.2)
+			get_viewport().get_texture().get_image().save_png(out + "/won.png")
+			if ch.state != "won" or g.room.locked or g.room.chest == null: bad.append("speed win: %s locked %s chest %s" % [ch.state, g.room.locked, g.room.chest != null])
+			ch.state = "ready"; ch.kind = "survive"; g.room.chest = null
+			g.start_challenge()
+			await _wait(1.5)
+			get_viewport().get_texture().get_image().save_png(out + "/running.png")
+			g.me.iframes = 0.0; g.me.dash_t = 0.0
+			g.hurt_player(g.me, 1, g.me.pos + Vector2(30, 0))
+			if ch.state != "lost" or g.room.chest != null: bad.append("survive hit did not fail: %s" % ch.state)
+			ch.state = "ready"
+			g.start_challenge()
+			ch.t = 0.05
+			await _wait(0.3)
+			if ch.state != "won": bad.append("survive clock did not win: %s" % ch.state)
+			ch.state = "ready"; ch.kind = "knife"; g.room.chest = null
+			g.me.energy = 200.0; g.pbul.clear()
+			g.start_challenge()
+			test_fire = true
+			await _wait(1.0)
+			test_fire = false
+			if g.pbul.size() > 0: bad.append("a gun fired in Knife Fight (%d shots)" % g.pbul.size())
+			ch.t = 0.05
+			await _wait(0.3)
+			if ch.state != "lost": bad.append("knife clock: %s" % ch.state)
+		print("CHALLENGE bad=", bad, " rooms in 12 floors=", found)
+		get_tree().quit()
+		return
 	if "--perktest" in args:   # perks: the screen opens after floor 2, caps hold, and each perk does what it says; <dir> gets shots
 		var out: String = args[args.find("--perktest") + 1]
 		var bad = []

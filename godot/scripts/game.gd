@@ -296,6 +296,9 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 			r.shop = make_shop_stock(f)
 			r.slot = {"x": (D.RW - 4.5) * T, "y": 4.7 * T, "spin": 0.0, "reels": ["star", "star", "star"]}   # between the vendor and the stalls, in view
 			r.tiles[4 * D.RW + D.RW - 5] = D.T_BLOCK   # the cabinet is solid
+		if r.type == "challenge":
+			var ck = D.CHALLENGES.keys()
+			r.challenge = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 10, "kind": ck[rng.randi_range(0, ck.size() - 1)], "state": "ready", "t": 0.0, "n": 0, "spawn": 0.0}
 		if r.type == "altar":
 			var pk = D.PACTS.keys()
 			r.altar = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 10, "pact": pk[rng.randi_range(0, pk.size() - 1)], "used": false}
@@ -332,6 +335,8 @@ func _restore_rooms(rs: Array) -> bool:
 		r.seen = a[0]; r.visited = a[1]; r.cleared = a[2]; r.tiles = a[3]; r.props = a[4]; r.chest = a[5]; r.hatch = a[6]; r.cloche = a[7]; r.shop = a[8]
 		if a.size() > 10: r.secret = a[10]
 		if a.size() > 11: r.altar = a[11]
+		if a.size() > 12: r.challenge = a[12]
+		if r.challenge and r.challenge.state == "running": r.challenge.state = "ready"   # saved mid-try: ring it again
 	return true
 
 # ================================================================ first-run tutorial (solo, the start room of floor 1-1)
@@ -393,7 +398,7 @@ func end_tutorial() -> void:
 func save_run() -> void:
 	if not autosave or guest or Lan.role != "" or players.size() != 1 or state != "play": return
 	var rs = []
-	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type, r.secret, r.altar])
+	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type, r.secret, r.altar, r.challenge])
 	var d = {"v": 1, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
 		"rng": floor_rng, "room": room.idx, "pos": me.pos, "stats": stats, "rooms": rs, "ch": me.ch}
 	for k in RUN_FIELDS: d[k] = me.get(k)
@@ -593,6 +598,7 @@ func _process(delta: float) -> void:
 			if room.wave < room.waves:
 				spawn_wave(); room.wave_t = 0.7
 			else: room_cleared()
+	if room.challenge and room.challenge.state == "running": _challenge_tick(dt)
 	var frz = any_pw("freeze")
 	var edt = dt * 0.4 if frz else dt
 	update_enemies(edt)
@@ -913,11 +919,12 @@ func update_player(p: Player, dt: float) -> void:
 	if p.inp.ult:
 		p.inp.ult = false; Ults.activate(self, p)
 	p.fire_cd -= dt; p.beam_t -= dt
-	var sk = shot_weapon(p)
-	if sk == "":   # dry and the free starter was dropped: the gun just clicks, the melee swing still works
+	var knives = room.challenge != null and room.challenge.state == "running" and room.challenge.kind == "knife"
+	var sk = "" if knives else shot_weapon(p)
+	if sk == "":   # dry and the free starter was dropped (or a Knife Fight): the gun just clicks, the melee swing still works
 		if p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0:
 			p.fire_cd = 0.8; p.charge = 0.0; sfx("deny")
-			float_text(p.pos + Vector2(0, -84), "OUT OF ENERGY!  GET CLOSE!", Color("#4fc3ff"), 1.0, 16)
+			float_text(p.pos + Vector2(0, -84), "KNIVES ONLY!" if knives else "OUT OF ENERGY!  GET CLOSE!", Color("#ef4b3f") if knives else Color("#4fc3ff"), 1.0, 16)
 	else:
 		var cw: Dictionary = D.WEAPONS[sk]
 		if cw.has("charge"):
@@ -1102,6 +1109,7 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 		for i in 8: add_part({"pos": p.pos + Vector2(0, -24), "vel": Vector2(rng.randf_range(-160, 160), rng.randf_range(-160, 160)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.35, "col": Color.WHITE})
 		if p.shield_hits <= 0: p.pw.shield = 0.0
 		return true
+	if room.challenge and room.challenge.state == "running" and room.challenge.kind == "survive": _end_challenge(false)
 	if p.mitt:   # Oven Mitts
 		p.mitt = false; p.iframes = 0.7; sfx("clang")
 		float_text(p.pos + Vector2(0, -70), "MITTS!", Color("#cfe8ff"), 0.8, 16)
@@ -1246,6 +1254,9 @@ func _find_interact(p: Player) -> void:
 	var al = room.altar
 	if al and not al.used and p.pos.distance_squared_to(Vector2(al.x, al.y)) < 64 * 64:
 		bd = p.pos.distance_squared_to(Vector2(al.x, al.y)); p.act = {"kind": "altar", "x": al.x, "y": al.y - 90, "verb": "ACCEPT"}
+	var chl = room.challenge
+	if chl and chl.state == "ready" and p.pos.distance_squared_to(Vector2(chl.x, chl.y)) < 64 * 64:
+		bd = p.pos.distance_squared_to(Vector2(chl.x, chl.y)); p.act = {"kind": "challenge", "x": chl.x, "y": chl.y - 90, "verb": "RING"}
 	var sl = room.slot
 	if sl and sl.spin <= 0 and p.pos.distance_squared_to(Vector2(sl.x, sl.y + 20)) < 60 * 60:
 		bd = p.pos.distance_squared_to(Vector2(sl.x, sl.y + 20)); p.act = {"kind": "slot", "x": sl.x, "y": sl.y - 80, "verb": "SPIN %d" % slot_cost(), "price": slot_cost()}
@@ -1265,6 +1276,7 @@ func _do_interact(p: Player, a: Dictionary) -> void:
 				return
 	elif a.kind == "buy": buy_item(p, room.shop[a.i])
 	elif a.kind == "altar": take_pact(p)
+	elif a.kind == "challenge": start_challenge()
 	elif a.kind == "slot": spin_slot()
 
 ## Altar: pay the pact's price, get its gift. Heart prices need a heart to spare; greed needs 30 tips.
@@ -1560,6 +1572,52 @@ func buy_item(p: Player, it: Dictionary) -> void:
 		stats.pies = int(stats.get("pies", 0)) + 1
 	else:
 		p.belt.append(it.id); float_text(p.pos + Vector2(0, -84), "+ " + inf.name, Color(inf.col), 1.2, 15)
+
+# ================================================================ challenge rooms
+## Ring the bell: the doors shut and the try begins (one try per room).
+func start_challenge() -> void:
+	var ch = room.challenge
+	if ch == null or ch.state != "ready": return
+	var d: Dictionary = D.CHALLENGES[ch.kind]
+	ch.state = "running"; ch.t = d.t; ch.n = 0; ch.spawn = 0.6
+	lock_room()
+	sfx("ready")
+	banner = {"title": d.name.to_upper() + "!", "sub": D.challenge_text(ch.kind), "t": 0.0, "dur": 2.4}
+
+## Veggies keep coming while the clock runs; the goal (or, for Untouchable, the clock) decides it.
+func _challenge_tick(dt: float) -> void:
+	var ch = room.challenge
+	ch.t -= dt; ch.spawn -= dt
+	if ch.spawn <= 0:
+		ch.spawn = 1.1 if ch.kind == "survive" else 0.8
+		if enemies.filter(func(e): return not e.dead).size() < (7 if ch.kind == "survive" else 6):
+			var pool: Array = D.FLOOR_POOL[fi]
+			var type: String = pool[rng.randi_range(0, pool.size() - 1)]
+			if type == "cone": type = "tomato"   # a cone never comes to you
+			spawn_enemy(type, World.random_floor_spot(room, me.pos, 200, rng))
+	var goal: int = D.CHALLENGES[ch.kind].goal
+	if goal > 0 and ch.n >= goal: _end_challenge(true)
+	elif ch.t <= 0: _end_challenge(ch.kind == "survive")
+
+func _end_challenge(won: bool) -> void:
+	var ch = room.challenge
+	if ch.state != "running": return
+	ch.state = "won" if won else "lost"
+	for e in enemies:
+		if not e.dead:
+			for i in 3: puff(e.pos + Vector2(rng.randf_range(-8, 8), -e.r), Color.WHITE, 1.1)
+	enemies.clear(); ebul.clear(); mortars.clear(); hazards.clear()
+	room.locked = false; sfx("open"); World.compute_flow(room, me.pos)
+	if won:
+		stats.challenges = int(stats.get("challenges", 0)) + 1
+		room.chest = {"x": ch.x, "y": ch.y + 74, "open": false, "t": 0.0, "tier": "treasure"}
+		banner = {"title": "CHALLENGE COMPLETE!", "sub": "A treasure chest for the chef", "t": 0.0, "dur": 2.2}
+		sfx("buff"); add_shake(5)
+		for i in 24: add_part({"pos": Vector2(ch.x, ch.y - 50), "vel": Vector2(rng.randf_range(-220, 220), rng.randf_range(-280, -60)), "type": "confetti", "size": rng.randf_range(5, 9), "life": 1.0, "col": [Color("#ffdf5a"), Color("#ef4b3f"), Color("#8fdcc8")].pick_random(), "drag": 1.5})
+	else:
+		banner = {"title": "CHALLENGE FAILED", "sub": "No prize this time", "t": 0.0, "dur": 2.0}
+		sfx("deny")
+	save_run()
 
 # ================================================================ perks
 var perk_opts = []
@@ -2078,6 +2136,7 @@ func fmt(v: float) -> String:
 
 func kill_enemy(e: Enemy, quiet = false) -> void:
 	if e.dead: return
+	if room.challenge and room.challenge.state == "running": room.challenge.n += 1
 	e.dead = true; stats.kills += 1; stats.by[e.type] = stats.by.get(e.type, 0) + 1
 	var d: Dictionary = D.ENEMY[e.type]
 	var c: Vector2 = e.pos + Vector2(0, -e.r)
@@ -2152,7 +2211,7 @@ func _snapshot() -> Array:
 			boss.tx, boss.ty, boss.at, boss.resist_t, boss.aim_a, boss.roll_spin, boss.burn_t > 0, boss.glaze_t > 0]
 	var pk = []
 	for k in room.pickups: pk.append([k.uid, k.type, k.id, k.pos, k.z, k.t, k.seed])
-	var rm = [room.locked, room.lock_t, room.chest, room.hatch, room.props, room.cloche, room.vendor, _shop_sold(), room.altar, room.slot]
+	var rm = [room.locked, room.lock_t, room.chest, room.hatch, room.props, room.cloche, room.vendor, _shop_sold(), room.altar, room.slot, room.challenge]
 	var flags = ""
 	for r in rooms: flags += str(int(r.seen) | (int(r.visited) << 1) | (int(r.cleared) << 2))
 	var tu = []
@@ -2304,6 +2363,7 @@ func apply_snapshot(s: Array) -> void:
 	var rm: Array = s[9]
 	room.locked = rm[0]; room.lock_t = rm[1]; room.chest = rm[2]; room.hatch = rm[3]; room.cloche = rm[5]; room.vendor = rm[6]
 	room.altar = rm[8]; room.slot = rm[9]
+	if rm.size() > 10: room.challenge = rm[10]
 	if room.shop:
 		for i in mini(room.shop.size(), rm[7].size()): room.shop[i].sold = rm[7][i]
 	if room.props.size() != rm[4].size():

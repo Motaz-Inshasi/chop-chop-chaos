@@ -78,6 +78,7 @@ func _draw_all() -> void:
 	for pt in g.pets: list.append([pt.pos.y, 13, pt])
 	if r.altar: list.append([r.altar.y, 14, r.altar])
 	if r.slot: list.append([r.slot.y, 15, r.slot])
+	if r.challenge: list.append([r.challenge.y, 16, r.challenge])
 	for p in g.players:
 		list.append([p.pos.y, 4, p])
 		if p.ult_kind == "cleavers": list.append([p.pos.y + 0.6, 10, p])
@@ -105,6 +106,7 @@ func _draw_all() -> void:
 			13: _draw_pet(it[2])
 			14: _draw_altar(it[2])
 			15: _draw_slot(it[2])
+			16: _draw_challenge(it[2])
 	_draw_telegraphs()
 	_draw_falling()
 	for st in g.strikes:
@@ -263,6 +265,30 @@ func _draw_pot(tt: Dictionary) -> void:
 	Art.draw(self, "pot", p, Art.frame_at("pot", game.t), false, 0, Vector2(s, 2.0 - s), Color(1, 1, 1, fade))
 	var k: float = tt.t / tt.max
 	draw_arc(p + Vector2(0, -78), 9, -PI / 2, -PI / 2 + TAU * k, 20, Color("#9b7fd1"), 3)
+
+## A challenge room's service bell on a pedestal: it hops while ready, shakes during the try, then goes gold or grey.
+func _draw_challenge(ch: Dictionary) -> void:
+	var t: float = game.t
+	var p = Vector2(ch.x, ch.y)
+	var col = Color(D.CHALLENGES[ch.kind].col)
+	shadow(p, 32, 9, 0.3)
+	var wood = Color("#a86d36")
+	draw_rect(Rect2(p.x - 20, p.y - 30, 40, 30), wood); draw_rect(Rect2(p.x - 20, p.y - 30, 40, 30), INK, false, 3)
+	draw_rect(Rect2(p.x - 28, p.y - 38, 56, 10), wood.lightened(0.2)); draw_rect(Rect2(p.x - 28, p.y - 38, 56, 10), INK, false, 3)
+	var hop = absf(sin(t * 3.0)) * 4.0 if ch.state == "ready" else 0.0
+	var shake = sin(t * 40.0) * 2.0 if ch.state == "running" else 0.0
+	var bell = Color("#9aa0aa") if ch.state == "lost" else Color("#ffcf4a")
+	var b = p + Vector2(shake, -40 - hop)
+	ellipse(b, 22, 5, INK); ellipse(b + Vector2(0, -1), 20, 4, bell.darkened(0.25))
+	var dome = PackedVector2Array()
+	for i in 13: dome.append(b + Vector2(cos(PI + i * PI / 12) * 17, sin(PI + i * PI / 12) * 17))
+	draw_colored_polygon(dome, bell); draw_polyline(dome, INK, 3.0)
+	draw_circle(b + Vector2(-6, -9), 3.5, Color(1, 1, 1, 0.55))
+	draw_rect(Rect2(b.x - 3, b.y - 23, 6, 6), INK); draw_circle(b + Vector2(0, -24), 4, bell); draw_arc(b + Vector2(0, -24), 4, 0, TAU, 12, INK, 2.0)
+	if ch.state == "won":
+		draw_arc(b + Vector2(0, -8), 26 + sin(t * 4.0) * 2, 0, TAU, 32, Color(1, 0.9, 0.4, 0.5), 3)
+	elif ch.state == "ready":
+		text(p + Vector2(0, -82 + sin(t * 2.0) * 2), D.CHALLENGES[ch.kind].name, 13, col)
 
 ## A stone altar; its pact burns as a bobbing flame in the bowl until it's taken, then only smoke is left.
 func _draw_altar(al: Dictionary) -> void:
