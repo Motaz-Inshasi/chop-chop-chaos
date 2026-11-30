@@ -104,6 +104,7 @@ static func pan_slam(g, p) -> void:
 	for e in g.enemies:
 		if e.dead or e.state == "spawn" or c.distance_to(e.pos) > R0: continue
 		g.damage_enemy(e, 14 * p.dmg_mul, e.pos - c, false, p)
+		if e.dead: g.story_add("pan")
 		e.kb += (e.pos - c).normalized() * 420; e.slow_t = maxf(e.slow_t, 1.5)
 	if g.boss_hittable() and c.distance_to(g.boss.pos) < R0 + g.boss.r: Bosses.damage(g, 30 * p.dmg_mul, false, false, p)
 	for pr in g.room.props.duplicate():
@@ -137,7 +138,7 @@ static func _cleaver_tick(g, p, dt: float) -> void:
 			g.boss.cleave_cd = 0.2; Bosses.damage(g, 2.5 * p.dmg_mul, false, false, p); g.sfx("slice")
 		for j in range(g.ebul.size() - 1, -1, -1):
 			if c.distance_to(g.ebul[j].pos) < 28:
-				g.puff(g.ebul[j].pos, Color.WHITE, 0.6); g.ebul.remove_at(j)
+				g.puff(g.ebul[j].pos, Color.WHITE, 0.6); g.ebul.remove_at(j); g.story_add("swat")
 
 static func _ease(k: float) -> float:
 	return 1.0 - pow(1.0 - k, 3)

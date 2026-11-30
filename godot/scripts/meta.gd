@@ -3,6 +3,7 @@ extends Node
 
 var stars = 40
 var unlocked = {"gusto": true}
+var story = {}   # chef -> story chapters done, 0..3 (D.STORIES)
 var up = {}
 var total_kills = 0
 var best = {"floor": 0, "wins": 0, "fastest": 0.0}
@@ -40,14 +41,14 @@ func _ready() -> void:
 			codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
 			spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
 			achs = d.get("achs", {}); guide = d.get("guide", {})
-			outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {})
+			outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
 	unlocked["gusto"] = true; outfits_owned["classic"] = true
 	Haptic.on = vibration
 	refresh_missions()
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "outfits_owned": outfits_owned, "outfit": outfit}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "outfits_owned": outfits_owned, "outfit": outfit, "story": story}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
@@ -174,6 +175,14 @@ func finish_daily(stats: Dictionary, win: bool) -> Dictionary:
 
 func daily_played_today() -> bool:
 	return int(daily.day) == today() and int(daily.runs) > 0
+
+## A story mission won at level lv opens the next chapter; the last one gives a locked chef for free.
+func finish_story(ch: String, lv: int) -> Dictionary:
+	story[ch] = maxi(int(story.get(ch, 0)), lv + 1)
+	var freed = story[ch] >= D.STORY_LV.size() and not unlocked.get(ch, false)
+	if freed: unlocked[ch] = true
+	save()
+	return {"freed": freed}
 
 func is_unlocked(id: String) -> bool:
 	return unlocked.get(id, false)

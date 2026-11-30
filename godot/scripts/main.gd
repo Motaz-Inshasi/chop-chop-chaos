@@ -11,6 +11,8 @@ var playing = false
 var paused = false
 var coop = ""                 # "", "host", "guest"
 var daily_run = false         # the next run (and its replays) is today's daily challenge
+var story_ch = ""              # the next run (and its replays) is this chef's story mission, at story_lv
+var story_lv = 0
 var my_char = "gusto"
 var partner_char = ""
 var partner_ready = false
@@ -93,7 +95,7 @@ func on_pick(id: String) -> void:
 
 ## What this phone sends along with its chef: kitchen upgrades, pet and outfit.
 func _my_ups() -> Dictionary:
-	return Meta.up.merged({"pet": Meta.pet, "outfit": Meta.outfit_for(my_char)})
+	return Meta.up.merged({"pet": Meta.pet, "outfit": Meta.outfit_for(story_ch if story_ch != "" else my_char)})
 
 func coop_status() -> String:
 	var who: String = D.CHARS[partner_char].name if partner_char != "" else "choosing…"
@@ -105,6 +107,12 @@ func start_pressed() -> void:
 		i_am_ready = true; Lan.send(["ready", my_char, _my_ups()]); Snd.sfx("buy"); menu.show_chars(coop)
 		return
 	if coop == "host" and not partner_ready: Snd.sfx("deny"); return
+	story_ch = ""
+	_start_run()
+
+## Story screen's Play: a solo run as that chef (locked or not) with its mission at level lv.
+func start_story(ch: String, lv: int) -> void:
+	story_ch = ch; story_lv = lv; daily_run = false
 	_start_run()
 
 ## --settingstest: press a setting's button until it shows choice i (at most one lap).
@@ -134,16 +142,17 @@ func _test_shot(k: String):
 	return b
 
 func _start_run() -> void:
-	game.spice = 0 if daily_run else Meta.spice   # the daily has its own twist
-	var chars = [my_char]
+	game.spice = D.STORY_LV[story_lv].spice if story_ch != "" else (0 if daily_run else Meta.spice)   # the daily has its own twist
+	var chars = [story_ch if story_ch != "" else my_char]
 	var ups = [_my_ups()]
 	if coop == "host":
 		chars.append(partner_char); ups.append(partner_up)
 		_run_msg = ["start", chars, ups, game.spice]; Lan.send(_run_msg)
 	menu.hide_all()
-	game.autosave = coop == ""
+	game.autosave = coop == "" and story_ch == ""
 	game.new_run(chars, 0, false, ups, Meta.daily_info() if daily_run and coop == "" else {})
-	if not Meta.tutorial_done and coop == "" and not daily_run: game.start_tutorial()
+	if story_ch != "": game.start_story(story_ch, story_lv)
+	elif not Meta.tutorial_done and coop == "" and not daily_run: game.start_tutorial()
 	for k in game.me.weapons: Meta.discover(k)   # the kit you start with counts as found
 	playing = true; paused = false
 
@@ -162,12 +171,13 @@ func skip_tutorial() -> void:
 
 func again_pressed() -> void:
 	if coop == "guest": return
+	if story_ch != "" and game.story.get("n", 0) >= game.story.get("need", 1): story_lv = mini(story_lv + 1, D.STORY_LV.size() - 1)   # won: on to the next chapter
 	_start_run()
 
 func leave_to_title() -> void:
 	if Lan.role != "": Lan.send(["bye"]); Lan.stop()
 	coop = ""; partner_char = ""; partner_ready = false; i_am_ready = false; waiting = false; rejoin_t = 0.0
-	playing = false; paused = false; daily_run = false
+	playing = false; paused = false; daily_run = false; story_ch = ""
 	_title_scene(); menu.show_title(); Snd.play("menu")
 
 func toggle_pause() -> void:
@@ -184,12 +194,19 @@ func _set_paused(on: bool) -> void:
 
 func _on_ended(win: bool) -> void:
 	playing = false
+	var st: Dictionary = game.story
+	var done = not st.is_empty() and st.n >= st.need
+	win = win and not done   # a won mission is not a won run (no spice level, no "win a run" goals)
 	var reward = Meta.settle(game.stats, win)
 	var solo_daily = daily_run and coop == ""
 	if solo_daily: reward.daily = Meta.finish_daily(game.stats, win)
 	reward.missions = Meta.track_run(game.stats, win, solo_daily)
 	reward.achs = Meta.check_achievements(game.stats, win, true)
-	menu.show_end(win, game.stats, coop != "guest", reward)
+	if not st.is_empty():
+		reward.story = st.merged(Meta.finish_story(st.ch, st.lv) if done else {})
+		if reward.story.get("freed", false): reward.newly.append(st.ch)
+	if done: menu.show_chapter(st.ch, st.lv, menu.show_end.bind(win, game.stats, true, reward))
+	else: menu.show_end(win, game.stats, coop != "guest", reward)
 
 func _on_perks(ids: Array) -> void:
 	menu.show_perks(ids, coop != "guest")
@@ -729,6 +746,88 @@ func _test_hook(args: Array) -> void:
 		for i in 200:
 			if g.make_shop_stock(0)[1].id == "heart": bad.append("a 4th pie on sale"); break
 		print("PIE bad=", bad, " prices=", prices, " offers=", offers)
+		get_tree().quit()
+		return
+	if "--storytest" in args:   # chef stories: every mission key counts, a won mission opens a chapter, 3 chapters free a locked chef
+		var out: String = args[args.find("--storytest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.tutorial_done = true; Meta.story = {}; Meta.unlocked.erase("coco"); Meta.spice_max = 0; Meta.spice = 0
+		var wins0 = int(Meta.best.wins)
+		menu.show_unlock("coco", "")
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/unlock.png")
+		menu.show_story("coco")
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/story.png")
+		# each chef's mission key, fed by the thing it counts
+		for ch in D.CHAR_ORDER:
+			start_story(ch, 0)
+			await _wait(0.3)
+			var g = game
+			var p = g.me
+			p.hp = 99; p.max_hp = 99
+			if p.ch != ch or g.story.get("key", "") != D.STORIES[ch].key or g.autosave: bad.append("%s run setup %s" % [ch, g.story]); continue
+			var e = _test_veg(p.pos + Vector2(60, 0))
+			e.hp = 1.0
+			match ch:
+				"gusto": e.pos = p.pos + Vector2(80, 0); Ults.pan_slam(g, p)
+				"rosa": p.ult_kind = "sugar"; p.ult_t = 3.0; g.damage_enemy(e, 5.0, Vector2.ZERO, false, p)
+				"brutus":
+					var eb = _test_shot("ketchup"); eb.pos = Ults.cleaver_pos(g, p, 0); g.ebul.append(eb)
+					p.ult_kind = "cleavers"; Ults._cleaver_tick(g, p, 0.016)
+				"yuki": e.pos = p.pos + Vector2(0, 2); p.dash_hit = {}; g._yuki_dash_cut(p)
+				"nonna": var mb = _test_shot("ketchup"); mb.key = "meatball"; g._bullet_hit(mb, e, false)
+				"coco": e.glaze_t = 2.0; g.damage_enemy(e, 5.0, Vector2.ZERO, false, p)
+				"mei": var bb = _test_shot("ketchup"); bb.banked = true; g._bullet_hit(bb, e, false)
+				"tex": e.burn_t = 2.0; g.damage_enemy(e, 5.0, Vector2.ZERO, false, p)
+				"fizz": e.frost_t = 2.0; g.damage_enemy(e, 5.0, Vector2.ZERO, false, p)
+				"pip": g.room.pickups.append(g._pickup("coin", "", p.pos + Vector2(0, 4), 0.0, Vector2.ZERO, 0.0)); await _wait(0.8)
+			if int(g.story.n) < 1: bad.append("%s mission (%s) did not count" % [ch, g.story.key])
+			var plain = _test_veg(p.pos + Vector2(-200, 0)); plain.hp = 1.0
+			var n0 = int(g.story.n)
+			g.damage_enemy(plain, 5.0, Vector2.ZERO, false, p)
+			if ch != "rosa" and int(g.story.n) != n0: bad.append("%s counted a plain kill" % ch)
+			if ch == "brutus": await _wait(0.3); get_viewport().get_texture().get_image().save_png(out + "/hud.png")
+		# Coco's story start to finish: a mission win shows its chapter, then the end screen; the third frees her
+		for lv in 3:
+			if lv == 0: start_story("coco", 0)
+			else: again_pressed()
+			await _wait(0.3)
+			var g = game
+			if g.story.lv != lv or g.spice != D.STORY_LV[lv].spice or g.story.need != D.STORIES.coco.goal[lv]: bad.append("level %d setup %s spice %d" % [lv, g.story, g.spice])
+			g.me.hp = 99; g.me.max_hp = 99
+			for i in g.story.need:
+				var e = _test_veg(g.me.pos + Vector2(80 + i % 5 * 20, -60)); e.hp = 1.0; e.glaze_t = 3.0
+				g.damage_enemy(e, 5.0, Vector2.ZERO, false, g.me)
+			if g.state != "win": bad.append("level %d: goal met but no mission win (state %s)" % [lv, g.state])
+			await _wait(2.2)
+			if menu.screen != "story": bad.append("level %d: no chapter screen (%s)" % [lv, menu.screen])
+			if lv == 0: await _wait(3.0); get_viewport().get_texture().get_image().save_png(out + "/chapter.png")
+			if int(Meta.story.get("coco", 0)) != lv + 1: bad.append("level %d: story progress %s" % [lv, Meta.story])
+			if lv < 2 and Meta.is_unlocked("coco"): bad.append("coco unlocked after %d chapters" % (lv + 1))
+			for c in menu._box.get_children():
+				if c is HBoxContainer: c.get_child(0).pressed.emit()   # Continue
+			await _wait(0.8)
+			if menu.screen != "end": bad.append("level %d: Continue did not reach the end screen" % lv)
+		get_viewport().get_texture().get_image().save_png(out + "/end.png")
+		if not Meta.is_unlocked("coco"): bad.append("three chapters did not unlock Coco")
+		if Meta.spice_max != 0 or int(Meta.best.wins) != wins0: bad.append("a mission counted as a won run (spice_max %d wins %d)" % [Meta.spice_max, Meta.best.wins])
+		# a lost mission: the end screen says so and Try again keeps the level
+		start_story("tex", 1)
+		await _wait(0.3)
+		game.me.hp = 0; game.game_over()
+		await _wait(2.0)
+		get_viewport().get_texture().get_image().save_png(out + "/failed.png")
+		again_pressed()
+		await _wait(0.3)
+		if game.story.lv != 1: bad.append("Try again changed the level to %d" % game.story.lv)
+		leave_to_title()
+		menu.show_story("coco")
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/story_done.png")
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("STORY bad=", bad)
 		get_tree().quit()
 		return
 	if "--piptest" in args:   # Pip: Olive Pitter starter, a small hitbox, coins fly to him from afar, three Food Fight helpers

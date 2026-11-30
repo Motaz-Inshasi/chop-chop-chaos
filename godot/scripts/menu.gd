@@ -484,6 +484,7 @@ func _pick_outfit(id: String, coop_role: String) -> void:
 ## A chef puppet idling in an outfit, feet near the bottom (redrawn every frame with the other menu puppets).
 func _chef_pic(ch: String, outfit: String, size: Vector2, s: float) -> Control:
 	var box = Control.new(); box.custom_minimum_size = size; box.size = size; box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER   # a wide column must not stretch it (the chef is drawn at its centre)
 	var c = Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.position = Vector2(size.x / 2, size.y * 0.93); c.scale = Vector2(s, s)
 	box.add_child(c)
 	var p = Game.Player.new(); p.ch = ch; p.outfit = outfit; p.facing = 1; p.aim = 0.3; p.weapons = [D.CHARS[ch].weapon]
@@ -606,6 +607,8 @@ func show_chars(coop_role = "") -> void:
 	var r = _row(14)
 	var back = button("Back", MINT, 22, INK); r.add_child(back); back.pressed.connect(main.leave_to_title)
 	var wr = button("Wardrobe", MUSTARD, 22, INK); r.add_child(wr); wr.pressed.connect(show_wardrobe.bind(coop_role))
+	if coop_role == "" and not main.daily_run:
+		var sto = button("Story %d/3" % int(Meta.story.get(sel, 0)), CREAM, 22, INK); r.add_child(sto); sto.pressed.connect(show_story.bind(sel))
 	var go_txt = "COOK!"
 	if coop_role == "guest": go_txt = "READY ✓" if main.i_am_ready else "READY!"
 	elif coop_role == "host": go_txt = "COOK!" if main.partner_ready else "WAITING…"
@@ -643,15 +646,67 @@ func show_unlock(id: String, coop_role: String) -> void:
 	var v = _column(10)
 	v.add_child(_chef_pic(id, "classic", Vector2(120, 120), 1.4))
 	v.add_child(label("%s - %s" % [c.name, c.title], 28, Color(c.col), 8))
-	v.add_child(label("Unlock: %s\nor spend ★ %d stars" % [u.text, u.cost], 17, CREAM, 5))
+	var by_story = "\nor finish %s's story (%d/3 chapters)" % [D.short_name(id), int(Meta.story.get(id, 0))] if coop_role == "" else ""
+	v.add_child(label("Unlock: %s\nor spend ★ %d stars%s" % [u.text, u.cost, by_story], 17, CREAM, 5))
 	v.add_child(_stars_label())
 	var r = _row(14)
+	var sto: Button = null
+	if coop_role == "":
+		sto = button("Play the story", TOMATO, 22); r.add_child(sto); sto.pressed.connect(show_story.bind(id))
 	var buy = button("Unlock ★ %d" % u.cost, MUSTARD, 22, INK); r.add_child(buy)
 	buy.disabled = Meta.stars < u.cost
 	buy.pressed.connect(_unlock_chef.bind(id, coop_role))
 	var back = button("Back", MINT, 22, INK); r.add_child(back); back.pressed.connect(show_chars.bind(coop_role))
-	if buy.disabled: back.grab_focus()
-	else: buy.grab_focus()
+	if not buy.disabled: buy.grab_focus()
+	elif sto: sto.grab_focus()
+	else: back.grab_focus()
+
+## A chef's story: three chapters, each opened by beating the chef's mission at the next level (solo runs).
+func show_story(id: String) -> void:
+	_clear(); screen = "story"; _scrim()
+	var s: Dictionary = D.STORIES[id]
+	var done: int = int(Meta.story.get(id, 0))
+	var v = _column(8)
+	v.add_child(_chef_pic(id, Meta.outfit_for(id), Vector2(110, 104), 1.3))
+	v.add_child(label("%s's Story" % D.short_name(id), 30, Color(D.CHARS[id].col).lightened(0.45), 8))
+	var first: Button = null
+	for i in D.STORY_LV.size():
+		var lv: Dictionary = D.STORY_LV[i]
+		var open = i <= done
+		var r = _row(10)
+		var t = label("Chapter %d: %s\n%s%s  ·  %s" % [i + 1, s.chapters[i].title if i < done else "???", lv.name.to_upper(), "  ·  SPICE %d" % lv.spice if lv.spice > 0 else "", s.text % s.goal[i]], 15, CREAM if open else Color(CREAM, 0.45), 4)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.custom_minimum_size = Vector2(540, 0); r.add_child(t)
+		if i < done:
+			var rd = button("Read", MUSTARD, 18, INK); r.add_child(rd); rd.pressed.connect(show_chapter.bind(id, i))
+		var b = button("Play" if open else "Locked", TOMATO if open else Color("#8a7f8c"), 18); r.add_child(b)
+		b.disabled = not open
+		b.pressed.connect(main.start_story.bind(id, i))
+		if i == mini(done, D.STORY_LV.size() - 1): first = b
+	var foot = "Each mission you beat opens the next chapter."
+	if done >= D.STORY_LV.size(): foot = "Story complete!"
+	elif not Meta.is_unlocked(id): foot = "Finish all 3 chapters to unlock %s for free!" % D.short_name(id)
+	v.add_child(label(foot, 16, MUSTARD, 5))
+	var br = _row(14)
+	var back = button("Back", MINT, 22, INK); br.add_child(back)
+	back.pressed.connect(show_chars.bind("") if Meta.is_unlocked(id) else show_unlock.bind(id, ""))
+	first.grab_focus()
+
+## One chapter of a chef's past, typed out. after: what Continue does once a mission was just won (the end screen).
+func show_chapter(id: String, i: int, after = null) -> void:
+	_clear(); screen = "story"; _scrim()
+	var ch: Dictionary = D.STORIES[id].chapters[i]
+	var v = _column(8)
+	if after is Callable: v.add_child(label("Mission complete!", 40, MUSTARD, 10))
+	v.add_child(_chef_pic(id, Meta.outfit_for(id), Vector2(120, 110), 1.4))
+	v.add_child(label("%s  ·  Chapter %d" % [D.CHARS[id].name, i + 1], 17, Color(D.CHARS[id].col).lightened(0.45), 5))
+	v.add_child(label(ch.title, 32, CREAM, 8))
+	var t = label(ch.text, 18, CREAM, 5)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(660, 0); v.add_child(t)
+	t.visible_ratio = 0.0; create_tween().tween_property(t, "visible_ratio", 1.0, ch.text.length() / 110.0)
+	var r = _row(14)
+	var go = button("Continue" if after is Callable else "Back", TOMATO if after is Callable else MINT, 24, CREAM if after is Callable else INK); r.add_child(go)
+	go.pressed.connect(after if after is Callable else show_story.bind(id))
+	go.grab_focus()
 
 func _unlock_chef(id: String, coop_role: String) -> void:
 	if Meta.unlock_with_stars(id):
@@ -831,15 +886,20 @@ func show_pause() -> void:
 	if main.game.tut_step >= 0:
 		var sk = button("Skip tutorial", MUSTARD, 20, INK); v.add_child(sk); sk.pressed.connect(main.skip_tutorial)
 	var st = button("Settings", CREAM, 20, INK); v.add_child(st); st.pressed.connect(show_settings.bind(true))
-	var quit = button("Save & quit" if main.coop == "" else "Quit run", MINT, 20, INK); v.add_child(quit); quit.pressed.connect(main.leave_to_title)
+	var quit = button("Save & quit" if main.coop == "" and main.story_ch == "" else "Quit run", MINT, 20, INK); v.add_child(quit); quit.pressed.connect(main.leave_to_title)
 	res.grab_focus()
 
 func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> void:
 	_clear(); screen = "end"; _scrim()
 	var v = _column(6)
 	v.custom_minimum_size.x = 760   # room for the stats and reward lines on one line each
-	v.add_child(label("Dinner is served!" if win else "You got cooked!", 42, MUSTARD if win else TOMATO, 10))
-	if not win: v.add_child(label(D.QUIPS_LOSE.pick_random(), 15, CREAM, 4))
+	var st: Dictionary = reward.get("story", {})
+	var won_story = not st.is_empty() and st.n >= st.need
+	var title = "Dinner is served!" if win else "You got cooked!"
+	if not st.is_empty(): title = "Mission complete!" if won_story else "Mission failed!"
+	v.add_child(label(title, 42, MUSTARD if win or won_story else TOMATO, 10))
+	if not st.is_empty(): v.add_child(label("%s  ·  %d/%d" % [D.STORIES[st.ch].text % st.need, st.n, st.need], 17, Color(D.CHARS[st.ch].col).lightened(0.45), 5))
+	elif not win: v.add_child(label(D.QUIPS_LOSE.pick_random(), 15, CREAM, 4))
 	v.add_child(label("Floor %s  ·  Veggies chopped %d  ·  Best combo x%d  ·  Bosses %d  ·  Time %d:%02d" % [D.floor_name(int(stats.get("floor", 1))), stats.kills, int(stats.get("combo", 0)), stats.bosses, int(stats.time) / 60, int(stats.time) % 60], 16, CREAM, 5))
 	if reward.has("earned"):
 		var parts = []
@@ -865,7 +925,9 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 	for m in reward.get("missions", []):
 		v.add_child(label("MISSION DONE: %s   ★ +%d" % [m.text, m.stars], 17, MINT, 6))
 	var r = _row(14)
-	var again = button("Cook again" if can_again else "Waiting for host…", TOMATO, 26); r.add_child(again)
+	var again_txt = "Cook again" if can_again else "Waiting for host…"
+	if not st.is_empty(): again_txt = ("Next chapter" if st.lv + 1 < D.STORY_LV.size() else "Play again") if won_story else "Try again"
+	var again = button(again_txt, TOMATO, 26); r.add_child(again)
 	again.disabled = not can_again
 	again.pressed.connect(main.again_pressed)
 	var menu = button("Menu", MINT, 22, INK); r.add_child(menu); menu.pressed.connect(main.leave_to_title)

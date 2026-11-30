@@ -209,6 +209,7 @@ func _draw() -> void:
 	if not touch: _ult_gauge(Vector2(L + 30, s.y - 44), 26.0, true)
 	_partner(L + hearts * 30 + 34, Tp)
 	_challenge_bar(s, Tp)
+	_story_bar(s, Tp)
 	_partner_arrow(s)
 	# floor title, boss bar
 	if s.x >= 700 and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "FLOOR %s  ·  %s%s" % [D.floor_name(g.abs_floor() + 1), g.theme.name.to_upper(), "  ·  SPICE %d" % g.spice if g.spice > 0 else ""], 16, CREAM)
@@ -376,6 +377,19 @@ func _challenge_bar(s: Vector2, Tp: float) -> void:
 	var k = clampf(ch.t / d.t, 0, 1)
 	draw_rect(Rect2(r.position.x + 8, r.end.y - 9, (w - 16) * k, 4), Color("#ff6a5e") if secs <= 5 else col)
 	otext(Vector2(s.x / 2, r.position.y + 14), txt, 15, Color("#ff6a5e") if secs <= 5 and int(game.t * 4) % 2 == 0 else CREAM, 0, 3)
+
+## Story run: the mission's progress, under the boss bar or a running challenge.
+func _story_bar(s: Vector2, Tp: float) -> void:
+	var st: Dictionary = game.story
+	if st.is_empty(): return
+	var ch = game.room.challenge if game.room else null
+	var y = Tp + (54.0 if game.boss else (74.0 if ch and ch.state == "running" else 34.0))
+	var w = 300.0
+	var r = Rect2(s.x / 2 - w / 2, y, w, 34)
+	var col = Color(D.CHARS[st.ch].col)
+	_shape(r, Color(0.09, 0.06, 0.11, 0.88), col, 3, 12)
+	draw_rect(Rect2(r.position.x + 8, r.end.y - 9, (w - 16) * clampf(float(st.n) / st.need, 0, 1), 4), col.lightened(0.2))
+	otext(Vector2(s.x / 2, r.position.y + 14), "%s  ·  %d/%d" % [D.STORIES[st.ch].hud, st.n, st.need], 15, CREAM, 0, 3)
 
 ## Co-op: an arrow on the screen edge points at a partner out of view (red and pulsing while they're down).
 func _partner_arrow(s: Vector2) -> void:

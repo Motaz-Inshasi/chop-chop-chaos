@@ -135,6 +135,7 @@ class Bullet:
 	var split = 0
 	var owner = null
 	var ang = 0.0   # orbiting shots: current angle around the chef
+	var banked = false   # bounced off a wall at least once (Mei's story mission)
 
 var rng = RandomNumberGenerator.new()
 var guest = false
@@ -170,6 +171,8 @@ var autosave = false   # only a real solo run saves (never the title screen's ba
 var tut_step = -1     # first-run tutorial: index into TUT, -1 when off
 var tut_t = 0.0
 var tut_n = 0.0      # progress inside the step (distance walked, dashes/ults when it began)
+var story = {}       # this run's story mission {ch, lv, key, need, n} (D.STORIES); {} in a normal run
+var story_src = ""   # the shot landing right now ("bank" once it bounced), for story missions
 const TUT = ["move", "shoot", "dash", "weapon", "ult", "go"]
 const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv", "outfit", "second_used"]   # the chef's kit a saved run keeps
 var daily_seed = 0   # daily runs reseed every floor from this, so everyone gets the same floors
@@ -233,7 +236,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	players.clear()
 	mod = daily.mod.id if daily.has("mod") else ""
 	daily_seed = int(daily.get("seed", 0))
-	fi = 0; floor_n = 0
+	fi = 0; floor_n = 0; story = {}
 	if daily_seed != 0: rng.seed = daily_seed
 	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}, "combo": 0, "spice": spice, "perks": {},
 		"pacts": 0, "jackpots": 0, "secrets": 0, "maxed": 0, "clean": 0, "coop": 1 if chars.size() > 1 else 0}
@@ -638,7 +641,7 @@ func _fx_step(dt: float) -> void:
 		if tx.life <= 0: texts.remove_at(i)
 	hurt_flash = maxf(0, hurt_flash - dt); white_flash = maxf(0, white_flash - dt * 1.6)
 	shake = maxf(0, shake - dt * 30)
-	if toast:
+	if toast and not banner:   # a toast waits out a floor banner instead of running out behind it
 		toast.t += dt
 		if toast.t > toast.dur: toast = null
 	if room and room.vendor: room.vendor.say_t -= dt
@@ -952,7 +955,7 @@ func _yuki_dash_cut(p: Player) -> void:
 	for e in enemies:
 		if e.dead or e.state == "spawn" or p.dash_hit.has(e): continue
 		if (p.pos + Vector2(0, -14)).distance_to(e.pos + Vector2(0, -e.r)) < e.r + 18:
-			p.dash_hit[e] = true; damage_enemy(e, 2.2 * p.dmg_mul, p.dash_dir, false, p); sfx("slice")
+			p.dash_hit[e] = true; damage_enemy(e, 2.2 * p.dmg_mul, p.dash_dir, false, p); sfx("slice"); story_add("slice")
 			add_part({"pos": e.pos + Vector2(0, -e.r), "type": "slash", "size": e.r * 3, "life": 0.22, "rot": p.dash_dir.angle(), "col": Color.WHITE})
 
 func max_weapons(p: Player) -> int:
@@ -1489,7 +1492,7 @@ func update_pickups(dt: float) -> void:
 				if k.t > 0.45 and d < 20:
 					room.pickups.remove_at(i)
 					var v = (2 if mag else 1) * (2 if rng.randf() < 0.4 * perk("tipjar") else 1)
-					stats.coins += v; stats.tips_earned += v; sfx("coin")
+					stats.coins += v; stats.tips_earned += v; sfx("coin"); story_add("tips")
 					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color("#ffdf5a")})
 			"energy":
 				if k.t > 0.45 and d < (260 if p.ch == "pip" else 110) and p.energy < p.max_energy: k.pos = k.pos.lerp(p.pos, minf(1, dt * 9.0))
@@ -1768,7 +1771,7 @@ func update_pbullets(dt: float) -> void:
 			if w.has("vortex"):
 				b.pos = o; b.vel = Vector2.ZERO
 			elif b.bounce > 0 and pr == null:
-				b.bounce -= 1
+				b.bounce -= 1; b.banked = true
 				if room.solid(int(floor(b.pos.x / T)), int(floor(o.y / T))): b.vel.x = -b.vel.x
 				if room.solid(int(floor(o.x / T)), int(floor(b.pos.y / T))): b.vel.y = -b.vel.y
 				b.pos = o; sfx("bonk")
@@ -1824,8 +1827,10 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	if (w.has("crit") and rng.randf() < w.crit) or rng.randf() < 0.1 * perk("strike"):
 		dmg *= 2; crit = true
 	if dmg > 0:
+		story_src = "bank" if b.banked else b.key
 		if is_boss: Bosses.damage(self, dmg, crit, false, b.owner)
 		else: damage_enemy(tg, dmg, b.vel, crit, b.owner)
+		story_src = ""
 	if w.has("knock") and not is_boss and tg.type != "cone": tg.kb += b.vel.normalized() * 170.0 * (w.knock - 1.0)
 	if w.has("burn"):
 		tg.burn_t = w.burn.t
@@ -2143,6 +2148,26 @@ func _combo_end() -> void:
 func fmt(v: float) -> String:
 	return str(snappedf(v, 0.1)).trim_suffix(".0")
 
+## Story run: the chef's mission, counted by story_add; reaching the goal wins it (and ends the run).
+func start_story(ch: String, lv: int) -> void:
+	var s: Dictionary = D.STORIES[ch]
+	story = {"ch": ch, "lv": lv, "key": s.key, "need": int(s.goal[lv]), "n": 0}
+	toast_for(me, "MISSION: " + D.STORY_LV[lv].name.to_upper(), s.text % story.need, Color(D.CHARS[ch].col), 3.5)
+
+func story_add(key: String) -> void:
+	if story.is_empty() or story.key != key or story.n >= story.need or state != "play": return
+	story.n += 1
+	if story.n < story.need: return
+	toast_for(me, "MISSION COMPLETE!", D.STORIES[story.ch].text % story.need, Color("#ffdf5a"), 2.0)
+	victory()
+
+## Missions that count a veggie chopped in some state, or by some shot.
+func _story_kill(e: Enemy) -> void:
+	if story.is_empty(): return
+	var ok = {"rush": me.ult_t > 0 and me.ult_kind == "sugar", "glaze": e.glaze_t > 0, "burn": e.burn_t > 0, "frost": e.frost_t > 0,
+		"bank": story_src == "bank", "pot": story_src == "meatball"}
+	if ok.get(story.key, false): story_add(story.key)
+
 func kill_enemy(e: Enemy, quiet = false) -> void:
 	if e.dead: return
 	if room.challenge and room.challenge.state == "running": room.challenge.n += 1
@@ -2156,6 +2181,7 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	add_part({"pos": c, "type": "ring", "size": e.r * 3, "life": 0.3, "col": Color.WHITE})
 	flash_light(c, Color(d.juice).lightened(0.3), 0.9, 1.0)
 	if quiet: return
+	_story_kill(e)
 	combo += 1; combo_t = D.COMBO_TIME + perk("combo"); stats.combo = maxi(int(stats.get("combo", 0)), combo)
 	_combo_payout()
 	match e.type:
