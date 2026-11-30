@@ -83,7 +83,11 @@ func open_daily() -> void:
 func on_pick(id: String) -> void:
 	my_char = id
 	if coop == "host": Lan.send(["pick", id])
-	elif coop == "guest" and i_am_ready: Lan.send(["ready", id, Meta.up])
+	elif coop == "guest" and i_am_ready: Lan.send(["ready", id, _my_ups()])
+
+## What this phone sends along with its chef: kitchen upgrades, pet and outfit.
+func _my_ups() -> Dictionary:
+	return Meta.up.merged({"pet": Meta.pet, "outfit": Meta.outfit_for(my_char)})
 
 func coop_status() -> String:
 	var who: String = D.CHARS[partner_char].name if partner_char != "" else "choosing…"
@@ -92,7 +96,7 @@ func coop_status() -> String:
 
 func start_pressed() -> void:
 	if coop == "guest":
-		i_am_ready = true; Lan.send(["ready", my_char, Meta.up.merged({"pet": Meta.pet})]); Snd.sfx("buy"); menu.show_chars(coop)
+		i_am_ready = true; Lan.send(["ready", my_char, _my_ups()]); Snd.sfx("buy"); menu.show_chars(coop)
 		return
 	if coop == "host" and not partner_ready: Snd.sfx("deny"); return
 	_start_run()
@@ -126,7 +130,7 @@ func _test_shot(k: String):
 func _start_run() -> void:
 	game.spice = 0 if daily_run else Meta.spice   # the daily has its own twist
 	var chars = [my_char]
-	var ups = [Meta.up.merged({"pet": Meta.pet})]   # the pet rides along with this phone's upgrades
+	var ups = [_my_ups()]
 	if coop == "host":
 		chars.append(partner_char); ups.append(partner_up); Lan.send(["start", chars, ups, game.spice])
 	menu.hide_all()
@@ -448,6 +452,43 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--outfittest" in args:   # buy and wear outfits, the run's chef wears it and keeps it through save/continue; <dir> gets shots
+		var out: String = args[args.find("--outfittest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.stars = 500; Meta.outfits_owned = {"classic": true}; Meta.outfit = {}; Meta.tutorial_done = true
+		if not Meta.pick_outfit("gusto", "gold") or Meta.stars != 200 or Meta.outfit_for("gusto") != "gold": bad.append("buy gold: stars %d" % Meta.stars)
+		if not Meta.pick_outfit("rosa", "gold") or Meta.stars != 200: bad.append("second chef paid again")
+		Meta.stars = 10
+		if Meta.pick_outfit("gusto", "bubblegum") or Meta.outfit_for("gusto") != "gold": bad.append("bought without stars")
+		Meta.outfits_owned.erase("gold")
+		if Meta.outfit_for("rosa") != "classic": bad.append("wears an outfit it doesn't own")
+		Meta.outfits_owned["gold"] = true; Meta.outfits_owned["mint"] = true; Meta.outfits_owned["midnight"] = true
+		Meta.pick_outfit("yuki", "mint"); Meta.pick_outfit("brutus", "midnight")
+		my_char = "gusto"
+		_start_run()
+		await _wait(2.8)
+		if game.me.outfit != "gold": bad.append("run chef wears %s" % game.me.outfit)
+		get_viewport().get_texture().get_image().save_png(out + "/outfit_game.png")
+		game.save_run()
+		leave_to_title()
+		await _wait(0.3)
+		continue_run()
+		await _wait(0.3)
+		if game.me.outfit != "gold": bad.append("continue lost the outfit: %s" % game.me.outfit)
+		Meta.clear_run()
+		leave_to_title()
+		Meta.stars = 150
+		menu.sel = "gusto"; menu.show_wardrobe("")
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/wardrobe.png")
+		menu.show_chars("")
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/chars.png")
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("OUTFIT bad=", bad)
+		get_tree().quit()
+		return
 	if "--guidetest" in args:   # chops and boss wins fill the Veggie Guide at the end of a run, new pages pay once; <dir> gets shots
 		var out: String = args[args.find("--guidetest") + 1]
 		var bad = []

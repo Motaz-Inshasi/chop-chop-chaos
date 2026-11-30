@@ -17,6 +17,8 @@ var pets_owned = {"peep": true}
 var spice = 0       # Spice level picked for the next run
 var spice_max = 0   # highest Spice level open (the first win opens 1)
 var achs = {}       # trophy id -> true once earned
+var outfits_owned = {"classic": true}
+var outfit = {}     # chef id -> outfit id it wears
 var guide = {}      # Veggie Guide: veggie type or "boss:<kind>" -> times chopped (filled at the end of each run)
 const CODEX_STARS = 5   # paid for each weapon found for the first time
 const GUIDE_STARS = 5   # paid for each new Veggie Guide entry (a boss pays 3x)
@@ -38,13 +40,14 @@ func _ready() -> void:
 			codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
 			spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
 			achs = d.get("achs", {}); guide = d.get("guide", {})
-	unlocked["gusto"] = true
+			outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {})
+	unlocked["gusto"] = true; outfits_owned["classic"] = true
 	Haptic.on = vibration
 	refresh_missions()
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "outfits_owned": outfits_owned, "outfit": outfit}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
@@ -241,6 +244,21 @@ func ach_value(stat: String, stats: Dictionary, win: bool, counted = true) -> in
 		"streak": return int(daily.streak)
 	if stat.begins_with("by:"): return int(stats.get("by", {}).get(stat.substr(3), 0))
 	return int(stats.get(stat, 0))
+
+## The outfit this chef wears ("classic" unless an owned one was picked for it).
+func outfit_for(ch: String) -> String:
+	var o: String = outfit.get(ch, "classic")
+	return o if D.OUTFITS.has(o) and outfits_owned.get(o, false) else "classic"
+
+## Wardrobe: put an owned outfit on this chef, or buy it with stars first (owned outfits fit every chef).
+## False when stars are short.
+func pick_outfit(ch: String, id: String) -> bool:
+	if not D.OUTFITS.has(id): return false
+	if not outfits_owned.get(id, false):
+		if stars < D.OUTFITS[id].cost: return false
+		stars -= D.OUTFITS[id].cost; outfits_owned[id] = true
+	outfit[ch] = id; save()
+	return true
 
 ## Pets screen: choose an owned pet, or buy it with stars (then it's chosen). False when stars are short.
 func pick_pet(id: String) -> bool:

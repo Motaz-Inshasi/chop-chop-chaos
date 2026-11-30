@@ -60,6 +60,7 @@ class Player:
 	var charge = 0.0     # pressure cooker: seconds held
 	var pet = ""         # D.PETS id of the pet following this chef
 	var wlv = {}         # weapon key -> upgrade level, 0..D.WEAPON_MAX_LV
+	var outfit = ""      # D.OUTFITS id this chef wears (looks only)
 	var energy = D.ENERGY_MAX
 	var max_energy = D.ENERGY_MAX
 	var target = Vector2()     # guest: where the host says this chef is
@@ -161,7 +162,7 @@ var tut_step = -1     # first-run tutorial: index into TUT, -1 when off
 var tut_t = 0.0
 var tut_n = 0.0      # progress inside the step (distance walked, dashes/ults when it began)
 const TUT = ["move", "shoot", "dash", "weapon", "ult", "go"]
-const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv"]   # the chef's kit a saved run keeps
+const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv", "outfit"]   # the chef's kit a saved run keeps
 var daily_seed = 0   # daily runs reseed every floor from this, so everyone gets the same floors
 var t = 0.0
 var hitstop = 0.0
@@ -234,6 +235,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 		if u.get("ult", 0): p.ult = maxf(p.ult, 0.7)
 		if u.get("potion", 0) and p.belt.size() < D.BELT_MAX: p.belt.append("heal")
 		p.pet = u.get("pet", "")   # each phone sends its own pet with its upgrades
+		p.outfit = u.get("outfit", "")
 		stats.coins += 15 * int(u.get("tips", 0))
 		if mod == "glass":
 			p.max_hp = 2; p.hp = 2

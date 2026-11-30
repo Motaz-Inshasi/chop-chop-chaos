@@ -446,6 +446,56 @@ func _draw_guide_pic(c: Control, body, s: float, rig: Dictionary) -> void:
 		Veggies.update(rig, body, dt)
 		Veggies.draw(c, rig, body, t, Vector2(s, s), Color.WHITE)
 
+## Wardrobe (from the chef screen): outfits recolour the chosen chef; bought once with stars, worn by any chef.
+func show_wardrobe(coop_role = "") -> void:
+	_clear(); screen = "wardrobe"; _scrim()
+	var v = _column(8)
+	v.add_child(label("Wardrobe  ·  " + D.CHARS[sel].name, 32, MUSTARD, 9))
+	v.add_child(label("Buy an outfit once, wear it on any chef. Just for looks!", 14, CREAM, 4))
+	v.add_child(_stars_label())
+	var r = _row(8)
+	var focus_b = null
+	var wearing = Meta.outfit_for(sel)
+	for id in D.OUTFITS:
+		var d: Dictionary = D.OUTFITS[id]
+		var owned: bool = Meta.outfits_owned.get(id, false)
+		var card = PanelContainer.new()
+		var sb = StyleBoxFlat.new(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9); sb.set_corner_radius_all(14); sb.set_border_width_all(3)
+		sb.border_color = MUSTARD if wearing == id else INK
+		sb.content_margin_left = 6; sb.content_margin_right = 6; sb.content_margin_top = 6; sb.content_margin_bottom = 8
+		card.add_theme_stylebox_override("panel", sb); r.add_child(card)
+		var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 4); card.add_child(c)
+		c.add_child(_chef_pic(sel, id, Vector2(124, 130), 1.45))
+		var nm = label(d.name, 15, CREAM, 4); nm.custom_minimum_size.x = 124; c.add_child(nm)
+		var txt = "Wearing" if wearing == id else ("Wear" if owned else "★ %d" % d.cost)
+		var b = button(txt, MUSTARD if wearing == id else (MINT if owned else CREAM), 17, INK)
+		b.disabled = wearing == id or (not owned and Meta.stars < d.cost)
+		b.pressed.connect(_pick_outfit.bind(id, coop_role)); c.add_child(b)
+		if focus_b == null and not b.disabled: focus_b = b
+	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(show_chars.bind(coop_role))
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	(focus_b if focus_b else back).grab_focus()
+
+func _pick_outfit(id: String, coop_role: String) -> void:
+	Snd.sfx("buy" if Meta.pick_outfit(sel, id) else "deny")
+	main.on_pick(sel)   # a ready co-op guest re-sends its look
+	show_wardrobe(coop_role)
+
+## A chef puppet idling in an outfit, feet near the bottom (redrawn every frame with the other menu puppets).
+func _chef_pic(ch: String, outfit: String, size: Vector2, s: float) -> Control:
+	var box = Control.new(); box.custom_minimum_size = size; box.size = size; box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var c = Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.position = Vector2(size.x / 2, size.y * 0.93); c.scale = Vector2(s, s)
+	box.add_child(c)
+	var p = Game.Player.new(); p.ch = ch; p.outfit = outfit; p.facing = 1; p.aim = 0.3; p.weapons = [D.CHARS[ch].weapon]
+	c.draw.connect(_draw_chef_pic.bind(c, p, {}))
+	_anim_pics.append(c)
+	return box
+
+func _draw_chef_pic(c: Control, p, rig: Dictionary) -> void:
+	var t = Time.get_ticks_msec() / 1000.0
+	rig["blink"] = -0.05 if fmod(t + p.ch.length() * 0.7, 3.6) < 0.12 else 1.0
+	Puppet.chef_draw(c, rig, p, t, Color.WHITE, func(bob, _behind): Art.draw(c, "weapon_" + p.weapons[0], Vector2(6, -17 - bob) + Vector2(6, 0).rotated(p.aim), 0, false, p.aim))
+
 func _pick_pet(id: String) -> void:
 	Snd.sfx("buy" if Meta.pick_pet(id) else "deny")
 	show_pets()
@@ -540,8 +590,8 @@ func show_chars(coop_role = "") -> void:
 		var sb = StyleBoxFlat.new(); sb.bg_color = CREAM if open else Color("#8a7f8c"); sb.border_color = INK; sb.set_border_width_all(4); sb.set_corner_radius_all(16)
 		var sbs = sb.duplicate(); sbs.border_color = Color(D.CHARS[id].col); sbs.set_border_width_all(6)
 		b.add_theme_stylebox_override("normal", sb); b.add_theme_stylebox_override("hover", sb); b.add_theme_stylebox_override("pressed", sbs); b.add_theme_stylebox_override("focus", sbs)
-		var pic = _pic("chef_%s_idle" % id, Vector2(90, 90))
-		pic.set_anchors_preset(Control.PRESET_FULL_RECT); pic.offset_bottom = -20
+		var pic = _chef_pic(id, Meta.outfit_for(id), Vector2(90, 94), 1.05)
+		pic.position = Vector2(3, 0)
 		if not open: pic.modulate = Color(0.1, 0.07, 0.12, 0.85)
 		b.add_child(pic)
 		var nm = label(D.CHARS[id].name.split(" ")[0] if open else "LOCKED", 15, INK, 0); nm.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); nm.offset_top = -24; nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -554,6 +604,7 @@ func show_chars(coop_role = "") -> void:
 	if Meta.spice_max > 0 and coop_role != "guest" and not main.daily_run: _spice_row(v, coop_role)
 	var r = _row(14)
 	var back = button("Back", MINT, 22, INK); r.add_child(back); back.pressed.connect(main.leave_to_title)
+	var wr = button("Wardrobe", MUSTARD, 22, INK); r.add_child(wr); wr.pressed.connect(show_wardrobe.bind(coop_role))
 	var go_txt = "COOK!"
 	if coop_role == "guest": go_txt = "READY ✓" if main.i_am_ready else "READY!"
 	elif coop_role == "host": go_txt = "COOK!" if main.partner_ready else "WAITING…"
@@ -589,7 +640,7 @@ func show_unlock(id: String, coop_role: String) -> void:
 	var u: Dictionary = D.UNLOCKS[id]
 	var c: Dictionary = D.CHARS[id]
 	var v = _column(10)
-	v.add_child(_pic("chef_%s_idle" % id, Vector2(120, 120)))
+	v.add_child(_chef_pic(id, "classic", Vector2(120, 120), 1.4))
 	v.add_child(label("%s - %s" % [c.name, c.title], 28, Color(c.col), 8))
 	v.add_child(label("Unlock: %s\nor spend ★ %d stars" % [u.text, u.cost], 17, CREAM, 5))
 	v.add_child(_stars_label())

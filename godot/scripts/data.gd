@@ -395,6 +395,17 @@ const ACHIEVEMENTS = [
 ]
 const ACH_LIFETIME = ["total_kills", "codex", "pets", "streak"]
 
+# Outfits: recolour any chef's coat and accent (scarf, apron, belt, hat band). Bought once with stars, just for looks.
+# "classic" keeps each chef's own colours.
+const OUTFITS = {
+	"classic": {"name": "House Colours", "cost": 0, "coat": "", "accent": ""},
+	"mint": {"name": "Fresh Mint", "cost": 60, "coat": "#c4f2df", "accent": "#2f9e7a"},
+	"ketchup": {"name": "Ketchup Red", "cost": 80, "coat": "#f0605a", "accent": "#fff4e0"},
+	"midnight": {"name": "Midnight Shift", "cost": 100, "coat": "#3a3563", "accent": "#ffc23d"},
+	"bubblegum": {"name": "Bubblegum", "cost": 120, "coat": "#ffb3d9", "accent": "#8a4fd8"},
+	"gold": {"name": "Golden Spatula", "cost": 300, "coat": "#ffd65a", "accent": "#c0392b"},
+}
+
 static func item_info(id: String) -> Dictionary:
 	if id.begins_with("pw:"):
 		var k = id.substr(3)

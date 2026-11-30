@@ -364,6 +364,9 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 		_ghost(ci, q.pos, q.face, Color(1.0, 0.85, 0.75, q.a * mod.a))
 	var id: String = p.ch if LOOK.has(p.ch) else "gusto"
 	var L: Dictionary = LOOK[id]
+	var o: Dictionary = D.OUTFITS.get(p.outfit, {})   # an outfit recolours the coat and the accent
+	var coat: Color = Color(o.coat) if o.get("coat", "") != "" else L.coat
+	var ac: String = o.get("accent", "")
 	var fsign = 1.0 if p.facing >= 0 else -1.0
 	var turn: float = r.get("turn", 0.0)
 	var fx = fsign * (1.0 - 0.22 * sin(turn * PI))
@@ -392,20 +395,20 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 	if aim_up and ko < 0.1: weapon.call(bob, true)
 	# body and what is worn on it
 	ci.draw_set_transform_matrix(torso)
-	shade(ci, ell(Vector2(0, -16), 15, 14, wob, t), Vector2(0, -16), 15, L.coat, mod)
+	shade(ci, ell(Vector2(0, -16), 15, 14, wob, t), Vector2(0, -16), 15, coat, mod)
 	match id:
 		"brutus":
-			shade(ci, rrect(-10, -25, 20, 23, 6), Vector2(0, -14), 14, Color("#b8363a"), mod, 2.2)
+			shade(ci, rrect(-10, -25, 20, 23, 6), Vector2(0, -14), 14, Color(ac if ac != "" else "#b8363a"), mod, 2.2)
 			ci.draw_line(Vector2(-6, -20), Vector2(6, -20), Color(1, 1, 1, 0.35 * mod.a), 1.5, true)
 			ci.draw_line(Vector2(-6, -12), Vector2(6, -12), Color(1, 1, 1, 0.35 * mod.a), 1.5, true)
 		"nonna":
-			shade(ci, rrect(-9, -23, 18, 21, 6), Vector2(0, -13), 13, Color("#fff8ee"), mod, 2.2)
+			shade(ci, rrect(-9, -23, 18, 21, 6), Vector2(0, -13), 13, Color(ac if ac != "" else "#fff8ee"), mod, 2.2)
 			for d in [Vector2(-4, -17), Vector2(3, -11), Vector2(-2, -7), Vector2(5, -19)]:
 				fill(ci, ell(d, 1.6, 1.6, 0, 0, 8), Color("#ff8a9a"), mod, 0)
 		"yuki":
 			ci.draw_line(Vector2(-9, -27), Vector2(2, -14), Color(1, 1, 1, mod.a), 3, true)
 			ci.draw_line(Vector2(9, -27), Vector2(-2, -16), Color(1, 1, 1, mod.a), 3, true)
-			fill(ci, rrect(-15, -14, 30, 4, 2), Color("#b8363a"), mod, 1.8)
+			fill(ci, rrect(-15, -14, 30, 4, 2), Color(ac if ac != "" else "#b8363a"), mod, 1.8)
 		_:
 			for b in [Vector2(-3, -20), Vector2(-3, -13), Vector2(4, -20), Vector2(4, -13)]:
 				fill(ci, ell(b, 1.6, 1.6, 0, 0, 8), INK, mod, 0)
@@ -413,7 +416,7 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 		var scarf = PackedVector2Array([Vector2(-9, -27)])
 		quad(scarf, Vector2(-9, -27), Vector2(0, -21), Vector2(9, -27))
 		scarf.append_array([Vector2(3, -22), Vector2(0, -17), Vector2(-3, -22)])
-		fill(ci, scarf, Color("#ff6fa8") if id == "rosa" else Color("#ef4b3f"), mod, 2.2)
+		fill(ci, scarf, Color(ac) if ac != "" else (Color("#ff6fa8") if id == "rosa" else Color("#ef4b3f")), mod, 2.2)
 	# head on a springy neck
 	var neck = Vector2(0, -26)
 	var head_dy: float = r.get("head", 0.0) + bob
@@ -544,7 +547,7 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			bez(hat, Vector2(-2, -62), Vector2(1, -68), Vector2(10, -66), Vector2(8, -60))
 			bez(hat, Vector2(8, -60), Vector2(14, -60), Vector2(13, -53), Vector2(8, -52))
 			shade(ci, hat, Vector2(0, -58), 12, Color.WHITE, mod, 2.4)
-			shade(ci, rrect(-9, -54, 18, 5, 2), Vector2(0, -51.5), 9, Color("#ff6fa8"), mod, 2.2)
+			shade(ci, rrect(-9, -54, 18, 5, 2), Vector2(0, -51.5), 9, Color(ac if ac != "" else "#ff6fa8"), mod, 2.2)
 	ci.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	if not aim_up and ko < 0.1: weapon.call(bob, false)
 
