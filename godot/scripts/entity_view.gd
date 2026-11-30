@@ -148,6 +148,11 @@ func _draw_pickup(k: Dictionary) -> void:
 		"coin":
 			shadow(p, 7, 3)
 			Art.draw(self, "coin", p + Vector2(0, -8 - k.z), int((t * 12 + k.seed * 3)) % 8)
+		"energy":
+			shadow(p, 6, 2.5)
+			var c = p + Vector2(0, -9 - k.z + sin(t * 5 + k.seed) * 2)
+			draw_circle(c, 6, Color("#4fc3ff")); draw_arc(c, 6, 0, TAU, 16, INK, 2)
+			draw_circle(c + Vector2(-2, -2), 2, Color(1, 1, 1, 0.75))
 		"heart":
 			shadow(p, 7, 3)
 			var s = 1.0 + sin(t * 6) * 0.08

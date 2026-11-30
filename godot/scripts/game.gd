@@ -58,6 +58,8 @@ class Player:
 	var beam_t = 0.0     # microwave ray: >0 while it is on
 	var beam_len = 0.0
 	var charge = 0.0     # pressure cooker: seconds held
+	var energy = D.ENERGY_MAX
+	var max_energy = D.ENERGY_MAX
 	var target = Vector2()     # guest: where the host says this chef is
 	# controls: move, aim (float or null), auto (aim at nearest), fire (held); one-shots: dash, swap, use, ult, item, wi
 	var inp = {"move": Vector2.ZERO, "aim": null, "auto": false, "fire": false, "dash": false, "swap": false, "use": false, "ult": false, "item": -1, "wi": -1}
@@ -252,7 +254,9 @@ func start_floor(f: int, n = 0) -> void:
 		if r.type == "exit": r.hatch = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T, "t": 0.0, "used": false}
 	room = rooms[0]
 	me.pos = Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T + 86); me.vel = Vector2.ZERO; me.enter_t = 0.0; me.enter_dir = Vector2.ZERO
-	for p in players: p.ult_t = 0.0; p.ult_kind = ""; p.ult_seq = null
+	for p in players:
+		p.ult_t = 0.0; p.ult_kind = ""; p.ult_seq = null
+		p.energy = minf(p.max_energy, p.energy + p.max_energy * 0.5)
 	boss = null; cine = null
 	if Lan.role == "host": _send_floor()
 	_spread_team(Vector2(1, 0))
@@ -610,6 +614,9 @@ func _pickup(type: String, id: String, p: Vector2, vz = 260.0, vel = Vector2.ZER
 func drop_coins(p: Vector2, n: int) -> void:
 	for i in n: room.pickups.append(_pickup("coin", "", p, rng.randf_range(160, 280), Vector2(rng.randf_range(-130, 130), rng.randf_range(-130, 130)), 2.0))
 
+func drop_energy(p: Vector2, n: int) -> void:
+	for i in n: room.pickups.append(_pickup("energy", "", p, rng.randf_range(160, 280), Vector2(rng.randf_range(-110, 110), rng.randf_range(-110, 110)), 2.0))
+
 func drop_power(p: Vector2, chance: float) -> void:
 	if rng.randf() > chance: return
 	var n = 0
@@ -719,7 +726,7 @@ func update_player(p: Player, dt: float) -> void:
 	if p.inp.ult:
 		p.inp.ult = false; Ults.activate(self, p)
 	p.fire_cd -= dt; p.beam_t -= dt
-	var cw: Dictionary = D.WEAPONS[p.weapons[p.wi]]
+	var cw: Dictionary = D.WEAPONS[shot_weapon(p)]
 	if cw.has("charge"):
 		if p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0:
 			p.charge = minf(cw.charge, p.charge + dt)
@@ -745,8 +752,20 @@ func _yuki_dash_cut(p: Player) -> void:
 func max_weapons(p: Player) -> int:
 	return 4 if p.ch == "gusto" else 3
 
+## The weapon a shot really uses: the held one, or the chef's free starter when energy runs short.
+func shot_weapon(p: Player) -> String:
+	var k: String = p.weapons[p.wi]
+	if p.ult_kind == "sugar" or p.energy >= D.shot_cost(k): return k
+	return D.CHARS[p.ch].weapon
+
 func fire_weapon(p: Player) -> void:
-	var w: Dictionary = D.WEAPONS[p.weapons[p.wi]]
+	var wk = shot_weapon(p)
+	var w: Dictionary = D.WEAPONS[wk]
+	if p.ult_kind != "sugar":
+		var cost = D.shot_cost(wk)
+		p.energy -= cost
+		if cost > 0 and p.energy < cost:
+			float_text(p.pos + Vector2(0, -84), "OUT OF ENERGY!", Color("#4fc3ff"), 1.2, 17); sfx("deny")
 	p.fire_cd = 1.0 / (w.rate * p.rate_mul * (2.0 if pw(p, "rapid") else 1.0) * (3.0 if p.ult_kind == "sugar" else 1.0))
 	var extra = 2 if pw(p, "spread") else 0
 	var n: int = w.count + p.multishot + extra
@@ -766,7 +785,7 @@ func fire_weapon(p: Player) -> void:
 			var a = p.aim + (fan * (float(i) / (n - 1) - 0.5) if n > 1 else 0.0) + rng.randf_range(-w.spread, w.spread)
 			var b = Bullet.new()
 			b.pos = hand; b.vel = Vector2.from_angle(a) * w.speed * rng.randf_range(0.92, 1.05); b.r = w.r * rmul; b.r0 = b.r
-			b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.life = w.life * rng.randf_range(0.9, 1.1); b.kind = w.kind; b.key = p.weapons[p.wi]; b.w = w
+			b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.life = w.life * rng.randf_range(0.9, 1.1); b.kind = w.kind; b.key = wk; b.w = w
 			b.col = Color(D.SPRINKLES.pick_random()) if w.kind == "sprinkle" else Color(w.col)
 			b.pierce = w.get("pierce", 0) + p.pierce; b.bounce = w.get("bounce", 0); b.rot = a; b.ang = a; b.owner = p
 			if w.has("fortune"):
@@ -1042,9 +1061,9 @@ func open_chest(ch: Dictionary) -> void:
 	flash_light(cp + Vector2(0, -20), col, 1.2, 1.6)
 	var wp = cp + Vector2(0, 48)
 	if ch.tier == "boss":
-		room.pickups.append(_pickup("weapon", roll_weapon(3, 0.5 + _luck()), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 10)
+		room.pickups.append(_pickup("weapon", roll_weapon(3, 0.5 + _luck()), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 10); drop_energy(cp + Vector2(0, 30), 8)
 	elif ch.tier == "treasure":
-		room.pickups.append(_pickup("weapon", roll_weapon(2, _luck()), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 4)
+		room.pickups.append(_pickup("weapon", roll_weapon(2, _luck()), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 4); drop_energy(cp + Vector2(0, 30), 5)
 	else:
 		var r = rng.randf()
 		if r < 0.5: room.pickups.append(_pickup("weapon", roll_weapon(0, _luck()), wp, 260.0, Vector2.ZERO, 30.0))
@@ -1081,6 +1100,11 @@ func update_pickups(dt: float) -> void:
 					var v = 2 if mag else 1
 					stats.coins += v; stats.tips_earned += v; sfx("coin")
 					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color("#ffdf5a")})
+			"energy":
+				if k.t > 0.45 and d < 110 and p.energy < p.max_energy: k.pos = k.pos.lerp(p.pos, minf(1, dt * 9.0))
+				if k.t > 0.45 and d < 20 and p.energy < p.max_energy:
+					room.pickups.remove_at(i); p.energy = minf(p.max_energy, p.energy + D.ENERGY_ORB); sfx("pip")
+					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color("#4fc3ff")})
 			"heart":
 				if k.t > 0.4 and d < 24 and p.hp < p.max_hp:
 					room.pickups.remove_at(i); p.hp = mini(p.max_hp, p.hp + 2); sfx("heal")
@@ -1581,11 +1605,12 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 			sfx("cork")
 		"mouse": sfx("squeak")
 	if e.elite:
-		drop_coins(e.pos, 3); drop_power(e.pos, 0.5)
+		drop_coins(e.pos, 3); drop_power(e.pos, 0.5); drop_energy(e.pos, 3)
 		float_text(e.pos + Vector2(0, -e.r * 2.6), "ELITE DOWN!", Color("#ffdf5a"), 1.1, 20)
 	sfx("splat"); add_shake(2)
 	if rng.randf() < 0.3: float_text(e.pos + Vector2(0, -e.r * 2 - 14), D.QUIPS_KILL.pick_random(), Color("#ffdf5a"), 0.7, 18)
 	drop_coins(e.pos, rng.randi_range(1, 2))
+	if rng.randf() < 0.6: drop_energy(e.pos, 1)
 	drop_power(e.pos, 0.2 if e.type == "broccoli" else 0.13)
 	if rng.randf() < 0.05: room.pickups.append(_pickup("heart", "", e.pos, 220.0, Vector2.ZERO, 0.0))
 
@@ -1613,7 +1638,7 @@ func _snapshot() -> Array:
 	var pl = []
 	for p in players:
 		pl.append([p.pid, p.ch, p.pos, p.vel, p.hp, p.max_hp, p.aim, p.facing, p.moving, p.walk_t, p.dash_t, p.iframes, p.recoil, p.muzzle_t, p.dead, p.ko_t, p.revive_t,
-			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge])
+			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy])
 	var en = []
 	for e in enemies: en.append([e.uid, e.type, e.pos, e.r, e.state, e.st, e.flash, e.look, e.elite, e.hit_t, e.pop_t, e.dir, e.aim_a, e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, e.gum_t, snappedf(e.heat, 1)])
 	var pb = []
@@ -1721,7 +1746,7 @@ func apply_snapshot(s: Array) -> void:
 		p.dash_t = a[10]; p.iframes = a[11]; p.recoil = a[12]; p.muzzle_t = a[13]; p.dead = a[14]; p.ko_t = a[15]; p.revive_t = a[16]
 		p.weapons = a[17]; p.wi = a[18]; p.dash_cd = a[19]; p.dash_cd_max = a[20]; p.act = a[21]; p.pw = a[22]; p.shield_hits = a[23]; p.belt = a[24]
 		p.ult = a[25]; p.ult_t = a[26]; p.ult_dur = a[27]; p.ult_kind = a[28]; p.ult_seq = {} if a[29] else null; p.buffs = a[30]
-		p.beam_t = a[31]; p.beam_len = a[32]; p.charge = a[33]
+		p.beam_t = a[31]; p.beam_len = a[32]; p.charge = a[33]; p.energy = a[34]; p.max_energy = a[35]
 		if p.pid == Lan.my_pid(): me = p
 	var by_id = {}
 	for e in enemies: by_id[e.uid] = e

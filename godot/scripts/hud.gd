@@ -186,7 +186,14 @@ func _draw() -> void:
 		_slot_rects.append([r.grow(4), i])
 		sx += 42
 	if not touch: otext(Vector2(sx + 4, wy + 23), D.WEAPONS[wk].name, 13, rc, -1, 3)
-	_belt(Vector2(L, wy + 54))
+	# energy: blinks red when the held weapon can't afford a shot (it fires the free starter instead)
+	var ey = wy + 52
+	var dry = g.shot_weapon(me) != wk
+	_shape(Rect2(L, ey, 132, 12), Color(0.11, 0.08, 0.13, 0.75), Color("#ff6a5e") if dry and int(t * 4) % 2 == 0 else Color(1, 0.96, 0.88, 0.35), 2, 6)
+	var ek = clampf(me.energy / me.max_energy, 0, 1)
+	if ek > 0.01: _shape(Rect2(L + 2, ey + 2, 128 * ek, 8), Color("#4fc3ff"), Color("#4fc3ff"), 0, 4)
+	otext(Vector2(L + 140, ey + 6), "FREE" if D.shot_cost(wk) == 0 else str(int(me.energy)), 12, Color("#9fe0ff"), -1, 3)
+	_belt(Vector2(L, wy + 70))
 	if not touch: _ult_gauge(Vector2(L + 30, s.y - 44), 26.0, true)
 	_partner(L + hearts * 30 + 34, Tp)
 	# floor title, boss bar
@@ -350,6 +357,8 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		var d: Dictionary = D.WEAPONS[wid]
 		title = d.name; tcol = D.RARITY[d.tier].col; tag = D.RARITY[d.tier].name.to_upper()
 		body.append("DMG %s%s   ·   RATE %s/s" % [g.fmt(d.dmg), (" x%d" % d.count) if d.count > 1 else "", g.fmt(d.rate)])
+		var cost = D.shot_cost(wid)
+		body.append("ENERGY  FREE" if cost == 0 else "ENERGY  %s per shot" % g.fmt(cost))
 		body.append(d.trait)
 	else:
 		var inf = D.item_info(a.id)

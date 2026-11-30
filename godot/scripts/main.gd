@@ -456,6 +456,7 @@ func _test_hook(args: Array) -> void:
 		g.turrets.clear()
 		for i in 3: g._deploy_drone(p, D.WEAPONS.drone)
 		if g.turrets.size() != 2: bad.append("drone cap: %d" % g.turrets.size())
+		p.energy = 99999.0
 		p.weapons = ["pressure"]; p.wi = 0; p.charge = 0.6; g.pbul.clear()
 		g.fire_weapon(p)
 		var st = g.pbul[0]
@@ -465,6 +466,16 @@ func _test_hook(args: Array) -> void:
 		var cols = {}
 		for b in g.pbul: cols[b.col.to_html()] = true
 		if cols.size() < 3 or D.WEAPONS.fortune.has("crit"): bad.append("fortunes: %d kinds" % cols.size())
+		# energy: a shot costs its price; when short, the chef's free starter fires instead
+		p.weapons = ["meteor"]; p.energy = 50.0; g.strikes.clear(); g.pbul.clear()
+		g.fire_weapon(p)
+		if g.strikes.is_empty() or absf(p.energy - (50.0 - D.shot_cost("meteor"))) > 0.01: bad.append("meteor shot cost: energy %s" % p.energy)
+		p.energy = 0.0; g.strikes.clear()
+		g.fire_weapon(p)
+		var starter: String = D.CHARS[p.ch].weapon
+		if not g.strikes.is_empty() or g.pbul.is_empty() or g.pbul[-1].key != starter or p.energy != 0.0: bad.append("empty energy did not fall back to " + starter)
+		if D.shot_cost(starter) != 0.0: bad.append("starter is not free")
+		if D.shot_cost("pressure") <= D.ENERGY_PER_SEC[3] / D.WEAPONS.pressure.rate: bad.append("charge weapon priced per tap, not per charge")
 		print("WEIRD bad=", bad)
 		get_tree().quit()
 	if "--allweapons" in args:
@@ -475,7 +486,7 @@ func _test_hook(args: Array) -> void:
 		var bad = []
 		test_fire = true; test_move = Vector2(0, 0.01)
 		for k in D.WEAPONS:
-			game.pbul.clear(); game.strikes.clear(); game.turrets.clear(); game.me.weapons = [k]; game.me.wi = 0; game.me.fire_cd = 0.0; game.me.hp = 99
+			game.pbul.clear(); game.strikes.clear(); game.turrets.clear(); game.me.weapons = [k]; game.me.wi = 0; game.me.fire_cd = 0.0; game.me.hp = 99; game.me.energy = 99999.0
 			game.me.charge = D.WEAPONS[k].get("charge", 0.0)   # a full cooker blows on the next frame
 			for f in 3: await get_tree().process_frame
 			if game.pbul.is_empty() and game.strikes.is_empty() and game.turrets.is_empty() and game.me.beam_t <= 0: bad.append(k + " fired nothing")
@@ -487,6 +498,7 @@ func _test_hook(args: Array) -> void:
 		if "--chef" in args: my_char = args[args.find("--chef") + 1]
 		_start_run()
 		if "--weapon" in args: game.me.weapons = [args[args.find("--weapon") + 1]]; game.me.wi = 0
+		if "--energy" in args: game.me.energy = float(args[args.find("--energy") + 1])
 		if "--zoo" in args:   # one of every veggie around the chef, zoomed in
 			for r in game.rooms:
 				if r.type == "combat": game.enter_room(r, ""); game.lock_room(); break

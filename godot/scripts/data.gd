@@ -220,6 +220,18 @@ const BOSS_DPS_CAP = 0.055
 # Each kitchen is 5 floors: 4 normal floors that end at an exit hatch, then a 5th floor with the boss.
 const FLOORS_PER_KITCHEN = 5
 
+# Energy: every weapon except a chef's starter spends it per shot; veggies drop orbs, each new floor refills half.
+const ENERGY_MAX = 200.0
+const ENERGY_PER_SEC = [2.0, 3.0, 4.0, 5.5, 7.0]   # what holding fire drains per second, by rarity
+const ENERGY_ORB = 6.0
+
+## Energy one shot of weapon k costs: priced so weapons of a rarity drain alike per second of fire. Starters are free.
+static func shot_cost(k: String) -> float:
+	for c in CHARS.values():
+		if c.weapon == k: return 0.0
+	var w: Dictionary = WEAPONS[k]
+	return ENERGY_PER_SEC[w.tier] * (1.0 / w.rate + w.get("charge", 0.0))
+
 ## "2-3" for the 8th floor of a run (kitchen 2, floor 3); n counts from 1.
 static func floor_name(n: int) -> String:
 	n = maxi(n, 1)
