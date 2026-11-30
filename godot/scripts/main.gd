@@ -87,6 +87,18 @@ func start_pressed() -> void:
 	if coop == "host" and not partner_ready: Snd.sfx("deny"); return
 	_start_run()
 
+## --weirdtest helpers: a tough tomato that stands still, and a bare shot of weapon k from my chef.
+func _test_veg(pos: Vector2):
+	var e = game.spawn_enemy("tomato", pos)
+	e.state = "idle"; e.hp = 500.0; e.max_hp = 500.0
+	return e
+
+func _test_shot(k: String):
+	var b = Game.Bullet.new()
+	b.w = D.WEAPONS[k]; b.key = k; b.kind = D.WEAPONS[k].kind; b.r = D.WEAPONS[k].r; b.dmg = 1.0; b.dmg_mul = 1.0
+	b.vel = Vector2(300, 0); b.owner = game.me; b.col = Color.WHITE; b.life = 1.0
+	return b
+
 func _start_run() -> void:
 	var chars = [my_char]
 	var ups = [Meta.up]
@@ -285,6 +297,9 @@ func _test_hook(args: Array) -> void:
 			await _wait(0.1)
 		print("HOST partner_ready=", partner_ready, " partner=", partner_char)
 		_start_run()
+		if "--weapon" in args:
+			for pl in game.players:
+				pl.weapons = [args[args.find("--weapon") + 1]]; pl.wi = 0
 		await _wait(2.0)
 		for r in game.rooms:
 			if r.type == "combat": game.trans = {"t": 0.0, "dur": 0.4, "did": false, "mid": game.enter_room.bind(r, "")}; break
@@ -385,6 +400,73 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--weirdtest" in args:   # the weird weapons' mechanics, poked directly in one frame
+		_start_run()
+		for r in game.rooms:
+			if r.type == "combat": game.enter_room(r, ""); game.lock_room(); break
+		await get_tree().create_timer(0.3).timeout
+		var g = game
+		var p = g.me
+		p.hp = 99; p.aim = 0.0
+		g.enemies.clear()
+		var at: Vector2 = p.pos + Vector2(70, 0)
+		var bad = []
+		var e = _test_veg(at)
+		g._bullet_hit(_test_shot("gum"), e, false)
+		var hp0 = e.hp
+		e.gum_t = 0.05; g.update_enemies(0.1)
+		if e.hp >= hp0: bad.append("gum never popped")
+		g.enemies.clear()
+		var a = _test_veg(at)
+		var o = _test_veg(at + Vector2(30, 0))
+		g._bullet_hit(_test_shot("ghost"), a, false)
+		hp0 = o.hp; a.cd = 0.0
+		for i in 4: g.update_enemies(0.05)
+		if o.hp >= hp0: bad.append("charmed veggie never bit")
+		g.enemies.clear()
+		e = _test_veg(at)
+		g._bullet_hit(_test_shot("lasso"), e, false)
+		if e.kb.dot(p.pos - e.pos) <= 0: bad.append("lasso did not pull")
+		g.enemies.clear()
+		a = _test_veg(at)
+		o = _test_veg(at + Vector2(0, 120))
+		var ch = _test_shot("chicken")
+		ch.pos = a.pos + Vector2(0, -a.r); ch.hits[a] = true
+		g._ricochet(ch)
+		if ch.vel.dot(o.pos - a.pos) <= 0: bad.append("chicken did not ricochet")
+		g.enemies.clear()
+		e = _test_veg(at)
+		var m = _test_shot("soda")
+		m.pos = e.pos + Vector2(0, -e.r); m.vel = Vector2.ZERO; m.life = 5.0
+		g.pbul = [m]; g.update_pbullets(0.01)
+		if g.pbul.is_empty(): bad.append("mine went off before arming")
+		m.age = 1.0; g.update_pbullets(0.01)
+		if not g.pbul.is_empty() or e.stun_t <= 0: bad.append("armed mine did not erupt and stun")
+		g.enemies.clear()
+		e = _test_veg(p.pos + Vector2(160, 0))
+		hp0 = e.hp
+		g._call_meteors(p, D.WEAPONS.meteor, 1, 1.0, 1.0, p.pos)
+		g.update_strikes(1.0)
+		if e.hp >= hp0 or e.burn_t <= 0: bad.append("meteor missed its mark")
+		g.enemies.clear()
+		e = _test_veg(at)
+		hp0 = e.hp
+		for i in 3: g._fire_beam(p, D.WEAPONS.microwave, 1.0, 1.0, p.pos + Vector2(0, -18) + Vector2(26, 0))
+		if e.heat < 3 or e.hp >= hp0: bad.append("beam did not heat (heat %s)" % e.heat)
+		g.turrets.clear()
+		for i in 3: g._deploy_drone(p, D.WEAPONS.drone)
+		if g.turrets.size() != 2: bad.append("drone cap: %d" % g.turrets.size())
+		p.weapons = ["pressure"]; p.wi = 0; p.charge = 0.6; g.pbul.clear()
+		g.fire_weapon(p)
+		var st = g.pbul[0]
+		if absf(st.w.explode.r - 63.0) > 0.5 or D.WEAPONS.pressure.explode.r != 90.0: bad.append("charge scaling: r %s" % st.w.explode.r)
+		p.weapons = ["fortune"]; g.pbul.clear()
+		for i in 20: g.fire_weapon(p)
+		var cols = {}
+		for b in g.pbul: cols[b.col.to_html()] = true
+		if cols.size() < 3 or D.WEAPONS.fortune.has("crit"): bad.append("fortunes: %d kinds" % cols.size())
+		print("WEIRD bad=", bad)
+		get_tree().quit()
 	if "--allweapons" in args:
 		_start_run()
 		for r in game.rooms:
@@ -393,9 +475,10 @@ func _test_hook(args: Array) -> void:
 		var bad = []
 		test_fire = true; test_move = Vector2(0, 0.01)
 		for k in D.WEAPONS:
-			game.pbul.clear(); game.me.weapons = [k]; game.me.wi = 0; game.me.fire_cd = 0.0; game.me.hp = 99
+			game.pbul.clear(); game.strikes.clear(); game.turrets.clear(); game.me.weapons = [k]; game.me.wi = 0; game.me.fire_cd = 0.0; game.me.hp = 99
+			game.me.charge = D.WEAPONS[k].get("charge", 0.0)   # a full cooker blows on the next frame
 			for f in 3: await get_tree().process_frame
-			if game.pbul.is_empty(): bad.append(k + " fired nothing")
+			if game.pbul.is_empty() and game.strikes.is_empty() and game.turrets.is_empty() and game.me.beam_t <= 0: bad.append(k + " fired nothing")
 			await get_tree().create_timer(0.4).timeout
 			if not Art.has("pb_" + k): bad.append(k + " has no shot sprite")
 		print("ALLWEAPONS ", D.WEAPONS.size(), " bad=", bad)
@@ -436,7 +519,7 @@ func _test_hook(args: Array) -> void:
 				if r.type == "combat": game.enter_room(r, ""); game.lock_room(); break
 			await get_tree().create_timer(2.5).timeout
 			test_fire = true; test_move = Vector2(0, 0.01)
-			await get_tree().create_timer(0.6).timeout
+			await get_tree().create_timer(float(args[args.find("--hold") + 1]) if "--hold" in args else 0.6).timeout
 		if "--boss" in args:
 			for r in game.rooms:
 				if r.type == "boss": game.enter_room(r, ""); game.lock_room(); break

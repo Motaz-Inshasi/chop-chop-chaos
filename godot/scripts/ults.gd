@@ -157,17 +157,29 @@ static func update_turrets(g, dt: float) -> void:
 			for k in 8: g.puff(tt.pos + Vector2(g.rng.randf_range(-20, 20), -10 + g.rng.randf_range(-10, 10)), Color.WHITE, 1.0)
 			g.turrets.remove_at(i)
 			continue
+		var drone = tt.get("kind", "") == "drone"
+		if drone:   # pizza drone: circles its chef
+			tt.ang += dt * 1.6
+			var spot: Vector2 = tt.owner.pos + Vector2(cos(tt.ang) * 46, sin(tt.ang) * 20 + 8)
+			tt.pos = tt.pos.lerp(spot, 1 - exp(-5 * dt))
 		if tt.cd > 0: continue
-		var muzzle: Vector2 = tt.pos + Vector2(0, -30)
+		var muzzle: Vector2 = tt.pos + Vector2(0, -66 if drone else -30)
 		var tg = g.nearest_foe(muzzle, 560)
 		if tg == null:
 			tt.cd = 0.15
 			continue
-		tt.cd = 0.22; tt.recoil = 1.0
+		tt.recoil = 1.0
 		var a = (tg - muzzle).angle()
 		var o = tt.owner
 		var b = Game.Bullet.new()
-		b.pos = muzzle; b.vel = Vector2.from_angle(a) * 520; b.r = 7.0; b.r0 = 7.0; b.dmg = 1.6 * o.dmg_mul; b.dmg_mul = o.dmg_mul
-		b.life = 1.3; b.kind = "blob"; b.key = "meatball"; b.col = Color("#9a5530"); b.w = D.MEATBALL; b.rot = a; b.owner = o
+		if drone:
+			var w: Dictionary = D.WEAPONS.drone
+			tt.cd = 1.0 / w.drone.rate
+			b.vel = Vector2.from_angle(a) * w.speed; b.r = w.r; b.dmg = w.dmg * o.dmg_mul; b.life = w.life; b.kind = w.kind; b.key = "drone"; b.col = Color(w.col); b.w = w
+		else:
+			tt.cd = 0.22
+			b.vel = Vector2.from_angle(a) * 520; b.r = 7.0; b.dmg = 1.6 * o.dmg_mul
+			b.life = 1.3; b.kind = "blob"; b.key = "meatball"; b.col = Color("#9a5530"); b.w = D.MEATBALL
+		b.pos = muzzle; b.r0 = b.r; b.dmg_mul = o.dmg_mul; b.rot = a; b.owner = o
 		g.pbul.append(b)
 		g.sfx("pop")

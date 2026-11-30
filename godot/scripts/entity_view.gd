@@ -59,6 +59,10 @@ func _draw_all() -> void:
 		var k: float = m.t / m.dur
 		ellipse_ring(m.e, 44, 16, Color(0.94, 0.29, 0.25, 0.8), 3, true)
 		ellipse(m.e, 44 * k, 16 * k, Color(0.94, 0.29, 0.25, 0.22))
+	for st in g.strikes:
+		var k: float = 1.0 - st.t / st.dur
+		ellipse_ring(st.pos, st.r, st.r * 0.4, Color(1, 0.42, 0.16, 0.5 + k * 0.5), 3, true)
+		ellipse(st.pos, st.r * k, st.r * 0.4 * k, Color(1, 0.35, 0.1, 0.25))
 	if r.hatch: _draw_hatch(r.hatch)
 	_draw_doors(r)
 	var list = []
@@ -89,12 +93,19 @@ func _draw_all() -> void:
 			6: _draw_cloche(it[2])
 			7: _draw_vendor(it[2])
 			8: _draw_shop_item(it[2])
-			9: _draw_pot(it[2])
+			9:
+				if it[2].get("kind", "") == "drone": _draw_drone(it[2])
+				else: _draw_pot(it[2])
 			10: _draw_cleavers(it[2])
 			11: _draw_pan(it[2])
 			12: _draw_shield(it[2])
 	_draw_telegraphs()
 	_draw_falling()
+	for st in g.strikes:
+		var k: float = 1.0 - st.t / st.dur
+		if k < 0.35: continue
+		var h = (1.0 - (k - 0.35) / 0.65) * 420
+		Art.draw(self, "pb_meteor", st.pos + Vector2(-0.35 * h, -10 - h), 0, false, Vector2(0.35, 1).angle(), Vector2.ONE * 1.7)
 	for m in g.mortars:
 		var k: float = m.t / m.dur
 		var p: Vector2 = m.s.lerp(m.e, k) - Vector2(0, sin(k * PI) * 160)
@@ -232,6 +243,23 @@ func _draw_pot(tt: Dictionary) -> void:
 	var k: float = tt.t / tt.max
 	draw_arc(p + Vector2(0, -78), 9, -PI / 2, -PI / 2 + TAU * k, 20, Color("#9b7fd1"), 3)
 
+## Pizza drone: a delivery box on two rotors, bobbing above its shadow.
+func _draw_drone(tt: Dictionary) -> void:
+	var t: float = game.t
+	var p: Vector2 = tt.pos
+	var a = clampf(tt.t / 0.5, 0, 1)
+	shadow(p, 16, 5, 0.16 * a)
+	var c: Vector2 = p + Vector2(0, -66 + sin(t * 5 + tt.max) * 4 + tt.recoil * 2)
+	var ink = Color(INK, a)
+	for sx in [-1, 1]:
+		draw_line(c + Vector2(sx * 10, -6), c + Vector2(sx * 22, -13), ink, 3)
+		ellipse(c + Vector2(sx * 22, -15), 3 + 12 * absf(sin(t * 38 + sx)), 3, Color(0.86, 0.92, 1, 0.75 * a))
+	var box = Rect2(c + Vector2(-16, -9), Vector2(32, 18))
+	draw_rect(box, Color(Color("#e2b673"), a)); draw_rect(box, ink, false, 2.5)
+	draw_line(c + Vector2(-16, -3), c + Vector2(16, -3), Color(Color("#b07f45"), a), 2)
+	draw_circle(c + Vector2(0, 3), 4.5, Color(Color("#ef4b3f"), a))
+	draw_circle(c + Vector2(-8, 4), 1.8, Color(Color("#ffd23d"), a)); draw_circle(c + Vector2(8, 4), 1.8, Color(Color("#ffd23d"), a))
+
 func _draw_cleavers(p) -> void:
 	for i in 4:
 		var c = Ults.cleaver_pos(game, p, i)
@@ -316,8 +344,10 @@ func _draw_enemy(e) -> void:
 		sc *= 0.4 + 0.6 * ob
 	var mod = FLASH if e.flash > 0 else Color.WHITE
 	if e.flash <= 0:
-		if e.burn_t > 0: mod = Color(1.35, 0.9, 0.7)
+		if e.charm_t > 0: mod = Color(1.15, 0.8, 1.4)
+		elif e.burn_t > 0: mod = Color(1.35, 0.9, 0.7)
 		elif e.slow_t > 0 or game.any_pw("freeze"): mod = Color(0.75, 0.95, 1.3)
+		elif e.heat > 2: mod = Color(1 + e.heat * 0.025, 1, 1 - e.heat * 0.02)
 	if e.state == "spawn":
 		var k: float = 1.0 - e.st / 0.7
 		draw_set_transform(e.pos, 0, Vector2(1, 0.32))
@@ -327,6 +357,15 @@ func _draw_enemy(e) -> void:
 	var rg = _rig("e%d" % e.uid)
 	Veggies.update(rg, e, get_process_delta_time())
 	Veggies.draw(self, rg, e, t, sc, mod)
+	if e.gum_t > 0:   # bubble gum: swells until it pops
+		var c: Vector2 = e.pos + Vector2(0, -e.r)
+		var br: float = e.r * (1.4 + (D.WEAPONS.gum.gum.t - e.gum_t) * 0.15)
+		draw_circle(c, br, Color(1, 0.48, 0.78, 0.35)); draw_arc(c, br, 0, TAU, 32, Color(1, 0.62, 0.86, 0.9), 2.5)
+		draw_circle(c + Vector2(-br * 0.4, -br * 0.45), br * 0.16, Color(1, 1, 1, 0.6))
+	elif e.stun_t > 0:   # dizzy stars
+		for i in 3:
+			var a = t * 7 + i * TAU / 3
+			_star(e.pos + Vector2(cos(a) * e.r * 0.9, -e.r * 2.3 + sin(a) * 4), 4.5, Color("#ffdf5a"))
 	if e.elite and e.state != "spawn": Art.draw(self, "crown", e.pos + Vector2(0, -e.base_r * CROWN_Y.get(e.type, 2.4) * 1.2 - 4 + sin(t * 4) * 1.5 - rg.get("top", 0.0) * 0.05))
 	if game.any_pw("freeze") and e.state != "spawn":
 		_star(e.pos + Vector2(e.r * 0.6, -e.r * 1.8), 4 + sin(t * 6 + e.wob) * 2, Color.WHITE)
@@ -412,22 +451,12 @@ func _draw_doors(r: World.Room) -> void:
 			else: rect = Rect2(x0 + 2, y0 + (i + 0.5) * h / 7 - 4, (w - 4) * k, 8)
 			draw_rect(rect, Color("#c9d2dc")); draw_rect(rect, INK, false, 2.0)
 
-## How far a straight shot travels before it meets a wall.
-func _ray_len(from: Vector2, a: float, max_l: float) -> float:
-	var d = Vector2.from_angle(a)
-	var l = 0.0
-	while l < max_l:
-		l += 12
-		var q = from + d * l
-		if game.room.solid(int(floor(q.x / T)), int(floor(q.y / T))): return l
-	return max_l
-
 func _draw_telegraphs() -> void:
 	var g = game
 	for e in g.enemies:
 		if e.type == "carrot" and e.state == "aim":
 			var from: Vector2 = e.pos + Vector2(0, -18)
-			var L = _ray_len(from, e.aim_a, 900)
+			var L = game.ray_len(from, e.aim_a, 900)
 			var locked: bool = e.st <= 0.3
 			var col = (Color.WHITE if int(g.t * 30) % 2 else Color("#ff2a4a")) if locked else Color(1, 0.16, 0.29, 0.55)
 			if locked: draw_line(from, from + Vector2.from_angle(e.aim_a) * L, col, 3)
@@ -435,7 +464,7 @@ func _draw_telegraphs() -> void:
 	var b = g.boss
 	if b == null or b.dead: return
 	if b.atk == "dash" and b.sub == 0:
-		var L = _ray_len(b.pos, b.aim_a, 1000)
+		var L = game.ray_len(b.pos, b.aim_a, 1000)
 		draw_set_transform(b.pos + Vector2(0, -10), b.aim_a, Vector2.ONE)
 		var rect = Rect2(0, -b.r * 0.7, L, b.r * 1.4)
 		draw_rect(rect, Color(1, 0.24, 0.16, 0.18 + sin(g.t * 30) * 0.08))
@@ -446,5 +475,5 @@ func _draw_telegraphs() -> void:
 		ellipse_ring(Vector2(b.tx, b.ty), b.r * 1.3, b.r * 0.45, Color("#ff2a4a"), 3)
 		ellipse(Vector2(b.tx, b.ty), b.r * 1.3 * k, b.r * 0.45 * k, Color(1, 0.16, 0.29, 0.25))
 	if b.atk == "roll" and b.sub == 0:
-		var L = _ray_len(b.pos, b.aim_a, 700)
+		var L = game.ray_len(b.pos, b.aim_a, 700)
 		draw_dashed_line(b.pos + Vector2(0, -8), b.pos + Vector2(0, -8) + Vector2.from_angle(b.aim_a) * L, Color(1, 0.8, 0.29, 0.7), 4, 14)

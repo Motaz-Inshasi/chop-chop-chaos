@@ -93,8 +93,8 @@ window.BAKE = (() => {
     for (const k of Object.keys(WEAPONS)) {
       const w = WEAPONS[k], key = w.kind + '_' + (w.skin || '') + '_' + w.col + '_' + w.r;
       if (done.has(key)) continue; done.add(key);
-      const long = w.kind === 'baguette';
-      sheet('pb_' + k, 1, long ? 170 : 64, long ? 48 : 64, long ? 140 : 32, long ? 24 : 32, c => drawPBullet(c, { x: 0, y: 0, vx: 1, vy: 0, r: w.r, r0: w.r, kind: w.kind, col: w.col, skin: w.skin, rot: 0, age: 0, life: 1 }));
+      const long = w.kind === 'baguette', big = 64;
+      sheet('pb_' + k, 1, long ? 170 : big, long ? 48 : big, long ? 140 : big / 2, long ? 24 : big / 2, c => drawPBullet(c, { x: 0, y: 0, vx: 1, vy: 0, r: w.r, r0: w.r, kind: w.kind, col: w.col, skin: w.skin, rot: 0, age: 0, life: 1 }));
       if (w.split) sheet('pb_' + k + '_split', 1, 40, 40, 20, 20, c => drawPBullet(c, { x: 0, y: 0, vx: 1, vy: 0, r: w.split.r, r0: w.split.r, kind: w.split.kind, col: w.split.col, rot: 0, age: 0, life: 1 }));
     }
     sheet('pb_meatball', 1, 40, 40, 20, 20, c => drawPBullet(c, { x: 0, y: 0, vx: 1, vy: 0, r: 7, r0: 7, kind: 'blob', col: '#9a5530', rot: 0, age: 0, life: 1 }));
@@ -191,8 +191,8 @@ window.BAKE = (() => {
       for (const k in list) {
         sheet('weapon_' + k, 1, 76, 40, 14, 20, c => { drawWeaponShape(c, k); circ(c, 0, 2, 4.5); fs(c, '#ffffff', 2.2); });
         made.push('weapon_' + k);
-        const w = list[k], long = w.kind === 'baguette';
-        sheet('pb_' + k, 1, long ? 170 : 64, long ? 48 : 64, long ? 140 : 32, long ? 24 : 32, c => drawPBullet(c, { x: 0, y: 0, vx: 1, vy: 0, r: w.r, r0: w.r, kind: w.kind, col: w.col, skin: w.skin || undefined, rot: 0, age: 0, life: 1 }));
+        const w = list[k], long = w.kind === 'baguette', big = w.r > 20 ? 128 : 64;
+        sheet('pb_' + k, 1, long ? 170 : big, long ? 48 : big, long ? 140 : big / 2, long ? 24 : big / 2, c => drawPBullet(c, { x: 0, y: 0, vx: 1, vy: 0, r: w.r, r0: w.r, kind: w.kind, col: w.col, skin: w.skin || undefined, rot: 0, age: 0, life: 1 }));
         made.push('pb_' + k);
         if (w.split) { sheet('pb_' + k + '_split', 1, 40, 40, 20, 20, c => drawPBullet(c, { x: 0, y: 0, vx: 1, vy: 0, r: w.split.r, r0: w.split.r, kind: w.split.kind, col: w.split.col, rot: 0, age: 0, life: 1 })); made.push('pb_' + k + '_split'); }
       }

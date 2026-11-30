@@ -96,7 +96,32 @@ const WEAPONS = {
 	"fondue": {"name": "Fondue Fountain", "tier": 4, "rate": 2.4, "dmg": 2.0, "speed": 500.0, "spread": 0.03, "count": 1, "life": 0.6, "kind": "orb", "col": "#ffd23d", "r": 9.0, "slow": 1.2, "explode": {"r": 60.0, "dmg": 2.0}, "split": {"n": 5, "dmg": 1.0, "speed": 360.0, "life": 0.4, "r": 5.0, "kind": "blob", "col": "#ffd23d"}, "sfx": "bonk", "kick": 5.0, "trait": "Molten cheese bombs that splash and stick."},
 	"crepe": {"name": "Crepe Shuriken", "tier": 4, "rate": 1.6, "dmg": 2.4, "speed": 600.0, "spread": 0.0, "count": 3, "fan": 0.35, "life": 1.0, "kind": "cleaver", "col": "#f2d29a", "r": 9.0, "pierce": 99, "boomerang": true, "crit": 0.15, "sfx": "whir", "kick": 4.0, "trait": "Three spinning crepes that slice out and back."},
 	"goldegg": {"name": "Golden Goose Egg", "tier": 4, "rate": 1.0, "dmg": 3.0, "speed": 400.0, "spread": 0.02, "count": 1, "life": 1.0, "kind": "egg", "col": "#ffd23d", "r": 10.0, "drag": 1.2, "explode": {"r": 120.0, "dmg": 7.0}, "sfx": "pop", "kick": 8.0, "shake": 5.0, "trait": "One golden egg. One enormous blast."},
+	# weird ones: each brings its own mechanic (strike, mine, beam, gum, ricochet, pull, charge, charm, fortune, drone)
+	"meteor": {"name": "Chili Meteor Shower", "tier": 4, "rate": 0.8, "dmg": 4.0, "speed": 0.0, "spread": 0.0, "count": 3, "life": 1.0, "kind": "meteor", "col": "#ff4a2a", "r": 12.0, "strike": {"r": 70.0, "delay": 0.6}, "burn": {"t": 2.5, "dps": 1.5}, "sfx": "whoosh", "kick": 4.0, "shake": 5.0, "trait": "Calls three flaming chilies down from the sky."},
+	"soda": {"name": "Soda Geyser Mines", "tier": 1, "rate": 1.2, "dmg": 0.0, "speed": 700.0, "spread": 0.1, "count": 1, "life": 6.0, "kind": "can", "col": "#e8402a", "r": 9.0, "drag": 5.0, "bounce": 2, "mine": {"r": 46.0, "arm": 0.35}, "explode": {"r": 80.0, "dmg": 3.0, "stun": 0.8}, "sfx": "cork", "kick": 3.0, "trait": "Shaken cans that erupt when veggies get close."},
+	"banana": {"name": "Banana Peel Launcher", "tier": 0, "rate": 1.6, "dmg": 2.0, "speed": 650.0, "spread": 0.12, "count": 1, "life": 8.0, "kind": "peel", "col": "#ffe14a", "r": 9.0, "drag": 4.5, "bounce": 2, "mine": {"r": 20.0, "arm": 0.25}, "stun": 1.4, "knock": 3.0, "sfx": "boing", "kick": 3.0, "trait": "Veggies slip on the peels and see stars."},
+	"gravy": {"name": "Gravy Tsunami", "tier": 1, "rate": 0.9, "dmg": 1.4, "speed": 330.0, "spread": 0.0, "count": 1, "life": 1.1, "kind": "gravy", "col": "#8a4a22", "r": 30.0, "pierce": 99, "knock": 2.4, "slow": 1.5, "sfx": "squirt", "kick": 7.0, "shake": 2.0, "trait": "A wall of hot gravy that sweeps veggies back."},
+	"microwave": {"name": "Microwave Ray", "tier": 3, "rate": 10.0, "dmg": 0.3, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.1, "kind": "ray", "col": "#ffd84a", "r": 8.0, "beam": {"len": 520.0, "w": 14.0}, "sfx": "", "kick": 1.0, "trait": "A humming beam. The longer it cooks a veggie, the harder it hits."},
+	"gum": {"name": "Bubble Gum Bazooka", "tier": 2, "rate": 0.9, "dmg": 2.0, "speed": 420.0, "spread": 0.02, "count": 1, "life": 1.2, "kind": "gum", "col": "#ff7ac8", "r": 11.0, "gum": {"t": 2.0, "r": 70.0, "dmg": 3.0}, "sfx": "pop", "kick": 7.0, "shake": 2.0, "trait": "Traps a veggie in a bubble that pops in a sticky blast."},
+	"chicken": {"name": "Rubber Chicken", "tier": 2, "rate": 1.4, "dmg": 1.8, "speed": 560.0, "spread": 0.04, "count": 1, "life": 2.2, "kind": "chicken", "col": "#ffd23d", "r": 9.0, "pierce": 5, "bounce": 2, "ricochet": 320.0, "sfx": "squeak", "kick": 4.0, "trait": "Squeaks from veggie to veggie, up to 6 hits."},
+	"lasso": {"name": "Spaghetti Lasso", "tier": 1, "rate": 1.5, "dmg": 1.2, "speed": 640.0, "spread": 0.0, "count": 1, "life": 0.55, "kind": "lasso", "col": "#ffd27a", "r": 9.0, "pull": true, "stun": 0.5, "sfx": "whir", "kick": 3.0, "trait": "Lassos a veggie and yanks it to your feet."},
+	"pressure": {"name": "Pressure Cooker", "tier": 3, "rate": 4.0, "dmg": 5.0, "speed": 520.0, "spread": 0.0, "count": 1, "life": 0.8, "kind": "steam", "col": "#e8f0f4", "r": 13.0, "pierce": 99, "charge": 1.2, "explode": {"r": 90.0, "dmg": 4.0}, "sfx": "hiss", "kick": 12.0, "shake": 5.0, "trait": "Hold to build pressure, let go for a scalding blast."},
+	"ghost": {"name": "Ghost Pepper Spirits", "tier": 4, "rate": 1.3, "dmg": 1.6, "speed": 330.0, "spread": 0.1, "count": 3, "fan": 0.9, "life": 2.4, "kind": "ghost", "col": "#c9a8ff", "r": 9.0, "homing": 5.0, "charm": 4.0, "sfx": "whoosh", "kick": 3.0, "trait": "Spirits that turn veggies against their friends."},
+	"fortune": {"name": "Fortune Cookie Gun", "tier": 2, "rate": 2.6, "dmg": 1.5, "speed": 560.0, "spread": 0.05, "count": 1, "life": 1.0, "kind": "cookie", "col": "#e8b25a", "r": 8.0, "fortune": true, "sfx": "pop", "kick": 3.0, "trait": "Every cookie hides a different fortune."},
+	"drone": {"name": "Pizza Delivery Drone", "tier": 3, "rate": 0.6, "dmg": 1.3, "speed": 560.0, "spread": 0.06, "count": 1, "life": 1.0, "kind": "slice", "col": "#ffb84a", "r": 8.0, "drone": {"max": 2, "life": 10.0, "rate": 3.0}, "sfx": "whir", "kick": 2.0, "trait": "Pizza drones that follow you and fire slices."},
 }
+
+## What a fortune cookie can hide; each shot merges one of these into its weapon.
+const FORTUNES = [
+	{"crit": 1.0, "col": "#ffdf5a"},
+	{"explode": {"r": 70.0, "dmg": 2.5}, "col": "#ff7a2f"},
+	{"slow": 2.0, "col": "#7fd0ff"},
+	{"burn": {"t": 2.5, "dps": 1.2}, "col": "#ff5a3c"},
+	{"chain": {"n": 3, "r": 170.0, "mul": 0.7}, "col": "#9ff0ff"},
+	{"homing": 7.0, "col": "#c9a8ff"},
+	{"stun": 1.0, "col": "#f4f4f4"},
+	{"coin": true, "col": "#ffd23d"},
+]
 const MEATBALL = {"kind": "blob", "col": "#9a5530", "r": 7.0, "life": 1.3, "homing": 3.5}
 
 const CHARS = {
