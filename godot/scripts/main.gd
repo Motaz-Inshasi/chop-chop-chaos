@@ -443,6 +443,41 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--upgradetest" in args:   # copies level a weapon to +3 with stronger shots, a maxed copy pays tips, drops offer copies, saves keep levels
+		var out: String = args[args.find("--upgradetest") + 1]
+		var bad = []
+		_start_run()
+		await _wait(0.3)
+		var g = game
+		var p = g.me
+		p.energy = 9999.0
+		for i in 4: g.equip_weapon(p, "honey")
+		if int(p.wlv.get("honey", 0)) != 3: bad.append("honey is +%d after 3 copies" % p.wlv.get("honey", 0))
+		var c0 = g.stats.coins
+		g.equip_weapon(p, "honey")
+		if int(p.wlv.honey) != 3 or g.stats.coins != c0 + D.MAXED_TIPS: bad.append("maxed copy: +%d, tips +%d" % [p.wlv.honey, g.stats.coins - c0])
+		p.wi = p.weapons.find("honey"); g.pbul.clear(); p.fire_cd = 0.0
+		g.fire_weapon(p)
+		var want = D.WEAPONS.honey.dmg * p.dmg_mul * (1.0 + D.LV_DMG * 3)
+		if g.pbul.is_empty() or absf(g.pbul[0].dmg - want) > 0.01: bad.append("+3 shot dmg %s, want %s" % [g.pbul[0].dmg if g.pbul.size() else -1, want])
+		if absf(p.fire_cd - 1.0 / (D.WEAPONS.honey.rate * p.rate_mul * (1.0 + D.LV_RATE * 3))) > 0.001: bad.append("+3 fire rate not faster")
+		var copies = 0
+		var maxed = 0
+		for i in 400:
+			var k = g.roll_weapon(0)
+			if p.weapons.has(k): copies += 1
+			if k == "honey": maxed += 1
+		if copies < 60 or maxed > 0: bad.append("rolls: %d copies, %d maxed ones in 400" % [copies, maxed])
+		g.room.pickups.append(g._pickup("weapon", D.CHARS[my_char].weapon, p.pos + Vector2(30, 0), 0.0, Vector2.ZERO, 0.0))
+		g.room.pickups[-1].t = 1.0
+		await _wait(0.2)
+		if p.act == null or p.act.verb != "UPGRADE": bad.append("prompt says %s" % (p.act.verb if p.act else "nothing"))
+		get_viewport().get_texture().get_image().save_png(out + "/upgrade.png")
+		g.save_run()
+		var sv = Meta.load_run()
+		if sv.is_empty() or int(sv.wlv.get("honey", 0)) != 3: bad.append("level not saved")
+		print("UPGRADE bad=", bad)
+		get_tree().quit()
 	if "--secrettest" in args:   # find a floor with a cracked wall, shoot it open, step into the treasure room
 		var out: String = args[args.find("--secrettest") + 1]
 		var bad = []

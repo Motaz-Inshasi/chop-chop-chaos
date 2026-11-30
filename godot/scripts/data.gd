@@ -225,6 +225,13 @@ const FLOORS_PER_KITCHEN = 5
 # Combo: veggies chopped in a chain, each within COMBO_TIME of the last. Reaching a tier pays out once per chain
 # (past the last tier, every 25 more pays it again).
 const COMBO_TIME = 2.2
+# Weapon upgrades: a copy of a weapon you carry levels it up (+1..+3): more damage and fire rate per level,
+# same energy per shot. Chests and shops sometimes offer such a copy on purpose; a maxed copy turns into tips.
+const WEAPON_MAX_LV = 3
+const LV_DMG = 0.25
+const LV_RATE = 0.10
+const UPGRADE_DROP = 0.25
+const MAXED_TIPS = 15
 const MIMIC_CHANCE = 0.15   # a cleared room's chest has teeth (from floor 1-2 on)
 const SECRET_CHANCE = 0.5   # a floor hides a treasure room behind a cracked wall
 const SECRET_HP = 10.0      # damage that wall takes before it crumbles

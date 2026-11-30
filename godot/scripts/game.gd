@@ -59,6 +59,7 @@ class Player:
 	var beam_len = 0.0
 	var charge = 0.0     # pressure cooker: seconds held
 	var pet = ""         # D.PETS id of the pet following this chef
+	var wlv = {}         # weapon key -> upgrade level, 0..D.WEAPON_MAX_LV
 	var energy = D.ENERGY_MAX
 	var max_energy = D.ENERGY_MAX
 	var target = Vector2()     # guest: where the host says this chef is
@@ -159,7 +160,7 @@ var tut_step = -1     # first-run tutorial: index into TUT, -1 when off
 var tut_t = 0.0
 var tut_n = 0.0      # progress inside the step (distance walked, dashes/ults when it began)
 const TUT = ["move", "shoot", "dash", "weapon", "ult", "go"]
-const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet"]   # the chef's kit a saved run keeps
+const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv"]   # the chef's kit a saved run keeps
 var daily_seed = 0   # daily runs reseed every floor from this, so everyone gets the same floors
 var t = 0.0
 var hitstop = 0.0
@@ -883,16 +884,17 @@ func shot_weapon(p: Player) -> String:
 func fire_weapon(p: Player) -> void:
 	var wk = shot_weapon(p)
 	var w: Dictionary = D.WEAPONS[wk]
+	var lv = int(p.wlv.get(wk, 0))
 	if p.ult_kind != "sugar":
 		var cost = D.shot_cost(wk)
 		p.energy -= cost
 		if cost > 0 and p.energy < cost:
 			float_text(p.pos + Vector2(0, -84), "OUT OF ENERGY!", Color("#4fc3ff"), 1.2, 17); sfx("deny")
-	p.fire_cd = 1.0 / (w.rate * p.rate_mul * (2.0 if pw(p, "rapid") else 1.0) * (3.0 if p.ult_kind == "sugar" else 1.0))
+	p.fire_cd = 1.0 / (w.rate * p.rate_mul * (1.0 + D.LV_RATE * lv) * (2.0 if pw(p, "rapid") else 1.0) * (3.0 if p.ult_kind == "sugar" else 1.0))
 	var extra = 2 if pw(p, "spread") else 0
 	var n: int = w.count + p.multishot + extra
 	var fan: float = w.get("fan", 0.0) + p.multishot * 0.12 + extra * 0.16
-	var dmul: float = p.dmg_mul * (2.0 if pw(p, "power") else 1.0)
+	var dmul: float = p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * (1.0 + D.LV_DMG * lv)
 	var rmul: float = p.bullet_scale * (1.25 if pw(p, "power") else 1.0)
 	var hand: Vector2 = p.pos + Vector2(0, -18) + Vector2.from_angle(p.aim) * 26
 	var ck = 1.0
@@ -1120,7 +1122,7 @@ func _find_interact(p: Player) -> void:
 		if k.type != "weapon" or k.t < 0.6: continue
 		var d = p.pos.distance_squared_to(k.pos)
 		if d < 50 * 50 and d < bd:
-			bd = d; p.act = {"kind": "weapon", "id": k.id, "uid": k.uid, "x": k.pos.x, "y": k.pos.y - 46, "verb": "TAKE" if p.weapons.size() < max_weapons(p) else "SWAP"}
+			bd = d; p.act = {"kind": "weapon", "id": k.id, "uid": k.uid, "x": k.pos.x, "y": k.pos.y - 46, "verb": ("UPGRADE" if p.weapons.has(k.id) else ("TAKE" if p.weapons.size() < max_weapons(p) else "SWAP"))}
 	if room.shop:
 		for i in room.shop.size():
 			var it: Dictionary = room.shop[i]
@@ -1142,7 +1144,19 @@ func equip_weapon(p: Player, id: String) -> void:
 		float_text(p.pos + Vector2(0, -108), "NEW IN CODEX!  +%d ★" % Meta.CODEX_STARS, Color("#ffc23d"), 1.6, 18); sfx("ready")
 	var d: Dictionary = D.WEAPONS[id]
 	var col: Color = D.RARITY[d.tier].col
-	if p.weapons.has(id): p.wi = p.weapons.find(id)
+	if p.weapons.has(id):   # a copy: level it up, or cash it in once it's maxed
+		p.wi = p.weapons.find(id)
+		var lv = int(p.wlv.get(id, 0))
+		if lv >= D.WEAPON_MAX_LV:
+			stats.coins += D.MAXED_TIPS; stats.tips_earned += D.MAXED_TIPS; sfx("coin")
+			float_text(p.pos + Vector2(0, -88), "MAXED!  +%d TIPS" % D.MAXED_TIPS, Color("#ffdf5a"), 1.4, 20)
+			return
+		p.wlv[id] = lv + 1
+		sfx("powerup"); buzz_for(p, 40)
+		float_text(p.pos + Vector2(0, -88), "%s +%d!" % [d.name.to_upper(), lv + 1], Color("#ffdf5a"), 1.6, 22)
+		add_part({"pos": p.pos, "type": "wave", "size": 120.0, "life": 0.45, "col": Color("#ffdf5a")})
+		for i in 16: add_part({"pos": p.pos + Vector2(0, -24), "vel": Vector2(rng.randf_range(-170, 170), rng.randf_range(-200, 40)), "type": "star", "size": rng.randf_range(3, 7), "life": 0.6, "col": Color("#ffdf5a"), "drag": 3.0})
+		return
 	elif p.weapons.size() < max_weapons(p):
 		p.weapons.append(id); p.wi = p.weapons.size() - 1
 	else:
@@ -1165,6 +1179,12 @@ func roll_weapon(min_tier: int, bonus = 0.0, avoid = []) -> String:
 		r -= wts[i]
 		if r <= 0:
 			tier = i; break
+	if rng.randf() < D.UPGRADE_DROP:   # sometimes a copy of a weapon someone carries, so it can level up
+		var held = []
+		for p in players:
+			for w in p.weapons:
+				if D.WEAPONS[w].tier >= min_tier and int(p.wlv.get(w, 0)) < D.WEAPON_MAX_LV and not avoid.has(w): held.append(w)
+		if held.size(): return held[rng.randi_range(0, held.size() - 1)]
 	var taken = {}
 	for p in players:
 		for w in p.weapons: taken[w] = true
@@ -1830,7 +1850,7 @@ func _snapshot() -> Array:
 	var pl = []
 	for p in players:
 		pl.append([p.pid, p.ch, p.pos, p.vel, p.hp, p.max_hp, p.aim, p.facing, p.moving, p.walk_t, p.dash_t, p.iframes, p.recoil, p.muzzle_t, p.dead, p.ko_t, p.revive_t,
-			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy])
+			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv])
 	var en = []
 	for e in enemies: en.append([e.uid, e.type, e.pos, e.r, e.state, e.st, e.flash, e.look, e.elite, e.hit_t, e.pop_t, e.dir, e.aim_a, e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, e.gum_t, snappedf(e.heat, 1)])
 	var pb = []
@@ -1943,7 +1963,7 @@ func apply_snapshot(s: Array) -> void:
 		if p.pid == Lan.my_pid():   # the guest's own codex: a weapon it hasn't met yet just showed up in its hands
 			for k in p.weapons:
 				if not Meta.codex.has(k) and Meta.discover(k): float_text(p.pos + Vector2(0, -108), "NEW IN CODEX!  +%d ★" % Meta.CODEX_STARS, Color("#ffc23d"), 1.6, 18)
-		p.beam_t = a[31]; p.beam_len = a[32]; p.charge = a[33]; p.energy = a[34]; p.max_energy = a[35]
+		p.beam_t = a[31]; p.beam_len = a[32]; p.charge = a[33]; p.energy = a[34]; p.max_energy = a[35]; p.wlv = a[36]
 		if p.pid == Lan.my_pid(): me = p
 	var by_id = {}
 	for e in enemies: by_id[e.uid] = e

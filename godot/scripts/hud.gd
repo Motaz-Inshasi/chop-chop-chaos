@@ -191,15 +191,18 @@ func _draw() -> void:
 	_shape(Rect2(-23, -23, 46, 46), Color(0.11, 0.08, 0.13, 0.75), rc, 3, 12)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	Art.draw(self, "weapon_" + wk, Vector2(wx + 8, wy + 23), 0, false, -_swap_k * 0.8, Vector2(0.86, 0.86) * sp)
+	_lv_badge(Vector2(wx + 42, wy + 4), int(me.wlv.get(wk, 0)))
 	var sx = wx + 52
 	for i in me.weapons.size():
 		if i == me.wi: continue
 		var r = Rect2(sx, wy + 5, 36, 36)
 		_shape(r, Color(0.11, 0.08, 0.13, 0.55), D.RARITY[D.WEAPONS[me.weapons[i]].tier].col, 2, 10)
 		Art.draw(self, "weapon_" + me.weapons[i], Vector2(sx + 5, wy + 23), 0, false, 0, Vector2(0.68, 0.68))
+		_lv_badge(Vector2(sx + 34, wy + 7), int(me.wlv.get(me.weapons[i], 0)))
 		_slot_rects.append([r.grow(4), i])
 		sx += 42
-	if not touch: otext(Vector2(sx + 4, wy + 23), D.WEAPONS[wk].name, 13, rc, -1, 3)
+	var lvk = int(me.wlv.get(wk, 0))
+	if not touch: otext(Vector2(sx + 4, wy + 23), D.WEAPONS[wk].name + (" +%d" % lvk if lvk > 0 else ""), 13, rc, -1, 3)
 	# energy: blinks red when the held weapon can't afford a shot (it fires the free starter instead)
 	var ey = wy + 52
 	var dry = g.shot_weapon(me) != wk
@@ -374,6 +377,9 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		var d: Dictionary = D.WEAPONS[wid]
 		title = d.name; tcol = D.RARITY[d.tier].col; tag = D.RARITY[d.tier].name.to_upper()
 		body.append("DMG %s%s   ·   RATE %s/s" % [g.fmt(d.dmg), (" x%d" % d.count) if d.count > 1 else "", g.fmt(d.rate)])
+		if me.weapons.has(wid):
+			var lv = int(me.wlv.get(wid, 0))
+			body.append("MAXED - trade it for %d tips" % D.MAXED_TIPS if lv >= D.WEAPON_MAX_LV else "UPGRADE yours +%d -> +%d: +25%% damage, +10%% fire rate" % [lv, lv + 1])
 		var cost = D.shot_cost(wid)
 		body.append("ENERGY  FREE" if cost == 0 else "ENERGY  %s per shot" % g.fmt(cost))
 		body.append(d.trait)
@@ -446,6 +452,12 @@ func _combo(s: Vector2) -> void:
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	_shape(Rect2(at.x - 96, at.y + 38, 96, 8), Color(0.11, 0.08, 0.13, 0.7), Color(INK, 0.6), 1, 4)
 	if k > 0.02: _shape(Rect2(at.x - 96 + 1, at.y + 39, 94 * k, 6), Color(col, 0.95), Color(col, 0.0), 0, 3)
+
+## A gold "+N" coin on an upgraded weapon's slot.
+func _lv_badge(c: Vector2, lv: int) -> void:
+	if lv <= 0: return
+	draw_circle(c, 9, INK); draw_circle(c, 7.5, Color("#ffdf5a"))
+	otext(c + Vector2(0, -1), "+%d" % lv, 11, INK, 0, 0)
 
 ## First-run tutorial card under the floor title: the step, and what to do, worded for touch or keyboard.
 func _tutorial(s: Vector2) -> void:

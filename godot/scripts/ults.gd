@@ -176,7 +176,7 @@ static func update_turrets(g, dt: float) -> void:
 		if drone:
 			var w: Dictionary = D.WEAPONS.drone
 			tt.cd = 1.0 / w.drone.rate
-			b.vel = Vector2.from_angle(a) * w.speed; b.r = w.r; b.dmg = w.dmg * o.dmg_mul; b.life = w.life; b.kind = w.kind; b.key = "drone"; b.col = Color(w.col); b.w = w
+			b.vel = Vector2.from_angle(a) * w.speed; b.r = w.r; b.dmg = w.dmg * o.dmg_mul * (1.0 + D.LV_DMG * int(o.wlv.get("drone", 0))); b.life = w.life; b.kind = w.kind; b.key = "drone"; b.col = Color(w.col); b.w = w
 		else:
 			tt.cd = 0.22
 			b.vel = Vector2.from_angle(a) * 520; b.r = 7.0; b.dmg = 1.6 * o.dmg_mul
