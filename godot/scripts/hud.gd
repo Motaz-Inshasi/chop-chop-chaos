@@ -214,7 +214,7 @@ func _draw() -> void:
 	if not touch: _ult_gauge(Vector2(L + 30, s.y - 44), 26.0, true)
 	_partner(L + hearts * 30 + 34, Tp)
 	# floor title, boss bar
-	if s.x >= 700 and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "FLOOR %s  ·  %s" % [D.floor_name(g.abs_floor() + 1), g.theme.name.to_upper()], 16, CREAM)
+	if s.x >= 700 and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "FLOOR %s  ·  %s%s" % [D.floor_name(g.abs_floor() + 1), g.theme.name.to_upper(), "  ·  SPICE %d" % g.spice if g.spice > 0 else ""], 16, CREAM)
 	_boss_bar(s, Tp)
 	_minimap(Vector2(s.x - 76, Tp + 8))
 	if g.tut_step >= 0: _tutorial(s)

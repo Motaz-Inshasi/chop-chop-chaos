@@ -136,7 +136,7 @@ func show_title(msg = "") -> void:
 	var cont = null
 	if not saved.is_empty():   # a solo run left mid-way: offer it first
 		cont = button("CONTINUE", MINT, 32, INK); v.add_child(cont); cont.pressed.connect(main.continue_run)
-		v.add_child(label("%s  ·  floor %s%s" % [D.CHARS[saved.ch].name, D.floor_name(saved.fi * D.FLOORS_PER_KITCHEN + saved.floor_n + 1), "  ·  daily" if saved.daily else ""], 14, CREAM, 4))
+		v.add_child(label("%s  ·  floor %s%s" % [D.CHARS[saved.ch].name, D.floor_name(saved.fi * D.FLOORS_PER_KITCHEN + saved.floor_n + 1), "  ·  daily" if saved.daily else ("  ·  spice %d" % saved.stats.spice if int(saved.stats.get("spice", 0)) > 0 else "")], 14, CREAM, 4))
 	var play = button("NEW RUN" if cont else "PLAY", TOMATO, 28 if cont else 36); v.add_child(play); play.pressed.connect(main.open_chars.bind(false))
 	var r = _row()
 	var dl = button("Daily!" if not Meta.daily_played_today() else "Daily", MUSTARD, 20, INK); r.add_child(dl); dl.pressed.connect(show_daily)
@@ -423,6 +423,7 @@ func show_chars(coop_role = "") -> void:
 	var c: Dictionary = D.CHARS[sel]
 	var info = label("%s - %s\n%d hearts · starts with %s\n%s\nULT: %s (charges %s) - %s\nPET: %s the %s (change it on the Pets screen)" % [c.name, c.title, c.hp / 2, D.WEAPONS[c.weapon].name, c.passive, c.ult, D.ult_speed(c), c.ult_desc, D.PETS[Meta.pet].name, D.PETS[Meta.pet].what.to_lower()], 14, CREAM, 5)
 	info.custom_minimum_size = Vector2(600, 0); v.add_child(info)
+	if Meta.spice_max > 0 and coop_role != "guest" and not main.daily_run: _spice_row(v, coop_role)
 	var r = _row(14)
 	var back = button("Back", MINT, 22, INK); r.add_child(back); back.pressed.connect(main.leave_to_title)
 	var go_txt = "COOK!"
@@ -432,6 +433,22 @@ func show_chars(coop_role = "") -> void:
 	v.add_child(_stars_label(15))
 	if coop_role != "": set_status(main.coop_status())
 	go.grab_focus()
+
+## Spice picker (opens after the first win): tap to step through the open levels; lists what the chosen one adds.
+func _spice_row(v: VBoxContainer, coop_role: String) -> void:
+	var s: int = Meta.spice
+	var txt = "SPICE: OFF  (tap for more heat)" if s == 0 else "SPICE %d: %s  ·  ★ +%d%%" % [s, D.SPICE[s - 1].name.to_upper(), int(D.SPICE_STARS * s * 100)]
+	var b = button(txt, Color(D.SPICE_COL) if s > 0 else CREAM, 17, CREAM if s > 0 else INK); v.add_child(b)
+	b.pressed.connect(_next_spice.bind(coop_role))
+	if s > 0:
+		var rules = []
+		for i in s: rules.append(D.SPICE[i].desc)
+		var l = label("  ·  ".join(rules), 13, Color(D.SPICE_COL).lightened(0.35), 4)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(620, 0); v.add_child(l)
+
+func _next_spice(coop_role: String) -> void:
+	Meta.spice = (Meta.spice + 1) % (Meta.spice_max + 1); Meta.save()
+	Snd.sfx("buff" if Meta.spice > 0 else "swap"); show_chars(coop_role)
 
 func _pick_chef(id: String, coop_role: String) -> void:
 	if not Meta.is_unlocked(id):
@@ -564,6 +581,9 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 		v.add_child(sl)
 		_count_up(sl, "★ +%d stars   (%s)", reward.earned, [",  ".join(parts) if parts.size() else "keep cooking!"])
 		v.add_child(label("You have ★ %d" % Meta.stars, 14, CREAM, 4))
+		if reward.get("spice_up", 0) > 0:
+			var su: int = reward.spice_up
+			v.add_child(label("SPICE %d UNLOCKED: %s!  Pick it on the chef screen." % [su, D.SPICE[su - 1].name.to_upper()], 20, Color(D.SPICE_COL), 7))
 		for id in reward.newly:
 			v.add_child(label("NEW CHEF UNLOCKED: %s!" % D.CHARS[id].name.to_upper(), 20, Color(D.CHARS[id].col), 7))
 	if reward.has("daily"):

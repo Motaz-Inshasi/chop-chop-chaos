@@ -154,6 +154,7 @@ var vents: Array = []
 var hazard_t = 2.0
 var stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}}
 var mod = ""        # today's daily-challenge twist ("" in a normal run)
+var spice = 0       # Spice level of this run (see D.SPICE); set before new_run, kept in stats
 var floor_rng = 0   # rng state this floor was built from, so a saved run can rebuild it
 var autosave = false   # only a real solo run saves (never the title screen's background kitchen)
 var tut_step = -1     # first-run tutorial: index into TUT, -1 when off
@@ -222,7 +223,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	daily_seed = int(daily.get("seed", 0))
 	fi = 0; floor_n = 0
 	if daily_seed != 0: rng.seed = daily_seed
-	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}, "combo": 0}
+	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}, "combo": 0, "spice": spice}
 	for i in chars.size():
 		var p = _new_player(chars[i]); p.pid = i
 		var u: Dictionary = ups[i] if i < ups.size() and ups[i] is Dictionary else {}
@@ -235,6 +236,8 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 			p.max_hp = 2; p.hp = 2
 		elif mod == "brawl": p.dmg_mul *= 1.5
 		elif mod == "armory": p.weapons.append(roll_weapon(3))
+		if spice >= 5:
+			p.max_hp = maxi(2, p.max_hp - 2); p.hp = mini(p.hp, p.max_hp)
 		players.append(p)
 	if mod == "sale": stats.coins += 60
 	me = players[clampi(my_pid, 0, players.size() - 1)]
@@ -245,6 +248,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	state = "play"
 	if not saved.is_empty():
 		stats = saved.stats
+		spice = int(stats.get("spice", 0))
 		for k in RUN_FIELDS: me.set(k, saved.get(k, me.get(k)))
 		me.weapons = me.weapons.filter(func(w): return D.WEAPONS.has(w))   # an update may have renamed a weapon
 		if me.weapons.is_empty(): me.weapons = [D.CHARS[me.ch].weapon]
@@ -471,7 +475,7 @@ func spawn_wave() -> void:
 			cones += 1
 			if cones > 2: type = "tomato"
 		var p = World.random_floor_spot(room, me.pos, 220, rng)
-		spawn_enemy(type, p, rng.randf() < D.ELITE_CHANCE[fi])
+		spawn_enemy(type, p, rng.randf() < D.ELITE_CHANCE[fi] * (2.0 if spice >= 2 else 1.0))
 		if type == "mouse":
 			for k in 2:
 				var mp: Vector2 = p + Vector2(rng.randf_range(-30, 30), rng.randf_range(-24, 24))
@@ -1396,7 +1400,7 @@ func update_interact(dt: float) -> void:
 			h.used = true; next_floor()
 
 func make_shop_stock(f: int) -> Array:
-	var mul = (1.0 + 0.15 * f + 0.03 * floor_n) * (0.5 if mod == "sale" else 1.0)
+	var mul = (1.0 + 0.15 * f + 0.03 * floor_n) * (0.5 if mod == "sale" else 1.0) * (1.25 if spice >= 3 else 1.0)
 	var xs = [3, 5, 7, 9, 11, 13, 15]
 	var y = (D.CY + 1) * T + 6
 	var pws = D.POWERUPS.keys()
@@ -1762,13 +1766,14 @@ func spawn_enemy(type: String, p: Vector2, elite = false) -> Enemy:
 	e.t = rng.randf() * 10; e.cd = rng.randf_range(1, 2.2); e.wob = rng.randf() * TAU; e.dir = rng.randf() * TAU; e.elite = elite
 	if elite: e.r = d.r * 1.2; e.hp *= 2.2
 	if mod == "fast": e.speed *= 1.3
+	if spice >= 4: e.speed *= 1.15
 	e.max_hp = e.hp
 	enemies.append(e)
 	return e
 
-## How much tougher veggies are here (and in a Brawl daily) than on floor 1-1.
+## How much tougher veggies are here (and in a Brawl daily, or with Spice) than on floor 1-1.
 func hp_scale() -> float:
-	return (1 + 0.3 * fi + 0.05 * floor_n) * (1.5 if mod == "brawl" else 1.0)
+	return (1 + 0.3 * fi + 0.05 * floor_n) * (1.5 if mod == "brawl" else 1.0) * (1.25 if spice >= 1 else 1.0)
 
 func move_e(e, d: Vector2) -> bool:
 	var res = World.move_box(room, e.pos, d, e.r)

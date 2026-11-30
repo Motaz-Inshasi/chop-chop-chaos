@@ -335,6 +335,18 @@ const DAILY_MODS = [
 	{"id": "armory", "name": "Armory", "desc": "Start with a random epic weapon."},
 ]
 
+# Spice levels: harder runs that open one at a time (win at the top level you have to open the next).
+# Level n keeps every rule below it; each level adds SPICE_STARS to the stars a run pays.
+const SPICE = [
+	{"name": "Mild", "desc": "Veggies have 25% more health"},
+	{"name": "Medium", "desc": "Twice as many elite veggies"},
+	{"name": "Hot", "desc": "The vendor charges 25% more"},
+	{"name": "Fiery", "desc": "Bosses get 30% more health, veggies 15% more speed"},
+	{"name": "Inferno", "desc": "You start with one heart less"},
+]
+const SPICE_STARS = 0.25
+const SPICE_COL = "#ff7a2e"
+
 static func item_info(id: String) -> Dictionary:
 	if id.begins_with("pw:"):
 		var k = id.substr(3)

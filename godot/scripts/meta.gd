@@ -14,6 +14,8 @@ var buttons = 1.0     # touch button scale: 0.85 / 1.0 / 1.2
 var codex = {}       # Weapon Codex: weapon key -> times picked up
 var pet = "peep"     # the pet that comes along on runs
 var pets_owned = {"peep": true}
+var spice = 0       # Spice level picked for the next run
+var spice_max = 0   # highest Spice level open (the first win opens 1)
 const CODEX_STARS = 5   # paid for each weapon found for the first time
 var missions = {"day": -1, "week": -1, "daily": [], "weekly": []}   # entries: {"id", "prog", "done"}
 var daily = {"day": -1, "best": 0, "runs": 0, "streak": 0, "last": -1}
@@ -31,13 +33,14 @@ func _ready() -> void:
 			tutorial_done = d.get("tutorial_done", total_kills > 0)   # players from before the tutorial skip it
 			gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
 			codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
+			spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
 	unlocked["gusto"] = true
 	Haptic.on = vibration
 	refresh_missions()
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
@@ -190,6 +193,12 @@ func settle(stats: Dictionary, win: bool) -> Dictionary:
 	var parts = [["Tips earned", int(stats.get("tips_earned", 0) / 4)], ["Bosses", stats.bosses * 8], ["Veggies", int(stats.kills / 10)], ["Victory", 40 if win else 0]]
 	var earned = 0
 	for p in parts: earned += p[1]
+	var sp = int(stats.get("spice", 0))
+	if sp > 0 and earned > 0:
+		parts.append(["Spice %d" % sp, int(earned * D.SPICE_STARS * sp)]); earned += parts[-1][1]
+	var spice_up = 0
+	if win and mini(sp + 1, D.SPICE.size()) > spice_max:   # a win at your top level opens the next one
+		spice_max = mini(sp + 1, D.SPICE.size()); spice_up = spice_max
 	stars += earned
 	var newly = check_unlocks(stats, win)
 	total_kills += stats.kills
@@ -199,7 +208,7 @@ func settle(stats: Dictionary, win: bool) -> Dictionary:
 		best.wins += 1
 		best.fastest = stats.time if best.fastest == 0 else min(best.fastest, stats.time)
 	save()
-	return {"earned": earned, "parts": parts, "newly": newly}
+	return {"earned": earned, "parts": parts, "newly": newly, "spice_up": spice_up}
 
 ## Pets screen: choose an owned pet, or buy it with stars (then it's chosen). False when stars are short.
 func pick_pet(id: String) -> bool:

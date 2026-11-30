@@ -64,6 +64,7 @@ func apply_gfx() -> void:
 
 func _title_scene() -> void:
 	game.autosave = false
+	game.spice = 0
 	game.new_run(["gusto"], 0)
 	game.state = "title"
 	for e in game.enemies: e.state = "idle"
@@ -123,10 +124,11 @@ func _test_shot(k: String):
 	return b
 
 func _start_run() -> void:
+	game.spice = 0 if daily_run else Meta.spice   # the daily has its own twist
 	var chars = [my_char]
 	var ups = [Meta.up.merged({"pet": Meta.pet})]   # the pet rides along with this phone's upgrades
 	if coop == "host":
-		chars.append(partner_char); ups.append(partner_up); Lan.send(["start", chars, ups])
+		chars.append(partner_char); ups.append(partner_up); Lan.send(["start", chars, ups, game.spice])
 	menu.hide_all()
 	game.autosave = coop == ""
 	game.new_run(chars, 0, false, ups, Meta.daily_info() if daily_run and coop == "" else {})
@@ -226,6 +228,7 @@ func _on_packet(m: Array) -> void:
 			if menu.screen == "chars": menu.show_chars(coop)
 		"start":
 			menu.hide_all()
+			game.spice = int(m[3]) if m.size() > 3 else 0
 			game.new_run(m[1], 1, true, m[2] if m.size() > 2 else [])
 			playing = true; paused = false
 		"recipes": if coop == "guest": menu.show_recipes(m[1], false)
@@ -443,6 +446,56 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--spicetest" in args:   # each Spice level's rules, the star bonus and unlocks, Spice surviving save/continue; <dir> gets menu shots
+		var out: String = args[args.find("--spicetest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		var base = {}
+		for s in D.SPICE.size() + 1:
+			game.spice = s
+			game.new_run(["gusto"], 0)
+			var e = game.spawn_enemy("tomato", game.me.pos + Vector2(200, 0))
+			Bosses.spawn(game)
+			var row = {"tomato": e.hp, "speed": e.speed, "heal": game.make_shop_stock(0)[0].price, "boss": game.boss.hp, "max_hp": game.me.max_hp}
+			game.boss = null
+			print("  spice ", s, " ", row)
+			if s == 0: base = row; continue
+			if absf(row.tomato - base.tomato * 1.25) > 0.01: bad.append("spice %d tomato hp %s" % [s, row.tomato])
+			if (s >= 3) != (row.heal > base.heal): bad.append("spice %d heal price %d" % [s, row.heal])
+			if (s >= 4) != (row.boss > base.boss + 0.01) or (s >= 4) != (row.speed > base.speed + 0.01): bad.append("spice %d boss %s speed %s" % [s, row.boss, row.speed])
+			if (s >= 5) != (row.max_hp == base.max_hp - 2): bad.append("spice %d max_hp %d" % [s, row.max_hp])
+		Meta.spice_max = 2
+		var st = {"kills": 100, "bosses": 1, "tips_earned": 80, "time": 600.0, "floor": 20, "combo": 10, "spice": 0}
+		var r0 = Meta.settle(st, true)
+		st.spice = 2
+		var r2 = Meta.settle(st, true)
+		if r0.spice_up != 0 or Meta.spice_max != 3 or r2.spice_up != 3: bad.append("unlock: %d %d max %d" % [r0.spice_up, r2.spice_up, Meta.spice_max])
+		if r2.earned != r0.earned + int(r0.earned * 0.5): bad.append("stars %d vs %d" % [r2.earned, r0.earned])
+		st.spice = 3
+		if Meta.settle(st, false).spice_up != 0 or Meta.spice_max != 3: bad.append("a loss opened a level")
+		Meta.spice = 3; my_char = "gusto"
+		_start_run()
+		await _wait(0.3)
+		game.save_run()
+		leave_to_title()
+		await _wait(0.3)
+		continue_run()
+		await _wait(0.3)
+		if game.spice != 3 or game.stats.spice != 3: bad.append("continue lost spice: %d" % game.spice)
+		get_viewport().get_texture().get_image().save_png(out + "/spice_hud.png")
+		Meta.clear_run()
+		leave_to_title()
+		Meta.spice_max = 5; Meta.spice = 4
+		menu.sel = "gusto"; menu.show_chars("")
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/spice_chars.png")
+		menu.show_end(true, st.merged({"spice": 4}), true, {"earned": 120, "parts": [["Victory", 40], ["Spice 4", 80]], "newly": [], "spice_up": 5})
+		await _wait(1.2)
+		get_viewport().get_texture().get_image().save_png(out + "/spice_end.png")
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("SPICE bad=", bad)
+		get_tree().quit()
+		return
 	if "--altartest" in args:   # every pact does what it says (and refuses when unaffordable); the slot machine pays and spins
 		var out: String = args[args.find("--altartest") + 1]
 		var bad = []
