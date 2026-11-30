@@ -132,6 +132,7 @@ func _mission_stat(key: String, stats: Dictionary, win: bool, was_daily: bool) -
 	if key == "wins": return 1 if win else 0
 	if key == "daily": return 1 if was_daily else 0
 	if key.begins_with("by:"): return int(stats.get("by", {}).get(key.substr(3), 0))
+	if key.begins_with("combo:"): return 1 if int(stats.get("combo", 0)) >= int(key.substr(6)) else 0
 	return int(stats.get(key, 0))
 
 ## Today's challenge: a seed for the floors and one twist.
@@ -193,6 +194,7 @@ func settle(stats: Dictionary, win: bool) -> Dictionary:
 	var newly = check_unlocks(stats, win)
 	total_kills += stats.kills
 	best.floor = max(best.floor, stats.get("floor", 1))
+	best["combo"] = max(int(best.get("combo", 0)), int(stats.get("combo", 0)))
 	if win:
 		best.wins += 1
 		best.fastest = stats.time if best.fastest == 0 else min(best.fastest, stats.time)

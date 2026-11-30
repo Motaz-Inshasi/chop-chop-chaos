@@ -555,7 +555,7 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 	v.custom_minimum_size.x = 760   # room for the stats and reward lines on one line each
 	v.add_child(label("Dinner is served!" if win else "You got cooked!", 42, MUSTARD if win else TOMATO, 10))
 	if not win: v.add_child(label(D.QUIPS_LOSE.pick_random(), 15, CREAM, 4))
-	v.add_child(label("Floor %s  ·  Veggies chopped %d  ·  Bosses %d  ·  Time %d:%02d" % [D.floor_name(int(stats.get("floor", 1))), stats.kills, stats.bosses, int(stats.time) / 60, int(stats.time) % 60], 16, CREAM, 5))
+	v.add_child(label("Floor %s  ·  Veggies chopped %d  ·  Best combo x%d  ·  Bosses %d  ·  Time %d:%02d" % [D.floor_name(int(stats.get("floor", 1))), stats.kills, int(stats.get("combo", 0)), stats.bosses, int(stats.time) / 60, int(stats.time) % 60], 16, CREAM, 5))
 	if reward.has("earned"):
 		var parts = []
 		for p in reward.parts:

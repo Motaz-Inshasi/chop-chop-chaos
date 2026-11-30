@@ -64,6 +64,9 @@ func _process(d: float) -> void:
 	_heal_k = maxf(0.0, _heal_k - d * 2.0)
 	_coin_k = maxf(0.0, _coin_k - d * 4.0)
 	_swap_k = maxf(0.0, _swap_k - d * 4.0)
+	if game and game.combo > _combo_seen: _combo_k = 1.0
+	if game: _combo_seen = game.combo
+	_combo_k = maxf(0.0, _combo_k - d * 5.0)
 	queue_redraw()
 
 func move_vec() -> Vector2:
@@ -212,6 +215,7 @@ func _draw() -> void:
 	_boss_bar(s, Tp)
 	_minimap(Vector2(s.x - 76, Tp + 8))
 	if g.tut_step >= 0: _tutorial(s)
+	_combo(s)
 	if me.act != null and not g.cine and g.trans == null: _tooltip(s, me.act)
 	# banner / cinematic / toast / fades
 	if g.banner:
@@ -422,6 +426,25 @@ func _cine(s: Vector2) -> void:
 	var a = clampf(minf((c.t - t0) / 0.2, (t1 - c.t) / 0.25), 0, 1)
 	otext(Vector2(s.x / 2, s.y * 0.72), title, int(clampf(s.x / 14, 30, 64)), Color(col, a), 0, 7)
 	otext(Vector2(s.x / 2, s.y * 0.72 + 46), sub, 18, Color(CREAM, a), 0, 4)
+
+var _combo_seen = 0
+var _combo_k = 0.0   # pop on each kill in a chain
+
+## The combo meter under the minimap: the count, its tier name in the tier colour, and the time left to keep it.
+func _combo(s: Vector2) -> void:
+	var g = game
+	if g.combo < 2: return
+	var tier = D.combo_tier(g.combo)
+	var col: Color = Color(tier[2]) if tier.size() else CREAM
+	var k = clampf(g.combo_t / D.COMBO_TIME, 0.0, 1.0)
+	var pop = 1.0 + 0.4 * _combo_k
+	var at = Vector2(s.x - 26, 168)
+	draw_set_transform(at, -0.05, Vector2(pop, pop))
+	otext(Vector2(0, -6), "x%d" % g.combo, 36 + mini(g.combo, 50) / 5, col, 1, 5)
+	otext(Vector2(0, 22), tier[1] if tier.size() else "COMBO", 14, col, 1, 3)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	_shape(Rect2(at.x - 96, at.y + 38, 96, 8), Color(0.11, 0.08, 0.13, 0.7), Color(INK, 0.6), 1, 4)
+	if k > 0.02: _shape(Rect2(at.x - 96 + 1, at.y + 39, 94 * k, 6), Color(col, 0.95), Color(col, 0.0), 0, 3)
 
 ## First-run tutorial card under the floor title: the step, and what to do, worded for touch or keyboard.
 func _tutorial(s: Vector2) -> void:

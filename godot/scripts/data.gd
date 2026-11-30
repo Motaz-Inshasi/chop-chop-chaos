@@ -221,6 +221,21 @@ const BOSS_DPS_CAP = 0.055
 # Each kitchen is 5 floors: 4 normal floors that end at an exit hatch, then a 5th floor with the boss.
 const FLOORS_PER_KITCHEN = 5
 
+# Combo: veggies chopped in a chain, each within COMBO_TIME of the last. Reaching a tier pays out once per chain
+# (past the last tier, every 25 more pays it again).
+const COMBO_TIME = 2.2
+const COMBO_TIERS = [   # [kills, name, colour, tips, energy orbs]
+	[5, "NICE!", "#ffdf5a", 2, 0], [10, "GREAT!", "#ff9a2a", 4, 1], [20, "SIZZLING!", "#ff5a3c", 8, 2],
+	[35, "CHAOS!", "#b48cff", 12, 3], [50, "MASTER CHEF!", "#ff5ad8", 20, 4],
+]
+
+## The highest tier a combo of n has reached, or [] below the first.
+static func combo_tier(n: int) -> Array:
+	var best = []
+	for t in COMBO_TIERS:
+		if n >= t[0]: best = t
+	return best
+
 # Pets follow their chef and help (pets.gd); bought with stars on the Pets screen, one per run.
 const PETS = {
 	"peep": {"name": "Peep", "what": "Chick", "cost": 0, "col": "#ffd23d", "desc": "Fetches coins, orbs and hearts for you."},
@@ -271,12 +286,14 @@ const MISSIONS_DAILY = [
 	{"id": "floor2", "text": "Reach the Frozen Pantry (floor 2-1)", "stat": "floor_max", "goal": 6, "stars": 10},
 	{"id": "buy2", "text": "Buy 2 things from the vendor", "stat": "buys", "goal": 2, "stars": 8},
 	{"id": "potion2", "text": "Drink 2 potions", "stat": "potions", "goal": 2, "stars": 6},
+	{"id": "combo15", "text": "Chain a x15 combo", "stat": "combo:15", "goal": 1, "stars": 8},
 	{"id": "daily1", "text": "Play the daily challenge", "stat": "daily", "goal": 1, "stars": 8},
 ]
 const MISSIONS_WEEKLY = [
 	{"id": "kills600", "text": "Chop 600 veggies", "stat": "kills", "goal": 600, "stars": 30},
 	{"id": "boss6", "text": "Defeat 6 bosses", "stat": "bosses", "goal": 6, "stars": 35},
 	{"id": "win1", "text": "Win a run", "stat": "wins", "goal": 1, "stars": 40},
+	{"id": "combo35", "text": "Chain a x35 combo", "stat": "combo:35", "goal": 1, "stars": 30},
 	{"id": "daily3", "text": "Play 3 daily challenges", "stat": "daily", "goal": 3, "stars": 30},
 	{"id": "tips800", "text": "Earn 800 tips", "stat": "tips_earned", "goal": 800, "stars": 30},
 	{"id": "floor4", "text": "Reach the Grand Banquet (floor 4-1)", "stat": "floor_max", "goal": 16, "stars": 35},

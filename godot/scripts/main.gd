@@ -443,6 +443,30 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--combotest" in args:   # chop a quick chain: tiers announce and pay, the chain breaks on time; --combotest <dir> saves the meter
+		var out: String = args[args.find("--combotest") + 1]
+		var bad = []
+		_start_run()
+		var g = game
+		for r in g.rooms:
+			if r.type == "combat": g.enter_room(r, ""); r.pending_lock = false; break
+		await _wait(0.3)
+		g.enemies.clear()
+		var got = {}
+		for i in 12:
+			var e = _test_veg(g.me.pos + Vector2(120, -40 + i * 6))
+			e.tame = true; e.hp = 0.5
+			g.damage_enemy(e, 1.0, Vector2.ZERO, false, g.me)
+			for tx in g.texts: got[tx.txt] = true
+			await _wait(0.25)
+		if g.combo != 12: bad.append("combo is %d after 12 quick kills" % g.combo)
+		if not got.has("x5 NICE!") or not got.has("x10 GREAT!"): bad.append("tiers not announced: %s" % got.keys())
+		get_viewport().get_texture().get_image().save_png(out + "/combo.png")
+		await _wait(D.COMBO_TIME + 0.3)
+		if g.combo != 0: bad.append("chain did not break after the timer")
+		if int(g.stats.combo) != 12 or Meta._mission_stat("combo:10", g.stats, false, false) != 1: bad.append("best combo not recorded: %s" % g.stats.combo)
+		print("COMBO bad=", bad)
+		get_tree().quit()
 	if "--pettest" in args:   # each pet does its job with the chef standing still; --pettest <dir> saves a close-up of each
 		var out: String = args[args.find("--pettest") + 1]
 		var bad = []

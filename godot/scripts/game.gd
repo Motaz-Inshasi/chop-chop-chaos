@@ -144,6 +144,8 @@ var texts: Array = []
 var turrets: Array = []
 var strikes: Array = []    # chili meteors on their way down
 var pets: Array = []       # Pets.make dictionaries, one per chef that brought one
+var combo = 0              # veggies chopped in a chain (D.COMBO_TIME between kills); shared by the team
+var combo_t = 0.0
 var mortars: Array = []
 var hazards: Array = []
 var icicles: Array = []
@@ -219,7 +221,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	daily_seed = int(daily.get("seed", 0))
 	fi = 0; floor_n = 0
 	if daily_seed != 0: rng.seed = daily_seed
-	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}}
+	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}, "combo": 0}
 	for i in chars.size():
 		var p = _new_player(chars[i]); p.pid = i
 		var u: Dictionary = ups[i] if i < ups.size() and ups[i] is Dictionary else {}
@@ -238,7 +240,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	enemies.clear(); pbul.clear(); ebul.clear(); parts.clear(); texts.clear(); turrets.clear(); strikes.clear(); mortars.clear(); hazards.clear(); icicles.clear(); vents.clear()
 	boss = null; cine = null; banner = null; trans = null; toast = null; timers.clear()
 	hitstop = 0.0; shake = 0.0; hurt_flash = 0.0; white_flash = 0.0; t = 0.0
-	_last_snap = 0; got_snap = false; _last_room = -1; tut_step = -1
+	_last_snap = 0; got_snap = false; _last_room = -1; tut_step = -1; combo = 0; combo_t = 0.0
 	state = "play"
 	if not saved.is_empty():
 		stats = saved.stats
@@ -534,6 +536,9 @@ func _process(delta: float) -> void:
 		return
 	for p in players: update_player(p, dt)
 	Pets.update(self, dt)
+	if combo > 0:
+		combo_t -= dt
+		if combo_t <= 0: _combo_end()
 	if tut_step >= 0: update_tutorial(dt)
 	if state != "play": return
 	if players.size() > 1: _update_revive(dt)
@@ -1702,6 +1707,22 @@ func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null,
 	elif dmg >= 1 or rng.randf() < 0.3: float_text(e.pos + Vector2(rng.randf_range(-8, 8), -e.r * 2 - 10), fmt(dmg), Color("#ffa04a") if dot else Color.WHITE, 0.5, 12.0 if dot else 14.0)
 	if e.hp <= 0: kill_enemy(e)
 
+## A combo reaching a tier (or every 25 past the last) rains tips and energy at my chef's feet.
+func _combo_payout() -> void:
+	var hit = []
+	for tier in D.COMBO_TIERS:
+		if combo == tier[0]: hit = tier
+	var top: Array = D.COMBO_TIERS[-1]
+	if hit.is_empty() and combo > top[0] and (combo - top[0]) % 25 == 0: hit = top
+	if hit.is_empty(): return
+	drop_coins(me.pos + Vector2(0, -10), hit[3]); drop_energy(me.pos, hit[4])
+	float_text(me.pos + Vector2(0, -124), "x%d %s" % [combo, hit[1]], Color(hit[2]), 1.4, 26)
+	sfx("ready"); buzz_all(30)
+
+func _combo_end() -> void:
+	if combo >= D.COMBO_TIERS[0][0]: float_text(me.pos + Vector2(0, -100), "COMBO x%d" % combo, Color("#fff4e0"), 1.2, 20)
+	combo = 0; combo_t = 0.0
+
 func fmt(v: float) -> String:
 	return str(snappedf(v, 0.1)).trim_suffix(".0")
 
@@ -1717,6 +1738,8 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	add_part({"pos": c, "type": "ring", "size": e.r * 3, "life": 0.3, "col": Color.WHITE})
 	flash_light(c, Color(d.juice).lightened(0.3), 0.9, 1.0)
 	if quiet: return
+	combo += 1; combo_t = D.COMBO_TIME; stats.combo = maxi(int(stats.get("combo", 0)), combo)
+	_combo_payout()
 	match e.type:
 		"egg": EnemyAI.egg_boom(self, e)
 		"pea":
@@ -1793,7 +1816,7 @@ func _snapshot() -> Array:
 	var pe = []
 	for k in pets: pe.append([k.pid, k.kind, k.pos, k.face, k.state, k.act])
 	var s = [_snap_n, state, room.idx, pl, en, pb, eb, bo, pk, rm, flags, stats.coins, banner, cine, (trans.t if trans != null else -1.0), white_flash,
-		_net_fx, _net_sfx, _net_shake, tu, mo, hz, ic, ve, abs_floor(), stats, st, pe]
+		_net_fx, _net_sfx, _net_shake, tu, mo, hz, ic, ve, abs_floor(), stats, st, pe, [combo, combo_t]]
 	_net_fx = []; _net_sfx = []; _net_shake = 0.0
 	return s
 
@@ -1940,6 +1963,7 @@ func apply_snapshot(s: Array) -> void:
 	for a in s[19]: turrets.append({"pos": a[0], "t": a[1], "max": a[2], "recoil": a[3], "kind": a[4]})
 	strikes = []
 	for a in s[26]: strikes.append({"pos": a[0], "t": a[1], "dur": a[2], "r": a[3]})
+	combo = s[28][0]; combo_t = s[28][1]
 	pets = []
 	for a in s[27]: pets.append({"pid": a[0], "kind": a[1], "pos": a[2], "face": a[3], "state": a[4], "act": a[5]})
 	mortars = []
