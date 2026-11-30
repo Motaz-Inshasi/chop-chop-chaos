@@ -129,6 +129,7 @@ func show_title(msg = "") -> void:
 	v.add_child(label("The dinner rush has gone rogue. Grab your ketchup!", 18, CREAM, 6))
 	var play = button("PLAY", TOMATO, 36); v.add_child(play); play.pressed.connect(main.open_chars.bind(false))
 	var r = _row()
+	var dl = button("Daily!" if not Meta.daily_played_today() else "Daily", MUSTARD, 20, INK); r.add_child(dl); dl.pressed.connect(show_daily)
 	var coop = button("Co-op", MINT, 20, INK); r.add_child(coop); coop.pressed.connect(show_coop)
 	var kit = button("Kitchen", MUSTARD, 20, INK); r.add_child(kit); kit.pressed.connect(show_kitchen)
 	var st = button("Settings", CREAM, 20, INK); r.add_child(st); st.pressed.connect(show_settings)
@@ -138,6 +139,50 @@ func show_title(msg = "") -> void:
 	var hint = label(msg if msg != "" else best, 14, CREAM if msg == "" else Color("#ff8a6a"), 5)
 	v.add_child(hint)
 	play.grab_focus()
+
+## Today's challenge (same floors for everyone, one twist) and the daily and weekly missions.
+func show_daily() -> void:
+	Meta.refresh_missions()
+	_clear(); screen = "daily"; _scrim()
+	var v = _column(3)
+	v.custom_minimum_size.x = 720   # labels wrap to the column; give it room so short lines stay on one line
+	var info = Meta.daily_info()
+	v.add_child(label("Daily Challenge", 28, MUSTARD, 9))
+	v.add_child(label(info.mod.name, 22, TOMATO, 7))
+	v.add_child(label(info.mod.desc, 14, CREAM, 5))
+	var best = int(Meta.daily.best) if int(Meta.daily.day) == Meta.today() else 0
+	v.add_child(label("Best today: %d   ·   Streak: %d day%s   ·   New one in %s" % [best, int(Meta.daily.streak), "" if int(Meta.daily.streak) == 1 else "s", _hm(Meta.seconds_to_reset())], 14, CREAM, 4))
+	var r = _row(14)
+	var play = button("Play today's run", TOMATO, 22); r.add_child(play); play.pressed.connect(main.open_daily)
+	var back = button("Back", CREAM, 18, INK); r.add_child(back); back.pressed.connect(show_title)
+	v.add_child(label("Today's missions", 17, MINT, 5))
+	for m in Meta.missions.daily: v.add_child(_mission_row(m))
+	v.add_child(label("This week  (resets in %s)" % _hm(Meta.seconds_to_reset(true)), 17, MINT, 5))
+	for m in Meta.missions.weekly: v.add_child(_mission_row(m))
+	play.grab_focus()
+
+func _mission_row(m: Dictionary) -> Control:
+	var d = Meta.mission_def(m.id)
+	var row = HBoxContainer.new(); row.add_theme_constant_override("separation", 12); row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var done: bool = m.done
+	var name_l = label(("✓ " if done else "") + d.text, 15, MINT if done else CREAM, 4); name_l.custom_minimum_size.x = 330
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	row.add_child(name_l)
+	var bar = ProgressBar.new(); bar.custom_minimum_size = Vector2(150, 16); bar.show_percentage = false
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.max_value = d.goal; bar.value = int(m.prog)
+	var bg = StyleBoxFlat.new(); bg.bg_color = Color(0.11, 0.08, 0.13, 0.8); bg.set_corner_radius_all(9); bg.border_color = INK; bg.set_border_width_all(2)
+	var fg = StyleBoxFlat.new(); fg.bg_color = MINT if done else MUSTARD; fg.set_corner_radius_all(9)
+	bar.add_theme_stylebox_override("background", bg); bar.add_theme_stylebox_override("fill", fg)
+	row.add_child(bar)
+	for l in [label("%d/%d" % [int(m.prog), d.goal], 14, CREAM, 3), label("★%d" % d.stars, 16, MUSTARD, 4)]:
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF; l.custom_minimum_size.x = 64
+		row.add_child(l)
+	return row
+
+func _hm(sec: int) -> String:
+	if sec >= 86400: return "%dd %dh" % [sec / 86400, (sec % 86400) / 3600]
+	return "%dh %02dm" % [sec / 3600, (sec % 3600) / 60]
 
 func show_settings() -> void:
 	_clear(); screen = "settings"; _scrim()
@@ -204,6 +249,7 @@ func show_chars(coop_role: String) -> void:
 	if not Meta.is_unlocked(sel): sel = "gusto"
 	var v = _column(8)
 	v.add_child(label("Pick your chef", 32, CREAM, 10))
+	if main.daily_run and coop_role == "": v.add_child(label("Daily challenge: " + Meta.daily_info().mod.name, 16, MUSTARD, 5))
 	var status = label("", 16, MINT, 5); status.name = "Status"; v.add_child(status)
 	var cards = _row(10)
 	for id in D.CHAR_ORDER:
@@ -348,7 +394,8 @@ func show_pause() -> void:
 
 func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> void:
 	_clear(); screen = "end"; _scrim()
-	var v = _column(8)
+	var v = _column(6)
+	v.custom_minimum_size.x = 760   # room for the stats and reward lines on one line each
 	v.add_child(label("Dinner is served!" if win else "You got cooked!", 42, MUSTARD if win else TOMATO, 10))
 	if not win: v.add_child(label(D.QUIPS_LOSE.pick_random(), 15, CREAM, 4))
 	v.add_child(label("Floor %d  ·  Veggies chopped %d  ·  Bosses %d  ·  Time %d:%02d" % [stats.get("floor", 1), stats.kills, stats.bosses, int(stats.time) / 60, int(stats.time) % 60], 16, CREAM, 5))
@@ -362,6 +409,14 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 		v.add_child(label("You have ★ %d" % Meta.stars, 14, CREAM, 4))
 		for id in reward.newly:
 			v.add_child(label("NEW CHEF UNLOCKED: %s!" % D.CHARS[id].name.to_upper(), 20, Color(D.CHARS[id].col), 7))
+	if reward.has("daily"):
+		var dr: Dictionary = reward.daily
+		var dl = label("Daily score 0", 20, MUSTARD, 6)
+		v.add_child(dl)
+		_count_up(dl, "Daily score %d%s", dr.score, ["   NEW BEST!" if dr.new_best else "   (best %d)" % dr.best])
+		if dr.bonus > 0: v.add_child(label("★ +%d for today's run  ·  %d-day streak" % [dr.bonus, dr.streak], 15, CREAM, 4))
+	for m in reward.get("missions", []):
+		v.add_child(label("MISSION DONE: %s   ★ +%d" % [m.text, m.stars], 17, MINT, 6))
 	var r = _row(14)
 	var again = button("Cook again" if can_again else "Waiting for host…", TOMATO, 26); r.add_child(again)
 	again.disabled = not can_again

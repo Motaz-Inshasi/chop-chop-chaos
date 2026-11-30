@@ -18,6 +18,7 @@ static func _targets(g, p) -> Array:
 static func activate(g, p) -> void:
 	if p.ult < 1 or p.ult_t > 0 or p.ult_seq != null or g.state != "play" or g.cine or g.trans != null or p.dead: return
 	var ch: Dictionary = D.CHARS[p.ch]
+	g.stats.ults += 1
 	var targets = []
 	if p.ch == "yuki":
 		targets = _targets(g, p)

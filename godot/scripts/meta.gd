@@ -7,6 +7,8 @@ var up = {}
 var total_kills = 0
 var best = {"floor": 0, "wins": 0, "fastest": 0.0}
 var vibration = true
+var missions = {"day": -1, "week": -1, "daily": [], "weekly": []}   # entries: {"id", "prog", "done"}
+var daily = {"day": -1, "best": 0, "runs": 0, "streak": 0, "last": -1}
 
 const PATH = "user://meta.json"
 
@@ -17,12 +19,105 @@ func _ready() -> void:
 		if d is Dictionary:
 			stars = int(d.get("stars", stars)); unlocked = d.get("unlocked", unlocked); up = d.get("up", up)
 			total_kills = int(d.get("total_kills", 0)); best = d.get("best", best); vibration = d.get("vibration", true)
+			missions = d.get("missions", missions); daily = d.get("daily", daily)
 	unlocked["gusto"] = true
 	Haptic.on = vibration
+	refresh_missions()
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily}))
+
+# ------------------------------------------------------------------ missions and the daily challenge
+
+## Days and weeks count from the Unix epoch in UTC, so everyone's daily flips at the same moment.
+func today() -> int:
+	return int(Time.get_unix_time_from_system() / 86400.0)
+
+func week_of(day: int) -> int:
+	return int((day + 3) / 7)   # day 0 was a Thursday: weeks start on Monday
+
+func seconds_to_reset(weekly = false) -> int:
+	var now = Time.get_unix_time_from_system()
+	var end = (week_of(today()) + 1) * 7 - 3 if weekly else today() + 1
+	return int(end * 86400.0 - now)
+
+## New missions when the day or week has turned (drawn by date, so everyone gets the same ones).
+func refresh_missions() -> void:
+	var d = today()
+	var changed = false
+	if int(missions.day) != d:
+		missions.day = d; missions.daily = _draw_missions(D.MISSIONS_DAILY, 3, d); changed = true
+	if int(missions.week) != week_of(d):
+		missions.week = week_of(d); missions.weekly = _draw_missions(D.MISSIONS_WEEKLY, 2, week_of(d) * 7919); changed = true
+	if changed: save()
+
+func _draw_missions(pool: Array, n: int, seed_v: int) -> Array:
+	var r = RandomNumberGenerator.new()
+	r.seed = seed_v
+	var idx = range(pool.size())
+	for i in range(idx.size() - 1, 0, -1):
+		var j = r.randi_range(0, i)
+		var tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp
+	var out = []
+	for i in n: out.append({"id": pool[idx[i]].id, "prog": 0, "done": false})
+	return out
+
+func mission_def(id: String) -> Dictionary:
+	for m in D.MISSIONS_DAILY + D.MISSIONS_WEEKLY:
+		if m.id == id: return m
+	return {}
+
+## Add a finished run to the missions. Finished missions pay out at once; returns their definitions.
+func track_run(stats: Dictionary, win: bool, was_daily: bool) -> Array:
+	refresh_missions()
+	var done = []
+	for m in missions.daily + missions.weekly:
+		var d = mission_def(m.id)
+		if m.done or d.is_empty(): continue
+		var v = _mission_stat(d.stat, stats, win, was_daily)
+		m.prog = maxi(int(m.prog), v) if d.stat == "floor_max" else int(m.prog) + v
+		if m.prog >= d.goal:
+			m.prog = d.goal; m.done = true; stars += d.stars; done.append(d)
+	save()
+	return done
+
+func _mission_stat(key: String, stats: Dictionary, win: bool, was_daily: bool) -> int:
+	if key == "floor_max": return int(stats.get("floor", 1))
+	if key == "wins": return 1 if win else 0
+	if key == "daily": return 1 if was_daily else 0
+	if key.begins_with("by:"): return int(stats.get("by", {}).get(key.substr(3), 0))
+	return int(stats.get(key, 0))
+
+## Today's challenge: a seed for the floors and one twist.
+func daily_info() -> Dictionary:
+	var d = today()
+	var s = hash(["chop-daily", d])
+	return {"day": d, "seed": s, "mod": D.DAILY_MODS[posmod(s, D.DAILY_MODS.size())]}
+
+func daily_score(stats: Dictionary, win: bool) -> int:
+	return int(stats.kills) * 10 + int(stats.bosses) * 300 + (int(stats.get("floor", 1)) - 1) * 200 + int(stats.get("tips_earned", 0)) + (1500 if win else 0)
+
+## Record a daily run: best score of the day, the play streak, and stars for the day's first run.
+func finish_daily(stats: Dictionary, win: bool) -> Dictionary:
+	var d = today()
+	if int(daily.day) != d:
+		daily.day = d; daily.best = 0; daily.runs = 0
+	var bonus = 0
+	if int(daily.runs) == 0:
+		daily.streak = int(daily.streak) + 1 if int(daily.last) == d - 1 else 1
+		daily.last = d
+		bonus = 10 + 2 * mini(int(daily.streak), 7)
+		stars += bonus
+	daily.runs = int(daily.runs) + 1
+	var score = daily_score(stats, win)
+	var new_best = score > int(daily.best)
+	if new_best: daily.best = score
+	save()
+	return {"score": score, "best": daily.best, "new_best": new_best, "bonus": bonus, "streak": daily.streak}
+
+func daily_played_today() -> bool:
+	return int(daily.day) == today() and int(daily.runs) > 0
 
 func is_unlocked(id: String) -> bool:
 	return unlocked.get(id, false)

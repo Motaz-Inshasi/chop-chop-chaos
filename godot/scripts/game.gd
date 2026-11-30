@@ -133,7 +133,9 @@ var hazards: Array = []
 var icicles: Array = []
 var vents: Array = []
 var hazard_t = 2.0
-var stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1}
+var stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}}
+var mod = ""        # today's daily-challenge twist ("" in a normal run)
+var daily_seed = 0   # daily runs reseed every floor from this, so everyone gets the same floors
 var t = 0.0
 var hitstop = 0.0
 var shake = 0.0
@@ -188,10 +190,14 @@ func _light(col: Color, energy: float, scl: float, shadows: bool) -> PointLight2
 
 # ================================================================ run / floors / rooms
 ## chars: chef per player; ups: each player's kitchen upgrades (from their own phone).
-func new_run(chars: Array, my_pid: int, is_guest = false, ups = []) -> void:
+func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}) -> void:
 	guest = is_guest
 	players.clear()
-	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1}
+	mod = daily.mod.id if daily.has("mod") else ""
+	daily_seed = int(daily.get("seed", 0))
+	fi = 0
+	if daily_seed != 0: rng.seed = daily_seed
+	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}}
 	for i in chars.size():
 		var p = _new_player(chars[i]); p.pid = i
 		var u: Dictionary = ups[i] if i < ups.size() and ups[i] is Dictionary else {}
@@ -199,7 +205,12 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = []) -> void:
 		if u.get("ult", 0): p.ult = maxf(p.ult, 0.7)
 		if u.get("potion", 0) and p.belt.size() < D.BELT_MAX: p.belt.append("heal")
 		stats.coins += 15 * int(u.get("tips", 0))
+		if mod == "glass":
+			p.max_hp = 2; p.hp = 2
+		elif mod == "brawl": p.dmg_mul *= 1.5
+		elif mod == "armory": p.weapons.append(roll_weapon(3))
 		players.append(p)
+	if mod == "sale": stats.coins += 60
 	me = players[clampi(my_pid, 0, players.size() - 1)]
 	enemies.clear(); pbul.clear(); ebul.clear(); parts.clear(); texts.clear(); turrets.clear(); mortars.clear(); hazards.clear(); icicles.clear(); vents.clear()
 	boss = null; cine = null; banner = null; trans = null; toast = null; timers.clear()
@@ -218,6 +229,7 @@ func _new_player(cid: String) -> Player:
 
 func start_floor(f: int) -> void:
 	fi = f; theme = D.THEMES[f]; stats.floor = f + 1
+	if daily_seed != 0: rng.seed = hash([daily_seed, f])
 	rooms = World.make_floor(f, rng)
 	for r in rooms:
 		if r.type == "treasure": r.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "treasure"}
@@ -307,6 +319,7 @@ func _inside(p: Vector2, r: float) -> bool:
 
 func spawn_wave() -> void:
 	var n = 3 + fi + rng.randi_range(0, 1) + room.wave + (1 if players.size() > 1 else 0)
+	if mod == "horde": n = int(n * 1.5)
 	var pool: Array = D.FLOOR_POOL[fi]
 	var cones = 0
 	var i = 0
@@ -646,6 +659,7 @@ func update_player(p: Player, dt: float) -> void:
 	p.dash_cd -= dt
 	if p.inp.dash and p.dash_cd <= 0:
 		p.dash_dir = mv.normalized() if mv.length() > 0.1 else Vector2.from_angle(p.aim)
+		stats.dashes += 1
 		p.dash_t = 0.17; p.dash_cd = p.dash_cd_max * (0.5 if pw(p, "speed") else 1.0); p.iframes = maxf(p.iframes, 0.24); p.dash_hit = {}
 		sfx("dash"); buzz_for(p, 12)
 		for i in 6: puff(p.pos + Vector2(0, -4), Color(theme.dust), 0.9)
@@ -837,6 +851,7 @@ func use_item(p: Player, i: int) -> void:
 		return
 	p.belt.remove_at(i); sfx("drink")
 	if id == "heal" or id == "bigheal":
+		stats.potions += 1
 		var amt = 4 if p.ch == "nonna" else 2
 		p.hp = mini(p.max_hp, p.hp + amt) if id == "heal" else p.max_hp
 		var msg = "FULLY HEALED!"
@@ -886,6 +901,7 @@ func equip_weapon(p: Player, id: String) -> void:
 
 func roll_weapon(min_tier: int, bonus = 0.0, avoid = []) -> String:
 	var row: Array = D.TIER_W[mini(fi, D.TIER_W.size() - 1)]
+	if mod == "lucky": bonus += 1.0
 	var wts = []
 	for i in row.size(): wts.append(0.0 if i < min_tier else row[i] * (1.0 + bonus * i))
 	var total = 0.0
@@ -993,7 +1009,7 @@ func update_interact(dt: float) -> void:
 			h.used = true; next_floor()
 
 func make_shop_stock(f: int) -> Array:
-	var mul = 1.0 + 0.15 * f
+	var mul = (1.0 + 0.15 * f) * (0.5 if mod == "sale" else 1.0)
 	var xs = [4, 6, 8, 10, 12, 14]
 	var y = (D.CY + 1) * T + 6
 	var pws = D.POWERUPS.keys()
@@ -1021,7 +1037,7 @@ func buy_item(p: Player, it: Dictionary) -> void:
 	if it.kind == "item" and not inf.get("instant", false) and p.belt.size() >= D.BELT_MAX:
 		sfx("deny"); vendor_say("Your belt is full!"); float_text(Vector2(it.x, it.y - 64), "BELT FULL", Color("#ff6a5e"), 1.0, 15)
 		return
-	stats.coins -= it.price; it.sold = true
+	stats.coins -= it.price; it.sold = true; stats.buys += 1
 	sfx("buy"); vendor_say(["Thanks, chef!", "Enjoy!", "Great choice!", "Pleasure doing business!"].pick_random())
 	for i in 10: add_part({"pos": Vector2(it.x + rng.randf_range(-14, 14), it.y - 30), "vel": Vector2(rng.randf_range(-90, 90), rng.randf_range(-160, -60)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.6, "col": Color("#ffdf5a"), "drag": 2.0})
 	if it.kind == "weapon": equip_weapon(p, it.id)
@@ -1303,6 +1319,8 @@ func spawn_enemy(type: String, p: Vector2, elite = false) -> Enemy:
 	e.hp = d.hp * (1 + 0.3 * fi); e.speed = d.speed * (1 + 0.06 * fi)
 	e.t = rng.randf() * 10; e.cd = rng.randf_range(1, 2.2); e.wob = rng.randf() * TAU; e.dir = rng.randf() * TAU; e.elite = elite
 	if elite: e.r = d.r * 1.2; e.hp *= 2.2
+	if mod == "brawl": e.hp *= 1.5
+	if mod == "fast": e.speed *= 1.3
 	e.max_hp = e.hp
 	enemies.append(e)
 	return e
@@ -1374,7 +1392,7 @@ func fmt(v: float) -> String:
 
 func kill_enemy(e: Enemy, quiet = false) -> void:
 	if e.dead: return
-	e.dead = true; stats.kills += 1
+	e.dead = true; stats.kills += 1; stats.by[e.type] = stats.by.get(e.type, 0) + 1
 	var d: Dictionary = D.ENEMY[e.type]
 	var c: Vector2 = e.pos + Vector2(0, -e.r)
 	splat(e.pos + Vector2(0, -4), e.r * 1.2, Color(d.juice))

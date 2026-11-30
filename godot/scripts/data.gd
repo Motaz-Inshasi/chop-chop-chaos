@@ -193,6 +193,41 @@ const QUIPS_KILL = ["SPLAT!", "SQUISH!", "DICED!", "MASHED!"]
 const QUIPS_LOSE = ["The broccoli sends its regards.", "Back to dish duty.", "Even the onion is crying for you.", "Tough crowd tonight."]
 const BOSS_DPS_CAP = 0.055
 
+# Missions: 3 daily and 2 weekly are drawn from these (same for everyone, by date). Progress adds up over runs
+# from the run stats; "floor_max" keeps the best floor instead, "by:<veggie>" counts kills of that veggie.
+const MISSIONS_DAILY = [
+	{"id": "kills60", "text": "Chop 60 veggies", "stat": "kills", "goal": 60, "stars": 8},
+	{"id": "tomato25", "text": "Chop 25 tomatoes", "stat": "by:tomato", "goal": 25, "stars": 8},
+	{"id": "onion12", "text": "Make 12 onions cry for the last time", "stat": "by:onion", "goal": 12, "stars": 8},
+	{"id": "boss1", "text": "Defeat a boss", "stat": "bosses", "goal": 1, "stars": 10},
+	{"id": "tips80", "text": "Earn 80 tips", "stat": "tips_earned", "goal": 80, "stars": 8},
+	{"id": "ult3", "text": "Use your ultimate 3 times", "stat": "ults", "goal": 3, "stars": 8},
+	{"id": "dash40", "text": "Dash 40 times", "stat": "dashes", "goal": 40, "stars": 6},
+	{"id": "floor2", "text": "Reach floor 2", "stat": "floor_max", "goal": 2, "stars": 10},
+	{"id": "buy2", "text": "Buy 2 things from the vendor", "stat": "buys", "goal": 2, "stars": 8},
+	{"id": "potion2", "text": "Drink 2 potions", "stat": "potions", "goal": 2, "stars": 6},
+	{"id": "daily1", "text": "Play the daily challenge", "stat": "daily", "goal": 1, "stars": 8},
+]
+const MISSIONS_WEEKLY = [
+	{"id": "kills600", "text": "Chop 600 veggies", "stat": "kills", "goal": 600, "stars": 30},
+	{"id": "boss6", "text": "Defeat 6 bosses", "stat": "bosses", "goal": 6, "stars": 35},
+	{"id": "win1", "text": "Win a run", "stat": "wins", "goal": 1, "stars": 40},
+	{"id": "daily3", "text": "Play 3 daily challenges", "stat": "daily", "goal": 3, "stars": 30},
+	{"id": "tips800", "text": "Earn 800 tips", "stat": "tips_earned", "goal": 800, "stars": 30},
+	{"id": "floor4", "text": "Reach floor 4", "stat": "floor_max", "goal": 4, "stars": 35},
+	{"id": "mice40", "text": "Chop 40 kitchen mice", "stat": "by:mouse", "goal": 40, "stars": 30},
+]
+# The daily challenge: everyone gets the same floors that day, plus one twist.
+const DAILY_MODS = [
+	{"id": "glass", "name": "Glass Chef", "desc": "Just one heart. Don't get hit."},
+	{"id": "horde", "name": "Double Trouble", "desc": "50% more veggies in every wave."},
+	{"id": "sale", "name": "Clearance Sale", "desc": "Half-price vendor, and you start with 60 tips."},
+	{"id": "fast", "name": "Caffeinated Veggies", "desc": "Veggies move 30% faster."},
+	{"id": "lucky", "name": "Lucky Day", "desc": "Chests and the vendor hold much rarer weapons."},
+	{"id": "brawl", "name": "Heavy Hitters", "desc": "You hit 50% harder. So do they: veggies get 50% more health."},
+	{"id": "armory", "name": "Armory", "desc": "Start with a random epic weapon."},
+]
+
 static func item_info(id: String) -> Dictionary:
 	if id.begins_with("pw:"):
 		var k = id.substr(3)

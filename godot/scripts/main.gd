@@ -8,6 +8,7 @@ var post: ShaderMaterial
 var playing = false
 var paused = false
 var coop = ""                 # "", "host", "guest"
+var daily_run = false         # the next run (and its replays) is today's daily challenge
 var my_char = "gusto"
 var partner_char = ""
 var partner_ready = false
@@ -60,6 +61,12 @@ func _title_scene() -> void:
 
 # ------------------------------------------------------------------ menus
 func open_chars(_c = false) -> void:
+	daily_run = false
+	menu.sel = my_char
+	menu.show_chars(coop)
+
+func open_daily() -> void:
+	daily_run = true
 	menu.sel = my_char
 	menu.show_chars(coop)
 
@@ -86,7 +93,7 @@ func _start_run() -> void:
 	if coop == "host":
 		chars.append(partner_char); ups.append(partner_up); Lan.send(["start", chars, ups])
 	menu.hide_all()
-	game.new_run(chars, 0, false, ups)
+	game.new_run(chars, 0, false, ups, Meta.daily_info() if daily_run and coop == "" else {})
 	playing = true; paused = false
 
 func again_pressed() -> void:
@@ -96,7 +103,7 @@ func again_pressed() -> void:
 func leave_to_title() -> void:
 	if Lan.role != "": Lan.send(["bye"]); Lan.stop()
 	coop = ""; partner_char = ""; partner_ready = false; i_am_ready = false
-	playing = false; paused = false
+	playing = false; paused = false; daily_run = false
 	_title_scene(); menu.show_title(); Snd.play("menu")
 
 func toggle_pause() -> void:
@@ -114,6 +121,9 @@ func _set_paused(on: bool) -> void:
 func _on_ended(win: bool) -> void:
 	playing = false
 	var reward = Meta.settle(game.stats, win)
+	var solo_daily = daily_run and coop == ""
+	if solo_daily: reward.daily = Meta.finish_daily(game.stats, win)
+	reward.missions = Meta.track_run(game.stats, win, solo_daily)
 	menu.show_end(win, game.stats, coop != "guest", reward)
 
 func _on_recipes(ids: Array) -> void:
@@ -194,7 +204,9 @@ func _on_packet(m: Array) -> void:
 			game.stats = m[2]
 			if m[1]: Snd.jingle("win")
 			else: Snd.jingle("lose")
-			menu.show_end(m[1], m[2], false, Meta.settle(m[2], m[1]))
+			var reward = Meta.settle(m[2], m[1])
+			reward.missions = Meta.track_run(m[2], m[1], false)
+			menu.show_end(m[1], m[2], false, reward)
 		"bye":
 			if coop == "guest": Lan.stop_soon()
 			_on_lan_lost("Your partner left the kitchen.")
@@ -322,6 +334,34 @@ func _test_hook(args: Array) -> void:
 			if s == steps[5]: game.hurt_player(game.me, 1, game.me.pos + Vector2(40, 0))
 			await get_tree().create_timer(s[2]).timeout
 		get_tree().quit()
+	if "--menu" in args:   # screenshot one menu screen: --menu daily --shot out.png
+		menu.call("show_" + args[args.find("--menu") + 1])
+		await get_tree().create_timer(1.2).timeout
+		get_viewport().get_texture().get_image().save_png(args[args.find("--shot") + 1])
+		get_tree().quit()
+		return
+	if "--dailytest" in args:   # daily challenge: same floors, every twist applied, rewards and missions settle
+		var info = Meta.daily_info()
+		var tiles = []
+		for k in 2:
+			game.new_run([my_char], 0, false, [{}], info)
+			game.start_floor(1)
+			tiles.append(hash(game.rooms.map(func(r): return r.tiles)))
+		print("DAILY mod=", info.mod.id, " same_floors=", tiles[0] == tiles[1])
+		for m in D.DAILY_MODS:
+			game.new_run([my_char], 0, false, [{}], {"seed": info.seed, "mod": m})
+			var e = game.spawn_enemy("tomato", game.me.pos + Vector2(200, 0))
+			print("  ", m.id, " hp=", game.me.hp, "/", game.me.max_hp, " tips=", game.stats.coins, " weapons=", game.me.weapons, " dmg=", game.me.dmg_mul, " tomato_hp=", e.hp, " speed=", e.speed, " shop_heal=", game.make_shop_stock(0)[0].price)
+		var stars0 = Meta.stars
+		daily_run = true; _start_run()
+		game.stats.kills = 70; game.stats.by = {"tomato": 30, "mouse": 5}; game.stats.bosses = 1; game.stats.tips_earned = 90; game.stats.dashes = 45
+		game.game_over()
+		await get_tree().create_timer(2.5).timeout
+		print("DAILY end daily=", Meta.daily, " stars ", stars0, "->", Meta.stars)
+		for mm in Meta.missions.daily + Meta.missions.weekly: print("  mission ", mm)
+		get_viewport().get_texture().get_image().save_png(args[args.find("--dailytest") + 1])
+		get_tree().quit()
+		return
 	if "--perf" in args:   # 30 veggies on screen: how long drawing them takes (smoothed), for puppet regressions
 		_start_run()
 		game.start_floor(3)
