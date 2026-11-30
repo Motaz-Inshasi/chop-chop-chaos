@@ -144,6 +144,8 @@ const CHARS = {
 		"passive": "Wok Toss: her shots bounce off walls one extra time.", "ult": "Wok Tornado", "ult_desc": "A blazing tornado spins for 6 seconds, pulling veggies in and scorching them."},
 	"fizz": {"name": "Dr. Fizz", "short": "Fizz", "title": "The Mad Scientist", "col": "#4fb8e8", "hp": 6, "speed": 230.0, "weapon": "foam", "ult_cost": 120.0,
 		"passive": "Cold Hands: every shot he lands slows the veggie down.", "ult": "Liquid Nitrogen", "ult_desc": "Freezes every veggie in the room solid for 4 seconds, shatters their shots, and slows a boss to half speed."},
+	"pip": {"name": "Pip", "title": "The Apprentice", "col": "#ffb020", "hp": 4, "speed": 260.0, "r": 10.0, "weapon": "olive", "ult_cost": 110.0,
+		"passive": "Tip Magnet: small, quick and hard to hit, and coins and orbs fly to him from far away.", "ult": "Food Fight", "ult_desc": "Three little helpers join in for 8 seconds, chasing veggies and pelting them with meatballs."},
 	"tex": {"name": "Tex", "title": "The Pitmaster", "col": "#b8742e", "hp": 6, "speed": 225.0, "weapon": "bbq", "ult_cost": 115.0,
 		"passive": "Smokehouse: his shots can set veggies on fire, and burning veggies take 25% more damage.", "ult": "Smoke Out", "ult_desc": "Hickory smoke follows him for 6 seconds: veggies inside turn on each other and smolder, and their shots fizzle out."},
 }
@@ -152,7 +154,7 @@ const CHARS = {
 const MELEE = {"gusto": {"name": "Frying Pan", "sfx": "bonk"}, "rosa": {"name": "Rolling Pin", "sfx": "bonk"},
 	"brutus": {"name": "Meat Cleaver", "sfx": "slice"}, "yuki": {"name": "Chef's Knife", "sfx": "slice"}, "nonna": {"name": "Wooden Spoon", "sfx": "bonk"},
 	"coco": {"name": "Whisk", "sfx": "bonk"}, "mei": {"name": "Wok Spatula", "sfx": "bonk"},
-	"tex": {"name": "Grill Tongs", "sfx": "bonk"}, "fizz": {"name": "Stirring Rod", "sfx": "bonk"}}
+	"tex": {"name": "Grill Tongs", "sfx": "bonk"}, "fizz": {"name": "Stirring Rod", "sfx": "bonk"}, "pip": {"name": "Ladle", "sfx": "bonk"}}
 const NITRO_T = 4.0       # Dr. Fizz's Liquid Nitrogen
 
 ## The name on a chef card or a co-op tag ("Nonna", "Fizz").
@@ -167,7 +169,7 @@ const MELEE_DMG = 3.0       # x the chef's damage, +25% per kitchen
 const MELEE_CD = 0.45
 const MELEE_REACH = 34.0    # px between the chef's chest and the veggie's edge
 const MELEE_ENERGY = 4.0
-const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna", "coco", "mei", "tex", "fizz"]
+const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna", "coco", "mei", "tex", "fizz", "pip"]
 const UNLOCKS = {
 	"rosa": {"cost": 40, "goal": "boss1", "text": "Beat King Cabbage"},
 	"brutus": {"cost": 60, "goal": "boss2", "text": "Beat Sundae Supreme"},
@@ -177,6 +179,7 @@ const UNLOCKS = {
 	"mei": {"cost": 130, "goal": "challenge", "text": "Win a challenge room"},
 	"tex": {"cost": 160, "goal": "win", "text": "Win a run"},
 	"fizz": {"cost": 180, "goal": "trophies", "text": "Earn 10 trophies"},
+	"pip": {"cost": 140, "goal": "pets", "text": "Adopt a second pet"},
 }
 const UPGRADES = [
 	{"id": "heart", "name": "Hearty Breakfast", "desc": "Start every run with +1 max heart.", "costs": [120]},

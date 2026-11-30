@@ -731,6 +731,49 @@ func _test_hook(args: Array) -> void:
 		print("PIE bad=", bad, " prices=", prices, " offers=", offers)
 		get_tree().quit()
 		return
+	if "--piptest" in args:   # Pip: Olive Pitter starter, a small hitbox, coins fly to him from afar, three Food Fight helpers
+		var out: String = args[args.find("--piptest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.tutorial_done = true
+		Meta.unlocked.erase("pip")
+		Meta.pets_owned = {"peep": true, "whisk": true}
+		if not Meta.check_unlocks({"bosses": 0, "kills": 0}, false).has("pip"): bad.append("two pets did not unlock Pip")
+		my_char = "pip"
+		_start_run()
+		await _wait(0.4)
+		var g = game
+		var p = g.me
+		if p.weapons != ["olive"] or p.r != 10.0 or p.max_hp != 4: bad.append("kit %s r %s hp %d" % [p.weapons, p.r, p.max_hp])
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(0.3)
+		p = g.me
+		p.hp = 99; p.max_hp = 99
+		var c0 = g.stats.coins
+		g.room.pickups.append(g._pickup("coin", "", p.pos + Vector2(200, 0), 0.0, Vector2.ZERO, 0.0))
+		await _wait(1.6)
+		if g.stats.coins <= c0: bad.append("a coin 200 px away did not fly to Pip")
+		var es = []
+		for i in 3:
+			var e = g.spawn_enemy("tomato", p.pos + Vector2(-220 + i * 220, -170))
+			e.state = "idle"; e.hp = 60.0; e.max_hp = 60.0; es.append(e)
+		p.ult = 1.0
+		Ults.activate(g, p)
+		if g.turrets.filter(func(tt): return tt.get("kind", "") == "helper").size() != 3: bad.append("not 3 helpers")
+		await _wait(1.2)
+		get_viewport().get_texture().get_image().save_png(out + "/helpers.png")
+		await _wait(1.5)
+		if not es.any(func(e): return e.hp < 60.0 or e.dead): bad.append("helpers hit nothing")
+		leave_to_title()
+		Meta.unlocked["pip"] = true
+		menu.sel = "pip"; menu.show_chars("")
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/chars.png")
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("PIP bad=", bad)
+		get_tree().quit()
+		return
 	if "--fizztest" in args:   # Dr. Fizz: Foam Blaster starter, every shot slows, Liquid Nitrogen freezes the room and chills a boss
 		var out: String = args[args.find("--fizztest") + 1]
 		var bad = []

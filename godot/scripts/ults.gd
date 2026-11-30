@@ -45,6 +45,13 @@ static func activate(g, p) -> void:
 			p.ult_kind = "cleavers"; p.ult_t = 7.0; p.ult_dur = 7.0
 		"yuki":
 			p.ult_seq = {"targets": targets, "i": 0, "t": 0.0, "start": p.pos, "from": p.pos, "back": false}
+		"pip":
+			p.ult_kind = "helpers"; p.ult_t = 8.0; p.ult_dur = 8.0
+			for i in 3:
+				var hpos: Vector2 = World.move_box(g.room, p.pos, Vector2.from_angle(i * TAU / 3) * 40, 8.0)[0]
+				g.turrets.append({"kind": "helper", "pos": hpos, "t": 8.0, "max": 8.0, "cd": 0.3 + i * 0.15, "recoil": 0.0, "owner": p, "ang": i * TAU / 3})
+				for j in 4: g.puff(hpos + Vector2(g.rng.randf_range(-10, 10), -g.rng.randf_range(0, 20)), Color.WHITE, 1.0)
+			g.sfx("pop")
 		"fizz":
 			p.ult_kind = "nitro"; p.ult_t = 0.6; p.ult_dur = 0.6
 			freeze_all(g, p)
@@ -189,6 +196,26 @@ static func freeze_all(g, p) -> void:
 	g.ebul.clear()
 	if g.boss != null and not g.boss.dead: g.boss["chill_t"] = D.NITRO_T
 
+## Pip's Food Fight helpers: run at the nearest veggie, stop a throw away and pelt it with meatballs;
+## with nothing to chase they trot around Pip.
+static func _helper_tick(g, tt: Dictionary, dt: float) -> void:
+	var o = tt.owner
+	var hand: Vector2 = tt.pos + Vector2(0, -14)
+	var tg = g.nearest_foe(hand, 600)
+	tt.ang += dt * 1.5
+	var goal: Vector2 = tg if tg != null else o.pos + Vector2.from_angle(tt.ang) * 50
+	var d: Vector2 = goal - tt.pos
+	if d.length() > (130.0 if tg != null else 12.0):
+		tt.pos = World.move_box(g.room, tt.pos, d.normalized() * 210.0 * dt, 8.0)[0]
+	if tg == null or tt.cd > 0 or hand.distance_to(tg) > 420: return
+	tt.cd = 0.5; tt.recoil = 1.0
+	var a = (tg - hand).angle()
+	var b = Game.Bullet.new()
+	b.vel = Vector2.from_angle(a) * 480; b.r = 6.0; b.dmg = 1.2 * o.dmg_mul
+	b.life = 1.0; b.kind = "blob"; b.key = "meatball"; b.col = Color("#9a5530"); b.w = D.MEATBALL
+	b.pos = hand; b.r0 = b.r; b.dmg_mul = o.dmg_mul; b.rot = a; b.owner = o
+	g.pbul.append(b)
+
 ## Tex's Smoke Out: the cloud trails him; veggies inside forget the chefs and turn on each other while they
 ## smolder, and enemy shots that drift in fizzle out.
 static func _smoke_tick(g, tt: Dictionary, dt: float) -> void:
@@ -231,6 +258,9 @@ static func update_turrets(g, dt: float) -> void:
 		if tt.t <= 0:
 			for k in 8: g.puff(tt.pos + Vector2(g.rng.randf_range(-20, 20), -10 + g.rng.randf_range(-10, 10)), Color.WHITE, 1.0)
 			g.turrets.remove_at(i)
+			continue
+		if tt.get("kind", "") == "helper":
+			_helper_tick(g, tt, dt)
 			continue
 		if tt.get("kind", "") == "smoke":
 			_smoke_tick(g, tt, dt)

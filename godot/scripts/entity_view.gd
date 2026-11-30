@@ -101,6 +101,7 @@ func _draw_all() -> void:
 				if it[2].get("kind", "") == "drone": _draw_drone(it[2])
 				elif it[2].get("kind", "") == "tornado": _draw_tornado(it[2])
 				elif it[2].get("kind", "") == "smoke": _draw_smoke(it[2])
+				elif it[2].get("kind", "") == "helper": _draw_helper(it[2])
 				else: _draw_pot(it[2])
 			10: _draw_cleavers(it[2])
 			11: _draw_pan(it[2])
@@ -267,6 +268,19 @@ func _draw_pot(tt: Dictionary) -> void:
 	Art.draw(self, "pot", p, Art.frame_at("pot", game.t), false, 0, Vector2(s, 2.0 - s), Color(1, 1, 1, fade))
 	var k: float = tt.t / tt.max
 	draw_arc(p + Vector2(0, -78), 9, -PI / 2, -PI / 2 + TAU * k, 20, Color("#9b7fd1"), 3)
+
+## One of Pip's Food Fight helpers: a tiny cook in a toque, hopping as it runs, leaning back as it throws.
+func _draw_helper(tt: Dictionary) -> void:
+	var t: float = game.t
+	var p: Vector2 = tt.pos
+	var a = clampf(tt.t / 0.3, 0, 1)
+	shadow(p, 10, 3.5, 0.25 * a)
+	var c = p + Vector2(-tt.recoil * 2.0, -absf(sin(t * 14.0 + p.x * 0.05)) * 3.0)
+	draw_circle(c + Vector2(0, -8), 8.5, Color(INK, a)); draw_circle(c + Vector2(0, -8), 7, Color(1, 1, 1, a))
+	draw_rect(Rect2(c.x - 5, c.y - 11, 10, 7), Color("#ffb020", a))
+	draw_circle(c + Vector2(0, -20), 7, Color(INK, a)); draw_circle(c + Vector2(0, -20), 5.6, Color(0.97, 0.82, 0.71, a))
+	draw_rect(Rect2(c.x - 5.5, c.y - 33, 11, 9), Color(INK, a)); draw_rect(Rect2(c.x - 4.3, c.y - 32, 8.6, 7.5), Color(1, 1, 1, a))
+	draw_circle(c + Vector2(-2.2, -20.5), 1.2, Color(INK, a)); draw_circle(c + Vector2(2.2, -20.5), 1.2, Color(INK, a))
 
 ## Tex's Smoke Out: soft grey puffs drifting around him and a faint ring where the cloud ends.
 func _draw_smoke(tt: Dictionary) -> void:
@@ -548,7 +562,7 @@ func _draw_chef(p) -> void:
 	if g.players.size() > 1: _draw_tag(p)
 
 func _draw_weapon(p, bob: float, mod: Color) -> void:
-	var base: Vector2 = p.pos + Vector2(p.facing * 6, -17 - bob)
+	var base: Vector2 = p.pos + Vector2(p.facing * 6, -17 - bob) * Puppet.LOOK.get(p.ch, {}).get("s", 1.0)
 	var o: Vector2 = base + Vector2(6 - p.recoil, 0).rotated(p.aim)
 	Art.draw(self, "weapon_" + p.weapons[p.wi], o, 0, false, p.aim, Vector2(1, -1 if cos(p.aim) < 0 else 1), mod)
 

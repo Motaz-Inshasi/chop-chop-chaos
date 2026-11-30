@@ -306,6 +306,7 @@ const LOOK = {
 	"mei": {"coat": Color("#d8342a"), "skin": Color("#f2d0b0"), "w": 0.95},
 	"tex": {"coat": Color("#4a6fa5"), "skin": Color("#e8b48c"), "w": 1.08},
 	"fizz": {"coat": Color("#f4f8fb"), "skin": Color("#f0c8a8"), "w": 1.0},
+	"pip": {"coat": Color("#ffffff"), "skin": Color("#f7d2b5"), "w": 0.95, "s": 0.84},
 }
 
 ## Advance Gusto's rig one frame. Emits step dust through g.add_part.
@@ -384,7 +385,7 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 	var sx = (2.0 - sq) * (1.16 if dash else 1.0) * L.w
 	var sy = sq * (0.88 if dash else 1.0) * (1.0 + 0.1 * sin(turn * PI))
 	var recoil_off = -Vector2.from_angle(p.aim) * p.recoil * 0.35
-	var root = Transform2D(-fsign * PI / 2 * ko, p.pos)
+	var root = Transform2D(-fsign * PI / 2 * ko, p.pos) * Transform2D(0.0, Vector2.ONE * L.get("s", 1.0), 0.0, Vector2.ZERO)
 	var lean: float = r.get("lean", 0.0) * fsign + (0.25 * fsign if dash else 0.0)
 	var torso = root.scaled_local(Vector2(fx, 1.0)) * Transform2D(lean, Vector2(recoil_off.x * fsign, recoil_off.y - bob)) * Transform2D(0.0, Vector2(sx, sy), 0.0, Vector2.ZERO)
 	var wob: float = r.get("hit", 0.0)
@@ -416,6 +417,9 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			shade(ci, rrect(-7, -21, 14, 18, 5), Vector2(0, -12), 11, Color(ac if ac != "" else "#9a5a36"), mod, 2.2)
 			for d in [Vector2(-4, -20), Vector2(0, -19), Vector2(4, -20)]:
 				fill(ci, ell(d, 1.6, 2.6, 0, 0, 8), Color("#fff1e2"), mod, 0)
+		"pip":
+			shade(ci, rrect(-8, -22, 16, 19, 5), Vector2(0, -12), 11, Color(ac if ac != "" else "#6cc456"), mod, 2.2)
+			fill(ci, rrect(-4, -13, 8, 5, 1.5), Color(ac if ac != "" else "#6cc456").lightened(0.25), mod, 1.2)
 		"fizz":
 			ci.draw_line(Vector2(-9, -27), Vector2(-3, -10), Color("#9aa6b3", mod.a), 2.5, true)
 			ci.draw_line(Vector2(9, -27), Vector2(3, -10), Color("#9aa6b3", mod.a), 2.5, true)
@@ -514,6 +518,11 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			arc(mh, Vector2(0, -37), 13.2, PI * 1.0, PI * 2.0)
 			mh.append(Vector2(12.8, -34)); mh.append(Vector2(10.5, -42)); mh.append(Vector2(-10.5, -42)); mh.append(Vector2(-12.8, -34))
 			shade(ci, mh, Vector2(0, -44), 12, Color("#1e1a22"), mod, 2.2)
+		"pip":
+			var ph = PackedVector2Array()
+			arc(ph, Vector2(0, -37), 13.2, PI * 1.02, PI * 1.98)
+			ph.append(Vector2(6, -43)); ph.append(Vector2(2, -40)); ph.append(Vector2(-2, -43)); ph.append(Vector2(-7, -40))
+			shade(ci, ph, Vector2(0, -44), 12, Color("#e8742a"), mod, 2.2)
 		"fizz":
 			fill(ci, rrect(-13, -47.5, 26, 3.5, 1.5), Color("#3a3440"), mod, 1.4)
 			for gx in [-5.5, 5.5]:
@@ -559,6 +568,8 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 		Puppet.stroke(ci, Puppet.ell(Vector2(-4, -38.5), 5.3, 5.3, 0, 0, 20), 1.8, Color("#5c4033", mod.a), true)
 		Puppet.stroke(ci, Puppet.ell(Vector2(5.5, -38.5), 5.3, 5.3, 0, 0, 20), 1.8, Color("#5c4033", mod.a), true)
 		ci.draw_line(Vector2(1.3, -38.5), Vector2(0.2, -38.5), Color("#5c4033", mod.a), 1.8)
+	if id == "pip":
+		for fk in [Vector2(-9, -33), Vector2(-7, -31.5), Vector2(8.5, -33), Vector2(10.5, -31.5)]: Puppet.fill(ci, ell(fk, 0.8, 0.8, 0, 0, 6), Color("#c8743a", mod.a), Color.WHITE, 0)
 	var nr = 3.5 if id == "brutus" else 3.0
 	fill(ci, ell(Vector2(1.5 + look.x * 1.2, -33.5), nr, nr, 0, 0, 14), Color("#f0b898") if id == "yuki" else (Color("#e8a07a") if id == "coco" else Color("#ffb08a")), mod, 2)
 	# mouth, mustache and beard; facial hair bounces on its own spring
@@ -590,7 +601,7 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			if id == "rosa": Puppet.fill(ci, ell(Vector2(1, -28.3), 2, 1.1, 0, 0, 10), Color("#e8325a", mod.a), Color.WHITE, 0)
 			if id == "tex": ci.draw_line(Vector2(4, -30), Vector2(11, -27.5), Color("#e0b070", mod.a), 1.6, true)
 	# hats flop on their own spring and fly off when the chef goes down
-	if id == "gusto" or id == "rosa" or id == "tex":
+	if id == "gusto" or id == "rosa" or id == "tex" or id == "pip":
 		var hp = Vector2(0, -52 if id == "rosa" else -49)
 		var hat_rot: float = r.get("hat", 0.0) * 0.08 + ko * 0.9 * fsign
 		var hat_off = Vector2(ko * 16.0 * fsign, r.get("hat_y", 0.0) * 0.05 - ko * 6.0)
@@ -603,6 +614,12 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			bez(hat, Vector2(8, -67), Vector2(19, -71), Vector2(21, -55), Vector2(10, -49))
 			shade(ci, hat, Vector2(0, -62), 16, Color.WHITE, mod, 2.5)
 			shade(ci, rrect(-10.5, -52, 21, 7, 2.5), Vector2(0, -48.5), 11, Color("#f4eefa"), mod, 2.5)
+		elif id == "pip":
+			hat.append(Vector2(-9, -49))
+			bez(hat, Vector2(-9, -49), Vector2(-17, -60), Vector2(-12, -84), Vector2(3, -82))
+			bez(hat, Vector2(3, -82), Vector2(15, -80), Vector2(16, -60), Vector2(9, -49))
+			shade(ci, hat, Vector2(0, -66), 17, Color.WHITE, mod, 2.5)
+			shade(ci, rrect(-9.5, -52, 19, 6, 2.5), Vector2(0, -49), 10, Color("#f4eefa"), mod, 2.5)
 		elif id == "tex":
 			shade(ci, rrect(-9.5, -64, 19, 17, 6), Vector2(-2, -60), 12, Color("#7a4a2a"), mod, 2.5)
 			fill(ci, rrect(-9.5, -52.5, 19, 3.5, 1.5), Color("#3b2418"), mod, 1.6)

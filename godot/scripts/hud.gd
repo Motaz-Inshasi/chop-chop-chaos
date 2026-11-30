@@ -319,6 +319,11 @@ func _ult_gauge(c: Vector2, r: float, show_key: bool) -> void:
 	if not ready: draw_arc(c, r - 4, -PI / 2, -PI / 2 + TAU * clampf(k, 0, 1), 32, col if not active else Color("#ffdf5a"), 6)
 	var ia = Color(1, 1, 1, 1.0 if ready or active else 0.55)
 	if Art.info.has("ult_" + me.ch): Art.draw(self, "ult_" + me.ch, c, 0, false, 0, Vector2.ONE * (r / 30.0), ia)
+	elif me.ch == "pip":   # Food Fight: three little helpers
+		for i in 3:
+			var hx = c + Vector2((i - 1) * r * 0.36, r * 0.12)
+			draw_circle(hx, r * 0.16, Color(INK, ia.a)); draw_circle(hx, r * 0.12, Color(0.97, 0.82, 0.71, ia.a))
+			draw_rect(Rect2(hx.x - r * 0.12, hx.y - r * 0.38, r * 0.24, r * 0.2), Color(1, 1, 1, ia.a))
 	elif me.ch == "fizz":   # Liquid Nitrogen: a snowflake
 		for i in 3:
 			var sd = Vector2.from_angle(i * PI / 3) * r * 0.44

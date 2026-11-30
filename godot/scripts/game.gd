@@ -278,6 +278,7 @@ func _new_player(cid: String) -> Player:
 	var p = Player.new()
 	p.ch = cid if D.CHARS.has(cid) else "gusto"
 	p.hp = c.hp; p.max_hp = c.hp; p.speed = c.speed; p.dmg_mul = c.get("dmg_mul", 1.0)
+	p.r = c.get("r", 13.0)
 	p.dash_cd_max = c.get("dash_cd", 0.8); p.weapons = [c.weapon]; p.belt = c.get("belt", []).duplicate()
 	return p
 
@@ -1484,14 +1485,14 @@ func update_pickups(dt: float) -> void:
 					room.pickups.remove_at(i); grant_power(p, k.id)
 			"coin":
 				var mag = pw(p, "magnet")
-				if k.t > 0.45 and (d < 110 or mag): k.pos = k.pos.lerp(p.pos, minf(1, dt * (5.0 if mag else 9.0)))
+				if k.t > 0.45 and (d < (260 if p.ch == "pip" else 110) or mag): k.pos = k.pos.lerp(p.pos, minf(1, dt * (5.0 if mag else 9.0)))
 				if k.t > 0.45 and d < 20:
 					room.pickups.remove_at(i)
 					var v = (2 if mag else 1) * (2 if rng.randf() < 0.4 * perk("tipjar") else 1)
 					stats.coins += v; stats.tips_earned += v; sfx("coin")
 					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color("#ffdf5a")})
 			"energy":
-				if k.t > 0.45 and d < 110 and p.energy < p.max_energy: k.pos = k.pos.lerp(p.pos, minf(1, dt * 9.0))
+				if k.t > 0.45 and d < (260 if p.ch == "pip" else 110) and p.energy < p.max_energy: k.pos = k.pos.lerp(p.pos, minf(1, dt * 9.0))
 				if k.t > 0.45 and d < 20 and p.energy < p.max_energy:
 					room.pickups.remove_at(i); p.energy = minf(p.max_energy, p.energy + D.ENERGY_ORB * (1.0 + 0.5 * perk("orbs"))); sfx("pip")
 					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color("#4fc3ff")})
