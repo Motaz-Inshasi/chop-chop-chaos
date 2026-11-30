@@ -397,8 +397,8 @@ func _minimap(top_right: Vector2) -> void:
 	var g = game
 	var seen: Array = g.rooms.filter(func(r): return r.seen)
 	if seen.is_empty(): return
-	var cw = 18.0
-	var ch = 13.0
+	var cw = 24.0
+	var ch = 18.0
 	var gap = 6.0
 	var minx = 999
 	var maxx = -999
@@ -420,15 +420,48 @@ func _minimap(top_right: Vector2) -> void:
 	for r in seen:
 		var p = o + Vector2((r.gx - minx) * (cw + gap), (r.gy - miny) * (ch + gap))
 		var col = Color("#fff4e0") if r.visited else Color(0.6, 0.55, 0.6)
-		if r.type == "boss": col = Color("#ef4b3f")
-		elif r.type == "treasure": col = Color("#ffc23d")
-		elif r.type == "shop": col = Color("#8fdcc8")
-		elif r.type == "exit": col = Color("#b48cff")
-		elif r.type == "secret": col = Color("#ffdf5a")
-		elif r.type == "altar": col = Color("#ff7ab0")
-		elif r.type == "challenge": col = Color("#7fd8ff")
 		_shape(Rect2(p, Vector2(cw, ch)), col, INK if r == g.room else Color(0, 0, 0, 0), 2 if r == g.room else 0, 3)
-		if r == g.room: draw_circle(p + Vector2(cw, ch) / 2, 3, INK)
+		var mid = p + Vector2(cw, ch) / 2
+		if not _map_icon(r.type, mid) and r == g.room: draw_circle(mid, 3, INK)
+
+## A room's kind on the mini-map as a tiny picture, so nobody has to learn colours: coin = shop, chest = treasure,
+## skull = boss, arrow = the way down, star = secret, flame = altar, bell = challenge. False when it has none.
+func _map_icon(kind: String, c: Vector2) -> bool:
+	match kind:
+		"shop":
+			draw_circle(c, 6.5, INK); draw_circle(c, 5.0, Color("#ffc23d")); draw_arc(c, 2.8, 0, TAU, 12, Color("#b87a12"), 1.5)
+		"treasure":
+			_map_poly([c + Vector2(-7, -2), c + Vector2(7, -2), c + Vector2(7, 5), c + Vector2(-7, 5)], Color("#a86d36"))
+			_map_poly([c + Vector2(-7, -2), c + Vector2(-5, -6), c + Vector2(5, -6), c + Vector2(7, -2)], Color("#c98a4a"))
+			draw_rect(Rect2(c.x - 1.5, c.y - 3, 3, 4), Color("#ffdf5a"))
+		"boss":
+			draw_circle(c + Vector2(0, -1), 6.2, INK); draw_circle(c + Vector2(0, -1), 5.0, Color("#f4efe6"))
+			_map_poly([c + Vector2(-3.5, 2), c + Vector2(3.5, 2), c + Vector2(3.5, 6), c + Vector2(-3.5, 6)], Color("#f4efe6"))
+			draw_circle(c + Vector2(-2, -1.5), 1.6, INK); draw_circle(c + Vector2(2, -1.5), 1.6, INK)
+		"exit":
+			_map_poly([c + Vector2(-2, -7), c + Vector2(2, -7), c + Vector2(2, -1), c + Vector2(6, -1), c + Vector2(0, 6), c + Vector2(-6, -1), c + Vector2(-2, -1)], Color("#b48cff"))
+		"secret":
+			var st = []
+			for i in 10: st.append(c + Vector2.from_angle(-PI / 2 + i * PI / 5) * (7.0 if i % 2 == 0 else 3.0))
+			_map_poly(st, Color("#ffdf5a"))
+		"altar":
+			_map_poly([c + Vector2(0, -7), c + Vector2(4, -1), c + Vector2(4.5, 2.5), c + Vector2(2.5, 5.5), c + Vector2(-2.5, 5.5), c + Vector2(-4.5, 2.5), c + Vector2(-4, -1)], Color("#ff7ab0"))
+			draw_circle(c + Vector2(0, 2.5), 2.0, Color("#ffe9a0"))
+		"challenge":
+			var dome = [c + Vector2(-7, 3)]
+			for i in 9: dome.append(c + Vector2(0, 3) + Vector2.from_angle(PI + i * PI / 8) * 6.0)
+			dome.append(c + Vector2(7, 3))
+			_map_poly(dome, Color("#ffcf4a"))
+			draw_rect(Rect2(c.x - 7.5, c.y + 3, 15, 2.5), INK); draw_circle(c + Vector2(0, -4), 1.8, INK)
+		_:
+			return false
+	return true
+
+func _map_poly(pts: Array, fill: Color) -> void:
+	var q = PackedVector2Array(pts)
+	draw_colored_polygon(q, fill)
+	q.append(q[0])
+	draw_polyline(q, INK, 1.5, true)
 
 func _wrap(s: String, size: int, max_w: float) -> Array:
 	var out = []
