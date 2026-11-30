@@ -232,6 +232,20 @@ const LV_DMG = 0.25
 const LV_RATE = 0.10
 const UPGRADE_DROP = 0.25
 const MAXED_TIPS = 15
+# Altars: some floors have an extra room with one pact: a price and a gift, taken once (game.take_pact).
+const ALTAR_CHANCE = 0.35
+const PACTS = {
+	"fire": {"name": "Pact of Fire", "cost": "Lose 1 max heart", "gain": "+30% damage for the rest of the run", "col": "#ff5a3c"},
+	"haste": {"name": "Pact of Haste", "cost": "Lose 1 max heart", "gain": "+25% fire rate for the rest of the run", "col": "#ffdf5a"},
+	"greed": {"name": "Pact of Greed", "cost": "All your tips (at least 30)", "gain": "A legendary weapon", "col": "#ffc23d"},
+	"storm": {"name": "Pact of Storms", "cost": "60 max energy, for good", "gain": "+1 max heart and full health", "col": "#4fc3ff"},
+	"gamble": {"name": "Gambler's Altar", "cost": "Flip a coin", "gain": "Heads: +2 max hearts. Tails: lose 1 heart", "col": "#b48cff"},
+	"kind": {"name": "Kind Altar", "cost": "Nothing at all", "gain": "Full health and +20% ult charge", "col": "#8fdcc8"},
+}
+# Slot machine in every shop: pay, three reels spin; three alike win big, a pair refunds a little.
+const SLOT_COST = 10
+const SLOT_SYMBOLS = ["cherry", "coin", "heart", "bolt", "star"]
+const SLOT_RIG = 0.1   # chance the reels are set to land three alike
 const MIMIC_CHANCE = 0.15   # a cleared room's chest has teeth (from floor 1-2 on)
 const SECRET_CHANCE = 0.5   # a floor hides a treasure room behind a cracked wall
 const SECRET_HP = 10.0      # damage that wall takes before it crumbles

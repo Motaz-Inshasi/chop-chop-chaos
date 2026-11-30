@@ -276,7 +276,13 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 	rooms = World.make_floor(f, rng, boss_floor())
 	for r in rooms:
 		if r.type == "treasure": r.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "treasure"}
-		if r.type == "shop": r.shop = make_shop_stock(f)
+		if r.type == "shop":
+			r.shop = make_shop_stock(f)
+			r.slot = {"x": (D.RW - 4.5) * T, "y": 4.7 * T, "spin": 0.0, "reels": ["star", "star", "star"]}   # between the vendor and the stalls, in view
+			r.tiles[4 * D.RW + D.RW - 5] = D.T_BLOCK   # the cabinet is solid
+		if r.type == "altar":
+			var pk = D.PACTS.keys()
+			r.altar = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 10, "pact": pk[rng.randi_range(0, pk.size() - 1)], "used": false}
 		if r.type == "exit": r.hatch = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T, "t": 0.0, "used": false}
 		if r.type == "secret": r.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "boss"}   # the golden chest
 	var back = _restore_rooms(saved.get("rooms", []))
@@ -304,6 +310,7 @@ func _restore_rooms(rs: Array) -> bool:
 		var a: Array = rs[i]
 		r.seen = a[0]; r.visited = a[1]; r.cleared = a[2]; r.tiles = a[3]; r.props = a[4]; r.chest = a[5]; r.hatch = a[6]; r.cloche = a[7]; r.shop = a[8]
 		if a.size() > 10: r.secret = a[10]
+		if a.size() > 11: r.altar = a[11]
 	return true
 
 # ================================================================ first-run tutorial (solo, the start room of floor 1-1)
@@ -365,7 +372,7 @@ func end_tutorial() -> void:
 func save_run() -> void:
 	if not autosave or guest or Lan.role != "" or players.size() != 1 or state != "play": return
 	var rs = []
-	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type, r.secret])
+	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type, r.secret, r.altar])
 	var d = {"v": 1, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
 		"rng": floor_rng, "room": room.idx, "pos": me.pos, "stats": stats, "rooms": rs, "ch": me.ch}
 	for k in RUN_FIELDS: d[k] = me.get(k)
@@ -1123,6 +1130,12 @@ func _find_interact(p: Player) -> void:
 		var d = p.pos.distance_squared_to(k.pos)
 		if d < 50 * 50 and d < bd:
 			bd = d; p.act = {"kind": "weapon", "id": k.id, "uid": k.uid, "x": k.pos.x, "y": k.pos.y - 46, "verb": ("UPGRADE" if p.weapons.has(k.id) else ("TAKE" if p.weapons.size() < max_weapons(p) else "SWAP"))}
+	var al = room.altar
+	if al and not al.used and p.pos.distance_squared_to(Vector2(al.x, al.y)) < 64 * 64:
+		bd = p.pos.distance_squared_to(Vector2(al.x, al.y)); p.act = {"kind": "altar", "x": al.x, "y": al.y - 90, "verb": "ACCEPT"}
+	var sl = room.slot
+	if sl and sl.spin <= 0 and p.pos.distance_squared_to(Vector2(sl.x, sl.y + 20)) < 60 * 60:
+		bd = p.pos.distance_squared_to(Vector2(sl.x, sl.y + 20)); p.act = {"kind": "slot", "x": sl.x, "y": sl.y - 80, "verb": "SPIN %d" % D.SLOT_COST, "price": D.SLOT_COST}
 	if room.shop:
 		for i in room.shop.size():
 			var it: Dictionary = room.shop[i]
@@ -1138,6 +1151,85 @@ func _do_interact(p: Player, a: Dictionary) -> void:
 				room.pickups.erase(k); equip_weapon(p, k.id)
 				return
 	elif a.kind == "buy": buy_item(p, room.shop[a.i])
+	elif a.kind == "altar": take_pact(p)
+	elif a.kind == "slot": spin_slot()
+
+## Altar: pay the pact's price, get its gift. Heart prices need a heart to spare; greed needs 30 tips.
+func take_pact(p: Player) -> void:
+	var al = room.altar
+	if al == null or al.used: return
+	var pact: Dictionary = D.PACTS[al.pact]
+	var at = Vector2(al.x, al.y)
+	if (al.pact == "fire" or al.pact == "haste") and p.max_hp <= 2:
+		sfx("deny"); float_text(at + Vector2(0, -90), "NO HEART TO SPARE", Color("#ff6a5e"), 1.0, 15)
+		return
+	if al.pact == "greed" and stats.coins < 30:
+		sfx("deny"); float_text(at + Vector2(0, -90), "BRING 30 TIPS", Color("#ff6a5e"), 1.0, 15)
+		return
+	var said = pact.gain
+	match al.pact:
+		"fire":
+			p.max_hp -= 2; p.hp = mini(p.hp, p.max_hp); p.dmg_mul *= 1.3
+		"haste":
+			p.max_hp -= 2; p.hp = mini(p.hp, p.max_hp); p.rate_mul *= 1.25
+		"greed":
+			stats.coins = 0
+			room.pickups.append(_pickup("weapon", roll_weapon(4), at + Vector2(0, 40), 260.0, Vector2.ZERO, 30.0))
+		"storm":
+			p.max_energy = maxf(60.0, p.max_energy - 60.0); p.energy = minf(p.energy, p.max_energy); p.max_hp += 2; p.hp = p.max_hp
+		"gamble":
+			if rng.randf() < 0.5:
+				p.max_hp += 4; p.hp += 4; said = "HEADS! +2 max hearts"
+			else:
+				p.hp = maxi(1, p.hp - 2); said = "TAILS... lost a heart"
+		"kind":
+			p.hp = p.max_hp; p.ult = minf(1.0, p.ult + 0.2)
+	al.used = true
+	sfx("ult"); add_shake(5); buzz_for(p, 80)
+	toast_for(p, pact.name.to_upper(), said, Color(pact.col), 2.6)
+	add_part({"pos": at, "type": "wave", "size": 160.0, "life": 0.5, "col": Color(pact.col)})
+	for i in 18: add_part({"pos": at + Vector2(0, -50), "vel": Vector2(rng.randf_range(-160, 160), rng.randf_range(-220, -40)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.7, "col": Color(pact.col), "drag": 2.0})
+	save_run()
+
+## Slot machine: pay, and the reels land 1.3 s later (decided now; sometimes rigged to three alike).
+func spin_slot() -> void:
+	var sl = room.slot
+	if sl == null or sl.spin > 0: return
+	if stats.coins < D.SLOT_COST:
+		sfx("deny"); float_text(Vector2(sl.x, sl.y - 90), "%d TIPS A SPIN" % D.SLOT_COST, Color("#ff6a5e"), 1.0, 15)
+		return
+	stats.coins -= D.SLOT_COST
+	var sy = D.SLOT_SYMBOLS
+	if rng.randf() < D.SLOT_RIG:
+		var one = sy[rng.randi_range(0, sy.size() - 1)]
+		sl.reels = [one, one, one]
+	else:
+		sl.reels = [sy[rng.randi_range(0, sy.size() - 1)], sy[rng.randi_range(0, sy.size() - 1)], sy[rng.randi_range(0, sy.size() - 1)]]
+	sl.spin = 1.3; sfx("whir")
+
+func _slot_payout(sl: Dictionary) -> void:
+	var r: Array = sl.reels
+	var at = Vector2(sl.x, sl.y + 34)
+	var msg = "SO CLOSE!"
+	if r[0] == r[1] and r[1] == r[2]:
+		match r[0]:
+			"star":
+				room.pickups.append(_pickup("weapon", roll_weapon(3, 0.5), at, 260.0, Vector2(0, 60), 30.0)); msg = "JACKPOT!"
+			"coin":
+				drop_coins(at, 30); msg = "COIN SHOWER!"
+			"cherry":
+				drop_coins(at, 20); msg = "CHERRIES! +20"
+			"heart":
+				for p in players: p.hp = p.max_hp
+				msg = "FULL HEALTH!"
+			"bolt":
+				drop_energy(at, 8); msg = "POWER SURGE!"
+		sfx("ready"); add_shake(6); buzz_all(90)
+		for i in 20: add_part({"pos": at + Vector2(0, -60), "vel": Vector2(rng.randf_range(-200, 200), rng.randf_range(-260, -60)), "type": "confetti", "size": rng.randf_range(5, 9), "life": 0.9, "col": [Color("#ffdf5a"), Color("#ef4b3f"), Color("#8fdcc8")].pick_random(), "drag": 1.5})
+	elif r[0] == r[1] or r[1] == r[2] or r[0] == r[2]:
+		drop_coins(at, 12); msg = "A PAIR! +12"; sfx("coin")
+	else: sfx("deny")
+	float_text(Vector2(sl.x, sl.y - 96), msg, Color("#ffdf5a"), 1.4, 22)
 
 func equip_weapon(p: Player, id: String) -> void:
 	if p == me and Meta.discover(id):
@@ -1293,6 +1385,10 @@ func update_interact(dt: float) -> void:
 		cl.t += dt
 		if not cl.open and _near_any(cl.x, cl.y, 50):
 			cl.open = true; sfx("open"); later(0.4, open_recipes)
+	var sl = room.slot
+	if sl and sl.spin > 0:
+		sl.spin -= dt
+		if sl.spin <= 0: _slot_payout(sl)
 	var h = room.hatch
 	if h:
 		h.t += dt
@@ -1863,7 +1959,7 @@ func _snapshot() -> Array:
 			boss.tx, boss.ty, boss.at, boss.resist_t, boss.aim_a, boss.roll_spin, boss.burn_t > 0]
 	var pk = []
 	for k in room.pickups: pk.append([k.uid, k.type, k.id, k.pos, k.z, k.t, k.seed])
-	var rm = [room.locked, room.lock_t, room.chest, room.hatch, room.props, room.cloche, room.vendor, _shop_sold()]
+	var rm = [room.locked, room.lock_t, room.chest, room.hatch, room.props, room.cloche, room.vendor, _shop_sold(), room.altar, room.slot]
 	var flags = ""
 	for r in rooms: flags += str(int(r.seen) | (int(r.visited) << 1) | (int(r.cleared) << 2))
 	var tu = []
@@ -2000,6 +2096,7 @@ func apply_snapshot(s: Array) -> void:
 	room.pickups = pk
 	var rm: Array = s[9]
 	room.locked = rm[0]; room.lock_t = rm[1]; room.chest = rm[2]; room.hatch = rm[3]; room.cloche = rm[5]; room.vendor = rm[6]
+	room.altar = rm[8]; room.slot = rm[9]
 	if room.shop:
 		for i in mini(room.shop.size(), rm[7].size()): room.shop[i].sold = rm[7][i]
 	if room.props.size() != rm[4].size():

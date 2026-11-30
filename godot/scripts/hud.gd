@@ -345,6 +345,7 @@ func _minimap(top_right: Vector2) -> void:
 		elif r.type == "shop": col = Color("#8fdcc8")
 		elif r.type == "exit": col = Color("#b48cff")
 		elif r.type == "secret": col = Color("#ffdf5a")
+		elif r.type == "altar": col = Color("#ff7ab0")
 		_shape(Rect2(p, Vector2(cw, ch)), col, INK if r == g.room else Color(0, 0, 0, 0), 2 if r == g.room else 0, 3)
 		if r == g.room: draw_circle(p + Vector2(cw, ch) / 2, 3, INK)
 
@@ -360,6 +361,39 @@ func _wrap(s: String, size: int, max_w: float) -> Array:
 	return out
 
 ## What you're standing next to: a weapon to take or swap, or something to buy.
+## The info box for an altar's pact or the shop's slot machine.
+func _tooltip_box(s: Vector2, a: Dictionary, key: String) -> void:
+	var g = game
+	var title: String
+	var tcol: Color
+	var tag: String
+	var body = []
+	var foot: String
+	var foot_col = Color("#ffdf5a")
+	if a.kind == "altar":
+		var pact: Dictionary = D.PACTS[g.room.altar.pact]
+		title = pact.name; tcol = Color(pact.col); tag = "ALTAR  ·  ONE PACT ONLY"
+		body = ["PRICE:  " + pact.cost, "GIFT:  " + pact.gain]
+		foot = key + "ACCEPT THE PACT"
+	else:
+		title = "Lucky Spoon Slots"; tcol = Color("#ffc23d"); tag = "SLOT MACHINE"
+		body = ["Three alike: big prizes (a star is a jackpot weapon)", "A pair: 12 tips back"]
+		var afford: bool = g.stats.coins >= D.SLOT_COST
+		foot = key + "SPIN  ·  %d tips" % D.SLOT_COST + ("" if afford else "  (you have %d)" % g.stats.coins)
+		if not afford: foot_col = Color("#ff6a5e")
+	var w = 284.0
+	var lines = []
+	for b in body: lines.append_array(_wrap(b, 12, w - 24))
+	var h = 46 + lines.size() * 16 + 26
+	var sp: Vector2 = g.get_viewport().get_canvas_transform() * Vector2(a.x, a.y)
+	var x = clampf(sp.x - w / 2, 8, s.x - w - 8)
+	var y = clampf(sp.y - h - 8, 8, s.y - h - 8)
+	_shape(Rect2(x, y, w, h), Color(0.09, 0.06, 0.11, 0.92), tcol, 3, 14)
+	otext(Vector2(x + 12, y + 18), title, 17, tcol, -1, 3)
+	draw_string(font, Vector2(x + 12, y + 41), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, tcol)
+	for i in lines.size(): draw_string(font, Vector2(x + 12, y + 60 + i * 16), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CREAM)
+	draw_string(font, Vector2(x + 12, y + h - 11), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, foot_col)
+
 func _tooltip(s: Vector2, a: Dictionary) -> void:
 	var g = game
 	var me = g.me
@@ -371,6 +405,9 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 	var foot_col = Color("#ffdf5a")
 	var key = "TAP " if touch else "[E] "
 	var wid = ""
+	if a.kind == "altar" or a.kind == "slot":
+		_tooltip_box(s, a, key)
+		return
 	if a.kind == "weapon": wid = a.id
 	elif a.get("item_kind", "") == "weapon": wid = a.id
 	if wid != "":

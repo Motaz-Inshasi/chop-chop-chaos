@@ -443,6 +443,65 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
 		get_tree().quit()
+	if "--altartest" in args:   # every pact does what it says (and refuses when unaffordable); the slot machine pays and spins
+		var out: String = args[args.find("--altartest") + 1]
+		var bad = []
+		_start_run()
+		await _wait(0.3)
+		var g = game
+		var altars = 0
+		for n in 20:
+			g.start_floor(n / 5, n % 5)
+			for r in g.rooms:
+				if r.type == "altar" and r.altar != null: altars += 1
+		if altars == 0: bad.append("no altar room in 20 floors")
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(0.3)
+		var p = g.me
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		for k in D.PACTS:
+			p.max_hp = 8; p.hp = 5; p.dmg_mul = 1.0; p.rate_mul = 1.0; p.max_energy = 200.0; p.energy = 200.0; p.ult = 0.0
+			g.stats.coins = 50; g.room.pickups.clear()
+			g.room.altar = {"x": c.x, "y": c.y, "pact": k, "used": false}
+			g.take_pact(p)
+			var ok = true
+			match k:
+				"fire": ok = p.max_hp == 6 and absf(p.dmg_mul - 1.3) < 0.001
+				"haste": ok = p.max_hp == 6 and absf(p.rate_mul - 1.25) < 0.001
+				"greed": ok = g.stats.coins == 0 and g.room.pickups.any(func(q): return q.type == "weapon" and D.WEAPONS[q.id].tier == 4)
+				"storm": ok = p.max_energy == 140.0 and p.max_hp == 10 and p.hp == 10
+				"gamble": ok = (p.max_hp == 12 and p.hp == 9) or (p.max_hp == 8 and p.hp == 3)
+				"kind": ok = p.hp == 8 and absf(p.ult - 0.2) < 0.001
+			if not ok or not g.room.altar.used: bad.append("pact %s: hp %d/%d dmg %s rate %s energy %s" % [k, p.hp, p.max_hp, p.dmg_mul, p.rate_mul, p.max_energy])
+		p.max_hp = 2; p.hp = 2
+		g.room.altar = {"x": c.x, "y": c.y, "pact": "fire", "used": false}
+		g.take_pact(p)
+		if g.room.altar.used or p.max_hp != 2: bad.append("fire pact took the last heart")
+		p.max_hp = 6; p.hp = 6
+		g.room.altar = {"x": c.x, "y": c.y, "pact": "haste", "used": false}
+		g.me.pos = c + Vector2(0, 50)
+		await _wait(2.6)
+		if p.act == null or p.act.kind != "altar": bad.append("no ACCEPT prompt by the altar")
+		get_viewport().get_texture().get_image().save_png(out + "/altar.png")
+		g.room.altar = null
+		g.room.slot = {"x": c.x, "y": c.y, "spin": 0.0, "reels": ["star", "star", "star"]}
+		g.stats.coins = 100
+		g.spin_slot()
+		if g.stats.coins != 100 - D.SLOT_COST or g.room.slot.spin <= 0: bad.append("spin did not take %d tips" % D.SLOT_COST)
+		g.room.slot.reels = ["star", "star", "star"]; g.room.pickups.clear()
+		await _wait(0.6)
+		get_viewport().get_texture().get_image().save_png(out + "/slot_spin.png")
+		await _wait(1.0)
+		if not g.room.pickups.any(func(q): return q.type == "weapon"): bad.append("three stars paid no weapon")
+		get_viewport().get_texture().get_image().save_png(out + "/slot_win.png")
+		g.room.pickups.clear()
+		g.spin_slot(); g.room.slot.reels = ["coin", "coin", "cherry"]
+		await _wait(1.6)
+		var coins = g.room.pickups.filter(func(q): return q.type == "coin").size()
+		if coins != 12: bad.append("a pair paid %d coins" % coins)
+		print("ALTAR bad=", bad, " altar floors=", altars)
+		get_tree().quit()
 	if "--upgradetest" in args:   # copies level a weapon to +3 with stronger shots, a maxed copy pays tips, drops offer copies, saves keep levels
 		var out: String = args[args.find("--upgradetest") + 1]
 		var bad = []

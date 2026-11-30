@@ -32,6 +32,8 @@ class Room:
 	var cloche = null         # {x, y, open, t}
 	var ambush = false        # locked by a mimic in an already cleared room; opens when it's gone
 	var secret = ""           # door direction still hidden behind a cracked wall ("" if none or already broken)
+	var altar = null          # {x, y, pact, used}
+	var slot = null           # shop slot machine {x, y, spin, reels}
 	var secret_hp = 0.0
 	var lights = []           # grill grates: Vector2
 
@@ -99,19 +101,30 @@ static func make_floor(fi: int, rng: RandomNumberGenerator, boss_floor = true) -
 			if r.type == "combat": sh = r; break
 	if sh: sh.type = "shop"
 	# some floors hide a treasure room behind a cracked wall of an ordinary fight room
-	var hosts = rooms.filter(func(r): return r.type == "combat")
-	if hosts.size() > 0 and rng.randf() < D.SECRET_CHANCE:
-		for tries in 16:
-			var h: Room = hosts[rng.randi_range(0, hosts.size() - 1)]
-			var dk: String = DIRS.keys()[rng.randi_range(0, 3)]
-			var n: Vector2i = Vector2i(h.gx, h.gy) + DIRS[dk]
-			if map.has(n): continue
-			var sr: Room = add.call(n.x, n.y); sr.type = "secret"
-			h.doors[dk] = sr; sr.doors[OPP[dk]] = h
-			h.secret = dk; h.secret_hp = D.SECRET_HP
-			break
+	if rng.randf() < D.SECRET_CHANCE:
+		var sr = _attach(rooms, map, rng, "secret")
+		if sr != null:
+			var back: String = sr.doors.keys()[0]
+			var h: Room = sr.doors[back]
+			h.secret = OPP[back]; h.secret_hp = D.SECRET_HP
+	if rng.randf() < D.ALTAR_CHANCE: _attach(rooms, map, rng, "altar")
 	for r in rooms: build_room(r, rng)
 	return rooms
+
+## Hang one extra room of `type` off a random fight room, in a free grid cell; null if none fits.
+static func _attach(rooms: Array, map: Dictionary, rng: RandomNumberGenerator, type: String) -> Room:
+	var hosts = rooms.filter(func(r): return r.type == "combat")
+	if hosts.is_empty(): return null
+	for tries in 16:
+		var h: Room = hosts[rng.randi_range(0, hosts.size() - 1)]
+		var dk: String = DIRS.keys()[rng.randi_range(0, 3)]
+		var n: Vector2i = Vector2i(h.gx, h.gy) + DIRS[dk]
+		if map.has(n): continue
+		var r = Room.new(); r.gx = n.x; r.gy = n.y; r.idx = rooms.size(); r.type = type
+		map[n] = r; rooms.append(r)
+		h.doors[dk] = r; r.doors[OPP[dk]] = h
+		return r
+	return null
 
 ## The three wall tiles a door in direction d opens.
 static func door_tiles(d: String) -> Array:

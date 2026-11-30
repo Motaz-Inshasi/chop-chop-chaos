@@ -76,6 +76,8 @@ func _draw_all() -> void:
 	for e in g.enemies: list.append([e.pos.y, 3, e])
 	for tt in g.turrets: list.append([tt.pos.y, 9, tt])
 	for pt in g.pets: list.append([pt.pos.y, 13, pt])
+	if r.altar: list.append([r.altar.y, 14, r.altar])
+	if r.slot: list.append([r.slot.y, 15, r.slot])
 	for p in g.players:
 		list.append([p.pos.y, 4, p])
 		if p.ult_kind == "cleavers": list.append([p.pos.y + 0.6, 10, p])
@@ -101,6 +103,8 @@ func _draw_all() -> void:
 			11: _draw_pan(it[2])
 			12: _draw_shield(it[2])
 			13: _draw_pet(it[2])
+			14: _draw_altar(it[2])
+			15: _draw_slot(it[2])
 	_draw_telegraphs()
 	_draw_falling()
 	for st in g.strikes:
@@ -259,6 +263,65 @@ func _draw_pot(tt: Dictionary) -> void:
 	Art.draw(self, "pot", p, Art.frame_at("pot", game.t), false, 0, Vector2(s, 2.0 - s), Color(1, 1, 1, fade))
 	var k: float = tt.t / tt.max
 	draw_arc(p + Vector2(0, -78), 9, -PI / 2, -PI / 2 + TAU * k, 20, Color("#9b7fd1"), 3)
+
+## A stone altar; its pact burns as a bobbing flame in the bowl until it's taken, then only smoke is left.
+func _draw_altar(al: Dictionary) -> void:
+	var t: float = game.t
+	var p = Vector2(al.x, al.y)
+	var col = Color(D.PACTS[al.pact].col)
+	shadow(p, 38, 10, 0.3)
+	var stone = Color("#8d8a99")
+	draw_rect(Rect2(p.x - 28, p.y - 30, 56, 30), stone); draw_rect(Rect2(p.x - 28, p.y - 30, 56, 30), INK, false, 3)
+	draw_rect(Rect2(p.x - 36, p.y - 40, 72, 11), stone.lightened(0.18)); draw_rect(Rect2(p.x - 36, p.y - 40, 72, 11), INK, false, 3)
+	var rune = Color(col, 0.25 if al.used else 0.85)
+	for i in 3: draw_line(p + Vector2(-16 + i * 16, -24), p + Vector2(-12 + i * 16, -8), rune, 2.5)
+	ellipse(p + Vector2(0, -44), 18, 6, Color("#5b5866")); ellipse_ring(p + Vector2(0, -44), 18, 6, INK, 2.5)
+	if al.used:
+		var k = fmod(t * 0.7, 1.0)
+		draw_circle(p + Vector2(sin(t * 2.0) * 4, -52 - k * 30), 5 + k * 5, Color(0.8, 0.78, 0.85, 0.35 * (1.0 - k)))
+		return
+	var fl = 1.0 + 0.12 * sin(t * 13.0)
+	var c = p + Vector2(0, -58 + sin(t * 3.0) * 3)
+	draw_circle(c, 15 * fl, Color(col, 0.22))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(-9, 6), c + Vector2(0, -16 * fl), c + Vector2(9, 6)]), col)
+	draw_circle(c + Vector2(0, 3), 8, col); draw_circle(c + Vector2(0, 3), 4, Color(1, 1, 0.9))
+	text(p + Vector2(0, -88 + sin(t * 2.0) * 2), D.PACTS[al.pact].name, 13, col)
+
+## The shop's slot machine: three reels in a red cabinet; while spinning the reels blur and stop one by one and the lever is down.
+func _draw_slot(sl: Dictionary) -> void:
+	var t: float = game.t
+	var p = Vector2(sl.x, sl.y)
+	var spinning: bool = sl.spin > 0
+	shadow(p, 30, 8, 0.3)
+	var body = Rect2(p.x - 26, p.y - 74, 52, 74)
+	draw_rect(body, Color("#c0392b")); draw_rect(body, INK, false, 3)
+	draw_rect(Rect2(p.x - 26, p.y - 82, 52, 10), Color("#ffc23d")); draw_rect(Rect2(p.x - 26, p.y - 82, 52, 10), INK, false, 2.5)
+	for i in 3:
+		var on = spinning and (int(t * 10) + i) % 2 == 0
+		draw_circle(p + Vector2(-16 + i * 16, -77), 3, Color("#fff4e0") if on else Color("#7a3a2a"))
+	draw_rect(Rect2(p.x - 22, p.y - 62, 44, 22), Color("#fff4e0")); draw_rect(Rect2(p.x - 22, p.y - 62, 44, 22), INK, false, 2.5)
+	for i in 3:
+		var stop = sl.spin < 0.85 - i * 0.25
+		var sym: String = sl.reels[i] if (not spinning or stop) else D.SLOT_SYMBOLS[(int(t * 18) + i * 2) % D.SLOT_SYMBOLS.size()]
+		_slot_sym(p + Vector2(-14 + i * 14, -51), sym)
+	var lever = 12.0 if spinning else -14.0
+	draw_line(p + Vector2(26, -40), p + Vector2(34, -40), INK, 4)
+	draw_line(p + Vector2(34, -40), p + Vector2(34, -40 + lever), INK, 4)
+	draw_circle(p + Vector2(34, -40 + lever), 5, Color("#ef4b3f")); draw_arc(p + Vector2(34, -40 + lever), 5, 0, TAU, 12, INK, 2)
+	text(p + Vector2(0, -22), "%d" % D.SLOT_COST, 12, Color("#ffdf5a"), 3)
+
+func _slot_sym(c: Vector2, sym: String) -> void:
+	match sym:
+		"cherry":
+			draw_line(c + Vector2(-2, 0), c + Vector2(1, -6), Color("#3a7a2a"), 1.5); draw_line(c + Vector2(3, 1), c + Vector2(1, -6), Color("#3a7a2a"), 1.5)
+			draw_circle(c + Vector2(-2.5, 2), 3, Color("#ef4b3f")); draw_circle(c + Vector2(3, 3), 3, Color("#ef4b3f"))
+		"coin":
+			draw_circle(c, 5, Color("#ffc23d")); draw_arc(c, 5, 0, TAU, 14, INK, 1.2); draw_circle(c, 2, Color("#e3a91c"))
+		"heart":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, 5), c + Vector2(-5, -1), c + Vector2(-3, -4), c + Vector2(0, -2), c + Vector2(3, -4), c + Vector2(5, -1)]), Color("#ef4b3f"))
+		"bolt":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(1, -6), c + Vector2(-4, 1), c + Vector2(0, 1), c + Vector2(-1, 6), c + Vector2(4, -1), c + Vector2(0, -1)]), Color("#4fc3ff"))
+		_: _star(c, 6, Color("#ffdf5a"))
 
 func _draw_pet(pt: Dictionary) -> void:
 	if pt.kind == "buzz": shadow(pt.pos, 6, 2, 0.12)
