@@ -319,6 +319,13 @@ func _ult_gauge(c: Vector2, r: float, show_key: bool) -> void:
 	if not ready: draw_arc(c, r - 4, -PI / 2, -PI / 2 + TAU * clampf(k, 0, 1), 32, col if not active else Color("#ffdf5a"), 6)
 	var ia = Color(1, 1, 1, 1.0 if ready or active else 0.55)
 	if Art.info.has("ult_" + me.ch): Art.draw(self, "ult_" + me.ch, c, 0, false, 0, Vector2.ONE * (r / 30.0), ia)
+	elif me.ch == "fizz":   # Liquid Nitrogen: a snowflake
+		for i in 3:
+			var sd = Vector2.from_angle(i * PI / 3) * r * 0.44
+			draw_line(c - sd, c + sd, Color(INK, ia.a), maxf(4.5, r * 0.17))
+		for i in 3:
+			var sd = Vector2.from_angle(i * PI / 3) * r * 0.44
+			draw_line(c - sd, c + sd, Color(0.78, 0.94, 1.0, ia.a), maxf(2.2, r * 0.08))
 	elif me.ch == "tex":   # Smoke Out: a puff of smoke
 		for q in [Vector2(-0.2, 0.08), Vector2(0.2, 0.08), Vector2(0, -0.14)]: draw_circle(c + q * r, r * 0.27, Color(INK, ia.a))
 		for q in [Vector2(-0.2, 0.08), Vector2(0.2, 0.08), Vector2(0, -0.14)]: draw_circle(c + q * r, r * 0.22, Color(0.86, 0.84, 0.9, ia.a))
@@ -345,7 +352,7 @@ func _partner(x0: float, Tp: float) -> void:
 		if p == g.me: continue
 		var col = Color(D.CHARS[p.ch].col)
 		_shape(Rect2(x0 - 6, Tp + 2, 46 + int(ceil(p.max_hp / 2.0)) * 17, 28), Color(0.11, 0.08, 0.13, 0.72), col, 2, 14)
-		otext(Vector2(x0 + 2, Tp + 16), D.CHARS[p.ch].name.split(" ")[0].to_upper(), 11, col, -1, 3)
+		otext(Vector2(x0 + 2, Tp + 16), D.short_name(p.ch).to_upper(), 11, col, -1, 3)
 		if p.dead: otext(Vector2(x0 + 50, Tp + 16), "DOWN!", 12, Color("#ff6a5e") if int(g.t * 4) % 2 else CREAM, -1, 3)
 		else:
 			for i in int(ceil(p.max_hp / 2.0)): _heart(Vector2(x0 + 56 + i * 17, Tp + 16), clampf((p.hp - i * 2) / 2.0, 0, 1), 0.85)

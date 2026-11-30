@@ -492,7 +492,8 @@ func _draw_enemy(e) -> void:
 		sc *= 0.4 + 0.6 * ob
 	var mod = FLASH if e.flash > 0 else Color.WHITE
 	if e.flash <= 0:
-		if e.glaze_t > 0: mod = Color(1.25, 0.85, 0.55)   # caramel
+		if e.frost_t > 0: mod = Color(0.7, 0.92, 1.4)   # frozen solid
+		elif e.glaze_t > 0: mod = Color(1.25, 0.85, 0.55)   # caramel
 		elif e.charm_t > 0: mod = Color(1.15, 0.8, 1.4)
 		elif e.burn_t > 0: mod = Color(1.35, 0.9, 0.7)
 		elif e.slow_t > 0 or game.any_pw("freeze"): mod = Color(0.75, 0.95, 1.3)
@@ -511,7 +512,7 @@ func _draw_enemy(e) -> void:
 		var br: float = e.r * (1.4 + (D.WEAPONS.gum.gum.t - e.gum_t) * 0.15)
 		draw_circle(c, br, Color(1, 0.48, 0.78, 0.35)); draw_arc(c, br, 0, TAU, 32, Color(1, 0.62, 0.86, 0.9), 2.5)
 		draw_circle(c + Vector2(-br * 0.4, -br * 0.45), br * 0.16, Color(1, 1, 1, 0.6))
-	elif e.stun_t > 0 and e.glaze_t <= 0:   # dizzy stars (glazed veggies are just stuck)
+	elif e.stun_t > 0 and e.glaze_t <= 0 and e.frost_t <= 0:   # dizzy stars (glazed veggies are just stuck)
 		for i in 3:
 			var a = t * 7 + i * TAU / 3
 			_star(e.pos + Vector2(cos(a) * e.r * 0.9, -e.r * 2.3 + sin(a) * 4), 4.5, Color("#ffdf5a"))
@@ -559,7 +560,7 @@ func _draw_tag(p) -> void:
 		if k > 0: draw_arc(p.pos + Vector2(0, -64), 18, -PI / 2, -PI / 2 + TAU * k, 32, Color("#8fdcc8"), 5)
 		text(p.pos + Vector2(0, -92 + sin(game.t * 6) * 2), "REVIVING" if k > 0 else "HELP!", 14, Color("#8fdcc8") if k > 0 else Color("#ff6a5e"))
 	elif p != game.me:
-		text(p.pos + Vector2(0, -80), D.CHARS[p.ch].name.split(" ")[0].to_upper(), 12, col)
+		text(p.pos + Vector2(0, -80), D.short_name(p.ch).to_upper(), 12, col)
 
 func _draw_boss(b: Dictionary) -> void:
 	var t: float = game.t
@@ -569,7 +570,7 @@ func _draw_boss(b: Dictionary) -> void:
 	if b.roar_t > 0: p += Vector2(sin(t * 70) * 3, cos(t * 55) * 2)
 	var land: float = b.land_t / 0.25 if b.land_t > 0 else 0.0
 	var roar: float = sin(minf(1, b.roar_t) * PI) * 0.12 if b.roar_t > 0 else 0.0
-	var mod = FLASH if b.flash > 0 else (Color(1.35, 0.9, 0.7) if b.get("burn_t", 0.0) > 0 else (Color(1.25, 0.85, 0.55) if b.get("glaze_t", 0.0) > 0 else Color.WHITE))
+	var mod = FLASH if b.flash > 0 else (Color(1.35, 0.9, 0.7) if b.get("burn_t", 0.0) > 0 else (Color(1.25, 0.85, 0.55) if b.get("glaze_t", 0.0) > 0 else (Color(0.7, 0.92, 1.4) if b.get("chill_t", 0.0) > 0 else Color.WHITE)))
 	var sc = Vector2(1 + land * 0.2 + roar, 1 - land * 0.2 + roar * 0.6)
 	var rg = _rig("boss")
 	BossPuppets.update(rg, b, get_process_delta_time())

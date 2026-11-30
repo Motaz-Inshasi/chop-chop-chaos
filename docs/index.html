@@ -1352,6 +1352,7 @@ function drawWeaponShape(c, k) {
 function nozzle(c, x, col) { c.beginPath(); c.moveTo(x, -4); c.lineTo(x + 9, -1.5); c.lineTo(x + 9, 1.5); c.lineTo(x, 4); c.closePath(); fs(c, col, 2.2); }
 function handle(c, len, col) { rr(c, -2, -2.5, len, 5, 2.5); fs(c, col || '#5c341f', 2.2); }
 const WEAPON_ART2 = {
+  foam: c => { handle(c, 9, '#6d7680'); circ(c, 15, 0, 8.5); sfill(c, 15, 0, 8.5, '#bfefff', 2.5); rr(c, 21, -3, 12, 6, 2); fs(c, '#e4f6ff', 2); circ(c, 13, -2.5, 1.8); c.fillStyle = '#ffffff'; c.fill(); circ(c, 17.5, 3, 1.4); c.fill(); circ(c, 35, -1, 2.6); fs(c, '#ffffff', 1.2); circ(c, 38, -5, 1.8); fs(c, '#ffffff', 1); },
   stirfry: c => { handle(c, 12); ell(c, 22, 0, 12, 6.5); sfill(c, 22, 0, 12, '#3a3440', 2.5); ell(c, 22, -3, 8.5, 2.6); c.fillStyle = '#e8a23a'; c.fill(); circ(c, 25, -9.5, 2.4); fs(c, '#6cc456', 1.2); circ(c, 18.5, -10.5, 2.1); fs(c, '#ef4b3f', 1.2); circ(c, 29, -6.5, 1.8); fs(c, '#ffd23d', 1.1); },
   cocoa: c => { rr(c, -2, -7, 24, 14, 5); sfill(c, 10, 0, 13, '#6b3a22', 2.5); rr(c, 5, -7, 5, 14, 1.5); fs(c, '#fff3e6', 1.6); nozzle(c, 22, '#3b2418'); rr(c, 9, -12.5, 8, 6, 2.5); fs(c, '#ffffff', 1.8); },
   bbq: c => { rr(c, 0, -6.5, 22, 13, 5); sfill(c, 11, 0, 12, '#7a3a1e', 2.5); rr(c, 5, -3, 10, 6, 2); fs(c, '#ff9a2a', 1.5); nozzle(c, 22, '#2a1d2e'); },

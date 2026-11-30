@@ -45,6 +45,9 @@ static func activate(g, p) -> void:
 			p.ult_kind = "cleavers"; p.ult_t = 7.0; p.ult_dur = 7.0
 		"yuki":
 			p.ult_seq = {"targets": targets, "i": 0, "t": 0.0, "start": p.pos, "from": p.pos, "back": false}
+		"fizz":
+			p.ult_kind = "nitro"; p.ult_t = 0.6; p.ult_dur = 0.6
+			freeze_all(g, p)
 		"tex":
 			p.ult_kind = "smoke"; p.ult_t = 6.0; p.ult_dur = 6.0
 			g.turrets.append({"kind": "smoke", "pos": p.pos, "t": 6.0, "max": 6.0, "cd": 0.0, "recoil": 0.0, "owner": p, "ang": 0.0})
@@ -173,6 +176,19 @@ static func omakase_tick(g, p, dt: float) -> void:
 			g.add_part({"pos": p.pos, "type": "wave", "size": 120.0, "life": 0.35, "col": Color("#3a6ad6")})
 
 ## Nonna's pot: fires homing meatballs at the nearest veggie.
+## Dr. Fizz's Liquid Nitrogen: every veggie in the room freezes solid (D.NITRO_T), enemy shots shatter, and a
+## boss slows to half speed for as long.
+static func freeze_all(g, p) -> void:
+	g.sfx("freeze"); g.add_shake(5)
+	g.add_part({"pos": p.pos, "type": "wave", "size": 900.0, "life": 0.7, "col": Color("#9fe6ff")})
+	for e in g.enemies:
+		if e.dead or e.state == "spawn": continue
+		e.stun_t = maxf(e.stun_t, D.NITRO_T); e.frost_t = D.NITRO_T
+		for i in 3: g.puff(e.pos + Vector2(g.rng.randf_range(-e.r, e.r), -g.rng.randf_range(0, e.r * 2)), Color("#dff6ff"), 1.0)
+	for b in g.ebul: g.puff(b.pos, Color("#dff6ff"), 0.7)
+	g.ebul.clear()
+	if g.boss != null and not g.boss.dead: g.boss["chill_t"] = D.NITRO_T
+
 ## Tex's Smoke Out: the cloud trails him; veggies inside forget the chefs and turn on each other while they
 ## smolder, and enemy shots that drift in fizzle out.
 static func _smoke_tick(g, tt: Dictionary, dt: float) -> void:

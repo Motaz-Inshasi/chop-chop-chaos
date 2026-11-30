@@ -731,6 +731,59 @@ func _test_hook(args: Array) -> void:
 		print("PIE bad=", bad, " prices=", prices, " offers=", offers)
 		get_tree().quit()
 		return
+	if "--fizztest" in args:   # Dr. Fizz: Foam Blaster starter, every shot slows, Liquid Nitrogen freezes the room and chills a boss
+		var out: String = args[args.find("--fizztest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.tutorial_done = true
+		Meta.unlocked.erase("fizz")
+		var ten = {}
+		for a10 in D.ACHIEVEMENTS.slice(0, 10): ten[a10.id] = true
+		Meta.achs = ten
+		if not Meta.check_unlocks({"bosses": 0, "kills": 0}, false).has("fizz"): bad.append("10 trophies did not unlock Dr. Fizz")
+		my_char = "fizz"
+		_start_run()
+		await _wait(0.4)
+		var g = game
+		var p = g.me
+		if p.weapons != ["foam"] or D.short_name("fizz") != "Fizz": bad.append("starter %s name %s" % [p.weapons, D.short_name("fizz")])
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(0.3)
+		p = g.me
+		p.hp = 99; p.max_hp = 99
+		var dummy = g.spawn_enemy("tomato", p.pos + Vector2(260, 0))
+		dummy.state = "idle"; dummy.hp = 9999.0
+		g._bullet_hit(_test_shot("ketchup"), dummy, false)
+		if dummy.slow_t <= 0: bad.append("Cold Hands did not slow")
+		dummy.dead = true; g.enemies.erase(dummy)
+		var es = []
+		for i in 3:
+			var e = g.spawn_enemy(["tomato", "burger", "carrot"][i], p.pos + Vector2(-150 + i * 150, -140))
+			e.state = "idle"; e.hp = 60.0; es.append(e)
+		g.eshoot(p.pos + Vector2(200, 0), PI, 50.0, "tear")
+		p.ult = 1.0
+		Ults.activate(g, p)
+		if not es.all(func(e): return e.frost_t > 0 and e.stun_t >= D.NITRO_T - 0.01): bad.append("not frozen")
+		if g.ebul.size() > 0: bad.append("enemy shots survived")
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/frozen.png")
+		g.start_floor(0, D.FLOORS_PER_KITCHEN - 1)
+		await _wait(0.3)
+		Bosses.spawn(g)
+		g.boss.state = "idle"; g.boss.z = 0.0; g.cine = null
+		g.me.ult = 1.0; g.me.ult_t = 0.0
+		Ults.activate(g, g.me)
+		if g.boss.get("chill_t", 0.0) <= 0: bad.append("boss not chilled")
+		leave_to_title()
+		Meta.unlocked["fizz"] = true
+		menu.sel = "fizz"; menu.show_chars("")
+		await _wait(0.8)
+		get_viewport().get_texture().get_image().save_png(out + "/chars.png")
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("FIZZ bad=", bad)
+		get_tree().quit()
+		return
 	if "--textest" in args:   # Tex: BBQ starter, shots light veggies, burning ones take +25%, Smoke Out pacifies and eats enemy shots
 		var out: String = args[args.find("--textest") + 1]
 		var bad = []

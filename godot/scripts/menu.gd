@@ -584,17 +584,18 @@ func show_chars(coop_role = "") -> void:
 	if main.daily_run and coop_role == "": v.add_child(label("Daily challenge: " + Meta.daily_info().mod.name, 16, MUSTARD, 5))
 	var status = label("", 16, MINT, 5); status.name = "Status"; v.add_child(status)
 	var cards = _row(10)
+	var ck = clampf((880.0 - 10.0 * (D.CHAR_ORDER.size() - 1)) / D.CHAR_ORDER.size(), 70.0, 96.0) / 96.0   # more chefs, smaller cards
 	for id in D.CHAR_ORDER:
 		var open: bool = Meta.is_unlocked(id)
-		var b = Button.new(); b.custom_minimum_size = Vector2(96, 116); b.toggle_mode = true; b.button_pressed = id == sel
+		var b = Button.new(); b.custom_minimum_size = Vector2(96, 116) * ck; b.toggle_mode = true; b.button_pressed = id == sel
 		var sb = StyleBoxFlat.new(); sb.bg_color = CREAM if open else Color("#8a7f8c"); sb.border_color = INK; sb.set_border_width_all(4); sb.set_corner_radius_all(16)
 		var sbs = sb.duplicate(); sbs.border_color = Color(D.CHARS[id].col); sbs.set_border_width_all(6)
 		b.add_theme_stylebox_override("normal", sb); b.add_theme_stylebox_override("hover", sb); b.add_theme_stylebox_override("pressed", sbs); b.add_theme_stylebox_override("focus", sbs)
-		var pic = _chef_pic(id, Meta.outfit_for(id), Vector2(90, 94), 1.05)
-		pic.position = Vector2(3, 0)
+		var pic = _chef_pic(id, Meta.outfit_for(id), Vector2(90, 94) * ck, 1.05 * ck)
+		pic.position = Vector2(3, 0) * ck
 		if not open: pic.modulate = Color(0.1, 0.07, 0.12, 0.85)
 		b.add_child(pic)
-		var nm = label(D.CHARS[id].name.split(" ")[0] if open else "LOCKED", 15, INK, 0); nm.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); nm.offset_top = -24; nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var nm = label(D.short_name(id) if open else "LOCKED", int(15 * ck), INK, 0); nm.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); nm.offset_top = -24 * ck; nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(nm)
 		b.pressed.connect(_pick_chef.bind(id, coop_role))
 		cards.add_child(b)

@@ -305,6 +305,7 @@ const LOOK = {
 	"coco": {"coat": Color("#fff1e2"), "skin": Color("#d39a72"), "w": 0.97},
 	"mei": {"coat": Color("#d8342a"), "skin": Color("#f2d0b0"), "w": 0.95},
 	"tex": {"coat": Color("#4a6fa5"), "skin": Color("#e8b48c"), "w": 1.08},
+	"fizz": {"coat": Color("#f4f8fb"), "skin": Color("#f0c8a8"), "w": 1.0},
 }
 
 ## Advance Gusto's rig one frame. Emits step dust through g.add_part.
@@ -415,6 +416,16 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			shade(ci, rrect(-7, -21, 14, 18, 5), Vector2(0, -12), 11, Color(ac if ac != "" else "#9a5a36"), mod, 2.2)
 			for d in [Vector2(-4, -20), Vector2(0, -19), Vector2(4, -20)]:
 				fill(ci, ell(d, 1.6, 2.6, 0, 0, 8), Color("#fff1e2"), mod, 0)
+		"fizz":
+			ci.draw_line(Vector2(-9, -27), Vector2(-3, -10), Color("#9aa6b3", mod.a), 2.5, true)
+			ci.draw_line(Vector2(9, -27), Vector2(3, -10), Color("#9aa6b3", mod.a), 2.5, true)
+			var bow = Color(ac if ac != "" else "#3a8ee8")
+			fill(ci, PackedVector2Array([Vector2(-7, -28), Vector2(-1, -25.5), Vector2(-7, -23)]), bow, mod, 1.4)
+			fill(ci, PackedVector2Array([Vector2(7, -28), Vector2(1, -25.5), Vector2(7, -23)]), bow, mod, 1.4)
+			fill(ci, ell(Vector2(0, -25.5), 1.8, 1.8, 0, 0, 8), bow.darkened(0.2), mod, 1.0)
+			fill(ci, rrect(3, -19, 6, 6, 1), Color("#e4e9ef"), mod, 1.2)
+			ci.draw_line(Vector2(4.5, -19), Vector2(4.5, -22), Color("#ef4b3f", mod.a), 1.5)
+			ci.draw_line(Vector2(7, -19), Vector2(7, -21.5), Color("#3a8ee8", mod.a), 1.5)
 		"tex":
 			for sus_x in [-6.0, 6.0]: ci.draw_line(Vector2(sus_x, -27), Vector2(sus_x * 0.8, -4), Color("#3b2a1f", mod.a), 3.0, true)
 		"yuki":
@@ -444,6 +455,9 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			ci.draw_set_transform_matrix(head)
 		"nonna":
 			shade(ci, ell(Vector2(-4 + tail * 0.03, -49), 6, 6), Vector2(-4, -49), 6, Color("#dcd7e0"), mod, 2.2)
+		"fizz":
+			for hq in [Vector2(-13 - tail * 0.02, -40), Vector2(13 + tail * 0.02, -40), Vector2(-7, -49), Vector2(7, -49)]:
+				shade(ci, ell(hq, 6.5, 6), hq, 6.5, Color("#dcd9e4"), mod, 2.2)
 		"mei":
 			var mb = Vector2(tail * 0.03, -51)
 			for sk in [[Vector2(-10, -6), Vector2(9, 5)], [Vector2(-9, 5), Vector2(10, -6)]]:
@@ -500,6 +514,11 @@ static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, we
 			arc(mh, Vector2(0, -37), 13.2, PI * 1.0, PI * 2.0)
 			mh.append(Vector2(12.8, -34)); mh.append(Vector2(10.5, -42)); mh.append(Vector2(-10.5, -42)); mh.append(Vector2(-12.8, -34))
 			shade(ci, mh, Vector2(0, -44), 12, Color("#1e1a22"), mod, 2.2)
+		"fizz":
+			fill(ci, rrect(-13, -47.5, 26, 3.5, 1.5), Color("#3a3440"), mod, 1.4)
+			for gx in [-5.5, 5.5]:
+				fill(ci, ell(Vector2(gx, -47), 4.6, 4.2, 0, 0, 14), Color("#7fd8ff"), mod, 2.0)
+				Puppet.fill(ci, ell(Vector2(gx - 1.4, -48.4), 1.3, 1.0, 0, 0, 8), Color(1, 1, 1, 0.8 * mod.a), Color.WHITE, 0)
 		"tex":
 			var th = PackedVector2Array()
 			arc(th, Vector2(0, -37), 13.2, PI * 1.02, PI * 1.98)

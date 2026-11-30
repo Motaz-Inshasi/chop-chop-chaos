@@ -56,6 +56,7 @@ const WEAPONS = {
 	# Common
 	"cocoa": {"name": "Cocoa Cannon", "tier": 0, "rate": 4.5, "dmg": 1.3, "speed": 520.0, "spread": 0.05, "count": 1, "life": 0.85, "kind": "blob", "col": "#6b3a22", "r": 7.0, "slow": 0.8, "sfx": "squirt", "kick": 3.0, "trait": "Warm cocoa globs that make veggies sluggish."},
 	"stirfry": {"name": "Stir-Fry Flinger", "tier": 0, "rate": 3.2, "dmg": 0.9, "speed": 540.0, "spread": 0.05, "count": 2, "fan": 0.18, "life": 0.95, "kind": "blob", "col": "#e8a23a", "r": 6.0, "sfx": "squirt", "kick": 3.0, "trait": "Two sizzling bites of stir-fry per toss."},
+	"foam": {"name": "Foam Blaster", "tier": 0, "rate": 5.0, "dmg": 1.0, "speed": 500.0, "spread": 0.06, "count": 1, "life": 0.9, "kind": "blob", "col": "#bfefff", "r": 6.5, "slow": 0.6, "sfx": "squirt", "kick": 2.0, "trait": "Fizzy foam that makes veggies sluggish."},
 	"bbq": {"name": "BBQ Sauce Splasher", "tier": 0, "rate": 5.0, "dmg": 1.4, "speed": 540.0, "spread": 0.06, "count": 1, "life": 0.85, "kind": "blob", "col": "#7a3a1e", "r": 7.0, "knock": 1.8, "sfx": "squirt", "kick": 4.0, "trait": "Smoky globs that shove veggies back."},
 	"olive": {"name": "Olive Pitter", "tier": 0, "rate": 9.0, "dmg": 0.75, "speed": 680.0, "spread": 0.08, "count": 1, "life": 0.8, "kind": "pea", "col": "#4b5d23", "r": 4.5, "sfx": "pip", "kick": 2.0, "trait": "Rapid-fire olive pits."},
 	"spatula": {"name": "Spatula Slapper", "tier": 0, "rate": 2.4, "dmg": 2.2, "speed": 480.0, "spread": 0.04, "count": 1, "life": 0.55, "kind": "cleaver", "col": "#b9c2cc", "r": 10.0, "knock": 3.0, "sfx": "whir", "kick": 5.0, "trait": "Short range, huge knockback."},
@@ -141,6 +142,8 @@ const CHARS = {
 		"passive": "Comfort Food: the whole team heals half a heart after every cleared room.", "ult": "Caramel Glaze", "ult_desc": "Glazes every veggie in the room: stuck for 3.5 seconds and taking 50% more damage."},
 	"mei": {"name": "Mei", "title": "The Wok Master", "col": "#2fb38a", "hp": 6, "speed": 240.0, "weapon": "stirfry", "ult_cost": 110.0,
 		"passive": "Wok Toss: her shots bounce off walls one extra time.", "ult": "Wok Tornado", "ult_desc": "A blazing tornado spins for 6 seconds, pulling veggies in and scorching them."},
+	"fizz": {"name": "Dr. Fizz", "short": "Fizz", "title": "The Mad Scientist", "col": "#4fb8e8", "hp": 6, "speed": 230.0, "weapon": "foam", "ult_cost": 120.0,
+		"passive": "Cold Hands: every shot he lands slows the veggie down.", "ult": "Liquid Nitrogen", "ult_desc": "Freezes every veggie in the room solid for 4 seconds, shatters their shots, and slows a boss to half speed."},
 	"tex": {"name": "Tex", "title": "The Pitmaster", "col": "#b8742e", "hp": 6, "speed": 225.0, "weapon": "bbq", "ult_cost": 115.0,
 		"passive": "Smokehouse: his shots can set veggies on fire, and burning veggies take 25% more damage.", "ult": "Smoke Out", "ult_desc": "Hickory smoke follows him for 6 seconds: veggies inside turn on each other and smolder, and their shots fizzle out."},
 }
@@ -149,7 +152,13 @@ const CHARS = {
 const MELEE = {"gusto": {"name": "Frying Pan", "sfx": "bonk"}, "rosa": {"name": "Rolling Pin", "sfx": "bonk"},
 	"brutus": {"name": "Meat Cleaver", "sfx": "slice"}, "yuki": {"name": "Chef's Knife", "sfx": "slice"}, "nonna": {"name": "Wooden Spoon", "sfx": "bonk"},
 	"coco": {"name": "Whisk", "sfx": "bonk"}, "mei": {"name": "Wok Spatula", "sfx": "bonk"},
-	"tex": {"name": "Grill Tongs", "sfx": "bonk"}}
+	"tex": {"name": "Grill Tongs", "sfx": "bonk"}, "fizz": {"name": "Stirring Rod", "sfx": "bonk"}}
+const NITRO_T = 4.0       # Dr. Fizz's Liquid Nitrogen
+
+## The name on a chef card or a co-op tag ("Nonna", "Fizz").
+static func short_name(id: String) -> String:
+	var c: Dictionary = CHARS[id]
+	return c.get("short", c.name.split(" ")[0])
 const SMOKE_R = 190.0     # Tex's Smoke Out cloud
 const TORNADO_R = 230.0   # Mei's Wok Tornado pulls veggies from this far
 const GLAZE_T = 3.5     # Coco's Caramel Glaze: veggies stuck this long, taking GLAZE_DMG x damage (a boss only takes the extra damage)
@@ -158,7 +167,7 @@ const MELEE_DMG = 3.0       # x the chef's damage, +25% per kitchen
 const MELEE_CD = 0.45
 const MELEE_REACH = 34.0    # px between the chef's chest and the veggie's edge
 const MELEE_ENERGY = 4.0
-const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna", "coco", "mei", "tex"]
+const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna", "coco", "mei", "tex", "fizz"]
 const UNLOCKS = {
 	"rosa": {"cost": 40, "goal": "boss1", "text": "Beat King Cabbage"},
 	"brutus": {"cost": 60, "goal": "boss2", "text": "Beat Sundae Supreme"},
@@ -167,6 +176,7 @@ const UNLOCKS = {
 	"coco": {"cost": 150, "goal": "coop", "text": "Play a run in co-op"},
 	"mei": {"cost": 130, "goal": "challenge", "text": "Win a challenge room"},
 	"tex": {"cost": 160, "goal": "win", "text": "Win a run"},
+	"fizz": {"cost": 180, "goal": "trophies", "text": "Earn 10 trophies"},
 }
 const UPGRADES = [
 	{"id": "heart", "name": "Hearty Breakfast", "desc": "Start every run with +1 max heart.", "costs": [120]},
