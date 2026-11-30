@@ -252,7 +252,9 @@ func _on_packet(m: Array) -> void:
 				if paused: menu.show_pause()
 				else: menu.hide_all()
 		"fx":
-			if m[1] == "hurt": game.hurt_flash = 0.35; game.add_shake(9); Haptic.buzz(140 if m[2] else 70)
+			if m[1] == "hurt":
+				game.hurt_flash = 0.35; game.add_shake(9); Haptic.buzz(140 if m[2] else 70)
+				if m.size() > 3 and game.me: game.me.vel += m[3]   # the knock: this phone moves my chef
 			elif m[1] == "buzz": Haptic.buzz(m[2])
 			elif m[1] == "p2": Snd.boss_phase2()
 			elif m[1] == "toast": game.toast = {"title": m[2], "sub": m[3], "col": Color(m[4]), "t": 0.0, "dur": m[5]}
@@ -287,7 +289,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN or ev.button_index == MOUSE_BUTTON_WHEEL_UP: _act("swap")
 
 func _act(a: String) -> void:
-	if coop == "guest": Lan.send(["a", a]); return
+	if coop == "guest":
+		Lan.send(["a", a])
+		if a == "dash": game.me.inp.dash = true   # dashes at once on this phone too
+		return
 	var p: Game.Player = game.me
 	if a == "dash": p.inp.dash = true
 	elif a == "swap": p.inp.swap = true
@@ -321,12 +326,11 @@ func _process(dt: float) -> void:
 		if mv.length() > 1: mv = mv.normalized()
 		aim = (game.get_global_mouse_position() - (game.me.pos + Vector2(0, -18))).angle()
 		fire = (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not hud.over_slot(get_viewport().get_mouse_position())) or Input.is_physical_key_pressed(KEY_J)
+	var p: Game.Player = game.me
+	p.inp.move = mv; p.inp.aim = aim; p.inp.auto = auto; p.inp.fire = fire   # a guest steers its own chef too (game._steer)
 	if coop == "guest":
 		_in_t -= dt
-		if _in_t <= 0: _in_t = 1.0 / 30.0; Lan.send(["in", mv, aim, auto, fire], false)
-	else:
-		var p: Game.Player = game.me
-		p.inp.move = mv; p.inp.aim = aim; p.inp.auto = auto; p.inp.fire = fire
+		if _in_t <= 0: _in_t = 1.0 / 60.0; Lan.send(["in", mv, aim, auto, fire, p.pos, p.vel, p.warp], false)
 
 # ------------------------------------------------------------------ automated checks (godot -- --test ...)
 var test_move = Vector2.ZERO
@@ -344,6 +348,7 @@ func _test_hook(args: Array) -> void:
 	if "--host-test" in args:
 		var out: String = args[args.find("--host-test") + 1]
 		Lan.bind_ip = "127.0.0.1"; coop_host()
+		if "--lag" in args: Lan.fake_lag = float(args[args.find("--lag") + 1]) / 1000.0
 		for i in 200:
 			if partner_ready: break
 			await _wait(0.1)
@@ -355,8 +360,15 @@ func _test_hook(args: Array) -> void:
 		await _wait(2.0)
 		for r in game.rooms:
 			if r.type == "combat": game.trans = {"t": 0.0, "dur": 0.4, "did": false, "mid": game.enter_room.bind(r, "")}; break
-		await _wait(3.5)
+		await _wait(1.0)
+		if "--busy" in args:   # a crowded fight, to size the snapshots
+			var kinds = D.ENEMY.keys()
+			for i in 24: game.spawn_enemy(kinds[i % kinds.size()], game.me.pos + Vector2(-300 + (i % 8) * 85, -220 + int(i / 8) * 200), i % 6 == 0)
+		game._spread_team(Vector2(1, 0))   # the host places the guest: its phone must jump there
+		print("HOST placed guest at ", game.players[1].pos if game.players.size() > 1 else "-")
+		await _wait(2.5)
 		var p2 = game.players[1] if game.players.size() > 1 else null
+		print("HOST snap_max=", Lan.max_sent, " bytes")
 		print("HOST players=", game.players.size(), " enemies=", game.enemies.size(), " room=", game.room.type, " guest_pos=", p2.pos if p2 else "-", " guest_bullets=", game.pbul.filter(func(b): return b.owner == p2).size())
 		get_viewport().get_texture().get_image().save_png(out)
 		await _wait(1.0)
@@ -365,6 +377,7 @@ func _test_hook(args: Array) -> void:
 		var out: String = args[args.find("--join-test") + 1]
 		await _wait(1.0)
 		coop = "guest"; Lan.bind_ip = "127.0.0.1"; coop_connect("127.0.0.1")
+		if "--lag" in args: Lan.fake_lag = float(args[args.find("--lag") + 1]) / 1000.0
 		for i in 100:
 			if menu.screen == "chars": break
 			await _wait(0.1)
@@ -373,11 +386,23 @@ func _test_hook(args: Array) -> void:
 		for i in 100:
 			if playing: break
 			await _wait(0.1)
-		await _wait(2.5)
+		await _wait(2.6)
+		var p0: Vector2 = game.me.pos
 		test_move = Vector2(1, 0)
+		var frames = 0
+		while game.me.pos.distance_to(p0) < 1.0 and frames < 120:
+			await get_tree().process_frame
+			frames += 1
+		print("GUEST response_frames=", frames)
+		await _wait(0.4)
+		_act("dash")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		print("GUEST dash_now=", game.me.dash_t > 0 or game.me.dash_cd > 0)
 		await _wait(1.2)
 		test_move = Vector2(0, 0.01); test_fire = true
 		await _wait(2.0)
+		print("GUEST warp=", game.me.warp, " sync_err=", snappedf(game.me.pos.distance_to(game.me.target), 0.1))
 		print("GUEST playing=", playing, " got_snap=", game.got_snap, " players=", game.players.size(), " me=", game.me.ch if game.me else "-", " me_pos=", game.me.pos if game.me else "-", " enemies=", game.enemies.size(), " room=", game.room.type if game.room else "-", " bullets=", game.pbul.size())
 		get_viewport().get_texture().get_image().save_png(out)
 		await _wait(1.5)

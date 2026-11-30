@@ -43,6 +43,8 @@ class Player:
 	var ko_t = 0.0
 	var revive_t = 0.0
 	var enter_t = 0.0
+	var warp = 0          # host bumps it whenever it places this chef itself (rooms, ults); older guest reports are ignored
+	var remote_t = 0.0    # host: the guest's phone reported this chef's position lately, so the host only coasts it
 	var enter_dir = Vector2.ZERO
 	var act = null
 	var pw = {}
@@ -401,7 +403,7 @@ func _spread_team(side: Vector2) -> void:
 		var off: Vector2 = side * 36.0 * ceil(n / 2.0) * (1 if n % 2 else -1)
 		var np: Vector2 = me.pos + off
 		p.pos = np if World.box_free(room, np, p.r) else me.pos
-		p.vel = me.vel; p.enter_t = me.enter_t; p.enter_dir = me.enter_dir
+		p.vel = me.vel; p.enter_t = me.enter_t; p.enter_dir = me.enter_dir; p.warp += 1; p.remote_t = 0.0
 
 func enter_room(r: World.Room, moved: String) -> void:
 	room = r; r.visited = true; r.seen = true
@@ -459,7 +461,8 @@ func _build_occluders() -> void:
 func lock_room() -> void:
 	room.pending_lock = false; room.locked = true; room.lock_t = 0.0
 	for p in players:
-		if p != me and not _inside(p.pos, p.r): p.pos = me.pos + Vector2(rng.randf_range(-20, 20), 0)
+		if p != me and not _inside(p.pos, p.r):
+			p.pos = me.pos + Vector2(rng.randf_range(-20, 20), 0); p.warp += 1; p.remote_t = 0.0
 	sfx("slam"); add_shake(4); World.compute_flow(room, me.pos)
 	if room.type == "combat":
 		room.wave = 0; room.waves = [rng.randi_range(1, 2), 2, rng.randi_range(2, 3), rng.randi_range(2, 3)][fi]; room.wave_t = 0.35
@@ -699,16 +702,24 @@ func add_shake(v: float) -> void:
 	shake = maxf(shake, v)
 	if Lan.role == "host" and Lan.is_live(): _net_shake = maxf(_net_shake, v)
 
+## Snapshot size: a burst of particles used to swell a snapshot to ~9 KB (7 network packets, so one lost piece
+## dropped it all). Particles past NET_PARTS per snapshot stay on the host, and numbers go on a 1/64 grid,
+## which stores them in 4 bytes instead of 8 (damage numbers and splats still go up to 220).
+const NET_PARTS = 60
+static func _q(v: float) -> float:
+	return snappedf(v, 0.015625)
+
 func add_part(o: Dictionary) -> void:
 	if parts.size() > (250 if Meta.gfx_low else 600): parts = parts.slice(60)
 	var p = {"pos": o.get("pos", Vector2()), "vel": o.get("vel", Vector2()), "z": o.get("z", 0.0), "vz": o.get("vz", 0.0), "g": o.get("g", 0.0),
 		"life": o.get("life", 0.5), "max": o.get("life", 0.5), "size": o.get("size", 4.0), "col": o.get("col", Color.WHITE), "type": o.get("type", "dot"),
 		"drag": o.get("drag", 3.0), "rot": o.get("rot", rng.randf() * TAU), "spin": o.get("spin", 0.0), "p2": o.get("p2", Vector2())}
 	parts.append(p)
-	if Lan.role == "host" and Lan.is_live() and _net_fx.size() < 220: _net_fx.append([0, p.type, p.pos, p.vel, p.z, p.vz, p.g, p.life, p.size, p.col.to_html(), p.drag, p.spin, p.p2, p.rot])
+	if Lan.role == "host" and Lan.is_live() and not o.get("local", false) and _net_fx.size() < NET_PARTS:
+		_net_fx.append([0, p.type, p.pos, p.vel, _q(p.z), _q(p.vz), _q(p.g), _q(p.life), _q(p.size), p.col.to_html(), _q(p.drag), _q(p.spin), p.p2, _q(p.rot)])
 
-func puff(p: Vector2, col: Color, s = 1.0) -> void:
-	add_part({"pos": p, "vel": Vector2(rng.randf_range(-40, 40), rng.randf_range(-40, 40)), "type": "puff", "size": rng.randf_range(5, 9) * s, "life": rng.randf_range(0.35, 0.6), "col": col})
+func puff(p: Vector2, col: Color, s = 1.0, local = false) -> void:
+	add_part({"pos": p, "vel": Vector2(rng.randf_range(-40, 40), rng.randf_range(-40, 40)), "type": "puff", "size": rng.randf_range(5, 9) * s, "life": rng.randf_range(0.35, 0.6), "col": col, "local": local})
 
 func juice(p: Vector2, col: Color, n: int, power = 1.0) -> void:
 	for i in n:
@@ -810,15 +821,12 @@ func any_pw(id: String) -> bool:
 		if p.pw.get(id, 0.0) > 0: return true
 	return false
 
-func update_player(p: Player, dt: float) -> void:
-	if p.dead:
-		p.moving = false; p.vel = Vector2.ZERO; p.act = null
-		p.inp.dash = false; p.inp.swap = false; p.inp.use = false; p.inp.ult = false; p.inp.item = -1; p.inp.wi = -1
-		return
-	if p.ult_seq != null:
-		Ults.omakase_tick(self, p, dt)
-		p.inp.dash = false; p.inp.swap = false; p.inp.use = false
-		return
+## Aim, facing, dash and walking from a chef's input. The host runs it for every chef; a guest's phone runs it
+## for its own chef, so moving and aiming never wait on the network. While the guest reports its position
+## (remote_t > 0, see host_input) the host only coasts that chef on the reported velocity, and its dust stays
+## off the network (the guest's phone already made its own).
+func _steer(p: Player, dt: float) -> void:
+	var coast = p.remote_t > 0
 	var mv: Vector2 = p.inp.move
 	if p.enter_t > 0: p.enter_t -= dt; mv = p.enter_dir
 	p.moving = mv.length() > 0.1
@@ -834,21 +842,36 @@ func update_player(p: Player, dt: float) -> void:
 		p.dash_dir = mv.normalized() if mv.length() > 0.1 else Vector2.from_angle(p.aim)
 		stats.dashes += 1
 		p.dash_t = 0.17; p.dash_cd = p.dash_cd_max * (0.5 if pw(p, "speed") else 1.0); p.iframes = maxf(p.iframes, 0.24); p.dash_hit = {}
-		sfx("dash"); buzz_for(p, 12)
-		for i in 6: puff(p.pos + Vector2(0, -4), Color(theme.dust), 0.9)
+		if coast: Snd.sfx("dash")
+		else: sfx("dash")
+		if p == me: Haptic.buzz(12)
+		for i in 6: puff(p.pos + Vector2(0, -4), Color(theme.dust), 0.9, coast)
 	p.inp.dash = false
 	if p.dash_t > 0:
-		p.dash_t -= dt; p.vel = p.dash_dir * 720
-		add_part({"pos": p.pos, "type": "ghost", "life": 0.25, "size": 1.0, "col": Color("#9fc0ff") if p.ch == "yuki" else Color("#bfe9ff")})
-		if p.ch == "yuki": _yuki_dash_cut(p)
-	else:
+		p.dash_t -= dt
+		if not coast: p.vel = p.dash_dir * 720
+		add_part({"pos": p.pos, "type": "ghost", "life": 0.25, "size": 1.0, "col": Color("#9fc0ff") if p.ch == "yuki" else Color("#bfe9ff"), "local": coast})
+		if p.ch == "yuki" and not guest: _yuki_dash_cut(p)
+	elif not coast:
 		var k = 1 - exp(-(4.5 if theme.ice else 16.0) * dt)
 		var spd = p.speed * (1.4 if pw(p, "speed") else 1.0) * (1.5 if p.ult_kind == "sugar" else 1.0)
 		p.vel += (mv * spd - p.vel) * k
 	p.pos = World.move_box(room, p.pos, p.vel * dt, p.r)[0]
 	if p.moving:
 		p.walk_t += dt
-		if rng.randf() < dt * 7: puff(p.pos + Vector2(rng.randf_range(-6, 6), 0), Color(theme.dust), 0.5)
+		if rng.randf() < dt * 7: puff(p.pos + Vector2(rng.randf_range(-6, 6), 0), Color(theme.dust), 0.5, coast)
+
+func update_player(p: Player, dt: float) -> void:
+	if p.dead:
+		p.moving = false; p.vel = Vector2.ZERO; p.act = null
+		p.inp.dash = false; p.inp.swap = false; p.inp.use = false; p.inp.ult = false; p.inp.item = -1; p.inp.wi = -1
+		return
+	if p.ult_seq != null:
+		Ults.omakase_tick(self, p, dt)
+		p.inp.dash = false; p.inp.swap = false; p.inp.use = false
+		return
+	p.remote_t -= dt
+	_steer(p, dt)
 	p.iframes -= dt; p.recoil = maxf(0, p.recoil - dt * 40); p.muzzle_t -= dt
 	Ults.update(self, p, dt)
 	for id in p.pw.keys():
@@ -1028,7 +1051,7 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 	p.hp -= dmg; p.iframes = 1.0; sfx("hurt"); add_ult(p, D.ULT_HURT); floor_hit = true
 	if p == me:
 		add_shake(9); hitstop = 0.05; hurt_flash = 0.35; Haptic.buzz(70 if p.hp > 2 else 140)
-	elif Lan.role == "host": Lan.send(["fx", "hurt", p.hp <= 2])
+	elif Lan.role == "host": Lan.send(["fx", "hurt", p.hp <= 2, (p.pos - src).normalized() * 320])
 	p.vel += (p.pos - src).normalized() * 320
 	float_text(p.pos + Vector2(0, -70), D.QUIPS_HURT.pick_random(), Color("#ff6a5e"), 0.8, 18)
 	juice(p.pos + Vector2(0, -20), Color.WHITE, 6, 0.7)
@@ -1967,9 +1990,9 @@ func _snapshot() -> Array:
 	var pl = []
 	for p in players:
 		pl.append([p.pid, p.ch, p.pos, p.vel, p.hp, p.max_hp, p.aim, p.facing, p.moving, p.walk_t, p.dash_t, p.iframes, p.recoil, p.muzzle_t, p.dead, p.ko_t, p.revive_t,
-			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv])
+			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir])
 	var en = []
-	for e in enemies: en.append([e.uid, e.type, e.pos, e.r, e.state, e.st, e.flash, e.look, e.elite, e.hit_t, e.pop_t, e.dir, e.aim_a, e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, e.gum_t, snappedf(e.heat, 1)])
+	for e in enemies: en.append([e.uid, e.type, e.pos, _q(e.r), e.state, _q(e.st), _q(e.flash), e.look, e.elite, _q(e.hit_t), _q(e.pop_t), _q(e.dir), _q(e.aim_a), e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, _q(e.gum_t), snappedf(e.heat, 1)])
 	var pb = []
 	for b in pbul: pb.append([b.pos, b.vel, b.key, b.kind, b.rot, b.life, b.col.to_html(), b.r, b.age])
 	var eb = []
@@ -1998,7 +2021,7 @@ func _snapshot() -> Array:
 	var pe = []
 	for k in pets: pe.append([k.pid, k.kind, k.pos, k.face, k.state, k.act])
 	var s = [_snap_n, state, room.idx, pl, en, pb, eb, bo, pk, rm, flags, stats.coins, banner, cine, (trans.t if trans != null else -1.0), white_flash,
-		_net_fx, _net_sfx, _net_shake, tu, mo, hz, ic, ve, abs_floor(), stats, st, pe, [combo, combo_t]]
+		_net_fx, _net_sfx, _net_shake, tu, mo, hz, ic, ve, abs_floor(), stats if _snap_n % 5 == 0 else null, st, pe, [combo, combo_t]]   # stats 4x a second is plenty
 	_net_fx = []; _net_sfx = []; _net_shake = 0.0
 	return s
 
@@ -2014,10 +2037,16 @@ func _send_room() -> void:
 	Lan.send(["room", [room.idx, room.tiles, room.props, room.decals, room.type, room.vendor, room.shop]])
 
 func host_input(pid: int, m: Array) -> void:
-	# m = ["in", move, aim, auto, fire]
+	# m = ["in", move, aim, auto, fire, pos, vel, warp]: the guest's phone moves its own chef and says where it is
 	for p in players:
 		if p.pid != pid: continue
 		p.inp.move = m[1]; p.inp.aim = m[2]; p.inp.auto = m[3]; p.inp.fire = m[4]
+		if m.size() < 8 or int(m[7]) != p.warp or p.dead or p.ult_seq != null or state != "play" or cine != null or trans != null: continue
+		var np: Vector2 = m[5]
+		if np.distance_to(p.pos) > 320 or not World.box_free(room, np, p.r):
+			p.warp += 1; p.remote_t = 0.0   # out of step (a wall moved, a lost burst of packets): the guest takes the host's spot
+			continue
+		p.pos = np; p.vel = m[6]; p.remote_t = 0.3
 
 func host_action(pid: int, a: String) -> void:
 	for p in players:
@@ -2063,7 +2092,7 @@ func apply_snapshot(s: Array) -> void:
 	if s[24] != abs_floor(): return   # still waiting for the new floor's layout
 	_last_snap = s[0]; got_snap = true
 	state = s[1]
-	stats = s[25]
+	if s[25] != null: stats = s[25]
 	var pl: Array = s[3]
 	while players.size() < pl.size(): players.append(Player.new())
 	for i in pl.size():
@@ -2071,16 +2100,24 @@ func apply_snapshot(s: Array) -> void:
 		var p: Player = players[i]
 		p.pid = a[0]; p.ch = a[1]
 		var np: Vector2 = a[2]
-		if p.pos == Vector2.ZERO or p.pos.distance_to(np) > 160: p.pos = np
+		var mine = p.pid == Lan.my_pid() and a.size() > 40
+		var warped = mine and int(a[38]) != p.warp
+		if warped:   # the host placed my chef (new room, pulled in, out of step): take its spot and its walk-in
+			p.pos = np; p.warp = a[38]; p.enter_t = a[39]; p.enter_dir = a[40]
+		var local = mine and not warped and not a[14] and not a[29]   # my own chef keeps moving on this phone
+		if not local:
+			if p.pos == Vector2.ZERO or p.pos.distance_to(np) > 160: p.pos = np
+			p.vel = a[3]; p.aim = a[6]; p.facing = a[7]; p.moving = a[8]; p.walk_t = a[9]; p.dash_t = a[10]; p.dash_cd = a[19]
 		p.target = np
-		p.vel = a[3]; p.hp = a[4]; p.max_hp = a[5]; p.aim = a[6]; p.facing = a[7]; p.moving = a[8]; p.walk_t = a[9]
-		p.dash_t = a[10]; p.iframes = a[11]; p.recoil = a[12]; p.muzzle_t = a[13]; p.dead = a[14]; p.ko_t = a[15]; p.revive_t = a[16]
-		p.weapons = a[17]; p.wi = a[18]; p.dash_cd = a[19]; p.dash_cd_max = a[20]; p.act = a[21]; p.pw = a[22]; p.shield_hits = a[23]; p.belt = a[24]
+		p.hp = a[4]; p.max_hp = a[5]
+		p.iframes = a[11]; p.recoil = a[12]; p.muzzle_t = a[13]; p.dead = a[14]; p.ko_t = a[15]; p.revive_t = a[16]
+		p.weapons = a[17]; p.wi = a[18]; p.dash_cd_max = a[20]; p.act = a[21]; p.pw = a[22]; p.shield_hits = a[23]; p.belt = a[24]
 		p.ult = a[25]; p.ult_t = a[26]; p.ult_dur = a[27]; p.ult_kind = a[28]; p.ult_seq = {} if a[29] else null; p.buffs = a[30]
 		if p.pid == Lan.my_pid():   # the guest's own codex: a weapon it hasn't met yet just showed up in its hands
 			for k in p.weapons:
 				if not Meta.codex.has(k) and Meta.discover(k): float_text(p.pos + Vector2(0, -108), "NEW IN CODEX!  +%d ★" % Meta.CODEX_STARS, Color("#ffc23d"), 1.6, 18)
 		p.beam_t = a[31]; p.beam_len = a[32]; p.charge = a[33]; p.energy = a[34]; p.max_energy = a[35]; p.wlv = a[36]
+		if a.size() > 40: p.speed = a[37]
 		if p.pid == Lan.my_pid(): me = p
 	var by_id = {}
 	for e in enemies: by_id[e.uid] = e
@@ -2168,13 +2205,21 @@ func _sync_prop_tiles() -> void:
 	for i in room.tiles.size():
 		if room.tiles[i] == D.T_PROP and not live.has(i): room.tiles[i] = D.T_FLOOR
 
+## Guest: this phone moves its own chef unless the host is placing it (down, mid-ult, a cutscene, a room change).
+func _steer_mine() -> bool:
+	return got_snap and room != null and state == "play" and cine == null and trans == null and not me.dead and me.ult_seq == null
+
 func guest_step(dt: float) -> void:
 	t += dt
 	var k = 1 - exp(-dt * 16)
 	for p in players:
-		if p.moving and not p.dead: p.target += p.vel * dt
-		p.pos = p.pos.lerp(p.target, k)
-		if p.moving: p.walk_t += dt
+		if p == me and _steer_mine():
+			_steer(p, dt)
+		else:
+			if p == me: p.inp.dash = false
+			if p.moving and not p.dead: p.target += p.vel * dt
+			p.pos = p.pos.lerp(p.target, k)
+			if p.moving: p.walk_t += dt
 		p.muzzle_t -= dt; p.blink_t -= dt
 		if p.blink_t < -0.12: p.blink_t = rng.randf_range(2, 4.5)
 	for e in enemies:

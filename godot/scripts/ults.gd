@@ -146,7 +146,7 @@ static func omakase_tick(g, p, dt: float) -> void:
 		var k = minf(1.0, s.t / 0.14)
 		p.pos = s.from.lerp(s.start, _ease(k))
 		if k >= 1:
-			p.ult_seq = null; p.moving = false; p.iframes = maxf(p.iframes, 0.5)
+			p.ult_seq = null; p.moving = false; p.iframes = maxf(p.iframes, 0.5); p.warp += 1; p.remote_t = 0.0   # a guest picks up from here
 			g.add_part({"pos": p.pos, "type": "wave", "size": 120.0, "life": 0.35, "col": Color("#3a6ad6")})
 
 ## Nonna's pot: fires homing meatballs at the nearest veggie.

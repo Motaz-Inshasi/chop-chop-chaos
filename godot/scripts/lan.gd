@@ -22,6 +22,9 @@ var _ask: PacketPeerUDP     # host: listens for pings
 var _reply: PacketPeerUDP   # guest: listens for answers and host beacons
 var _ping_t = 0.0
 var bind_ip = "*"           # tests bind to 127.0.0.1
+var fake_lag = 0.0          # tests (--lag ms): hold every outgoing packet this long, like a slow hotspot
+var _held = []
+var max_sent = 0            # biggest packet sent (bytes, compressed), for tests
 
 func _ready() -> void:
 	my_name = OS.get_model_name() if OS.get_model_name() != "GenericDevice" else "Chef"
@@ -92,9 +95,17 @@ func send(data: Array, reliable = true) -> void:
 	# shortcut: busy fights still send 2-3 KB (2-3 fragments); quantize positions in the snapshot if hotspot co-op stutters.
 	var packed = raw.compress(FileAccess.COMPRESSION_DEFLATE)
 	assert(packed.decompress_dynamic(1 << 20, FileAccess.COMPRESSION_DEFLATE) == raw)
-	smp.send_bytes(packed, peer_id, MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED, 0)
+	max_sent = maxi(max_sent, packed.size())
+	var mode = MultiplayerPeer.TRANSFER_MODE_RELIABLE if reliable else MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED
+	if fake_lag > 0.0:
+		_held.append([Time.get_ticks_msec() + int(fake_lag * 1000.0), packed, mode])
+		return
+	smp.send_bytes(packed, peer_id, mode, 0)
 
 func _process(delta: float) -> void:
+	while _held.size() and _held[0][0] <= Time.get_ticks_msec():
+		var h = _held.pop_front()
+		if peer_id != 0: (multiplayer as SceneMultiplayer).send_bytes(h[1], peer_id, h[2], 0)
 	if _ask:
 		while _ask.get_available_packet_count() > 0:
 			var msg = _ask.get_packet().get_string_from_utf8()
