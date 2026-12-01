@@ -432,6 +432,13 @@ func _process(dt: float) -> void:
 var test_move = Vector2.ZERO
 var test_fire = false
 
+## Test screenshots: the game renders in linear HDR (hdr_2d), so the viewport image is linear; encode it to sRGB
+## like the screen does, or dark kitchens come out nearly black. shortcut: 8-bit linear bands the darkest shades.
+func _grab() -> Image:
+	var img = get_viewport().get_texture().get_image()
+	if img.get_format() != Image.FORMAT_RGBA8: img.convert(Image.FORMAT_RGBA8); img.linear_to_srgb()
+	return img
+
 func _wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
 
@@ -466,16 +473,16 @@ func _test_hook(args: Array) -> void:
 		var p2 = game.players[1] if game.players.size() > 1 else null
 		print("HOST snap_max=", Lan.max_sent, " bytes")
 		print("HOST players=", game.players.size(), " enemies=", game.enemies.size(), " room=", game.room.type, " guest_pos=", p2.pos if p2 else "-", " guest_bullets=", game.pbul.filter(func(b): return b.owner == p2).size())
-		get_viewport().get_texture().get_image().save_png(out)
+		_grab().save_png(out)
 		if "--drop" in args:   # the guest's line goes dead mid-run: wait for it, take it back in
 			game.me.pos = Vector2(2.5 * D.TILE, (D.CY + 0.5) * D.TILE); game.snap_camera()
 			await _wait(0.3)
-			get_viewport().get_texture().get_image().save_png(out.get_basename() + "_arrow.png")
+			_grab().save_png(out.get_basename() + "_arrow.png")
 			for i in 200:
 				if waiting: break
 				await _wait(0.1)
 			print("HOST waiting=", waiting, " screen=", menu.screen)
-			get_viewport().get_texture().get_image().save_png(out.get_basename() + "_wait.png")
+			_grab().save_png(out.get_basename() + "_wait.png")
 			for i in 300:
 				if not waiting: break
 				await _wait(0.1)
@@ -515,14 +522,14 @@ func _test_hook(args: Array) -> void:
 		await _wait(2.0)
 		print("GUEST warp=", game.me.warp, " sync_err=", snappedf(game.me.pos.distance_to(game.me.target), 0.1))
 		print("GUEST playing=", playing, " got_snap=", game.got_snap, " players=", game.players.size(), " me=", game.me.ch if game.me else "-", " me_pos=", game.me.pos if game.me else "-", " enemies=", game.enemies.size(), " room=", game.room.type if game.room else "-", " bullets=", game.pbul.size())
-		get_viewport().get_texture().get_image().save_png(out)
+		_grab().save_png(out)
 		if "--drop" in args:   # the hotspot dies for a moment: nothing in or out, no goodbye
 			Lan.mute = true
 			for i in 150:
 				if rejoin_t > 0: break
 				await _wait(0.1)
 			print("GUEST noticed=", rejoin_t > 0, " screen=", menu.screen)
-			get_viewport().get_texture().get_image().save_png(out.get_basename() + "_rejoin.png")
+			_grab().save_png(out.get_basename() + "_rejoin.png")
 			Lan.mute = false
 			for i in 300:
 				if playing and not paused and game.got_snap and Lan.is_live() and game.state == "play": break
@@ -557,7 +564,7 @@ func _test_hook(args: Array) -> void:
 	if "--menu" in args:   # screenshot one menu screen: --menu daily --shot out.png
 		menu.call("show_" + args[args.find("--menu") + 1])
 		await get_tree().create_timer(1.2).timeout
-		get_viewport().get_texture().get_image().save_png(args[args.find("--shot") + 1])
+		_grab().save_png(args[args.find("--shot") + 1])
 		get_tree().quit()
 		return
 	if "--progress" in args:   # step through floors: 4 normal (exit room) then a boss floor, then the next kitchen
@@ -589,7 +596,7 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(2.5).timeout
 		print("DAILY end daily=", Meta.daily, " stars ", stars0, "->", Meta.stars)
 		for mm in Meta.missions.daily + Meta.missions.weekly: print("  mission ", mm)
-		get_viewport().get_texture().get_image().save_png(args[args.find("--dailytest") + 1])
+		_grab().save_png(args[args.find("--dailytest") + 1])
 		get_tree().quit()
 		return
 	if "--perf" in args:   # 30 veggies on screen: how long drawing them takes (smoothed), for puppet regressions
@@ -627,7 +634,7 @@ func _test_hook(args: Array) -> void:
 			g.me.pos = Vector2(ch.x, ch.y + 40); g.me.hp = 99; g.me.max_hp = 99
 			await _wait(2.6)
 			if g.me.act == null or g.me.act.kind != "challenge": bad.append("no RING prompt by the bell")
-			get_viewport().get_texture().get_image().save_png(out + "/bell.png")
+			_grab().save_png(out + "/bell.png")
 			ch.kind = "speed"
 			g.start_challenge()
 			if ch.state != "running" or not g.room.locked: bad.append("speed did not start")
@@ -637,12 +644,12 @@ func _test_hook(args: Array) -> void:
 				ch.spawn = 0.0
 				await get_tree().process_frame
 			await _wait(1.2)
-			get_viewport().get_texture().get_image().save_png(out + "/won.png")
+			_grab().save_png(out + "/won.png")
 			if ch.state != "won" or g.room.locked or g.room.chest == null: bad.append("speed win: %s locked %s chest %s" % [ch.state, g.room.locked, g.room.chest != null])
 			ch.state = "ready"; ch.kind = "survive"; g.room.chest = null
 			g.start_challenge()
 			await _wait(1.5)
-			get_viewport().get_texture().get_image().save_png(out + "/running.png")
+			_grab().save_png(out + "/running.png")
 			g.me.iframes = 0.0; g.me.dash_t = 0.0
 			g.hurt_player(g.me, 1, g.me.pos + Vector2(30, 0))
 			if ch.state != "lost" or g.room.chest != null: bad.append("survive hit did not fail: %s" % ch.state)
@@ -679,7 +686,7 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.4)
 		if g.state != "perk" or menu.screen != "perks": bad.append("no perk screen after floor 2: %s %s" % [g.state, menu.screen])
 		await _wait(1.2)
-		get_viewport().get_texture().get_image().save_png(out + "/perks.png")
+		_grab().save_png(out + "/perks.png")
 		var first: String = g.perk_opts[0] if g.perk_opts.size() else ""
 		pick_perk(first)
 		await _wait(0.2)
@@ -720,7 +727,7 @@ func _test_hook(args: Array) -> void:
 		g.room.locked = false
 		_set_paused(true)
 		await _wait(0.6)
-		get_viewport().get_texture().get_image().save_png(out + "/pause.png")
+		_grab().save_png(out + "/pause.png")
 		print("PERK bad=", bad, " offered=", r3, " first=", first)
 		get_tree().quit()
 		return
@@ -758,7 +765,7 @@ func _test_hook(args: Array) -> void:
 		holder.draw.connect(func(): Puppet.chef_draw(holder, {"blink": 1.0}, pl, 0.0, Color.WHITE, func(_b, _behind): pass))
 		holder.queue_redraw()
 		await _wait(0.5)
-		get_viewport().get_texture().get_image().save_png(out)
+		_grab().save_png(out)
 		get_tree().quit()
 		return
 	if "--chefanim" in args:   # frames of one chef walking, aiming round, taking a hit and dashing (for a GIF)
@@ -789,7 +796,7 @@ func _test_hook(args: Array) -> void:
 			holder.queue_redraw()
 			await get_tree().process_frame
 			await get_tree().process_frame
-			get_viewport().get_texture().get_image().save_png(out + "/f%03d.png" % i)
+			_grab().save_png(out + "/f%03d.png" % i)
 		get_tree().quit()
 		return
 	if "--chefzoo" in args:   # all chefs big (top) and at game size (bottom), for art checks
@@ -801,7 +808,7 @@ func _test_hook(args: Array) -> void:
 			var h = HBoxContainer.new(); h.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(h)
 			for id in D.CHAR_ORDER.slice(row[2], row[3]): h.add_child(menu._chef_pic(id, "classic", row[1], row[0]))
 		await _wait(0.6)
-		get_viewport().get_texture().get_image().save_png(out)
+		_grab().save_png(out)
 		get_tree().quit()
 		return
 	if "--storytest" in args:   # chef stories: every mission key counts, a won mission opens a chapter, 3 chapters free a locked chef
@@ -812,10 +819,10 @@ func _test_hook(args: Array) -> void:
 		var wins0 = int(Meta.best.wins)
 		menu.show_unlock("coco", "")
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/unlock.png")
+		_grab().save_png(out + "/unlock.png")
 		menu.show_story("coco")
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/story.png")
+		_grab().save_png(out + "/story.png")
 		# each chef's mission key, fed by the thing it counts
 		for ch in D.CHAR_ORDER:
 			start_story(ch, 0)
@@ -844,7 +851,7 @@ func _test_hook(args: Array) -> void:
 			var n0 = int(g.story.n)
 			g.damage_enemy(plain, 5.0, Vector2.ZERO, false, p)
 			if ch != "rosa" and int(g.story.n) != n0: bad.append("%s counted a plain kill" % ch)
-			if ch == "brutus": await _wait(0.3); get_viewport().get_texture().get_image().save_png(out + "/hud.png")
+			if ch == "brutus": await _wait(0.3); _grab().save_png(out + "/hud.png")
 		# Coco's story start to finish: a mission win shows its chapter, then the end screen; the third frees her
 		for lv in 3:
 			if lv == 0: start_story("coco", 0)
@@ -859,14 +866,14 @@ func _test_hook(args: Array) -> void:
 			if g.state != "win": bad.append("level %d: goal met but no mission win (state %s)" % [lv, g.state])
 			await _wait(2.2)
 			if menu.screen != "story": bad.append("level %d: no chapter screen (%s)" % [lv, menu.screen])
-			if lv == 0: await _wait(3.0); get_viewport().get_texture().get_image().save_png(out + "/chapter.png")
+			if lv == 0: await _wait(3.0); _grab().save_png(out + "/chapter.png")
 			if int(Meta.story.get("coco", 0)) != lv + 1: bad.append("level %d: story progress %s" % [lv, Meta.story])
 			if lv < 2 and Meta.is_unlocked("coco"): bad.append("coco unlocked after %d chapters" % (lv + 1))
 			for c in menu._box.get_children():
 				if c is HBoxContainer: c.get_child(0).pressed.emit()   # Continue
 			await _wait(0.8)
 			if menu.screen != "end": bad.append("level %d: Continue did not reach the end screen" % lv)
-		get_viewport().get_texture().get_image().save_png(out + "/end.png")
+		_grab().save_png(out + "/end.png")
 		if not Meta.is_unlocked("coco"): bad.append("three chapters did not unlock Coco")
 		if Meta.spice_max != 0 or int(Meta.best.wins) != wins0: bad.append("a mission counted as a won run (spice_max %d wins %d)" % [Meta.spice_max, Meta.best.wins])
 		# a lost mission: the end screen says so and Try again keeps the level
@@ -874,14 +881,14 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.3)
 		game.me.hp = 0; game.game_over()
 		await _wait(2.0)
-		get_viewport().get_texture().get_image().save_png(out + "/failed.png")
+		_grab().save_png(out + "/failed.png")
 		again_pressed()
 		await _wait(0.3)
 		if game.story.lv != 1: bad.append("Try again changed the level to %d" % game.story.lv)
 		leave_to_title()
 		menu.show_story("coco")
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/story_done.png")
+		_grab().save_png(out + "/story_done.png")
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("STORY bad=", bad)
 		get_tree().quit()
@@ -917,14 +924,14 @@ func _test_hook(args: Array) -> void:
 		Ults.activate(g, p)
 		if g.turrets.filter(func(tt): return tt.get("kind", "") == "helper").size() != 3: bad.append("not 3 helpers")
 		await _wait(1.2)
-		get_viewport().get_texture().get_image().save_png(out + "/helpers.png")
+		_grab().save_png(out + "/helpers.png")
 		await _wait(1.5)
 		if not es.any(func(e): return e.hp < 60.0 or e.dead): bad.append("helpers hit nothing")
 		leave_to_title()
 		Meta.unlocked["pip"] = true
 		menu.sel = "pip"; menu.show_chars("")
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/chars.png")
+		_grab().save_png(out + "/chars.png")
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("PIP bad=", bad)
 		get_tree().quit()
@@ -965,7 +972,7 @@ func _test_hook(args: Array) -> void:
 		if not es.all(func(e): return e.frost_t > 0 and e.stun_t >= D.NITRO_T - 0.01): bad.append("not frozen")
 		if g.ebul.size() > 0: bad.append("enemy shots survived")
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/frozen.png")
+		_grab().save_png(out + "/frozen.png")
 		g.start_floor(0, D.FLOORS_PER_KITCHEN - 1)
 		await _wait(0.3)
 		Bosses.spawn(g)
@@ -977,7 +984,7 @@ func _test_hook(args: Array) -> void:
 		Meta.unlocked["fizz"] = true
 		menu.sel = "fizz"; menu.show_chars("")
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/chars.png")
+		_grab().save_png(out + "/chars.png")
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("FIZZ bad=", bad)
 		get_tree().quit()
@@ -1026,12 +1033,12 @@ func _test_hook(args: Array) -> void:
 		if not ins.all(func(e): return e.charm_t > 0 or e.dead): bad.append("veggies in the smoke not turned")
 		if g.ebul.any(func(b): return b.pos.distance_to(p.pos) < D.SMOKE_R - 20): bad.append("a shot survived in the smoke")
 		await _wait(0.6)
-		get_viewport().get_texture().get_image().save_png(out + "/smoke.png")
+		_grab().save_png(out + "/smoke.png")
 		leave_to_title()
 		Meta.unlocked["tex"] = true
 		menu.sel = "tex"; menu.show_chars("")
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/chars.png")
+		_grab().save_png(out + "/chars.png")
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("TEX bad=", bad, " lit=", lit)
 		get_tree().quit()
@@ -1067,7 +1074,7 @@ func _test_hook(args: Array) -> void:
 		Ults.activate(g, p)
 		if not g.turrets.any(func(tt): return tt.get("kind", "") == "tornado"): bad.append("no tornado")
 		await _wait(0.9)
-		get_viewport().get_texture().get_image().save_png(out + "/tornado.png")
+		_grab().save_png(out + "/tornado.png")
 		await _wait(1.2)
 		var pulled = 0
 		for i in es.size():
@@ -1078,7 +1085,7 @@ func _test_hook(args: Array) -> void:
 		Meta.unlocked["mei"] = true
 		menu.sel = "mei"; menu.show_chars("")
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/chars.png")
+		_grab().save_png(out + "/chars.png")
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("MEI bad=", bad)
 		get_tree().quit()
@@ -1114,7 +1121,7 @@ func _test_hook(args: Array) -> void:
 		g.damage_enemy(es[0], 2.0, Vector2.ZERO, false, p)
 		if absf((hp0 - es[0].hp) - 2.0 * D.GLAZE_DMG) > 0.01: bad.append("glazed damage %s" % (hp0 - es[0].hp))
 		await _wait(1.2)
-		get_viewport().get_texture().get_image().save_png(out + "/glaze.png")
+		_grab().save_png(out + "/glaze.png")
 		g.start_floor(0, D.FLOORS_PER_KITCHEN - 1)
 		await _wait(0.3)
 		Bosses.spawn(g)
@@ -1128,7 +1135,7 @@ func _test_hook(args: Array) -> void:
 		Meta.unlocked["coco"] = true
 		menu.sel = "coco"; menu.show_chars("")
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/chars.png")
+		_grab().save_png(out + "/chars.png")
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("COCO bad=", bad)
 		get_tree().quit()
@@ -1160,7 +1167,7 @@ func _test_hook(args: Array) -> void:
 		e.state = "idle"; e.hp = 60.0; e.max_hp = 60.0
 		test_fire = true
 		await _wait(0.25)
-		get_viewport().get_texture().get_image().save_png(out + "/melee.png")
+		_grab().save_png(out + "/melee.png")
 		await _wait(1.0)
 		test_fire = false
 		if e.hp >= 60.0: bad.append("no melee hit")
@@ -1198,7 +1205,7 @@ func _test_hook(args: Array) -> void:
 		_start_run()
 		await _wait(2.8)
 		if game.me.outfit != "gold": bad.append("run chef wears %s" % game.me.outfit)
-		get_viewport().get_texture().get_image().save_png(out + "/outfit_game.png")
+		_grab().save_png(out + "/outfit_game.png")
 		game.save_run()
 		leave_to_title()
 		await _wait(0.3)
@@ -1210,10 +1217,10 @@ func _test_hook(args: Array) -> void:
 		Meta.stars = 150
 		menu.sel = "gusto"; menu.show_wardrobe("")
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/wardrobe.png")
+		_grab().save_png(out + "/wardrobe.png")
 		menu.show_chars("")
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/chars.png")
+		_grab().save_png(out + "/chars.png")
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("OUTFIT bad=", bad)
 		get_tree().quit()
@@ -1244,16 +1251,16 @@ func _test_hook(args: Array) -> void:
 		Meta.guide = {"tomato": 12, "onion": 3, "egg": 5, "pea": 2, "peaMini": 6, "burger": 7, "mouse": 9, "mimic": 1, "bubbly": 4, "boss:cabbage": 1, "boss:sundae": 2}
 		menu.show_guide()
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/guide.png")
+		_grab().save_png(out + "/guide.png")
 		menu._guide_show("boss:sundae")
 		await _wait(0.5)
-		get_viewport().get_texture().get_image().save_png(out + "/guide_boss.png")
+		_grab().save_png(out + "/guide_boss.png")
 		menu._guide_show("mimic")
 		await _wait(0.5)
-		get_viewport().get_texture().get_image().save_png(out + "/guide_mimic.png")
+		_grab().save_png(out + "/guide_mimic.png")
 		menu.show_codex()
 		await _wait(0.5)
-		get_viewport().get_texture().get_image().save_png(out + "/codex.png")
+		_grab().save_png(out + "/codex.png")
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("GUIDE bad=", bad)
 		get_tree().quit()
@@ -1270,7 +1277,7 @@ func _test_hook(args: Array) -> void:
 		g.stats.kills = 1; g.stats.combo = 20
 		await _wait(0.7)
 		if not Meta.achs.has("first_chop") or g.toast == null or g.toast.title != "TROPHY!": bad.append("no first_chop toast: %s" % [g.toast])
-		get_viewport().get_texture().get_image().save_png(out + "/trophy_toast.png")
+		_grab().save_png(out + "/trophy_toast.png")
 		if Meta.achs.has("combo20"): bad.append("two trophies at once")
 		g.toast = null
 		await _wait(0.7)
@@ -1306,13 +1313,13 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.4)
 		menu.show_trophies()
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/trophies.png")
+		_grab().save_png(out + "/trophies.png")
 		menu.show_end(true, st, true, {"earned": 100, "parts": [["Victory", 40]], "newly": [], "achs": end.slice(0, 3)})
 		await _wait(1.2)
-		get_viewport().get_texture().get_image().save_png(out + "/trophy_end.png")
+		_grab().save_png(out + "/trophy_end.png")
 		menu.show_title()
 		await _wait(0.6)
-		get_viewport().get_texture().get_image().save_png(out + "/title.png")
+		_grab().save_png(out + "/title.png")
 		Meta.clear_run()
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("ACH bad=", bad)
@@ -1354,16 +1361,16 @@ func _test_hook(args: Array) -> void:
 		continue_run()
 		await _wait(0.3)
 		if game.spice != 3 or game.stats.spice != 3: bad.append("continue lost spice: %d" % game.spice)
-		get_viewport().get_texture().get_image().save_png(out + "/spice_hud.png")
+		_grab().save_png(out + "/spice_hud.png")
 		Meta.clear_run()
 		leave_to_title()
 		Meta.spice_max = 5; Meta.spice = 4
 		menu.sel = "gusto"; menu.show_chars("")
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/spice_chars.png")
+		_grab().save_png(out + "/spice_chars.png")
 		menu.show_end(true, st.merged({"spice": 4}), true, {"earned": 120, "parts": [["Victory", 40], ["Spice 4", 80]], "newly": [], "spice_up": 5})
 		await _wait(1.2)
-		get_viewport().get_texture().get_image().save_png(out + "/spice_end.png")
+		_grab().save_png(out + "/spice_end.png")
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("SPICE bad=", bad)
 		get_tree().quit()
@@ -1408,7 +1415,7 @@ func _test_hook(args: Array) -> void:
 		g.me.pos = c + Vector2(0, 50)
 		await _wait(2.6)
 		if p.act == null or p.act.kind != "altar": bad.append("no ACCEPT prompt by the altar")
-		get_viewport().get_texture().get_image().save_png(out + "/altar.png")
+		_grab().save_png(out + "/altar.png")
 		g.room.altar = null
 		g.room.slot = {"x": c.x, "y": c.y, "spin": 0.0, "reels": ["star", "star", "star"]}
 		g.stats.coins = 100
@@ -1416,10 +1423,10 @@ func _test_hook(args: Array) -> void:
 		if g.stats.coins != 100 - D.SLOT_COST or g.room.slot.spin <= 0: bad.append("spin did not take %d tips" % D.SLOT_COST)
 		g.room.slot.reels = ["star", "star", "star"]; g.room.pickups.clear()
 		await _wait(0.6)
-		get_viewport().get_texture().get_image().save_png(out + "/slot_spin.png")
+		_grab().save_png(out + "/slot_spin.png")
 		await _wait(1.0)
 		if not g.room.pickups.any(func(q): return q.type == "weapon"): bad.append("three stars paid no weapon")
-		get_viewport().get_texture().get_image().save_png(out + "/slot_win.png")
+		_grab().save_png(out + "/slot_win.png")
 		g.room.pickups.clear()
 		g.spin_slot(); g.room.slot.reels = ["coin", "coin", "cherry"]
 		await _wait(1.6)
@@ -1456,7 +1463,7 @@ func _test_hook(args: Array) -> void:
 		g.room.pickups[-1].t = 1.0
 		await _wait(0.2)
 		if p.act == null or p.act.verb != "UPGRADE": bad.append("prompt says %s" % (p.act.verb if p.act else "nothing"))
-		get_viewport().get_texture().get_image().save_png(out + "/upgrade.png")
+		_grab().save_png(out + "/upgrade.png")
 		g.save_run()
 		var sv = Meta.load_run()
 		if sv.is_empty() or int(sv.wlv.get("honey", 0)) != 3: bad.append("level not saved")
@@ -1487,7 +1494,7 @@ func _test_hook(args: Array) -> void:
 			g.me.pos = g.secret_center() + (mid - g.secret_center()).normalized() * 70   # right up to the wall, nothing in between
 			await _wait(2.8)
 			if sr.seen: bad.append("secret room on the map before it was found")
-			get_viewport().get_texture().get_image().save_png(out + "/secret_0_cracked.png")
+			_grab().save_png(out + "/secret_0_cracked.png")
 			for i in 14:   # real ketchup shots at the cracked wall
 				var b = Game.Bullet.new()
 				var to = g.secret_center() if host.secret != "" else g.me.pos
@@ -1498,13 +1505,13 @@ func _test_hook(args: Array) -> void:
 			await _wait(0.6)
 			if host.secret != "" or g.room.tiles[World.door_tiles(dir)[0]] != D.T_DOOR: bad.append("wall still standing (hp %s)" % host.secret_hp)
 			if not sr.seen: bad.append("secret room not on the map after opening")
-			get_viewport().get_texture().get_image().save_png(out + "/secret_1_open.png")
+			_grab().save_png(out + "/secret_1_open.png")
 			var sv = Meta.load_run()
 			if sv.is_empty() or sv.rooms[host.idx][10] != "": bad.append("opened wall not saved")
 			g.enter_room(sr, dir)
 			await _wait(0.8)
 			if g.room.chest == null or g.room.chest.tier != "boss": bad.append("no golden chest inside")
-			get_viewport().get_texture().get_image().save_png(out + "/secret_2_inside.png")
+			_grab().save_png(out + "/secret_2_inside.png")
 		print("SECRET bad=", bad, " floors searched=", floors)
 		get_tree().quit()
 	if "--mimictest" in args:   # a mimic chest: walk up, it bites, the room locks, chop it, loot and the doors open again
@@ -1520,22 +1527,22 @@ func _test_hook(args: Array) -> void:
 		g.me.pos = c + Vector2(110, 80)
 		g.room.chest = {"x": c.x, "y": c.y + 14, "open": false, "t": 0.0, "tier": "room", "mimic": true}
 		await _wait(2.8)   # past the floor banner
-		get_viewport().get_texture().get_image().save_png(out + "/mimic_0_chest.png")
+		_grab().save_png(out + "/mimic_0_chest.png")
 		g.me.pos = c + Vector2(0, 60)
 		await _wait(0.4)
 		var m = g.enemies.filter(func(e): return e.type == "mimic")
 		if m.is_empty() or not g.room.locked or not g.room.ambush: bad.append("no mimic / room not locked")
-		get_viewport().get_texture().get_image().save_png(out + "/mimic_1_reveal.png")
+		_grab().save_png(out + "/mimic_1_reveal.png")
 		if not m.is_empty():   # pose it for the camera: chomping, then crouched to leap
 			g.me.pos = c + Vector2(110, 80); m[0].pos = c + Vector2(0, 20); m[0].tame = true   # tame: it holds still but still animates
 			await _wait(2.4)
-			get_viewport().get_texture().get_image().save_png(out + "/mimic_2_chomp.png")
+			_grab().save_png(out + "/mimic_2_chomp.png")
 			m[0].state = "crouch"; m[0].st = 9.0
 			await _wait(0.2)
-			get_viewport().get_texture().get_image().save_png(out + "/mimic_3_crouch.png")
+			_grab().save_png(out + "/mimic_3_crouch.png")
 			m[0].state = "leap"; m[0].st = 9.0
 			await _wait(0.1)
-			get_viewport().get_texture().get_image().save_png(out + "/mimic_4_leap.png")
+			_grab().save_png(out + "/mimic_4_leap.png")
 		if not m.is_empty():
 			m[0].tame = false
 			g.damage_enemy(m[0], 999.0, Vector2.ZERO, false, g.me)
@@ -1562,7 +1569,7 @@ func _test_hook(args: Array) -> void:
 			await _wait(0.25)
 		if g.combo != 12: bad.append("combo is %d after 12 quick kills" % g.combo)
 		if not got.has("x5 NICE!") or not got.has("x10 GREAT!"): bad.append("tiers not announced: %s" % got.keys())
-		get_viewport().get_texture().get_image().save_png(out + "/combo.png")
+		_grab().save_png(out + "/combo.png")
 		await _wait(D.COMBO_TIME + 0.3)
 		if g.combo != 0: bad.append("chain did not break after the timer")
 		if int(g.stats.combo) != 12 or Meta._mission_stat("combo:10", g.stats, false, false) != 1: bad.append("best combo not recorded: %s" % g.stats.combo)
@@ -1597,7 +1604,7 @@ func _test_hook(args: Array) -> void:
 					g.eshoot(c + Vector2(220, -14), PI, 260, "tear")
 					await _wait(1.2)
 					if g.me.hp != 6: bad.append("shelly let the bullet through")
-			get_viewport().get_texture().get_image().save_png("%s/pet_%s.png" % [out, id])
+			_grab().save_png("%s/pet_%s.png" % [out, id])
 		print("PETS bad=", bad)
 		get_tree().quit()
 	if "--codextest" in args:   # finding weapons fills the codex and pays stars once; --codextest <dir> saves shots of the screen
@@ -1620,10 +1627,10 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.3)
 		menu.show_codex()
 		await _wait(0.8)
-		get_viewport().get_texture().get_image().save_png(out + "/codex.png")
+		_grab().save_png(out + "/codex.png")
 		menu._codex_show("drone")
 		await _wait(0.3)
-		get_viewport().get_texture().get_image().save_png(out + "/codex_drone.png")
+		_grab().save_png(out + "/codex_drone.png")
 		Meta.codex = keep[0]; Meta.stars = keep[1]; Meta.save()
 		print("CODEX bad=", bad)
 		get_tree().quit()
@@ -1644,11 +1651,11 @@ func _test_hook(args: Array) -> void:
 		_set_opt(b, "music", 0)
 		if not AudioServer.is_bus_mute(mi): bad.append("music Off not muted")
 		if b.text != "Music: Off": bad.append("label says " + b.text)
-		get_viewport().get_texture().get_image().save_png(out + "/gfx_high.png")
+		_grab().save_png(out + "/gfx_high.png")
 		_set_opt(b, "graphics", 0)
 		await _wait(0.2)
 		if env_e.glow_enabled or post_rect.visible or g.me_light.shadow_enabled or g.occluders.get_child_count() > 0: bad.append("Low graphics still has glow/shader/shadows")
-		get_viewport().get_texture().get_image().save_png(out + "/gfx_low.png")
+		_grab().save_png(out + "/gfx_low.png")
 		_set_opt(b, "graphics", 1)
 		await _wait(0.2)
 		if not env_e.glow_enabled or not post_rect.visible or g.occluders.get_child_count() == 0: bad.append("High graphics not restored")
@@ -1676,7 +1683,7 @@ func _test_hook(args: Array) -> void:
 			await _wait(0.6)
 			if g.tut_step != i: break
 			seen.append(g.TUT[i])
-			get_viewport().get_texture().get_image().save_png("%s/tut_%d.png" % [out, i])
+			_grab().save_png("%s/tut_%d.png" % [out, i])
 			match g.TUT[i]:
 				"move": test_move = Vector2(1, 0)
 				"shoot": test_move = Vector2(0, 0.01); test_fire = true
@@ -1938,7 +1945,7 @@ func _test_hook(args: Array) -> void:
 				await get_tree().create_timer(1.2).timeout
 				print("RECIPE state=", game.state, " opts=", game.recipe_opts, " menu_size=", menu.size)
 		await get_tree().create_timer(0.5).timeout
-		var img = get_viewport().get_texture().get_image()
+		var img = _grab()
 		var out: String = args[args.find("--shot") + 1]
 		img.save_png(out)
 		print("SHOT ", out, " players=", game.players.size(), " enemies=", game.enemies.size(), " room=", game.room.type, " fps=", Engine.get_frames_per_second(), " ult=%d%%" % int(game.me.ult * 100))
