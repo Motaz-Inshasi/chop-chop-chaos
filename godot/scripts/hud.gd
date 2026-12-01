@@ -146,12 +146,13 @@ func otext(p: Vector2, s: String, size: int, col: Color, align = 0, outline = 4)
 
 func _heart(c: Vector2, fill: float, s = 1.0) -> void:
 	var info = Art.info.heart
-	var tex: Texture2D = info.tex
+	var tex: Texture2D = Art.px.get("heart", info.tex)
+	var k = 0.5 if Art.px.has("heart") else 2.0   # texture pixels per game unit (pixel art or the baked sprite)
 	var w: float = info.w * s
 	var h: float = info.h * s
 	Art.draw(self, "heart_empty", c, 0, false, 0, Vector2(s, s))
 	if fill > 0:
-		draw_texture_rect_region(tex, Rect2(c.x - w / 2, c.y - h / 2, w * fill, h), Rect2(0, 0, info.w * 2 * fill, info.h * 2))
+		draw_texture_rect_region(tex, Rect2(c.x - w / 2, c.y - h / 2, w * fill, h), Rect2(0, 0, info.w * k * fill, info.h * k))
 
 func _draw() -> void:
 	var g = game
