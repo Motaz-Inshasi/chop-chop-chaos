@@ -45,7 +45,7 @@ TH = {
               "wall": ("#d84848", "#c83c3c", "#8a2430", "#ffffff"), "ctop": "#f4f0f6", "cfront": "#b8b4c8", "cdark": "#8c88a0"},
     "pantry": {"fa": ("#dff0fa", "#c4e0f0", "#f4fbff", "#9ccbe4"), "fb": ("#cfe7f6", "#b6d6ec", "#e8f6ff", "#90c0dc"),
                "wall": ("#5878a8", "#4a6896", "#2e4468", "#c8a070"), "ctop": "#eef8ff", "cfront": "#9cc4e4", "cdark": "#6e98c0"},
-    "grill": {"fa": ("#3a2e2e", "#2e2424", "#4a3c3a", "#241c1c"), "fb": ("#342a2a", "#281f1f", "#443634", "#201818"),
+    "grill": {"fa": ("#4a3a38", "#3c2e2c", "#5a4846", "#2e2422"), "fb": ("#423432", "#352927", "#524240", "#2a201e"),
               "wall": ("#6a2a1c", "#5a2418", "#3a160e", "#8a4a2a"), "ctop": "#6a6470", "cfront": "#3e3a44", "cdark": "#2a2630"},
     "banquet": {"fa": ("#f4e8d0", "#e0d0b0", "#fff6e4", "#d4b880"), "fb": ("#7a2a3a", "#64202e", "#8e3a4a", "#561a26"),
                 "wall": ("#5a1a2e", "#4c1626", "#300c18", "#ffcf5a"), "ctop": "#fff8ee", "cfront": "#e8d8b8", "cdark": "#c8a860"},

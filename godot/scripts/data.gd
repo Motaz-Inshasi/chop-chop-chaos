@@ -383,7 +383,7 @@ const BELT_MAX = 4
 const THEMES = [
 	{"key": "diner", "name": "The Greasy Spoon", "song": "diner", "void": "#26151d", "accent": "#ffc23d", "dust": "#ffffff", "ice": false, "ambient": Color(0.84, 0.81, 0.88), "boss_ambient": Color(0.6, 0.55, 0.66)},
 	{"key": "pantry", "name": "The Frozen Pantry", "song": "pantry", "void": "#121a2b", "accent": "#9be7ff", "dust": "#ffffff", "ice": true, "ambient": Color(0.74, 0.8, 0.92), "boss_ambient": Color(0.5, 0.56, 0.72)},
-	{"key": "grill", "name": "The Inferno Grill", "song": "grill", "void": "#120909", "accent": "#ff7a2f", "dust": "#9b8a88", "ice": false, "ambient": Color(0.55, 0.45, 0.45), "boss_ambient": Color(0.38, 0.3, 0.32)},
+	{"key": "grill", "name": "The Inferno Grill", "song": "grill", "void": "#120909", "accent": "#ff7a2f", "dust": "#9b8a88", "ice": false, "ambient": Color(0.72, 0.6, 0.58), "boss_ambient": Color(0.55, 0.45, 0.46)},
 	{"key": "banquet", "name": "The Grand Banquet", "song": "banquet", "void": "#170a12", "accent": "#ffcf5a", "dust": "#fff4e0", "ice": false, "ambient": Color(0.72, 0.62, 0.7), "boss_ambient": Color(0.5, 0.42, 0.5)},
 ]
 const TIER_W = [[55.0, 30.0, 12.0, 3.0, 0.6], [35.0, 34.0, 20.0, 9.0, 2.0], [18.0, 30.0, 28.0, 17.0, 7.0], [10.0, 24.0, 30.0, 23.0, 13.0]]

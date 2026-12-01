@@ -1,9 +1,9 @@
 shader_type canvas_item;
 // Full-screen finish: soft vignette, chromatic split on big hits, a red edge when hurt.
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
+uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;   // keep the pixels sharp
 uniform float aberration = 0.0;
 uniform float hurt = 0.0;
-uniform float vignette = 0.45;
+uniform float vignette = 0.3;
 
 void fragment() {
 	vec2 uv = SCREEN_UV;

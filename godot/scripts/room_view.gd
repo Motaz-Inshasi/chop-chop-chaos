@@ -40,8 +40,8 @@ func _draw() -> void:
 		draw_style_box(sb2, Rect2(2.4 * T, (D.CY + 0.2) * T, 14.2 * T, 2.6 * T))
 	if r.type == "boss":
 		var c = Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T)
-		draw_arc(c, 170, 0, TAU, 64, Color(0.94, 0.29, 0.25, 0.35), 10)
-		draw_arc(c, 140, 0, TAU, 64, Color(0.94, 0.29, 0.25, 0.35), 4)
+		Px.arc(self, c, 170, 0, TAU, 64, Color(0.94, 0.29, 0.25, 0.35), 10)
+		Px.arc(self, c, 140, 0, TAU, 64, Color(0.94, 0.29, 0.25, 0.35), 4)
 	# soft shadows thrown by walls onto the floor
 	for y in D.RH:
 		for x in D.RW:
@@ -72,9 +72,7 @@ func _draw() -> void:
 			Art.draw(self, "tile_%s_counter_%d" % [th, _vh(x, y, r.idx, 4)], Vector2(x * T, y * T))
 
 func _shadow(p: Vector2, rx: float, ry: float, a: float) -> void:
-	draw_set_transform(p, 0, Vector2(1, ry / rx))
-	draw_circle(Vector2.ZERO, rx, Color(0.1, 0.04, 0.12, a))
-	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	Px.ellipse(self, p, rx, ry, Color(0.1, 0.04, 0.12, a))
 
 ## A cracked stretch of wall where a secret door hides; more cracks as it takes damage.
 func _draw_cracks(r: World.Room) -> void:
@@ -98,8 +96,8 @@ func _draw_decals(r: World.Room) -> void:
 		var c: Color = d.col
 		c.a *= 0.75
 		var rr: float = d.r
-		for i in 5: draw_circle(Vector2(d.x + (g.randf() * 2 - 1) * rr * 0.5, d.y + (g.randf() * 2 - 1) * rr * 0.35), rr * (0.4 + g.randf() * 0.35), c)
+		for i in 5: Px.circle(self, Vector2(d.x + (g.randf() * 2 - 1) * rr * 0.5, d.y + (g.randf() * 2 - 1) * rr * 0.35), rr * (0.4 + g.randf() * 0.35), c)
 		for i in 6:
 			var a = g.randf() * TAU
 			var dd = rr * (0.9 + g.randf() * 0.8)
-			draw_circle(Vector2(d.x + cos(a) * dd, d.y + sin(a) * dd * 0.7), 1.5 + g.randf() * 2, c)
+			Px.circle(self, Vector2(d.x + cos(a) * dd, d.y + sin(a) * dd * 0.7), 1.5 + g.randf() * 2, c)

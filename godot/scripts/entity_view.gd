@@ -19,21 +19,10 @@ func shadow(p: Vector2, rx: float, ry: float, a = 0.22) -> void:
 	ellipse(p, rx, ry, Color(0.1, 0.04, 0.12, a))
 
 func ellipse(p: Vector2, rx: float, ry: float, col: Color) -> void:
-	if rx <= 0.1: return
-	draw_set_transform(p, 0, Vector2(1, ry / rx))
-	draw_circle(Vector2.ZERO, rx, col)
-	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	Px.ellipse(self, p, rx, ry, col)
 
 func ellipse_ring(p: Vector2, rx: float, ry: float, col: Color, w: float, dashed = false) -> void:
-	if rx <= 0.1: return
-	draw_set_transform(p, 0, Vector2(1, ry / rx))
-	if dashed:
-		var n = 18
-		for i in n:
-			var a0 = i * TAU / n
-			draw_arc(Vector2.ZERO, rx, a0, a0 + TAU / n * 0.55, 6, col, w)
-	else: draw_arc(Vector2.ZERO, rx, 0, TAU, 40, col, w)
-	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	Px.ring(self, p, rx, ry, 0.0, TAU, col, w, TAU / 36.0 if dashed else 0.0)
 
 func text(p: Vector2, s: String, size: int, col: Color, outline = 4) -> void:
 	var w = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -119,8 +108,8 @@ func _draw_all() -> void:
 	for m in g.mortars:
 		var k: float = m.t / m.dur
 		var p: Vector2 = m.s.lerp(m.e, k) - Vector2(0, sin(k * PI) * 160)
-		draw_circle(p, 11, m.col); draw_arc(p, 11, 0, TAU, 20, INK, 2.5)
-		draw_circle(p + Vector2(-3, -4), 3, Color(1, 1, 1, 0.6))
+		Px.circle(self, p, 11, m.col); Px.arc(self, p, 11, 0, TAU, 20, INK, 2.5)
+		Px.circle(self, p + Vector2(-3, -4), 3, Color(1, 1, 1, 0.6))
 	if r.vendor and r.vendor.say_t > 0: _draw_say(r.vendor)
 
 func _by_y(a, b) -> bool:
@@ -144,9 +133,9 @@ func draw_item_icon(ci: CanvasItem, id: String, p: Vector2, s = 1.0) -> void:
 	if id.begins_with("pw:") or id == "energy":
 		var col = Color(D.item_info(id).col)
 		ci.draw_rect(Rect2(p + Vector2(-4, -20) * s, Vector2(8, 8) * s), Color("#c9b8a8"))
-		ci.draw_circle(p + Vector2(0, 2) * s, 13 * s, Color(col, 0.85))
-		ci.draw_arc(p + Vector2(0, 2) * s, 13 * s, 0, TAU, 24, INK, 2.5 * s)
-		ci.draw_circle(p + Vector2(-5, -3) * s, 3 * s, Color(1, 1, 1, 0.55))
+		Px.circle(ci, p + Vector2(0, 2) * s, 13 * s, Color(col, 0.85))
+		Px.arc(ci, p + Vector2(0, 2) * s, 13 * s, 0, TAU, 24, INK, 2.5 * s)
+		Px.circle(ci, p + Vector2(-5, -3) * s, 3 * s, Color(1, 1, 1, 0.55))
 		if id == "energy":   # a lightning bolt in a blue flask
 			var bolt = PackedVector2Array()
 			for q in [Vector2(2, -7), Vector2(-5, 4), Vector2(0, 4), Vector2(-2, 11), Vector2(5, 0), Vector2(0, 0)]: bolt.append(p + q * s)
@@ -165,8 +154,8 @@ func _draw_pickup(k: Dictionary) -> void:
 		"energy":
 			shadow(p, 6, 2.5)
 			var c = p + Vector2(0, -9 - k.z + sin(t * 5 + k.seed) * 2)
-			draw_circle(c, 6, Color("#4fc3ff")); draw_arc(c, 6, 0, TAU, 16, INK, 2)
-			draw_circle(c + Vector2(-2, -2), 2, Color(1, 1, 1, 0.75))
+			Px.circle(self, c, 6, Color("#4fc3ff")); Px.arc(self, c, 6, 0, TAU, 16, INK, 2)
+			Px.circle(self, c + Vector2(-2, -2), 2, Color(1, 1, 1, 0.75))
 		"heart":
 			shadow(p, 7, 3)
 			var s = 1.0 + sin(t * 6) * 0.08
@@ -255,7 +244,7 @@ func _draw_shop_item(it: Dictionary) -> void:
 	var sb = Art.box()
 	sb.bg_color = Color(0.09, 0.06, 0.11, 0.92); sb.border_color = INK; sb.set_border_width_all(2); sb.set_corner_radius_all(6)
 	draw_style_box(sb, Rect2(p.x - 24, p.y + 15, 48, 18))
-	draw_circle(p + Vector2(-13, 24), 5, Color("#ffc23d")); draw_arc(p + Vector2(-13, 24), 5, 0, TAU, 12, INK, 1.5)
+	Px.circle(self, p + Vector2(-13, 24), 5, Color("#ffc23d")); Px.arc(self, p + Vector2(-13, 24), 5, 0, TAU, 12, INK, 1.5)
 	var afford: bool = game.stats.coins >= it.price
 	text(p + Vector2(5, 24.5), str(it.price), 13, Color("#ffdf5a") if afford else Color("#ff6a5e"), 3)
 
@@ -266,7 +255,7 @@ func _draw_pot(tt: Dictionary) -> void:
 	var fade = clampf(tt.t / 0.5, 0, 1)
 	Art.draw(self, "pot", p, Art.frame_at("pot", game.t), false, 0, Vector2(s, 2.0 - s), Color(1, 1, 1, fade))
 	var k: float = tt.t / tt.max
-	draw_arc(p + Vector2(0, -78), 9, -PI / 2, -PI / 2 + TAU * k, 20, Color("#9b7fd1"), 3)
+	Px.arc(self, p + Vector2(0, -78), 9, -PI / 2, -PI / 2 + TAU * k, 20, Color("#9b7fd1"), 3)
 
 ## One of Pip's Food Fight helpers: a tiny cook in a toque, hopping as it runs, leaning back as it throws.
 func _draw_helper(tt: Dictionary) -> void:
@@ -275,11 +264,11 @@ func _draw_helper(tt: Dictionary) -> void:
 	var a = clampf(tt.t / 0.3, 0, 1)
 	shadow(p, 10, 3.5, 0.25 * a)
 	var c = p + Vector2(-tt.recoil * 2.0, -absf(sin(t * 14.0 + p.x * 0.05)) * 3.0)
-	draw_circle(c + Vector2(0, -8), 8.5, Color(INK, a)); draw_circle(c + Vector2(0, -8), 7, Color(1, 1, 1, a))
+	Px.circle(self, c + Vector2(0, -8), 8.5, Color(INK, a)); Px.circle(self, c + Vector2(0, -8), 7, Color(1, 1, 1, a))
 	draw_rect(Rect2(c.x - 5, c.y - 11, 10, 7), Color("#ffb020", a))
-	draw_circle(c + Vector2(0, -20), 7, Color(INK, a)); draw_circle(c + Vector2(0, -20), 5.6, Color(0.97, 0.82, 0.71, a))
+	Px.circle(self, c + Vector2(0, -20), 7, Color(INK, a)); Px.circle(self, c + Vector2(0, -20), 5.6, Color(0.97, 0.82, 0.71, a))
 	draw_rect(Rect2(c.x - 5.5, c.y - 33, 11, 9), Color(INK, a)); draw_rect(Rect2(c.x - 4.3, c.y - 32, 8.6, 7.5), Color(1, 1, 1, a))
-	draw_circle(c + Vector2(-2.2, -20.5), 1.2, Color(INK, a)); draw_circle(c + Vector2(2.2, -20.5), 1.2, Color(INK, a))
+	Px.circle(self, c + Vector2(-2.2, -20.5), 1.2, Color(INK, a)); Px.circle(self, c + Vector2(2.2, -20.5), 1.2, Color(INK, a))
 
 ## Tex's Smoke Out: soft grey puffs drifting around him and a faint ring where the cloud ends.
 func _draw_smoke(tt: Dictionary) -> void:
@@ -287,12 +276,12 @@ func _draw_smoke(tt: Dictionary) -> void:
 	var p: Vector2 = tt.pos
 	var fade = clampf(tt.t / 0.5, 0, 1) * clampf((tt.max - tt.t) / 0.4, 0, 1)
 	draw_set_transform(p, 0, Vector2(1, 0.4))
-	draw_arc(Vector2.ZERO, D.SMOKE_R, 0, TAU, 48, Color(0.82, 0.8, 0.86, 0.22 * fade), 3)
+	Px.arc(self, Vector2.ZERO, D.SMOKE_R, 0, TAU, 48, Color(0.82, 0.8, 0.86, 0.22 * fade), 3)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	for i in 14:
 		var a = i * TAU / 14.0 + t * 0.5 * (1.0 if i % 2 == 0 else -1.0)
 		var d = D.SMOKE_R * (0.3 + 0.6 * fmod(i * 0.37, 1.0))
-		draw_circle(p + Vector2(cos(a) * d, sin(a) * d * 0.42 - 26), 32.0 + 9.0 * sin(t * 2.0 + i), Color(0.74, 0.72, 0.78, 0.15 * fade))
+		Px.circle(self, p + Vector2(cos(a) * d, sin(a) * d * 0.42 - 26), 32.0 + 9.0 * sin(t * 2.0 + i), Color(0.74, 0.72, 0.78, 0.15 * fade))
 
 ## Mei's Wok Tornado: a ring of heat on the floor, a black wok at its foot and a funnel of fire spinning above it.
 func _draw_tornado(tt: Dictionary) -> void:
@@ -300,8 +289,8 @@ func _draw_tornado(tt: Dictionary) -> void:
 	var p: Vector2 = tt.pos
 	var fade = clampf(tt.t / 0.4, 0, 1) * clampf((tt.max - tt.t) / 0.3, 0, 1)
 	draw_set_transform(p, 0, Vector2(1, 0.34))
-	draw_arc(Vector2.ZERO, D.TORNADO_R, 0, TAU, 56, Color(1, 0.55, 0.2, 0.22 * fade), 3)
-	draw_circle(Vector2.ZERO, 74, Color(1, 0.5, 0.15, 0.12 * fade))
+	Px.arc(self, Vector2.ZERO, D.TORNADO_R, 0, TAU, 56, Color(1, 0.55, 0.2, 0.22 * fade), 3)
+	Px.circle(self, Vector2.ZERO, 74, Color(1, 0.5, 0.15, 0.12 * fade))
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	ellipse(p + Vector2(0, -4), 32, 9, Color("#2a2a33", fade)); ellipse_ring(p + Vector2(0, -4), 32, 9, Color(INK, fade), 3)
 	for i in 8:
@@ -310,8 +299,8 @@ func _draw_tornado(tt: Dictionary) -> void:
 		var a0 = t * (8.0 + i * 0.7) + i * 1.3
 		draw_set_transform(p + Vector2(sin(t * 3.0 + i) * 7.0 * k, -12.0 - k * 118.0), 0, Vector2(1, 0.3))
 		var col = Color("#ff6a2a").lerp(Color("#ffd25a"), k)
-		draw_arc(Vector2.ZERO, rx, a0, a0 + PI * 1.25, 18, Color(col, 0.85 * fade), 7.0)
-		draw_arc(Vector2.ZERO, rx, a0 + PI * 1.1, a0 + PI * 1.75, 10, Color(1, 0.95, 0.8, 0.6 * fade), 3.0)
+		Px.arc(self, Vector2.ZERO, rx, a0, a0 + PI * 1.25, 18, Color(col, 0.85 * fade), 7.0)
+		Px.arc(self, Vector2.ZERO, rx, a0 + PI * 1.1, a0 + PI * 1.75, 10, Color(1, 0.95, 0.8, 0.6 * fade), 3.0)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 ## A challenge room's service bell on a pedestal: it hops while ready, shakes during the try, then goes gold or grey.
@@ -326,7 +315,7 @@ func _draw_challenge(ch: Dictionary) -> void:
 	var b = p + Vector2(shake, -38 - hop)
 	Art.draw(self, "bell_grey" if ch.state == "lost" else "bell_gold", b)
 	if ch.state == "won":
-		draw_arc(b + Vector2(0, -8), 26 + sin(t * 4.0) * 2, 0, TAU, 32, Color(1, 0.9, 0.4, 0.5), 3)
+		Px.arc(self, b + Vector2(0, -8), 26 + sin(t * 4.0) * 2, 0, TAU, 32, Color(1, 0.9, 0.4, 0.5), 3)
 	elif ch.state == "ready":
 		text(p + Vector2(0, -82 + sin(t * 2.0) * 2), D.CHALLENGES[ch.kind].name, 13, col)
 
@@ -340,7 +329,7 @@ func _draw_altar(al: Dictionary) -> void:
 	Art.draw(self, "altar_runes", p, 0, false, 0, Vector2.ONE, Color(col, 0.25 if al.used else 0.85))
 	if al.used:
 		var k = fmod(t * 0.7, 1.0)
-		draw_circle(p + Vector2(sin(t * 2.0) * 4, -52 - k * 30), 5 + k * 5, Color(0.8, 0.78, 0.85, 0.35 * (1.0 - k)))
+		Px.circle(self, p + Vector2(sin(t * 2.0) * 4, -52 - k * 30), 5 + k * 5, Color(0.8, 0.78, 0.85, 0.35 * (1.0 - k)))
 		return
 	Art.draw(self, "pact_flame", p + Vector2(0, -42 - round(absf(sin(t * 3.0)) * 2.0) * 2.0), int(t * 8.0) % 2, false, 0, Vector2.ONE, col.lightened(0.25))
 	text(p + Vector2(0, -88 + sin(t * 2.0) * 2), D.PACTS[al.pact].name, 13, col)
@@ -386,8 +375,8 @@ func _draw_drone(tt: Dictionary) -> void:
 	var box = Rect2(c + Vector2(-16, -9), Vector2(32, 18))
 	draw_rect(box, Color(Color("#e2b673"), a)); draw_rect(box, ink, false, 2.5)
 	draw_line(c + Vector2(-16, -3), c + Vector2(16, -3), Color(Color("#b07f45"), a), 2)
-	draw_circle(c + Vector2(0, 3), 4.5, Color(Color("#ef4b3f"), a))
-	draw_circle(c + Vector2(-8, 4), 1.8, Color(Color("#ffd23d"), a)); draw_circle(c + Vector2(8, 4), 1.8, Color(Color("#ffd23d"), a))
+	Px.circle(self, c + Vector2(0, 3), 4.5, Color(Color("#ef4b3f"), a))
+	Px.circle(self, c + Vector2(-8, 4), 1.8, Color(Color("#ffd23d"), a)); Px.circle(self, c + Vector2(8, 4), 1.8, Color(Color("#ffd23d"), a))
 
 func _draw_cleavers(p) -> void:
 	for i in 4:
@@ -412,11 +401,11 @@ func _draw_flame(h: Dictionary) -> void:
 	var t = game.t * 14 + h.pos.x
 	var p: Vector2 = h.pos
 	ellipse(p, h.r, h.r * 0.45, Color(1, 0.35, 0.12, 0.35 * k))
-	for i in 3:
-		var fx = p.x + (i - 1) * 10
-		var fh = 16 + sin(t + i * 2) * 6
-		var pts = PackedVector2Array([Vector2(fx - 7, p.y), Vector2(fx - 4, p.y - fh * 0.6), Vector2(fx, p.y - fh), Vector2(fx + 4, p.y - fh * 0.6), Vector2(fx + 7, p.y)])
-		draw_colored_polygon(pts, Color(Color("#ffd24a") if i == 1 else Color("#ff7a2f"), k) * Color(1.4, 1.4, 1.4, 1))
+	for i in 3:   # three pixel tongues flickering in whole pixels
+		var fh = snappedf(16 + sin(t + i * 2) * 6, Px.PX)
+		var base = p + Vector2((i - 1) * 10, 0)
+		Px.flame(self, base, 14, fh, Color(Color("#ff7a2f"), k))
+		Px.flame(self, base, 6, fh * 0.6, Color(Color("#ffd24a"), k))
 
 func _draw_floor_hazards() -> void:
 	var g = game
@@ -482,7 +471,7 @@ func _draw_enemy(e) -> void:
 	if e.state == "spawn":
 		var k: float = 1.0 - e.st / 0.7
 		draw_set_transform(e.pos, 0, Vector2(1, 0.32))
-		draw_arc(Vector2.ZERO, e.r * (1.6 - k * 0.6), 0, TAU, 32, Color(1, 1, 1, 0.4 + 0.4 * sin(t * 20)), 3)
+		Px.arc(self, Vector2.ZERO, e.r * (1.6 - k * 0.6), 0, TAU, 32, Color(1, 1, 1, 0.4 + 0.4 * sin(t * 20)), 3)
 		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		mod.a = clampf(k, 0, 1)
 	var rg = _rig("e%d" % e.uid)
@@ -491,8 +480,8 @@ func _draw_enemy(e) -> void:
 	if e.gum_t > 0:   # bubble gum: swells until it pops
 		var c: Vector2 = e.pos + Vector2(0, -e.r)
 		var br: float = e.r * (1.4 + (D.WEAPONS.gum.gum.t - e.gum_t) * 0.15)
-		draw_circle(c, br, Color(1, 0.48, 0.78, 0.35)); draw_arc(c, br, 0, TAU, 32, Color(1, 0.62, 0.86, 0.9), 2.5)
-		draw_circle(c + Vector2(-br * 0.4, -br * 0.45), br * 0.16, Color(1, 1, 1, 0.6))
+		Px.circle(self, c, br, Color(1, 0.48, 0.78, 0.35)); Px.arc(self, c, br, 0, TAU, 32, Color(1, 0.62, 0.86, 0.9), 2.5)
+		Px.circle(self, c + Vector2(-br * 0.4, -br * 0.45), br * 0.16, Color(1, 1, 1, 0.6))
 	elif e.stun_t > 0 and e.glaze_t <= 0 and e.frost_t <= 0:   # dizzy stars (glazed veggies are just stuck)
 		for i in 3:
 			var a = t * 7 + i * TAU / 3
@@ -536,8 +525,8 @@ func _draw_tag(p) -> void:
 	var col = Color(D.CHARS[p.ch].col)
 	if p.dead:
 		var k = clampf(p.revive_t / 2.2, 0, 1)
-		draw_arc(p.pos + Vector2(0, -64), 18, 0, TAU, 32, Color(0.11, 0.08, 0.13, 0.7), 5)
-		if k > 0: draw_arc(p.pos + Vector2(0, -64), 18, -PI / 2, -PI / 2 + TAU * k, 32, Color("#8fdcc8"), 5)
+		Px.arc(self, p.pos + Vector2(0, -64), 18, 0, TAU, 32, Color(0.11, 0.08, 0.13, 0.7), 5)
+		if k > 0: Px.arc(self, p.pos + Vector2(0, -64), 18, -PI / 2, -PI / 2 + TAU * k, 32, Color("#8fdcc8"), 5)
 		text(p.pos + Vector2(0, -92 + sin(game.t * 6) * 2), "REVIVING" if k > 0 else "HELP!", 14, Color("#8fdcc8") if k > 0 else Color("#ff6a5e"))
 	elif p != game.me:
 		text(p.pos + Vector2(0, -80), D.short_name(p.ch).to_upper(), 12, col)

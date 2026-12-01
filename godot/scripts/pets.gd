@@ -140,123 +140,55 @@ static func animate(r: Dictionary, pt: Dictionary, dt: float) -> void:
 	r["blink"] = bt
 
 static func draw(ci: CanvasItem, r: Dictionary, pt: Dictionary, t: float, mod: Color) -> void:
-	var bt: float = r.get("blink", 1.0)
-	var k = {"closed": clampf(1.0 - absf(bt + 0.06) / 0.06, 0.0, 1.0) if bt < 0 else 0.0, "moving": r.get("spd", 0.0) > 20,
-		"ph": r.get("phase", 0.0), "s": pt.get("s", 1.0) * 1.25}   # a touch bigger than art scale, so they read next to a chef
-	match pt.kind:
-		"peep": _peep(ci, r, pt, t, k, mod)
-		"whisk": _whisk(ci, r, pt, t, k, mod)
-		"buzz": _buzz(ci, r, pt, t, k, mod)
-		"shelly": _shelly(ci, r, pt, t, k, mod)
+	var px = _px_frames(pt.kind)
+	if px.is_empty(): return
+	_px_draw(ci, r, pt, t, mod, px)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+# ------------------------------------------------------------------ pixel pets
+# Hand-drawn frames (tools/pixel/pets.py exports assets/pixel/pets/<kind>_<frame>.png): "idle", "move" (alternates
+# while moving) and Shelly's "block". Hops are whole pixels; Whisk's pounce stretches the frame by two pixels.
+static var _px = {}
+
+static func _px_frames(kind: String) -> Dictionary:
+	if _px.has(kind): return _px[kind]
+	var a = {}
+	for fr in ["idle", "move", "block"]:
+		var path = "res://assets/pixel/pets/%s_%s.png" % [kind, fr]
+		if not ResourceLoader.exists(path): continue
+		var img = (load(path) as Texture2D).get_image()
+		img.convert(Image.FORMAT_RGBA8)
+		a[fr] = Veggies._px_set(img)
+		var st = img.duplicate()
+		st.resize(img.get_width() + 2, maxi(1, img.get_height() - 2), Image.INTERPOLATE_NEAREST)
+		a[fr + "_long"] = Veggies._px_set(st)
+	_px[kind] = a
+	return a
+
+static func _px_draw(ci: CanvasItem, r: Dictionary, pt: Dictionary, t: float, mod: Color, a: Dictionary) -> void:
+	var ph: float = r.get("phase", 0.0)
+	var moving = r.get("spd", 0.0) > 20
+	var step = int(ph / PI) % 2 == 1
+	var k = Puppet.PX * pt.get("s", 1.0)
+	var fr = "move" if moving and step else "idle"
+	var up = 0.0   # game units off the floor
+	match pt.kind:
+		"peep": up = round(absf(sin(ph)) * (3.0 if moving else 1.0)) * k
+		"whisk":
+			if pt.state == "pounce":
+				fr = "idle_long"; up = 6.0 * k
+			elif moving: up = round(absf(sin(ph))) * k
+		"buzz":
+			fr = "move" if int(t * 20.0) % 2 == 0 else "idle"
+			up = snappedf((16.0 if pt.get("icon", false) else 42.0) * pt.get("s", 1.0) + sin(t * 5.0) * 4.0, Puppet.PX)
+		"shelly":
+			if pt.act > 0.5: fr = "block"
+	var f: Dictionary = a.get(fr, a.idle)
+	var sz: Vector2 = f.size
+	ci.draw_set_transform_matrix(Transform2D(0.0, Puppet._snap(pt.pos) - Vector2(0, up)) * Transform2D(0.0, Vector2(pt.face * k, k), 0.0, Vector2.ZERO))
+	ci.draw_texture_rect(f.tex, Rect2(Vector2(-floor(sz.x / 2), -sz.y), sz), false, mod)
 
 ## A pet for menus: idling in place at `at`, scaled by s.
 static func draw_icon(ci: CanvasItem, id: String, at: Vector2, s: float, t: float) -> void:
 	var r = {"phase": t * 2.0, "spd": 0.0, "lean": 0.0, "tail": sin(t * 1.7) * 0.4, "blink": -0.05 if fmod(t, 3.3) < 0.1 else 1.0}
 	draw(ci, r, {"kind": id, "pos": at, "face": 1.0, "state": "follow", "act": 0.0, "s": s, "icon": true}, t, Color.WHITE)
-
-static func _root(ci: CanvasItem, pos: Vector2, rot: float, scl: Vector2) -> Transform2D:
-	var m = Transform2D(rot, pos) * Transform2D(0.0, scl, 0.0, Vector2.ZERO)
-	ci.draw_set_transform_matrix(m)
-	return m
-
-static func _curve(a: Vector2, b: Vector2, c: Vector2) -> PackedVector2Array:
-	var pts = PackedVector2Array([a])
-	Puppet.quad(pts, a, b, c)
-	return pts
-
-static func _tri(a: Vector2, b: Vector2, c: Vector2) -> PackedVector2Array:
-	return PackedVector2Array([a, b, c])
-
-## Peep: a round chick that hops, flaps when it runs and leans back while carrying.
-static func _peep(ci: CanvasItem, r: Dictionary, pt: Dictionary, t: float, k: Dictionary, mod: Color) -> void:
-	var hop = absf(sin(k.ph)) * (6.0 if k.moving else 1.2)
-	var sq = Veggies._squash(k.ph, 1.0 if k.moving else 0.4)
-	var lean: float = r.get("lean", 0.0) - (0.25 if pt.state == "back" else 0.0) * pt.face
-	var base = _root(ci, pt.pos + Vector2(0, -hop), lean, Vector2(pt.face, 1) * sq * k.s)
-	var fk = sin(k.ph) * 3.0 if k.moving else 0.0
-	var foot = Color(Color("#ff9a2a"), mod.a)
-	Puppet.stroke(ci, PackedVector2Array([Vector2(-3 + fk, -4), Vector2(-3 + fk, 0), Vector2(0 + fk, 0)]), 2.2, foot)
-	Puppet.stroke(ci, PackedVector2Array([Vector2(3 - fk, -4), Vector2(3 - fk, 0), Vector2(6 - fk, 0)]), 2.2, foot)
-	Puppet.shade(ci, Puppet.ell(Vector2(0, -12), 11, 10), Vector2(0, -12), 11, Color("#ffe25a"), mod, 2.0)
-	Puppet.fill(ci, Puppet.ell(Vector2(5, -8), 2.2, 1.4), Color(1, 0.45, 0.55, 0.5), mod, 0)
-	var wing = (-0.5 + sin(t * 32.0) * 0.6) if k.moving else (-0.2 + sin(t * 3.0) * 0.1)
-	ci.draw_set_transform_matrix(base * Transform2D(wing, Vector2(-3, -12)))
-	Puppet.shade(ci, Puppet.ell(Vector2(-3, 1), 5.5, 3.8), Vector2(-3, 1), 5.5, Color("#f5bf28"), mod, 1.5)
-	ci.draw_set_transform_matrix(base)
-	Puppet.stroke(ci, _curve(Vector2(-1, -21), Vector2(-2, -26), Vector2(1, -27)), 1.6, Color(INK, mod.a))
-	Puppet.stroke(ci, _curve(Vector2(1, -21), Vector2(2, -25), Vector2(5, -25)), 1.6, Color(INK, mod.a))
-	Puppet.fill(ci, _tri(Vector2(9, -15.5), Vector2(16, -13), Vector2(9, -10.5)), Color("#ff9a2a"), mod, 1.4)
-	Puppet.eye(ci, Vector2(4, -15), 4.0, Vector2(0.6, 0.0), k.closed, mod)
-
-## Whisk: a ginger cat whose tail swings on a spring; stretches long and leaps when pouncing.
-static func _whisk(ci: CanvasItem, r: Dictionary, pt: Dictionary, t: float, k: Dictionary, mod: Color) -> void:
-	var pounce = pt.state == "pounce"
-	var sq = Vector2(1.25, 0.82) if pounce else Veggies._squash(k.ph, 0.6 if k.moving else 0.15)
-	var lift = (12.0 + sin(t * 18.0) * 2.0) if pounce else absf(sin(k.ph)) * (3.0 if k.moving else 0.6)
-	var base = _root(ci, pt.pos + Vector2(0, -lift), r.get("lean", 0.0), Vector2(pt.face, 1) * sq * k.s)
-	var orange = Color("#f2a65a")
-	var sway: float = r.get("tail", 0.0) * 1.2 + sin(t * 3.0) * 0.18
-	ci.draw_set_transform_matrix(base * Transform2D(sway, Vector2(-11, -10)))
-	var tail = _curve(Vector2(0, 0), Vector2(-9, -3), Vector2(-7, -15))
-	Puppet.stroke(ci, tail, 6.0, Color(INK, mod.a)); Puppet.stroke(ci, tail, 3.8, Color(orange, mod.a))
-	ci.draw_set_transform_matrix(base)
-	for i in 2:
-		var lx = -6.0 + i * 11.0
-		var step = sin(k.ph + i * PI) * 2.5 if k.moving else 0.0
-		Puppet.shade(ci, Puppet.ell(Vector2(lx + step, -2), 2.8, 3.2), Vector2(lx + step, -2), 3.0, orange, mod, 1.4)
-	Puppet.shade(ci, Puppet.ell(Vector2(0, -10), 12, 8), Vector2(0, -10), 12, orange, mod, 2.0)
-	var stripe = Color(Color("#c9773a"), mod.a)
-	Puppet.stroke(ci, _curve(Vector2(-6, -16), Vector2(-5, -12), Vector2(-7, -8)), 1.6, stripe)
-	Puppet.stroke(ci, _curve(Vector2(-1, -17), Vector2(0, -13), Vector2(-2, -9)), 1.6, stripe)
-	Puppet.fill(ci, _tri(Vector2(4.5, -21), Vector2(6, -30), Vector2(10.5, -23)), orange, mod, 1.4)
-	Puppet.fill(ci, _tri(Vector2(10.5, -23), Vector2(14.5, -30), Vector2(16, -20.5)), orange, mod, 1.4)
-	Puppet.shade(ci, Puppet.ell(Vector2(10, -17), 8.5, 7.5), Vector2(10, -17), 8.5, orange, mod, 1.8)
-	Puppet.eye(ci, Vector2(6.8, -18), 2.6, Vector2(0.7, 0.0), k.closed, mod)
-	Puppet.eye(ci, Vector2(14.4, -17.6), 2.6, Vector2(0.7, 0.0), k.closed, mod)
-	Puppet.fill(ci, Puppet.ell(Vector2(16.5, -15), 1.4, 1.0), Color("#ff7a9a"), mod, 0)
-	var wh = Color(INK, 0.55 * mod.a)
-	Puppet.stroke(ci, PackedVector2Array([Vector2(16, -14), Vector2(21, -15)]), 1.2, wh)
-	Puppet.stroke(ci, PackedVector2Array([Vector2(16, -13), Vector2(21, -12)]), 1.2, wh)
-
-## Buzz: a bee bobbing in the air with a blur of wings; kicks back a little on each sting.
-static func _buzz(ci: CanvasItem, r: Dictionary, pt: Dictionary, t: float, k: Dictionary, mod: Color) -> void:
-	var fly = (16.0 if pt.get("icon", false) else 42.0) * k.s + sin(t * 5.0) * 4.0   # lower in menu pictures
-	var kickb = 1.0 + pt.act * 0.2
-	var base = _root(ci, pt.pos + Vector2(0, -fly), r.get("lean", 0.0) * 1.5, Vector2(pt.face * kickb, 2.0 - kickb) * k.s)
-	var fl = absf(sin(t * 38.0))
-	for wx in [-2.0, 3.0]:
-		ci.draw_set_transform_matrix(base * Transform2D(0.0, Vector2(1.0, 0.35 + 0.65 * fl), 0.0, Vector2(wx, -6)))
-		Puppet.fill(ci, Puppet.ell(Vector2(0, -5), 5, 6.5), Color(0.86, 0.95, 1.0, 0.75), mod, 1.2)
-	ci.draw_set_transform_matrix(base)
-	Puppet.fill(ci, _tri(Vector2(-9, -1.6), Vector2(-14, 0), Vector2(-9, 1.6)), INK, mod, 0)
-	Puppet.shade(ci, Puppet.ell(Vector2.ZERO, 10, 8), Vector2.ZERO, 10, Color("#ffcf4a"), mod, 2.0)
-	Puppet.fill(ci, Puppet.ell(Vector2(-3, 0), 1.4, 7.0), INK, mod, 0)
-	Puppet.fill(ci, Puppet.ell(Vector2(1.5, 0), 1.4, 7.4), INK, mod, 0)
-	Puppet.stroke(ci, _curve(Vector2(6, -6), Vector2(8, -12), Vector2(11, -13)), 1.4, Color(INK, mod.a))
-	Puppet.eye(ci, Vector2(6, -1.5), 3.2, Vector2(0.7, 0.0), k.closed, mod)
-
-## Shelly: a turtle that paddles its feet, pulls its head in and flashes its shell when it blocks.
-static func _shelly(ci: CanvasItem, r: Dictionary, pt: Dictionary, t: float, k: Dictionary, mod: Color) -> void:
-	var sq = Veggies._squash(k.ph, 0.3 if k.moving else 0.08)
-	var pulse = 1.0 + pt.act * 0.15
-	var base = _root(ci, pt.pos, 0.0, Vector2(pt.face, 1) * sq * pulse * k.s)
-	var skin = Color("#b5d67a")
-	for i in 2:
-		var lx = -7.0 + i * 13.0
-		var dy = sin(k.ph + i * PI) * 1.6 if k.moving else 0.0
-		Puppet.shade(ci, Puppet.ell(Vector2(lx, -2 + dy), 3.4, 2.6), Vector2(lx, -2 + dy), 3.4, skin, mod, 1.4)
-	ci.draw_set_transform_matrix(base * Transform2D(0.0, Vector2(-pt.act * 5.0 + (sin(t * 2.0) * 0.8), 0)))
-	Puppet.shade(ci, Puppet.ell(Vector2(13, -7), 6, 5.2), Vector2(13, -7), 6, skin, mod, 1.6)
-	Puppet.eye(ci, Vector2(14.5, -8.5), 2.8, Vector2(0.7, 0.0), k.closed, mod)
-	ci.draw_set_transform_matrix(base)
-	var shell = PackedVector2Array()
-	for i in 15:
-		var a = PI + PI * i / 14.0
-		shell.append(Vector2(cos(a) * 12.0, -4.0 + sin(a) * 11.0))
-	Puppet.shade(ci, shell, Vector2(0, -9), 12, Color("#e8fff0") if pt.act > 0.5 else Color("#6cc456"), mod, 2.0)
-	var spot = Color("#4e9a3a")
-	Puppet.fill(ci, Puppet.ell(Vector2(-5, -8), 3.0, 2.4), spot, mod, 0)
-	Puppet.fill(ci, Puppet.ell(Vector2(2, -11), 3.0, 2.4), spot, mod, 0)
-	Puppet.fill(ci, Puppet.ell(Vector2(6, -6), 2.4, 2.0), spot, mod, 0)
-	Puppet.fill(ci, Puppet.rrect(-13, -6, 26, 4, 2), Color("#4e9a3a"), mod, 1.6)

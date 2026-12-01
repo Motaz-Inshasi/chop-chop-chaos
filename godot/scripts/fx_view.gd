@@ -19,7 +19,7 @@ func _draw() -> void:
 		if p.beam_t > 0: _beam(hand, p.aim, p.beam_len, g.t)
 		if p.charge > 0:
 			var k: float = p.charge / D.WEAPONS.pressure.charge
-			draw_arc(p.pos + Vector2(0, -80), 10, -PI / 2, -PI / 2 + TAU * k, 24, Color(1, 1 - k * 0.7, 1 - k * 0.8), 4)
+			Px.arc(self, p.pos + Vector2(0, -80), 10, -PI / 2, -PI / 2 + TAU * k, 24, Color(1, 1 - k * 0.7, 1 - k * 0.8), 4)
 	for b in g.pbul:
 		if b.kind == "lasso" and b.owner != null: _noodle(b.owner.pos + Vector2(0, -18) + Vector2.from_angle(b.owner.aim) * 26, b.pos)
 		var key: String = "pb_" + b.key
@@ -45,29 +45,22 @@ func _part(p: Dictionary, t: float) -> void:
 	var k: float = p.life / p.max
 	var pos: Vector2 = p.pos - Vector2(0, p.z)
 	match p.type:
-		"dot": draw_circle(pos, p.size * (0.4 + 0.6 * k), p.col)
-		"puff": draw_circle(p.pos, p.size * (1.6 - k * 0.8), Color(p.col, k * 0.8))
-		"ring": draw_arc(p.pos, p.size * (1 - k) + 4, 0, TAU, 32, Color(p.col, k), maxf(1, 5 * k))
-		"wave":
-			draw_set_transform(p.pos, 0, Vector2(1, 0.45))
-			draw_arc(Vector2.ZERO, p.size * (1 - k * 0.7), 0, TAU, 48, Color(p.col, k), maxf(1, 8 * k))
-			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-		"star": _star(pos, p.size * (0.5 + 0.5 * k), Color(p.col, minf(1, k * 2)))
-		"chunk":
-			draw_set_transform(pos, p.rot, Vector2.ONE)
-			var s: float = p.size
-			draw_rect(Rect2(-s, -s * 0.7, s * 2, s * 1.4), Color(p.col, minf(1, k * 2.5)))
-			draw_rect(Rect2(-s, -s * 0.7, s * 2, s * 1.4), Color(INK, minf(1, k * 2.5)), false, 1.6)
-			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-		"confetti":
-			draw_set_transform(pos, p.rot + p.life * 9, Vector2.ONE)
-			draw_rect(Rect2(-p.size / 2, -p.size / 4, p.size, p.size / 2), Color(p.col, minf(1, k * 3)))
-			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-		"ghost":
-			draw_set_transform(p.pos + Vector2(0, -26), 0, Vector2(1, 24.0 / 14.0))
-			draw_circle(Vector2.ZERO, 14, Color(p.col, k * 0.35))
-			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-		"ember": draw_circle(pos, p.size * 0.6, Color(p.col, k))
+		"dot": Px.circle(self, pos, p.size * (0.4 + 0.6 * k), p.col)
+		"puff": Px.circle(self, p.pos, p.size * (1.6 - k * 0.8), Color(p.col, k * 0.8))
+		"ring": Px.arc(self, p.pos, p.size * (1 - k) + 4, 0, TAU, 32, Color(p.col, k), maxf(2, 5 * k))
+		"wave": Px.ring(self, p.pos, p.size * (1 - k * 0.7), p.size * (1 - k * 0.7) * 0.45, 0, TAU, Color(p.col, k), maxf(2, 8 * k))
+		"star": Px.sparkle(self, pos, p.size * (0.5 + 0.5 * k), Color(p.col, minf(1, k * 2)))
+		"chunk":   # a little square bit with an ink edge
+			var s = maxf(Px.PX, snappedf(p.size, Px.PX))
+			var q = Px.snap(pos) - Vector2(s, s) * 0.5
+			draw_rect(Rect2(q - Vector2(Px.PX, Px.PX) * 0.5, Vector2(s, s) + Vector2(Px.PX, Px.PX)), Color(INK, minf(1, k * 2.5)))
+			draw_rect(Rect2(q, Vector2(s, s)), Color(p.col, minf(1, k * 2.5)))
+		"confetti":   # flips between flat and upright as it tumbles
+			var l = maxf(Px.PX, snappedf(p.size, Px.PX))
+			var flat = int((p.rot + p.life * 9) / 1.2) % 2 == 0
+			draw_rect(Rect2(Px.snap(pos), Vector2(l, Px.PX) if flat else Vector2(Px.PX, l)), Color(p.col, minf(1, k * 3)))
+		"ghost": Px.ellipse(self, p.pos + Vector2(0, -26), 14, 24, Color(p.col, k * 0.35))
+		"ember": Px.circle(self, pos, p.size * 0.6, Color(p.col, k))
 
 ## Microwave ray: a flickering beam with signal rings running out along it.
 func _beam(from: Vector2, a: float, l: float, t: float) -> void:
@@ -78,8 +71,8 @@ func _beam(from: Vector2, a: float, l: float, t: float) -> void:
 	draw_line(from, to, Color(1.4, 1.2, 0.55), 5)
 	for i in 6:
 		var u = fmod(t * 2.5 + i / 6.0, 1.0)
-		draw_arc(from + d * l * u, 11, a - 1.1, a + 1.1, 8, Color(1, 0.9, 0.5, 0.8 * (1 - u)), 2.5)
-	draw_circle(to, 10 * fl, Color(1, 0.85, 0.4, 0.6))
+		Px.arc(self, from + d * l * u, 11, a - 1.1, a + 1.1, 8, Color(1, 0.9, 0.5, 0.8 * (1 - u)), 2.5)
+	Px.circle(self, to, 10 * fl, Color(1, 0.85, 0.4, 0.6))
 
 ## Spaghetti lasso: a wobbly noodle from the chef's hand to the loop.
 func _noodle(from: Vector2, to: Vector2) -> void:
