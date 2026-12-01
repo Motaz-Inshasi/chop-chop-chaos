@@ -20,6 +20,15 @@ func _ready() -> void:
 			px_raw[key] = load(pp)
 			var ct = CanvasTexture.new(); ct.diffuse_texture = px_raw[key]; ct.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			px[key] = ct
+	var ex = "res://assets/pixel/sprites/extra.json"   # pixel-only sprites (props that used to be drawn with code)
+	if FileAccess.file_exists(ex):
+		var xj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ex))
+		for key in xj:
+			var m: Dictionary = xj[key]
+			px_raw[key] = load("res://assets/pixel/sprites/%s.png" % key)
+			var ct = CanvasTexture.new(); ct.diffuse_texture = px_raw[key]; ct.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			px[key] = ct
+			info[key] = {"tex": px_raw[key], "n": int(m.frames), "w": float(m.w), "h": float(m.h), "ox": float(m.ox), "oy": float(m.oy), "fps": float(m.fps)}
 	glow_tex = _radial(64, [Color(1, 1, 1, 1), Color(1, 1, 1, 0.35), Color(1, 1, 1, 0)], [0.0, 0.35, 1.0])
 	dot_tex = _radial(32, [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)], [0.0, 0.8, 1.0])
 	light_tex = _radial(256, [Color(1, 1, 1, 1), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)], [0.0, 0.4, 1.0])

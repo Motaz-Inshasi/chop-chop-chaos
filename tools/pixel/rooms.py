@@ -194,6 +194,73 @@ def vendor(frame):
     p.box(20, 70, 59, 79, "#1b2a2a")
     return p.im
 
+# ---------------------------------------------------------------- props the game used to draw with code
+# These have no baked sprite: they are listed in extra.json (size and anchor in game units) for Art to load.
+def bell_stand():
+    p = Px(28, 20)
+    p.box(0, 0, 27, 5, "#c8935a"); p.hline(1, 26, 1, "#e0b07a")
+    p.box(4, 5, 23, 19, "#a86d36"); p.hline(5, 22, 18, "#7a4a20")
+    for x in (8, 13, 18): p.vline(x, 7, 17, "#8a5a2a")
+    return p.im
+
+def bell(col, shade, light):
+    p = Px(22, 15)
+    p.patch(0, 0, [".........OO..........", "........OccO.........", ".........OO..........", "......OOOOOOOO.......", "....OOccccccccOO.....",
+                   "...OccWWccccccccO....", "..OccWWccccccccccO...", "..OccWcccccccccccO...", ".OccccccccccccccccO..", ".OcccccccccccccccsO..",
+                   ".OccccccccccccccssO..", "OOOOOOOOOOOOOOOOOOOOO", "OsssssssssssssssssssO", ".OOOOOOOOOOOOOOOOOOO."],
+            {"O": O, "c": col, "s": shade, "W": light})
+    return p.im
+
+def altar():
+    p = Px(36, 26)
+    p.box(6, 4, 29, 8, "#5b5866"); p.hline(8, 27, 5, "#3e3c48")   # the bowl
+    p.box(0, 8, 35, 13, "#a3a0b0"); p.hline(1, 34, 9, "#bcb9c8")   # top slab
+    p.box(4, 13, 31, 25, "#8d8a99"); p.hline(5, 30, 24, "#6e6b7a")
+    return p.im
+
+def altar_runes():
+    p = Px(36, 26)
+    for i in range(3):
+        x = 9 + i * 8
+        for k in range(7): p.put(x + k // 3, 15 + k, "#ffffff")
+    return p.im
+
+def pact_flame(f):
+    p = Px(12, 16)
+    rows = ["....WW......", "...WWWW.....", "...WWWWW....", "..WWWWWW....", "..WWYYWWW...", ".WWWYYYWWW..", ".WWYYYYYWW..", "WWWYYYYYWWW.",
+            "WWYYYYYYYWW.", "WWYYYYYYYWW.", "WWYYYYYYYWW.", ".WWYYYYYWW..", "..WWWWWWW...", "...WWWWW...."]
+    if f: rows = [".....WW.....", "....WWWW....", "...WWWWW....", "...WWWWWW...", "..WWWYYWW...", "..WWYYYWWW..", ".WWYYYYYWW..", ".WWYYYYYWWW.",
+                  "WWYYYYYYYWW.", "WWYYYYYYYWW.", "WWYYYYYYYWW.", ".WWYYYYYWW..", "..WWWWWWW...", "...WWWWW...."]
+    p.patch(0, 1, rows, {"W": "#ffffff", "Y": "#fff4c0"})
+    return p.im
+
+def slot():
+    p = Px(30, 42)
+    p.box(1, 0, 28, 5, "#ffc23d")
+    p.box(1, 4, 28, 41, "#c0392b"); p.rect(2, 5, 3, 40, "#d8503e"); p.rect(26, 5, 27, 40, "#9a2a1e")
+    p.box(3, 10, 26, 22, "#fff4e0")   # the reel window
+    for x in (10, 18): p.vline(x, 11, 21, "#d8ccb8")
+    p.box(6, 27, 23, 33, "#7a2a1e"); p.hline(9, 20, 30, "#1b1420")   # coin tray
+    return p.im
+
+def slot_sym(kind):
+    pal = {"R": "#ef4b3f", "G": "#3a7a2a", "Y": "#ffc23d", "y": "#e3a91c", "B": "#4fc3ff", "O": O}
+    rows = {"cherry": ["...G..", "..G.G.", ".G...G", "RR..RR", "RR..RR", "......"],
+            "coin": [".OOOO.", "OYYYYO", "OYyyYO", "OYyyYO", "OYYYYO", ".OOOO."],
+            "heart": [".RR.RR", "RRRRRR", "RRRRRR", ".RRRR.", "..RR..", "......"],
+            "bolt": ["...BB.", "..BB..", ".BBBB.", "..BB..", ".BB...", "BB...."],
+            "star": ["..Y...", "..Y...", "YYYYY.", ".YYY..", ".Y.Y..", "......"]}[kind]
+    p = Px(6, 6); p.patch(0, 0, rows, pal)
+    return p.im
+
+EXTRA = {   # key: (builder, anchor x px, anchor y px, frames)
+    "bell_stand": (lambda: [bell_stand()], 14, 19), "bell_gold": (lambda: [bell("#ffcf4a", "#c8961e", "#fff4c0")], 11, 13),
+    "bell_grey": (lambda: [bell("#9aa0aa", "#6e747e", "#d0d4da")], 11, 13), "altar": (lambda: [altar()], 18, 25),
+    "altar_runes": (lambda: [altar_runes()], 18, 25), "pact_flame": (lambda: [pact_flame(0), pact_flame(1)], 6, 15),
+    "slot": (lambda: [slot()], 15, 41),
+    **{"slot_" + k: ((lambda k=k: [slot_sym(k)]), 3, 3) for k in ("cherry", "coin", "heart", "bolt", "star")},
+}
+
 def strip(frames):
     w, h = frames[0].size
     s = Image.new("RGBA", (w * len(frames), h))
@@ -224,6 +291,13 @@ if __name__ == "__main__":
         m = MAN[k]; want = (int(float(m["w"]) / 2) * int(m["frames"]), int(float(m["h"]) / 2))
         if im.size != want: raise SystemExit("%s is %s, the game expects %s" % (k, im.size, want))
         im.save(os.path.join(OUT, k + ".png"))
+    extra = {}
+    for k, (fn, ax, ay) in EXTRA.items():
+        fr = fn()
+        strip(fr).save(os.path.join(OUT, k + ".png"))
+        extra[k] = {"w": fr[0].width * 2, "h": fr[0].height * 2, "ox": ax * 2, "oy": ay * 2, "frames": len(fr), "fps": 6}
+        out[k] = fr[0]; MAN[k] = {"frames": 1, "w": fr[0].width * 2}
+    json.dump(extra, open(os.path.join(OUT, "extra.json"), "w"), indent=1)
     if len(sys.argv) > 1:
         S = 4; ks = list(out)
         W = 14 * (52 * S // 2 + 8); rows = (len(ks) + 13) // 14

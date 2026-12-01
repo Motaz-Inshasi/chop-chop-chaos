@@ -1,0 +1,98 @@
+{
+ "bell_stand": {
+  "w": 56,
+  "h": 40,
+  "ox": 28,
+  "oy": 38,
+  "frames": 1,
+  "fps": 6
+ },
+ "bell_gold": {
+  "w": 44,
+  "h": 30,
+  "ox": 22,
+  "oy": 26,
+  "frames": 1,
+  "fps": 6
+ },
+ "bell_grey": {
+  "w": 44,
+  "h": 30,
+  "ox": 22,
+  "oy": 26,
+  "frames": 1,
+  "fps": 6
+ },
+ "altar": {
+  "w": 72,
+  "h": 52,
+  "ox": 36,
+  "oy": 50,
+  "frames": 1,
+  "fps": 6
+ },
+ "altar_runes": {
+  "w": 72,
+  "h": 52,
+  "ox": 36,
+  "oy": 50,
+  "frames": 1,
+  "fps": 6
+ },
+ "pact_flame": {
+  "w": 24,
+  "h": 32,
+  "ox": 12,
+  "oy": 30,
+  "frames": 2,
+  "fps": 6
+ },
+ "slot": {
+  "w": 60,
+  "h": 84,
+  "ox": 30,
+  "oy": 82,
+  "frames": 1,
+  "fps": 6
+ },
+ "slot_cherry": {
+  "w": 12,
+  "h": 12,
+  "ox": 6,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ },
+ "slot_coin": {
+  "w": 12,
+  "h": 12,
+  "ox": 6,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ },
+ "slot_heart": {
+  "w": 12,
+  "h": 12,
+  "ox": 6,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ },
+ "slot_bolt": {
+  "w": 12,
+  "h": 12,
+  "ox": 6,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ },
+ "slot_star": {
+  "w": 12,
+  "h": 12,
+  "ox": 6,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ }
+}
