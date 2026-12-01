@@ -19,6 +19,7 @@ class Player:
 	var hp = 6
 	var max_hp = 6
 	var speed = 230.0
+	var ink_t = 0.0   # standing in octopus ink (Hazards keeps it topped up): moves slower
 	var dmg_mul = 1.0
 	var rate_mul = 1.0
 	var multishot = 0
@@ -406,7 +407,7 @@ func save_run() -> void:
 	if not autosave or guest or Lan.role != "" or players.size() != 1 or state != "play": return
 	var rs = []
 	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type, r.secret, r.altar, r.challenge])
-	var d = {"v": 1, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
+	var d = {"v": 2, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
 		"rng": floor_rng, "room": room.idx, "pos": me.pos, "stats": stats, "rooms": rs, "ch": me.ch}
 	for k in RUN_FIELDS: d[k] = me.get(k)
 	Meta.save_run(d)
@@ -660,6 +661,8 @@ func _ambient(dt: float) -> void:
 		parts.append(_ambient_part(at, Vector2(rng.randf_range(-10, 10), rng.randf_range(15, 35)), "dot", rng.randf_range(1.5, 3), Color(1, 1, 1, 0.8), rng.randf_range(2, 4)))
 	elif theme.key == "grill" and rng.randf() < dt * 7:
 		parts.append(_ambient_part(at, Vector2(rng.randf_range(-10, 10), rng.randf_range(-45, -20)), "ember", rng.randf_range(1.5, 3), Color("#ff9a3c"), rng.randf_range(1.2, 2.4)))
+	elif theme.key == "sushi" and rng.randf() < dt * 5:   # bubbles drifting up from the fish tanks
+		parts.append(_ambient_part(at, Vector2(rng.randf_range(-6, 6), rng.randf_range(-30, -14)), "dot", rng.randf_range(1.5, 2.5), Color(0.75, 0.92, 1.0, 0.7), rng.randf_range(1.6, 3)))
 	elif theme.key == "banquet" and rng.randf() < dt * 4:
 		parts.append(_ambient_part(at, Vector2(rng.randf_range(-8, 8), rng.randf_range(-25, -10)), "ember", rng.randf_range(1.2, 2.4), Color("#ffdf8a"), rng.randf_range(1.4, 2.6)))
 
@@ -883,8 +886,9 @@ func _steer(p: Player, dt: float) -> void:
 		if p.ch == "yuki" and not guest: _yuki_dash_cut(p)
 	elif not coast:
 		var k = 1 - exp(-(4.5 if theme.ice else 16.0) * dt)
-		var spd = p.speed * (1.4 if pw(p, "speed") else 1.0) * (1.5 if p.ult_kind == "sugar" else 1.0)
+		var spd = p.speed * (1.4 if pw(p, "speed") else 1.0) * (1.5 if p.ult_kind == "sugar" else 1.0) * (0.55 if p.ink_t > 0 else 1.0)
 		p.vel += (mv * spd - p.vel) * k
+	p.ink_t = maxf(0.0, p.ink_t - dt)
 	p.pos = World.move_box(room, p.pos, p.vel * dt, p.r)[0]
 	if p.moving:
 		p.walk_t += dt
@@ -1984,7 +1988,7 @@ func hit_prop(pr: Dictionary, dmg: float) -> void:
 		World.compute_flow(room, me.pos)
 		_build_occluders(); room_view.queue_redraw()
 
-const EB_SIZE = {"tear": 6.0, "floret": 8.0, "dart": 5.0, "leaf": 7.0, "sprinkle": 5.0, "scoop": 9.0, "fire": 8.0, "bomb": 12.0, "drip": 5.0, "sesame": 5.0, "wedge": 9.0, "crumb": 5.0, "bubble": 7.0, "cork": 6.0}
+const EB_SIZE = {"tear": 6.0, "floret": 8.0, "dart": 5.0, "leaf": 7.0, "sprinkle": 5.0, "scoop": 9.0, "fire": 8.0, "bomb": 12.0, "drip": 5.0, "sesame": 5.0, "wedge": 9.0, "crumb": 5.0, "bubble": 7.0, "cork": 6.0, "rice": 5.0, "ink": 7.0, "spine": 5.0}
 const EB_COLS = ["#ef4b3f", "#ffc23d", "#7fd0ff", "#8fdcc8", "#ffffff", "#ff8ad8"]
 
 func eshoot(p: Vector2, a: float, sp: float, kind: String, life = 6.0, split = 0) -> void:
@@ -2008,6 +2012,7 @@ func update_ebullets(dt: float) -> void:
 				if not pl.dead and b.pos.distance_to(pl.pos + Vector2(0, -14)) < b.r + 8 and hurt_player(pl, 1, b.pos):
 					dead = true; break
 		if dead:
+			if b.kind == "ink": hazards.append({"pos": b.pos - b.vel * dt, "r": 28.0, "life": 3.0, "max": 3.0, "ink": true})   # a slowing puddle
 			var j = ebul.find(b)
 			if j >= 0: ebul.remove_at(j)
 			if b.split > 0:
@@ -2186,6 +2191,7 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	_combo_payout()
 	match e.type:
 		"egg": EnemyAI.egg_boom(self, e)
+		"puffer": EnemyAI.puffer_burst(self, e)
 		"pea":
 			for i in 3:
 				var a = i / 3.0 * TAU + rng.randf() * 0.3

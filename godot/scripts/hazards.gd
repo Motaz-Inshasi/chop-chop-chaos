@@ -82,5 +82,9 @@ static func _flames(g, dt: float) -> void:
 		if h.life <= 0:
 			g.hazards.remove_at(i)
 			continue
+		if h.get("ink", false):   # octopus ink: no burn, it slows whoever stands in it
+			for pl in g.players:
+				if not pl.dead and pl.pos.distance_to(h.pos) < h.r: pl.ink_t = 0.15
+			continue
 		if g.rng.randf() < dt * 3: g.add_part({"pos": h.pos + Vector2(g.rng.randf_range(-10, 10), 0), "vel": Vector2(0, -30), "type": "ember", "size": g.rng.randf_range(2, 3.5), "life": 0.6, "col": Color("#ffb04a"), "drag": 0.5})
 		if h.life < h.max - 0.25: g.hurt_near(h.pos, h.r * 0.8 + 6, 1)

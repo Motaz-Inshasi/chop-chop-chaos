@@ -132,6 +132,26 @@ def fromage(attack):
     patch(im, 15, 16, face, PAL)
     return im
 
+# ---------------------------------------------------------------- Kraken Maki
+def kraken(attack):
+    im = Image.new("RGBA", (52, 54))
+    for i, x in enumerate((3, 11, 19, 27, 35, 42)):   # six tentacles curling out from under the roll
+        y = 35 + (i % 2) * 3
+        blob(im, (x, y, x + 8, y + 14), "#e0607a", "#b8405a", "#ff9aac")
+    blob(im, (6, 2, 46, 42), "#e0607a", "#b8405a", "#ff9aac")   # the head
+    d = ImageDraw.Draw(im)
+    d.rectangle((5, 25, 47, 34), fill=rgb("#22302a"))   # a nori band wrapped round it, rice showing at the edges
+    d.line([(5, 24), (47, 24)], fill=rgb("#f8f4ea")); d.line([(5, 35), (47, 35)], fill=rgb("#f8f4ea"))
+    for x in (12, 26, 39): d.line([(x, 27), (x + 3, 27)], fill=rgb("#3d5a48"))
+    ring(im)
+    for i, x in enumerate((3, 11, 19, 27, 35, 42)):   # suckers on the tips
+        y = 35 + (i % 2) * 3
+        im.putpixel((x + 3, y + 10), rgb("#ffd0d8")); im.putpixel((x + 5, y + 8), rgb("#ffd0d8"))
+    face = ["OO.........OO", ".OOO.....OOO.", ".OWWO...OWWO.", ".OWBO...OBWO.", "..OO.....OO..", ".............", ".....OOO....."] if not attack else \
+           ["OO.........OO", ".OOO.....OOO.", ".OWWO...OWWO.", ".OWBO...OBWO.", "..OO.....OO..", ".....OOO.....", "....OrrrO....", ".....OOO....."]
+    patch(im, 20, 9, face, PAL)
+    return im
+
 def top_hat():
     im = Image.new("RGBA", (22, 18))
     patch(im, 0, 0, ["....OOOOOOOOOOOO......", "....OBBBBBBBBBBO......", "....OBBBBBBBBBBO......", "....OBbBBBBBBBBO......",
@@ -143,6 +163,7 @@ def top_hat():
 BOSSES = {"cabbage": (cabbage, {"#86cf6a": "#a4e27a", "#b8ec98": "#d4f8b8"}),
           "sundae": (sundae, {"#ffa6c4": "#ff6f9a", "#e07a9c": "#d04870", "#ffd0e0": "#ffa0bc"}),
           "chili": (chili, {"#e8322a": "#ff3b2a", "#c8281f": "#e83020"}),
+          "kraken": (kraken, {"#e0607a": "#ff3b5a", "#b8405a": "#c82040", "#ff9aac": "#ff7a90"}),
           "fromage": (fromage, {"#ffe07a": "#ffd65a", "#e8a92a": "#e08a1a", "#c88a1a": "#b86a10"})}
 
 if __name__ == "__main__":

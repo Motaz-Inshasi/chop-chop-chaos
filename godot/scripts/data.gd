@@ -249,6 +249,10 @@ const ENEMY = {
 	"burger": {"hp": 12.0, "r": 21.0, "speed": 40.0, "juice": "#9a5530", "body": "#d39a5a", "bit": "#7cc96b"},
 	"mouse": {"hp": 2.0, "r": 11.0, "speed": 150.0, "juice": "#d9c7cf", "body": "#a39aa6", "bit": "#ffb3c7"},
 	"bubbly": {"hp": 6.0, "r": 15.0, "speed": 55.0, "juice": "#fff3b0", "body": "#2f6b3a", "bit": "#ffcf5a"},
+	"maki": {"hp": 5.0, "r": 14.0, "speed": 150.0, "juice": "#f4f0e8", "body": "#22302a", "bit": "#ff8a6a"},
+	"shrimp": {"hp": 4.0, "r": 13.0, "speed": 95.0, "juice": "#ffcf8a", "body": "#f2b45a", "bit": "#ff7a5a"},
+	"octopus": {"hp": 6.0, "r": 16.0, "speed": 60.0, "juice": "#3a2a4a", "body": "#e0607a", "bit": "#ffd0d8"},
+	"puffer": {"hp": 5.0, "r": 14.0, "speed": 55.0, "juice": "#ffe9a0", "body": "#f2d070", "bit": "#ffffff"},
 	"mimic": {"hp": 30.0, "r": 20.0, "speed": 95.0, "juice": "#ffb52e", "body": "#a86d36", "bit": "#ffdf5a"},   # a room chest with teeth (game._mimic_reveal)
 }
 # Veggie Guide entries in screen order (bosses take their names from BOSS_DEF).
@@ -264,25 +268,32 @@ const GUIDE = {
 	"carrot": {"name": "Carrot", "desc": "Takes careful aim, then fires one very fast dart."},
 	"jalapeno": {"name": "Jalapeno", "desc": "Chases you hot on your heels, leaving puddles of fire."},
 	"burger": {"name": "Burger", "desc": "Hops high and slams down, spraying sesame seeds all around."},
+	"maki": {"name": "Maki Roll", "desc": "Rolls around the room. Every wall it bounces off, it spits rice at you."},
+	"shrimp": {"name": "Tempura Shrimp", "desc": "Curls up, then springs at you in one long leap. Step aside!"},
+	"octopus": {"name": "Octopus", "desc": "Hangs back and squirts ink. The puddles slow you down."},
+	"puffer": {"name": "Pufferfish", "desc": "Drifts closer, puffs up and bursts into spines. Pop it from afar."},
 	"mouse": {"name": "Kitchen Mouse", "desc": "Scurries fast and pounces. Never comes alone."},
 	"bubbly": {"name": "Bubbly", "desc": "Shakes itself up, pops its cork at you, then a ring of bubbles."},
 	"mimic": {"name": "Mimic", "desc": "Looks just like a chest until you get close. Then it bites. Great loot inside."},
 	"boss:cabbage": {"name": "", "desc": "Spins leaf spirals, calls in salad guards and slams the floor."},
 	"boss:sundae": {"name": "", "desc": "Rings of sprinkles, scoops raining down and a double spiral."},
 	"boss:chili": {"name": "", "desc": "Dashes through the room in flames and spits fireballs that split."},
+	"boss:kraken": {"name": "", "desc": "Sprays ink that slows you, whips tentacles across the room and calls in maki rolls."},
 	"boss:fromage": {"name": "", "desc": "Rolls like a wheel of cheese, sends his mice and fires holey Swiss shots."},
 }
 const FLOOR_POOL = [
 	["tomato", "tomato", "onion", "egg", "sausage"],
 	["tomato", "onion", "broccoli", "cone", "pea", "pea"],
 	["onion", "broccoli", "carrot", "jalapeno", "jalapeno", "burger", "egg"],
+	["maki", "maki", "shrimp", "shrimp", "octopus", "puffer", "carrot", "broccoli"],
 	["mouse", "mouse", "bubbly", "bubbly", "burger", "carrot", "onion", "cone", "broccoli"],
 ]
-const ELITE_CHANCE = [0.06, 0.1, 0.14, 0.18]
+const ELITE_CHANCE = [0.06, 0.1, 0.14, 0.16, 0.18]
 const BOSS_DEF = [
 	{"name": "King Cabbage", "title": "Ruler of the Salad Bar", "kind": "cabbage", "hp": 260.0, "r": 44.0, "speed": 70.0, "attacks": ["spiral", "summon", "slam", "aimed", "slam"], "color": "#86cf6a", "bullet": "leaf"},
 	{"name": "Sundae Supreme", "title": "The Brain Freeze", "kind": "sundae", "hp": 420.0, "r": 44.0, "speed": 80.0, "attacks": ["ring", "mortar", "spiral2", "summon", "aimed"], "color": "#ffa6c4", "bullet": "sprinkle"},
 	{"name": "Chili Con Carnage", "title": "Too Hot To Handle", "kind": "chili", "hp": 600.0, "r": 42.0, "speed": 90.0, "attacks": ["dash", "ring", "split", "spiral", "dash"], "color": "#ff5a3c", "bullet": "fire"},
+	{"name": "Kraken Maki", "title": "The Eight-Armed Roll", "kind": "kraken", "hp": 700.0, "r": 44.0, "speed": 75.0, "attacks": ["ink", "tentacles", "summon", "ring", "aimed", "tentacles"], "color": "#e0607a", "bullet": "rice"},
 	{"name": "Le Grand Fromage", "title": "The Big Cheese", "kind": "fromage", "hp": 800.0, "r": 46.0, "speed": 75.0, "attacks": ["roll", "aimed", "mice", "swiss", "mortar", "roll"], "color": "#ffcf4a", "bullet": "wedge"},
 ]
 const RECIPES = [
@@ -384,9 +395,10 @@ const THEMES = [
 	{"key": "diner", "name": "The Greasy Spoon", "song": "diner", "void": "#26151d", "accent": "#ffc23d", "dust": "#ffffff", "ice": false, "ambient": Color(0.84, 0.81, 0.88), "boss_ambient": Color(0.77, 0.73, 0.81)},
 	{"key": "pantry", "name": "The Frozen Pantry", "song": "pantry", "void": "#121a2b", "accent": "#9be7ff", "dust": "#ffffff", "ice": true, "ambient": Color(0.74, 0.8, 0.92), "boss_ambient": Color(0.67, 0.72, 0.84)},
 	{"key": "grill", "name": "The Inferno Grill", "song": "grill", "void": "#120909", "accent": "#ff7a2f", "dust": "#9b8a88", "ice": false, "ambient": Color(0.72, 0.6, 0.58), "boss_ambient": Color(0.7, 0.58, 0.56)},
+	{"key": "sushi", "name": "The Sushi Bar", "song": "sushi", "void": "#0d1820", "accent": "#ff8a6a", "dust": "#e8f4ff", "ice": false, "ambient": Color(0.8, 0.83, 0.9), "boss_ambient": Color(0.72, 0.75, 0.82)},
 	{"key": "banquet", "name": "The Grand Banquet", "song": "banquet", "void": "#170a12", "accent": "#ffcf5a", "dust": "#fff4e0", "ice": false, "ambient": Color(0.72, 0.62, 0.7), "boss_ambient": Color(0.66, 0.57, 0.64)},
 ]
-const TIER_W = [[55.0, 30.0, 12.0, 3.0, 0.6], [35.0, 34.0, 20.0, 9.0, 2.0], [18.0, 30.0, 28.0, 17.0, 7.0], [10.0, 24.0, 30.0, 23.0, 13.0]]
+const TIER_W = [[55.0, 30.0, 12.0, 3.0, 0.6], [35.0, 34.0, 20.0, 9.0, 2.0], [18.0, 30.0, 28.0, 17.0, 7.0], [14.0, 27.0, 29.0, 20.0, 10.0], [10.0, 24.0, 30.0, 23.0, 13.0]]
 const QUIPS_CLEAR = ["CLEAN PLATE!", "ORDER UP!", "CHEF'S KISS!", "NICE CHOP!"]
 const QUIPS_HURT = ["OUCH!", "YIKES!", "HOT HOT!", "OOF!"]
 const QUIPS_KILL = ["SPLAT!", "SQUISH!", "DICED!", "MASHED!"]

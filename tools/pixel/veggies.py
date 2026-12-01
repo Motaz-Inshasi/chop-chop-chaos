@@ -117,6 +117,40 @@ V = {
                 "OWOWOWOWOWOWOWOWOWOO", "OrrrrrrrrrrrrrrrrrrO", "OrrrrrrRRRRRRrrrrrrO", "OrrrrrRRRRRRRRrrrrrO", "OWOWOWOWOWOWOWOWOWOO",
                 "OOOOOOOOOOOOOOOOOOOO", "OHhHHhHHhHHhHHhHHhHO", "OHHhHHhHHhHHhHHhHHHO", "OhHHhHHhHHhHHhHHhHHO", ".OhhhhhhhhhhhhhhhhO.", "..OOOOOOOOOOOOOOOO.."],
     },
+    # ---- the Sushi Bar
+    "maki": {
+        "pal": {"n": "#22302a", "h": "#3d5a48", "W": "#f8f4ea", "w": "#d8d0c0", "R": "#ff8a6a", "G": "#6cc456"},
+        "idle": ["....OOOOOOOO....", "..OOnnhnnnnnOO..", ".OnnWWWWWWWWnnO.", ".OnWWWWWWWWWWnO.", "OnWWWOWWWWOWWWnO", "OhWWWOWWWWOWWWnO",
+                 "OnWWWWWWWWWWWWnO", "OnWWWWRRGGWWWWnO", "OnWWWWRRGGWWWWhO", "OnWWWWRRRRWWWWnO", ".OnwWWWWWWWWwnO.", ".OnnwwWWWWwwnnO.",
+                 "..OOnnnnnnhnOO..", "....OOOOOOOO...."],
+        "idle2": ["....OOOOOOOO....", "..OOnnnnnhnnOO..", ".OnnWWWWWWWWnnO.", ".OhWWWWWWWWWWnO.", "OnWWWOWWWWOWWWnO", "OnWWWOWWWWOWWWnO",
+                  "OnWWWWWWWWWWWWhO", "OnWWWWGGRRWWWWnO", "OnWWWWGGRRWWWWnO", "OhWWWWRRRRWWWWnO", ".OnwWWWWWWWWwnO.", ".OnnwwWWWWwwnnO.",
+                  "..OOnhnnnnnnOO..", "....OOOOOOOO...."],
+    },
+    "shrimp": {
+        "pal": {"B": "#f2b45a", "b": "#d08a30", "h": "#ffe0a0", "T": "#ff6a4a", "t": "#c8402a"},
+        "idle": ["OO..................", "OTO.................", "OTtO..OOOOOOOOO.....", ".OTtOOhBBhBBhBBOO...", "..OTOBBbBBbBBbBBBO..",
+                 "..OOBbBBbBBbBBBWOBO.", "...OBBBbBBbBBBBWWBO.", "....OBbBBbBBbBBBBBO.", ".....OObBBbBBbBBOO..", ".......OOOOOOOOO...."],
+        "act": [".....OOOOOOO....", "...OOhBBhBBhOO..", "..OhBbBBbBBbBBO.", ".OBbBBOOOOBBWOBO", ".OBBbO....OBWWBO", "OTtBBO....ObBBBO",
+                "OTTtO.....OBbBBO", ".OTO.....ObBbBO.", "..O....OOBbBBO..", ".......OOOOOO..."],
+    },
+    "octopus": {
+        "pal": {"P": "#e0607a", "p": "#b8405a", "h": "#ff9aac", "S": "#ffd0d8"},
+        "idle": [".....OOOOOO.....", "...OOPPhhPPOO...", "..OPPhhPPPPPPO..", ".OPPhPPPPPPPPPO.", ".OPPPWOPPPWOPPO.", "OPPPPWWPPPWWPPPO",
+                 "OPPPPPPPPPPPPPPO", "OpPPPPPOOPPPPPpO", ".OpPPPPPPPPPPpO.", "..OPPpPPPPpPPO..", ".OPOPOPPPPOPOPO.", "OPO.OPO..OPO.OPO",
+                 "OSO.OSO..OSO.OSO", ".O...O....O...O."],
+        "act": [".....OOOOOO.....", "...OOPPhhPPOO...", "..OPPhhPPPPPPO..", ".OPPhPPPPPPPPPO.", ".OPPOOPPPPOOPPO.", "OPPPPWOPPPWOPPPO",
+                "OhhPPPPPPPPPPhhO", "OhPPPPPOOOOPPPPO", ".OpPPPPO..OPPPOO", "..OPPpPPOOPPPO..", "..OPOPPPPPPOPO..", ".OPO.OPPPPO.OPO.",
+                ".OSO.OSOOSO.OSO.", "..O...O..O...O.."],
+    },
+    "puffer": {
+        "pal": {"Y": "#f2d070", "y": "#c8a040", "h": "#fff0b0", "B": "#8ab8e0", "S": "#8a6a30"},
+        "idle": ["......OOOO......", "....OOYYYYOO....", "...OYYhhYYYYO...", "..OYYhYYYYWOYO..", "OOOYYYYYYYWWYO..", "OBBOYYYYYYYYYYOO",
+                 "OBBOYYyYYYyYOrO.", "OOOYyYYyYYYYOO..", "..OYYYyYYyYYO...", "...OYyyyyyyO....", "....OOOOOOO....."],
+        "act": [".....S...S...S......", "...S.OOOOOOOOO.S....", "....OOYYYYYYYYOO....", "S..OYYhhYYYYYYYYO..S", "..OYYhYYYSYYYYWOYO..",
+                ".OYYYYYYYYYYYYWWYO..", "SOYYYSYYYYYYSYYYYYOS", ".OYYYYYYYYYYYYYYOOrO", "SOYYYYYYSYYYYYYYYYO.", ".OYYYYYYYYYYYYYYYYOS",
+                "..OYYYSYYYYYSYYYYO..", "S..OYYYYYYYYYYYYO..S", "....OOYYYYYYYYOO....", "...S.OOOOOOOOO.S....", ".....S...S...S......"],
+    },
 }
 
 def sprite(rows, pal, name):

@@ -49,7 +49,7 @@ class Room:
 		if v == D.T_DOOR: return locked
 		return true
 
-## Which baked floor-tile variant a tile uses. On the grill, variant 1 is a glowing grate (vents erupt there).
+## Which floor-tile variant a tile uses. On the grill, variant 1 is a glowing grate (vents erupt there).
 static func floor_variant(theme_key: String, x: int, y: int, idx: int) -> int:
 	var h = absi((x * 73856093) ^ (y * 19349663) ^ (idx * 83492791))
 	if theme_key == "grill": return 1 if h % 7 == 0 else (0 if h % 2 == 0 else 2)
@@ -58,7 +58,7 @@ static func floor_variant(theme_key: String, x: int, y: int, idx: int) -> int:
 ## A floor of kitchen `fi`. Boss floors are bigger and end in the boss room; normal floors are small and end
 ## in an exit room with the hatch down. Every floor has a shop and a treasure room with a free chest.
 static func make_floor(fi: int, rng: RandomNumberGenerator, boss_floor = true) -> Array:
-	var want: int = [7, 9, 10, 11][min(fi, 3)] if boss_floor else (6 if fi < 2 else 7)
+	var want: int = [7, 9, 10, 10, 11][min(fi, 4)] if boss_floor else (6 if fi < 2 else 7)
 	var map = {}
 	var rooms: Array = []
 	var add = func(gx: int, gy: int) -> Room:

@@ -1,6 +1,6 @@
 class_name EnemyAI
 extends RefCounted
-## How each of the 13 veggies behaves (port of the AI table in src/game.js).
+## How each veggie behaves (the first 13 are a port of the AI table in src/game.js; the Sushi Bar four are new).
 ## g is the Game; tg is the chef this veggie is going after (the nearest one still standing).
 
 static func run(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
@@ -18,6 +18,10 @@ static func run(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
 		"mouse": _mouse(g, e, dt, tg, dv, d)
 		"bubbly": _bubbly(g, e, dt, tg, d)
 		"mimic": _mimic(g, e, dt, tg, dv, d)
+		"maki": _maki(g, e, dt, tg)
+		"shrimp": _shrimp(g, e, dt, tg, dv, d)
+		"octopus": _octopus(g, e, dt, tg, d)
+		"puffer": _puffer(g, e, dt, tg, d)
 
 static func sees(g, a: Vector2, b: Vector2) -> bool:
 	return World.los(g.room, a, b)
@@ -236,3 +240,71 @@ static func _bubbly(g, e, dt: float, tg, d: float) -> void:
 			for i in n: g.eshoot(sp, off + float(i) / n * TAU, 115, "bubble", 3.2)
 			for i in 8: g.add_part({"pos": sp, "vel": Vector2(g.rng.randf_range(-80, 80), g.rng.randf_range(-180, -60)), "type": "dot", "size": g.rng.randf_range(2, 3.5), "life": 0.5, "col": Color("#e8fbff")})
 			g.sfx("cork"); e.state = "idle"; e.cd = g.rng.randf_range(2.2, 3.2)
+
+# ------------------------------------------------------------------ the Sushi Bar
+
+## Maki roll: rolls in a straight line and bounces off walls; at most every 0.6 s a bounce spits three grains of rice at you.
+static func _maki(g, e, dt: float, tg) -> void:
+	var step = Vector2.from_angle(e.dir) * e.speed * dt
+	var o: Vector2 = e.pos
+	e.cd -= dt
+	if g.move_e(e, step):
+		if absf(e.pos.x - (o.x + step.x)) > 0.5: e.dir = PI - e.dir
+		if absf(e.pos.y - (o.y + step.y)) > 0.5: e.dir = -e.dir
+		e.dir += g.rng.randf_range(-0.3, 0.3); g.sfx("boing")
+		if e.cd <= 0 and sees(g, e.pos + Vector2(0, -10), tg.pos + Vector2(0, -10)):
+			e.cd = 0.6
+			var sp: Vector2 = e.pos + Vector2(0, -12)
+			var base = _aim(sp, tg)
+			for i in 3: g.eshoot(sp, base + (i - 1) * 0.2, 210 + g.fi * 10, "rice")
+	if g.rng.randf() < dt * 8: g.puff(e.pos - Vector2(cos(e.dir) * 10, 0), Color.WHITE, 0.4)
+
+## Tempura shrimp: chases you, curls up when close, then springs at you in one long straight leap.
+static func _shrimp(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
+	if e.state == "idle":
+		chase(g, e, dt, tg); e.cd -= dt
+		if e.cd <= 0 and d < 280 and sees(g, e.pos + Vector2(0, -10), tg.pos + Vector2(0, -10)):
+			e.state = "curl"; e.st = 0.5
+	elif e.state == "curl":
+		e.st -= dt; e.dir = dv.angle()
+		if e.st <= 0:
+			e.state = "spring"; e.st = 0.4; g.sfx("whoosh")
+	elif e.state == "spring":
+		e.st -= dt
+		var hit = g.move_e(e, Vector2.from_angle(e.dir) * 520 * dt)
+		if g.rng.randf() < 0.4: g.puff(e.pos, Color("#ffe0a0"), 0.5)
+		if hit or e.st <= 0:
+			e.state = "idle"; e.cd = g.rng.randf_range(1.4, 2.2); g.add_shake(2)
+			for i in 4: g.puff(e.pos + Vector2(g.rng.randf_range(-14, 14), 0), Color("#ffe0a0"), 0.8)
+
+## Octopus: keeps its distance and squirts three blobs of ink; each one leaves a puddle that slows you (Hazards).
+static func _octopus(g, e, dt: float, tg, d: float) -> void:
+	if e.state == "idle":
+		strafe(g, e, dt, tg, 240); e.cd -= dt
+		if e.cd <= 0 and d < 520 and sees(g, e.pos + Vector2(0, -16), tg.pos + Vector2(0, -14)):
+			e.state = "squirt"; e.st = 0.55
+	elif e.state == "squirt":
+		e.st -= dt
+		if e.st <= 0:
+			var sp: Vector2 = e.pos + Vector2(0, -14)
+			var base = _aim(sp, tg)
+			for i in 3: g.eshoot(sp, base + (i - 1) * 0.28, 240, "ink", 0.8)
+			g.sfx("splat"); e.state = "idle"; e.cd = g.rng.randf_range(2.4, 3.4)
+
+## Pufferfish: drifts toward you; up close it puffs up and bursts (puffer_burst). Shooting it first bursts it too, from afar.
+static func _puffer(g, e, dt: float, tg, d: float) -> void:
+	if e.state == "idle":
+		chase(g, e, dt, tg, 1.0 + sin(e.t * 2.0 + e.wob) * 0.3)
+		if d < 110:
+			e.state = "puff"; e.st = 0.8; g.sfx("fizz")
+	elif e.state == "puff":
+		e.st -= dt
+		if e.st <= 0: g.kill_enemy(e)
+
+static func puffer_burst(g, e) -> void:
+	var c: Vector2 = e.pos + Vector2(0, -e.r)
+	var n = 12 if e.elite else 10
+	var off = g.rng.randf() * TAU
+	for i in n: g.eshoot(c, off + float(i) / n * TAU, 200, "spine")
+	g.add_part({"pos": c, "type": "ring", "size": 70.0, "life": 0.3, "col": Color("#ffe9a0")})
+	g.sfx("pop"); g.add_shake(3)

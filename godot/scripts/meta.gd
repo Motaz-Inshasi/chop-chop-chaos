@@ -64,8 +64,9 @@ func load_run() -> Dictionary:
 	if not FileAccess.file_exists(RUN_PATH): return {}
 	var f = FileAccess.open(RUN_PATH, FileAccess.READ)
 	var d = f.get_var() if f else null   # objects stay off: the file is plain data
-	if not (d is Dictionary) or d.get("v", 0) != 1 or not D.CHARS.has(d.get("ch", "")): return {}
+	if not (d is Dictionary) or not d.get("v", 0) in [1, 2] or not D.CHARS.has(d.get("ch", "")): return {}
 	if d.daily and d.day != today(): return {}
+	if d.v == 1 and int(d.fi) >= 3: d.fi = int(d.fi) + 1   # v1 runs had no Sushi Bar: their kitchen 4 is now the banquet (5)
 	return d
 
 ## A weapon picked up: counts toward its codex page. The first time pays CODEX_STARS (chef starters are free pages).

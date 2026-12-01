@@ -1514,6 +1514,75 @@ func _test_hook(args: Array) -> void:
 			_grab().save_png(out + "/secret_2_inside.png")
 		print("SECRET bad=", bad, " floors searched=", floors)
 		get_tree().quit()
+	if "--sushitest" in args:   # the Sushi Bar: its four veggies, then Kraken Maki's tentacles, ink and phase two; saves shots to <dir>
+		var out: String = args[args.find("--sushitest") + 1]
+		var bad = []
+		_start_run()
+		var g = game
+		g.start_floor(3)
+		if g.theme.key != "sushi": bad.append("kitchen 4 is " + g.theme.key)
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(2.8)   # past the floor banner
+		g.me.hp = 99; g.me.max_hp = 99
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		g.me.pos = c
+		var oc = g.spawn_enemy("octopus", c + Vector2(-260, 0)); oc.state = "idle"; oc.cd = 0.0
+		var mk = g.spawn_enemy("maki", c + Vector2(0, -150)); mk.state = "idle"
+		var sh = g.spawn_enemy("shrimp", c + Vector2(220, 60)); sh.state = "idle"; sh.cd = 0.0
+		var mk0: Vector2 = mk.pos
+		var seen = {}
+		for i in 60:   # up to 6 s
+			await _wait(0.1)
+			if g.hazards.any(func(h): return h.get("ink", false)): seen.ink = true
+			if g.ebul.any(func(b): return b.kind == "rice"): seen.rice = true
+			if sh.state == "spring": seen.spring = true
+			if i == 25: _grab().save_png(out + "/sushi_0_veggies.png")
+		for k in ["ink", "rice", "spring"]:
+			if not seen.has(k): bad.append("never saw " + k)
+		if mk.pos.distance_to(mk0) < 20: bad.append("maki did not roll")
+		var puddles = g.hazards.filter(func(h): return h.get("ink", false))
+		if not puddles.is_empty():
+			g.me.pos = puddles.back().pos
+			await _wait(0.2)
+			if g.me.ink_t <= 0: bad.append("ink did not slow the chef")
+		g.me.pos = c
+		var pf = g.spawn_enemy("puffer", c + Vector2(0, 260)); pf.state = "idle"   # too far to puff up on its own
+		await _wait(0.3)
+		if pf.dead or pf.state != "idle": bad.append("the pufferfish puffed from afar")
+		var spines0 = g.ebul.filter(func(b): return b.kind == "spine").size()
+		g.damage_enemy(pf, 999.0, Vector2.ZERO, false, g.me)
+		await _wait(0.05)
+		if g.ebul.filter(func(b): return b.kind == "spine").size() < spines0 + 10: bad.append("the pufferfish burst without spines")
+		g.start_floor(3, D.FLOORS_PER_KITCHEN - 1)
+		for r in g.rooms:
+			if r.type == "boss": g.enter_room(r, ""); g.lock_room(); break
+		await _wait(5.5)
+		var b = g.boss
+		if b == null or b.kind != "kraken": bad.append("no Kraken Maki")
+		else:
+			g.me.hp = 99; g.me.max_hp = 99
+			for e in g.enemies: g.kill_enemy(e, true)
+			g.enemies.clear()
+			b.queue = ["tentacles"]; b.state = "idle"; b.st = 0.0
+			await _wait(0.5)
+			if b.atk != "tentacles" or Bosses.tentacle_lines(b).size() != 4: bad.append("no tentacle warning")
+			_grab().save_png(out + "/sushi_1_warning.png")
+			g.me.iframes = 0.0
+			await _wait(0.55)
+			_grab().save_png(out + "/sushi_2_lash.png")
+			if g.me.iframes <= 0 and g.me.hp >= 99: bad.append("the tentacle aimed at the chef missed")
+			await _wait(1.5)
+			g.hazards.clear()
+			b.queue = ["ink"]; b.state = "idle"; b.st = 0.0
+			await _wait(2.0)
+			if not g.hazards.any(func(h): return h.get("ink", false)): bad.append("the boss's ink left no puddles")
+			b.hp = b.max_hp * 0.49
+			await _wait(2.5)
+			if not b.phase2 or Snd._song != "boss_p2": bad.append("phase two or its music did not start")
+			if Bosses.tentacle_lines(b).size() != 6: bad.append("phase two has %d tentacles" % Bosses.tentacle_lines(b).size())
+		print("SUSHI bad=", bad)
+		get_tree().quit()
 	if "--mimictest" in args:   # a mimic chest: walk up, it bites, the room locks, chop it, loot and the doors open again
 		var out: String = args[args.find("--mimictest") + 1]
 		var bad = []

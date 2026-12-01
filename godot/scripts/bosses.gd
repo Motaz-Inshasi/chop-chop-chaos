@@ -1,6 +1,6 @@
 class_name Bosses
 extends RefCounted
-## The four bosses (King Cabbage, Sundae Supreme, Chili Con Carnage, Le Grand Fromage):
+## The five bosses (King Cabbage, Sundae Supreme, Chili Con Carnage, Kraken Maki, Le Grand Fromage):
 ## the drop-in, phase 2, every attack, the death show, then the dish cloche or the win (port of src/game.js).
 
 const T = D.TILE
@@ -280,6 +280,13 @@ static func _run(g, dt: float, tg) -> void:
 				g.eshoot(sp, aim_at + rng.randf_range(-0.35, 0.35), 200, "bomb", 0.85, 8); b.n += 1; g.sfx("pop")
 			if b.at > 2.4: _end(g)
 		"roll": _roll(g, b, tg, p2, dt)
+		"ink":   # fans of ink blobs; each leaves a puddle that slows you
+			if b.n < (4 if p2 else 3) and b.at > 0.3 + b.n * 0.55:
+				var k = 7 if p2 else 5
+				for i in k: g.eshoot(sp, aim_at + (i - (k - 1) / 2.0) * 0.2, 230, "ink", 0.9)
+				b.n += 1; g.sfx("splat")
+			if b.at > 2.3: _end(g)
+		"tentacles": _tentacles(g, b, tg, p2)
 		"swiss":
 			# rings of cheese wedges with holes in them: slip through a gap
 			if b.n < (4 if p2 else 3) and b.at > 0.3 + b.n * 0.6:
@@ -327,6 +334,34 @@ static func _slam(g, b, tg, p2: bool, kind: String) -> void:
 		if p2 and b.n < 1:
 			b.n += 1; b.at = 0.0; b.sub = 0
 		else: _end(g)
+
+## Kraken Maki's tentacles lash out along evenly spaced lines, one of them aimed at the chef. EntityView draws
+## them from this same list (only aim_a and phase2 reach a co-op guest), first as warning lines, then the lash.
+static func tentacle_lines(b) -> Array:
+	var n = 6 if b.phase2 else 4
+	var out = []
+	for i in n: out.append(b.aim_a + i * TAU / n)
+	return out
+
+static func _tentacles(g, b, tg, p2: bool) -> void:
+	if b.sub == 0:
+		if b.at < 0.1: b.aim_a = (tg.pos - b.pos).angle()
+		if b.at > (0.7 if p2 else 0.9):
+			b.sub = 1; b.at = 0.0
+			var from: Vector2 = b.pos + Vector2(0, -12)
+			for a in tentacle_lines(b):
+				var L = g.ray_len(from, a, 700)
+				var s = 30.0
+				while s < L:
+					var c = from + Vector2.from_angle(a) * s
+					g.hurt_near(c, 16, 1)
+					if g.rng.randf() < 0.4: g.puff(c, Color("#ff9aac"), 0.7)
+					s += 24.0
+			g.add_shake(10); g.sfx("slam")
+	elif b.at > 0.4:
+		if p2 and b.n < 1:   # phase two lashes twice
+			b.n += 1; b.sub = 0; b.at = 0.0
+		else: _end(g, 1.0)
 
 ## Le Grand Fromage rolls like a runaway wheel, bouncing off walls (nudging toward you each bounce)
 ## and spraying cheese crumbs at every impact.

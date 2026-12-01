@@ -398,6 +398,10 @@ func _draw_shield(p) -> void:
 
 func _draw_flame(h: Dictionary) -> void:
 	var k = minf(1.0, h.life / 0.4)
+	if h.get("ink", false):   # an octopus ink puddle with a glint
+		ellipse(h.pos, h.r, h.r * 0.45, Color(0.14, 0.09, 0.2, 0.8 * k))
+		ellipse(h.pos + Vector2(-h.r * 0.35, -3), h.r * 0.25, h.r * 0.09, Color(0.5, 0.42, 0.66, 0.6 * k))
+		return
 	var t = game.t * 14 + h.pos.x
 	var p: Vector2 = h.pos
 	ellipse(p, h.r, h.r * 0.45, Color(1, 0.35, 0.12, 0.35 * k))
@@ -594,6 +598,19 @@ func _draw_telegraphs() -> void:
 		var k = clampf(b.at / 0.75, 0, 1)
 		ellipse_ring(Vector2(b.tx, b.ty), b.r * 1.3, b.r * 0.45, Color("#ff2a4a"), 3)
 		ellipse(Vector2(b.tx, b.ty), b.r * 1.3 * k, b.r * 0.45 * k, Color(1, 0.16, 0.29, 0.25))
+	if b.kind == "kraken" and b.atk == "tentacles":   # warning lines, then the lash with its suckers
+		var from: Vector2 = b.pos + Vector2(0, -12)
+		for a in Bosses.tentacle_lines(b):
+			var L = game.ray_len(from, a, 700)
+			if b.sub == 0:
+				draw_dashed_line(from, from + Vector2.from_angle(a) * L, Color(1, 0.35, 0.5, 0.45 + sin(g.t * 30) * 0.25), 4, 14)
+			else:
+				var w = snappedf(18.0 * (1.0 - clampf(b.at / 0.4, 0, 1) * 0.5), Px.PX)
+				draw_set_transform(from, a, Vector2.ONE)
+				draw_rect(Rect2(0, -w / 2, L, w), Color("#e0607a"))
+				draw_rect(Rect2(0, -w / 2, L, w), Px.INK, false, 2)
+				for s in range(36, int(L) - 8, 26): draw_rect(Rect2(s, -2, 6, 4), Color("#ffd0d8"))
+				draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	if b.atk == "roll" and b.sub == 0:
 		var L = game.ray_len(b.pos, b.aim_a, 700)
 		draw_dashed_line(b.pos + Vector2(0, -8), b.pos + Vector2(0, -8) + Vector2.from_angle(b.aim_a) * L, Color(1, 0.8, 0.29, 0.7), 4, 14)

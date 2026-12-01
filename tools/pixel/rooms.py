@@ -2,7 +2,7 @@
 anchor at 1 art pixel per 2 game units), so Art.draw picks it up wherever the game draws that key.
 Tiles are built from per-kitchen palettes with small hand-written patches (signs, jars, ovens, candles, pots).
 Run `python -I tools/pixel/rooms.py [preview.png]` -> godot/assets/pixel/sprites/<key>.png."""
-import json, os, random, sys
+import json, os, random, sys, zlib
 from PIL import Image, ImageColor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -47,6 +47,8 @@ TH = {
                "wall": ("#5878a8", "#4a6896", "#2e4468", "#c8a070"), "ctop": "#eef8ff", "cfront": "#9cc4e4", "cdark": "#6e98c0"},
     "grill": {"fa": ("#4a3a38", "#3c2e2c", "#5a4846", "#2e2422"), "fb": ("#423432", "#352927", "#524240", "#2a201e"),
               "wall": ("#6a2a1c", "#5a2418", "#3a160e", "#8a4a2a"), "ctop": "#6a6470", "cfront": "#3e3a44", "cdark": "#2a2630"},
+    "sushi": {"fa": ("#8a5c3a", "#744c30", "#a06c46", "#5e3c24"), "fb": ("#7e5434", "#6a462c", "#946440", "#563620"),
+              "wall": ("#2c4664", "#26405c", "#16283c", "#efe6d4"), "ctop": "#ecd6a8", "cfront": "#8a5a36", "cdark": "#5e3a22"},
     "banquet": {"fa": ("#f4e8d0", "#e0d0b0", "#fff6e4", "#d4b880"), "fb": ("#7a2a3a", "#64202e", "#8e3a4a", "#561a26"),
                 "wall": ("#5a1a2e", "#4c1626", "#300c18", "#ffcf5a"), "ctop": "#fff8ee", "cfront": "#e8d8b8", "cdark": "#c8a860"},
 }
@@ -54,8 +56,9 @@ TH = {
 def floor(th, ab, var):
     base, shade, light, mark = TH[th]["fa" if ab == 0 else "fb"]
     p = Px(24, 24); p.rect(0, 0, 23, 23, base)
-    p.hline(0, 23, 0, light); p.vline(0, 0, 23, light); p.hline(0, 23, 23, shade); p.vline(23, 0, 23, shade)
-    seed = hash((th, ab, var)) & 0xffff
+    if th != "sushi":   # tile edges (the sushi boards run on from tile to tile)
+        p.hline(0, 23, 0, light); p.vline(0, 0, 23, light); p.hline(0, 23, 23, shade); p.vline(23, 0, 23, shade)
+    seed = zlib.crc32(repr((th, ab, var)).encode()) & 0xffff   # crc32, not hash(): hash() changes every run
     p.speck(5, shade, seed, 2, 2, 21, 21)
     if th == "grill" and ab == 1 and var == 1:   # a glowing floor grate
         p.box(4, 4, 19, 19, "#1a1010")
@@ -64,6 +67,16 @@ def floor(th, ab, var):
         p.put(10, 9, "#ffffff"); p.put(9, 10, light); p.put(11, 10, light); p.put(10, 11, light)
     elif th == "pantry" and var == 2 and ab == 1:   # a short crack in the ice
         for (x, y) in [(8, 7), (9, 8), (9, 9), (10, 10), (10, 11)]: p.put(x, y, shade)
+    elif th == "sushi":   # long wooden boards with grain, an end joint on some, a knot now and then
+        for y in (5, 11, 17, 23): p.hline(0, 23, y, mark)
+        g = random.Random(seed)
+        for b in range(4):
+            for _ in range(2):   # grain streaks
+                x = g.randint(2, 15); y = b * 6 + g.randint(1, 4)
+                if y not in (5, 11, 17): p.hline(x, x + g.randint(3, 6), y, light if g.random() < 0.5 else shade)
+        p.speck(3, shade, seed + 3, 1, 1, 22, 22)
+        if var != 1: p.vline(6 + var * 7 + ab * 3, 12, 16, mark)
+        else: p.patch(14 - ab * 6, 7, [".mm.", "m..m", ".mm."], {"m": mark})
     elif th == "banquet" and ab == 0 and var == 0:   # gold corner inlay
         p.patch(1, 1, ["YYY", "Y..", "Y.."], {"Y": "#e8b84a"})
     elif var == 2:
@@ -73,7 +86,7 @@ def floor(th, ab, var):
 def wall(th):
     top, face, dark, trim = TH[th]["wall"]
     p = Px(24, 24); p.rect(0, 0, 23, 23, top)
-    p.speck(4, face, hash(th) & 0xfff)
+    p.speck(4, face, zlib.crc32(th.encode()) & 0xfff)
     return p.im
 
 def wallfront(th, var):
@@ -96,6 +109,15 @@ def wallfront(th, var):
         if var in (1, 3):   # an oven window glowing
             p.box(5, 9, 18, 17, "#2a1010")
             for x in (7, 11, 15): p.rect(x, 11, x + 1, 15, "#ff8a2a")
+    elif th == "sushi":   # a wooden beam on top; noren curtains and fish tanks
+        p.rect(0, 0, 23, 4, "#5e3c24"); p.hline(0, 23, 5, O); p.hline(0, 23, 17, trim); p.rect(0, 18, 23, 23, dark)
+        if var == 1:   # a red noren curtain in three strips, a white wave on it
+            p.rect(2, 6, 21, 16, "#d0503c"); p.vline(8, 9, 16, "#8a2a22"); p.vline(15, 9, 16, "#8a2a22"); p.hline(2, 21, 6, "#8a2a22")
+            p.patch(7, 10, ["..WW..WW..", ".W..WW..W.", "W........W"], {"W": "#ffffff"})
+        elif var == 3:   # a fish tank
+            p.box(3, 6, 20, 16, "#3a9ad0"); p.hline(4, 19, 7, "#8ad8ff")
+            p.patch(6, 10, ["..OO..", ".OYYOY", "OYWYYO", ".OYYOY", "..OO.."], {"O": O, "Y": "#ff8a3a", "W": "#ffffff"})
+            p.put(15, 9, "#c8f0ff"); p.put(16, 12, "#c8f0ff"); p.put(15, 14, "#c8f0ff")
     else:   # banquet: gold rail, candle sconce
         p.rect(0, 0, 23, 10, top); p.hline(0, 23, 11, trim); p.hline(0, 23, 12, "#c8901e"); p.rect(0, 19, 23, 23, dark)
         if var in (1, 3):
@@ -106,12 +128,20 @@ def counter(th, var):
     t = TH[th]
     p = Px(24, 28)
     p.box(0, 2, 23, 27, t["cfront"]); p.rect(1, 3, 22, 13, t["ctop"]); p.hline(1, 22, 14, t["cdark"]); p.rect(1, 24, 22, 26, t["cdark"])
-    if var == 0:   # a pot
+    if th == "sushi" and var < 2: pass   # the sushi bar has its own things on these two (below)
+    elif var == 0:   # a pot
         p.patch(6, 3, ["...OOOOOO...", "..OccccccO..", "OOOccccccOOO", "..OccccccO..", "..OccccccO..", "...OOOOOO..."], {"O": O, "c": "#7a7a8c"})
     elif var == 1:   # a stack of plates
         p.patch(7, 4, ["..OOOOOO..", ".OWWWWWWO.", "OWWWWWWWWO", ".OOOOOOOO.", ".OWWWWWWO.", "..OOOOOO.."], {"O": O, "W": "#ffffff"})
     elif var == 2:   # a cutting board
         p.patch(5, 5, ["OOOOOOOOOOOO..", "OZZZZZZZZZZOOO", "OZZZZZZZZZZZZO", "OOOOOOOOOOOOOO"], {"O": O, "Z": "#d8a868"})
+    if th == "sushi" and var == 0:   # the conveyor: two plates of nigiri
+        p.hline(1, 22, 12, t["cdark"])
+        for x in (2, 13):
+            p.patch(x, 5, ["..OOOO...", ".ORRRRO..", "OWWWWWWO.", "OOOOOOOOO", ".OBBBBBO."], {"O": O, "R": "#ff8a6a", "W": "#ffffff", "B": "#7fb0e0"})
+    elif th == "sushi" and var == 1:   # a wooden rice tub, painted over the pot
+        p.patch(5, 3, ["..OOOOOOOOOO..", ".OWWWWWWWWWWO.", "OHWWWWWWWWWWHO", "OHHHHHHHHHHHHO", ".OHhHHhHHhHHO.", "..OOOOOOOOOO.."],
+                {"O": O, "W": "#ffffff", "H": "#c8935a", "h": "#8a5a2a"})
     return p.im
 
 # ---------------------------------------------------------------- props
@@ -234,6 +264,18 @@ def pact_flame(f):
     p.patch(0, 1, rows, {"W": "#ffffff", "Y": "#fff4c0"})
     return p.im
 
+# Sushi Bar enemy shots (eb_<kind>, drawn turned along their flight): rice grains, ink blobs, pufferfish spines.
+def eb_rice():
+    p = Px(6, 4); p.patch(0, 0, [".OOOO.", "OWWWWO", "OwWWWO", ".OOOO."], {"O": O, "W": "#ffffff", "w": "#e0dccc"}); return p.im
+
+def eb_ink():
+    p = Px(8, 8)
+    p.patch(0, 0, ["..OOOO..", ".OKKKKO.", "OKhKKKKO", "OKKKKKKO", "OKKKKKKO", "OKKKKKKO", ".OKKKKO.", "..OOOO.."], {"O": O, "K": "#3a2a4a", "h": "#8a7aaa"})
+    return p.im
+
+def eb_spine():
+    p = Px(8, 3); p.patch(0, 0, [".OOOOO..", "OSSSSSOO", ".OOOOO.."], {"O": O, "S": "#e8c070"}); return p.im
+
 def slot():
     p = Px(30, 42)
     p.box(1, 0, 28, 5, "#ffc23d")
@@ -258,6 +300,7 @@ EXTRA = {   # key: (builder, anchor x px, anchor y px, frames)
     "bell_grey": (lambda: [bell("#9aa0aa", "#6e747e", "#d0d4da")], 11, 13), "altar": (lambda: [altar()], 18, 25),
     "altar_runes": (lambda: [altar_runes()], 18, 25), "pact_flame": (lambda: [pact_flame(0), pact_flame(1)], 6, 15),
     "slot": (lambda: [slot()], 15, 41),
+    "eb_rice": (lambda: [eb_rice()], 3, 2), "eb_ink": (lambda: [eb_ink()], 4, 4), "eb_spine": (lambda: [eb_spine()], 4, 1),
     **{"slot_" + k: ((lambda k=k: [slot_sym(k)]), 3, 3) for k in ("cherry", "coin", "heart", "bolt", "star")},
 }
 
@@ -287,11 +330,15 @@ def build():
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     out = build()
+    extra = {}
     for k, im in out.items():
+        if k not in MAN:   # a kitchen added after the baked art: no manifest entry, so Art finds it in extra.json
+            extra[k] = {"w": im.width * 2, "h": im.height * 2, "ox": 0, "oy": 4 if "_counter_" in k else 0, "frames": 1, "fps": 6}
+            MAN[k] = {"frames": 1, "w": im.width * 2}
+            im.save(os.path.join(OUT, k + ".png")); continue
         m = MAN[k]; want = (int(float(m["w"]) / 2) * int(m["frames"]), int(float(m["h"]) / 2))
         if im.size != want: raise SystemExit("%s is %s, the game expects %s" % (k, im.size, want))
         im.save(os.path.join(OUT, k + ".png"))
-    extra = {}
     for k, (fn, ax, ay) in EXTRA.items():
         fr = fn()
         strip(fr).save(os.path.join(OUT, k + ".png"))
