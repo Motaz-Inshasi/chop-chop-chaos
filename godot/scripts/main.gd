@@ -748,6 +748,62 @@ func _test_hook(args: Array) -> void:
 		print("PIE bad=", bad, " prices=", prices, " offers=", offers)
 		get_tree().quit()
 		return
+	if "--chefpic" in args:   # one chef, big, on white, empty-handed: a reference for AI redraws
+		var out: String = args[args.find("--chefpic") + 1]
+		var id: String = args[args.find("--chefpic") + 2]
+		menu.hide_all()
+		var bg = ColorRect.new(); bg.color = Color.WHITE; bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); menu.add_child(bg)
+		var holder = Control.new(); holder.position = Vector2(480, 500); holder.scale = Vector2(5.2, 5.2); menu.add_child(holder)
+		var pl = Game.Player.new(); pl.ch = id; pl.facing = 1; pl.aim = 1.1; pl.weapons = ["ketchup"]
+		holder.draw.connect(func(): Puppet.chef_draw(holder, {"blink": 1.0}, pl, 0.0, Color.WHITE, func(_b, _behind): pass))
+		holder.queue_redraw()
+		await _wait(0.5)
+		get_viewport().get_texture().get_image().save_png(out)
+		get_tree().quit()
+		return
+	if "--chefanim" in args:   # frames of one chef walking, aiming round, taking a hit and dashing (for a GIF)
+		var out: String = args[args.find("--chefanim") + 1]
+		var id: String = args[args.find("--chefanim") + 2]
+		menu.hide_all()
+		var bg = ColorRect.new(); bg.color = Color("#e9dfcf"); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); menu.add_child(bg)
+		var holder = Control.new(); holder.position = Vector2(480, 330); holder.scale = Vector2(3.2, 3.2); menu.add_child(holder)
+		holder.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var pl = Game.Player.new(); pl.ch = id; pl.facing = 1; pl.aim = 0.0; pl.weapons = [D.CHARS[id].weapon]
+		var rig = {}
+		var tt = [0.0]
+		holder.draw.connect(func():
+			Puppet.chef_draw(holder, rig, pl, tt[0], Color.WHITE, func(b, _behind): Art.draw(holder, "weapon_" + pl.weapons[0], pl.pos + Puppet.grip(pl, b), 0, false, pl.aim, Vector2(1, -1 if cos(pl.aim) < 0 else 1))))
+		for i in 90:
+			var dt = 1.0 / 30.0
+			tt[0] += dt
+			var walking = i < 50 or i >= 70
+			rig["last"] = pl.pos - Vector2(230.0 * dt * (1.0 if i < 50 else -1.0) if walking else 0.0, 0)   # walk on the spot: the rig reads speed from this
+			pl.facing = 1 if i < 50 or (i >= 50 and i < 70) else -1
+			pl.aim = sin(i * 0.12) * 0.9 if pl.facing == 1 else PI + sin(i * 0.12) * 0.9
+			pl.muzzle_t = 0.08 if i % 8 == 0 else 0.0
+			pl.recoil = 3.0 if i % 8 == 0 else maxf(0.0, pl.recoil - 0.6)
+			if i == 58: pl.iframes = 1.0
+			pl.iframes = maxf(0.0, pl.iframes - dt)
+			pl.dash_t = 0.17 if i >= 80 and i < 85 else 0.0
+			Puppet.chef_update(rig, pl, game, dt)
+			holder.queue_redraw()
+			await get_tree().process_frame
+			await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png(out + "/f%03d.png" % i)
+		get_tree().quit()
+		return
+	if "--chefzoo" in args:   # all chefs big (top) and at game size (bottom), for art checks
+		var out: String = args[args.find("--chefzoo") + 1]
+		menu.hide_all()
+		var bg = ColorRect.new(); bg.color = Color("#d9cfc0"); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); menu.add_child(bg)
+		var v = VBoxContainer.new(); v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); v.alignment = BoxContainer.ALIGNMENT_CENTER; menu.add_child(v)
+		for row in [[1.7, Vector2(185, 200), 0, 5], [1.7, Vector2(185, 200), 5, 10], [1.0, Vector2(92, 110), 0, 10]]:
+			var h = HBoxContainer.new(); h.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(h)
+			for id in D.CHAR_ORDER.slice(row[2], row[3]): h.add_child(menu._chef_pic(id, "classic", row[1], row[0]))
+		await _wait(0.6)
+		get_viewport().get_texture().get_image().save_png(out)
+		get_tree().quit()
+		return
 	if "--storytest" in args:   # chef stories: every mission key counts, a won mission opens a chapter, 3 chapters free a locked chef
 		var out: String = args[args.find("--storytest") + 1]
 		var bad = []

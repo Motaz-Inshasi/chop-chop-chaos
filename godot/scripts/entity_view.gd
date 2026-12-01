@@ -562,8 +562,7 @@ func _draw_chef(p) -> void:
 	if g.players.size() > 1: _draw_tag(p)
 
 func _draw_weapon(p, bob: float, mod: Color) -> void:
-	var base: Vector2 = p.pos + Vector2(p.facing * 6, -17 - bob) * Puppet.LOOK.get(p.ch, {}).get("s", 1.0)
-	var o: Vector2 = base + Vector2(6 - p.recoil, 0).rotated(p.aim)
+	var o: Vector2 = p.pos + Puppet.grip(p, bob)
 	Art.draw(self, "weapon_" + p.weapons[p.wi], o, 0, false, p.aim, Vector2(1, -1 if cos(p.aim) < 0 else 1), mod)
 
 func _draw_tag(p) -> void:

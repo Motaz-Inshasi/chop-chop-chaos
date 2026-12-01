@@ -495,7 +495,7 @@ func _chef_pic(ch: String, outfit: String, size: Vector2, s: float) -> Control:
 func _draw_chef_pic(c: Control, p, rig: Dictionary) -> void:
 	var t = Time.get_ticks_msec() / 1000.0
 	rig["blink"] = -0.05 if fmod(t + p.ch.length() * 0.7, 3.6) < 0.12 else 1.0
-	Puppet.chef_draw(c, rig, p, t, Color.WHITE, func(bob, _behind): Art.draw(c, "weapon_" + p.weapons[0], Vector2(6, -17 - bob) + Vector2(6, 0).rotated(p.aim), 0, false, p.aim))
+	Puppet.chef_draw(c, rig, p, t, Color.WHITE, func(bob, _behind): Art.draw(c, "weapon_" + p.weapons[0], Puppet.grip(p, bob), 0, false, p.aim))
 
 func _pick_pet(id: String) -> void:
 	Snd.sfx("buy" if Meta.pick_pet(id) else "deny")

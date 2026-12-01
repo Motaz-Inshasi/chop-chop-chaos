@@ -1,0 +1,42 @@
+{
+ "layout": {
+  "leg_back": [
+   -5,
+   -2
+  ],
+  "leg_front": [
+   1,
+   -2
+  ],
+  "body": [
+   -8,
+   -11
+  ],
+  "head": [
+   -5,
+   -21
+  ],
+  "arm_back": [
+   -11,
+   -10
+  ],
+  "arm_front": [
+   6,
+   -10
+  ],
+  "hand": [
+   2,
+   7
+  ]
+ },
+ "recolor": {
+  "coat": [
+   "#b7a2d9",
+   "#9580bd"
+  ],
+  "accent": [
+   "#fff8ee",
+   "#e6dccc"
+  ]
+ }
+}

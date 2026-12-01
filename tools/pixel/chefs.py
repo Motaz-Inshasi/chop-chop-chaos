@@ -1,0 +1,190 @@
+"""Pixel-art chefs, drawn by hand as text: each letter is a colour from the chef's palette, '.' is empty.
+Run `python -I tools/pixel/chefs.py [preview.png]` to export godot/assets/pixel/chefs/<id>/<part>.png + rig.json.
+A chef is six parts (head, body, two arms, two legs) that the game moves by whole pixels to animate it.
+Layout numbers are art pixels from the point between the feet, facing right."""
+import json, os, sys
+from PIL import Image, ImageColor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, "godot", "assets", "pixel", "chefs")
+
+BASE = {"O": "#1b1420", "W": "#ffffff", "S": "#f5c49c", "s": "#d89a72", "n": "#ff8f88", "N": "#e8a07c",
+        "L": "#e8325a", "P": "#3b3550", "p": "#2a2540", "K": "#4a3040", "k": "#33202c", "Y": "#ffc23d", "y": "#c8901e",
+        "Z": "#c98a4a", "R": "#ef4b3f", "r": "#b8302a", "U": "#3a8ee8", "G": "#45b54e", "g": "#2c7d35"}
+
+ARM = [".OOO.", "OCCCO", "OCCcO", "OCCcO", "OCccO", "OOOOO", "OSSSO", "OSSsO", ".OOO."]
+LEG = [".OPPO.", ".OPpO.", ".OKKKO", "OkKKKO", ".OOOO."]
+FEET = ["OKKKO", ".OOO."]
+
+CHEFS = {
+    "gusto": {
+        "outfit": ["Cc", "Rr"],
+        "pal": {"W": "#fbf7ff", "w": "#d4cce0", "Q": "#e4dcf0", "C": "#f8f3fc", "c": "#d0c8dc", "S": "#ffd2b0", "s": "#e2a684", "H": "#6b3b23", "P": "#3b2a3f", "K": "#2b1d2e"},
+        "head": ["....OOO.OOO....", "...OWWWOWWWO...", "..OWWWWWWWWWO..", ".OWWWWWWWWWWWO.", ".OwWWWWWWWWWwO.", "..OwwWWWWWwwO..",
+                 "..OOOOOOOOOOO..", "..OQQQQQQQQQO..", ".OOOOOOOOOOOOO.", ".OHSSSSSSSSSHO.", ".OHSHHSSSHHSSO.", ".OSSSOSSSSOSSO.",
+                 ".OsSSOSSSSOSsO.", ".OnSSSSNNSSSnO.", ".OSHHHHHHHHHSO.", "OHHOSSSSSSSOHHO", ".OOSSSOOOSSSOO.", "...OOSSSSSOO...", ".....OOOOO....."],
+        "body": ["...OOOOOOOOOO...", "..OCCCORRROCCCO.", ".OCCCCCOROCCCCCO", "OCCCOCCCCCCOCCCO", "OCCCCCCCCCCCCCCO", "OCCCOCCCCCCOCCCO",
+                 "OCCCCCCCCCCCCCCO", "OcCCCCCCCCCCCCcO", ".OccCCCCCCCCccO.", "..OOccccccccOO..", "....OOOOOOOO...."],
+    },
+    "rosa": {
+        "outfit": ["Dd", "Bb"],
+        "pal": {"B": "#ff6fa8", "b": "#d04880", "H": "#8a4a2b", "J": "#b06a3e", "S": "#f5c7a0", "s": "#d9a07a", "D": "#ffb6d0", "d": "#e88aae",
+                "A": "#fffaf6", "a": "#e8dcd8", "C": "#ffb6d0", "c": "#e88aae", "P": "#fff0f6", "p": "#ff8ab0", "K": "#d8325a", "k": "#a8203f"},
+        "head": ["......OO..OO......", ".....OBBOOBBO.....", ".....OBbBBbBO.....", "....OOOOBBOOOO....", "...OHJJHHHHHHHHO..", "..OHJHHHHHHHHJHO..",
+                 "OBBOHHSSSSSSHHOBBO", "OJHOSOOSSSSOOSOHJO", "OHJOSSOSSSSOSSOJHO", "OJHOnSSSSSSSSnOHJO", "OHJOSSSSLLSSSSOJHO", "OJHOOSSSSSSSSOOHJO",
+                 "OHJO.OOOOOOOO.OJHO", ".OJHO........OHJO.", ".OHJO........OJHO.", "..OO..........OO.."],
+        "body": [".....OOOOOO.....", "....ODDAAADDO...", "...ODDDAAADDDO..", "...ODBBBBBBBdO..", "..ODDDAAAAADDDO.", "..ODDAAAAAAADDO.",
+                 ".ODDDAAAAAAADDDO", ".ODDAaAAAAAaADDO", "ODDDDaaaaaaaDDDO", "OdDdDdDdDdDdDdDO", ".OOOOOOOOOOOOOO."],
+        "leg": [".OPO.", ".OpO.", ".OPO.", "OKKKO", ".OOO."],
+        "layout": {"head_y": 2},
+    },
+    "brutus": {
+        "outfit": ["Tt", "Aa"],
+        "pal": {"S": "#f2a46e", "s": "#c97a4e", "h": "#ffc89c", "B": "#2b1d1d", "b": "#4c3636", "T": "#3a4766", "t": "#2a3350",
+                "A": "#f6eedc", "a": "#d6c8ac", "R": "#c8352e", "r": "#8f2420", "P": "#433d5c", "p": "#2f2a44", "K": "#6a3e24", "k": "#45261a", "X": "#e64a4a"},
+        "head": [".....OOOOOO.....", "...OOhhhSSSOO...", "..OhhhSSSSSSSO..", ".OhhSXSSSSSSSSO.", ".OhSSSXSSSSSSSO.", "OSSSSSSXSSSSSSSO",
+                 "OSSOOOSSXSOOOSSO", "OSSSSOOSSSOOSSsO", "OsSSSOOSSSOOSSsO", "OsSSSSSShSSSSSsO", "OsBBSSSSSSSSSBsO", ".OBBBBBBBBBBBBO.",
+                 ".OBBbBWWWWBbBBO.", "..OBBBBBBBBBBO..", "...OBBbBBBBBO...", "....OOOOOOOO...."],
+        "body": ["..OOOOOOOOOOOOOOOO..", ".OTTTOAAAAAAAAOTTTO.", "OTTTTOAAAAAAAAOTTTTO", "OTTTTOAAAAAAAAOTTTTO", "OTTTTOAAAARAAAOTTTTO",
+                 "OTTTOAAARRRAAAAOTTTO", "OtTTOAAAARAAARAOTTtO", "OtTTOAAAAAAAARrAOTtO", "OtTTOAARAAAAAAAAOTtO", "OtTTOAAAAAAAAAAAOTtO",
+                 ".OtOaAAAAAAAAAAaOtO.", ".OOOaaaaaaaaaaaaOOO.", "...OOOOOOOOOOOOOO..."],
+        "arm": ["..OOO..", ".OhSSO.", "OhSSSSO", "OhSSSsO", "OSSSSsO", "OSSSssO", ".OSSsO.", ".OSSsO.", "OSSSSSO", "OShSSsO", "OSSSssO", ".OOOOO."],
+        "leg": [".OPPPO.", ".OPpPO.", "OKKKKKO", "OkKKKKO", ".OOOOO."],
+        "layout": {"leg_back": [-8, -5], "leg_front": [1, -5], "body": [-10, -17], "head": [-7, -31], "arm_back": [-13, -18], "arm_front": [6, -18], "hand": [3, 9]},
+    },
+    "yuki": {
+        "outfit": ["Cc", "R"],
+        "pal": {"H": "#262033", "S": "#f2d2b6", "s": "#d4ae90", "C": "#2b3a67", "c": "#1f2a4c", "M": "#1c2440", "m": "#121830", "K": "#f4f4f4", "k": "#c8c8d0"},
+        "head": ["......O...O...O...", ".....OHO.OHO.OHO..", "....OHHHOHHHOHHHO.", "..OOHHHHHHHHHHHHO.", ".OHHWWWWWWWRWWWWO.", "OHHOHHHSSSSSSHHO..",
+                 "OHHOHSSSSSSSSSSO..", "OHHOSSOOSSSSOOSO..", "OHHOSSSSSSSSSSSO..", "OHHOnSSSSSSSSnSO..", ".OHHOSSSSOOSSSO...", ".OHHOOSSSSSSSOO...",
+                 "..OHH.OOOOOOO.....", "..OHHO............", "...OHO............", "....O............."],
+        "body": ["...OOOOOOOO...", "..OCCWCCWCCO..", ".OCCCCWWCCCCO.", ".OCCCCCWCCCCO.", ".ORRRRRRRRRRO.", ".OMMMMMMMMMMO.",
+                 "OMMMMMmMMMMMMO", "OMMMMMmMMMMMMO", "OMMMMmOmMMMMMO", "OOOOOO.OOOOOOO"],
+        "leg": FEET,
+        "layout": {"hx": 1},
+    },
+    "nonna": {
+        "outfit": ["Dd", "Aa"],
+        "pal": {"G": "#e4e0e8", "g": "#b8b0c4", "Q": "#b08850", "S": "#f0c8a8", "s": "#d0a080", "V": "#7d5ba6", "v": "#5e4282", "D": "#b7a2d9", "d": "#9580bd",
+                "A": "#fff8ee", "a": "#e6dccc", "C": "#b7a2d9", "c": "#9580bd", "K": "#3b2a3f"},
+        "head": ["......OOOO.....O", ".....OGGGGO..OZO", ".....OGgGGO.OZO.", "...OOOOOOOOOZO..", "..OGGGGGGGGGOO..", ".OGgGGGGGGGGGgO.",
+                 ".OGSSSSSSSSSSGO.", ".OSQQQSSSQQQSSO.", ".OSQOQSSSQOQSSO.", ".OSQQQSSSQQQSSO.", ".OnSSSSNNSSSSnO.", ".OSSSSOOOOSSSSO.",
+                 "..OSSSSSSSSSSO..", "...OOOOOOOOOO..."],
+        "body": ["....OOOOOOOO....", "..OOVVVVVVVVOO..", ".OVVVvVVVVvVVVO.", "OVVVVVVYVVVVVVVO", "OvVVVVVVVVVVVVvO", "ODOvVVVVVVVVvODO",
+                 "ODDOOAAAAAAOODDO", "ODDOAAnAAAnAODDO", "ODDOAAAAnAAAODDO", "ODdOaAAAAAAaOdDO", ".OOOOOOOOOOOOOO."],
+        "leg": FEET,
+        "layout": {"hx": 3, "head_y": 1},
+    },
+    "coco": {
+        "outfit": ["Cc", "Aa"],
+        "pal": {"H": "#3b2418", "J": "#5a3a24", "B": "#ff8fb8", "S": "#d39a72", "s": "#b07a56", "n": "#e8706a", "N": "#b8805c", "C": "#fff1e2", "c": "#e6d4c0",
+                "A": "#7a4428", "a": "#5a2e1a", "P": "#5a3a2a", "K": "#3b2418"},
+        "head": ["..........OGO.......", ".......OOOORRO......", ".....OOHHHORRROO....", "...OOHHJHHHOOOHHOO..", "..OHHJHHHHHHHHHJHHO.", ".OHJHHHHHHHHHHHHHJHO",
+                 "OHHHHBBBBBBBBBBHHHHO", "OHHHOSSSSSSSSSSOHHHO", "OHJHOSSOSSSSOSSOHJHO", "OHHHOSSOSSSSOSSOHHHO", ".OHHOnSSSSSSSSnOHHO.", "..OHOSSSSLLSSSSOHO..",
+                 "...OYOSSSSSSSSOO....", "...OYO.OOOOOOO......", "....O..............."],
+        "body": ["...OOOOOOOO...", "..OCCCCCCCCO..", ".OCCAAAAAACCO.", ".OCCAaAAaACCO.", ".OCAAAAAAAACO.", "OCCAAAnAnAAACO",
+                 "OCCAAAnnnAAACO", "OCCAAAAnAAAACO", ".OCaAAAAAAAaCO", "..OOOOOOOOOOO."],
+        "layout": {"head_y": 2},
+    },
+    "mei": {
+        "outfit": ["Cc", "Y"],
+        "pal": {"H": "#1e1a22", "J": "#3a3442", "S": "#f2d0b0", "s": "#d0a888", "C": "#d8342a", "c": "#a82420", "P": "#1e1a22", "K": "#1e1a22", "k": "#f4f4f4"},
+        "head": ["...OOO.....OOO....", "..OHHHO...OHHHO...", "ZZOHJHO...OHJHOZZ.", "..OHHHOOOOOHHHO...", "..OHHHHHHHHHHHHO..", ".OHHHHHHHHHHHHHHO.",
+                 ".OHHHHHHHHHHHHHHO.", ".OHSSSSSSSSSSSSHO.", ".OHSOOSSSSSOOSSHO.", ".OHSSOSSSSSSOSSHO.", ".OHnSSSSSSSSSSnHO.", "..OSSSSSLLSSSSSO..",
+                 "...OOSSSSSSSSOO...", ".....OOOOOOOO....."],
+        "body": ["....OYYYYO....", "..OOCYYYYCOO..", ".OCCCCCYCCCCO.", ".OCCCYYYYCCCO.", ".OCCCCCYCCCCO.", ".OCCCYYYYCCCO.",
+                 ".OCCCCCYCCCCO.", ".OcCCCCYCCCcO.", ".OccccccccccO.", "..OOOOOOOOOO.."],
+    },
+    "tex": {
+        "outfit": ["Cc", "R"],
+        "pal": {"H": "#8a5632", "h": "#a06a40", "J": "#3b2418", "D": "#6b3b23", "S": "#e8b48c", "s": "#c8946c", "R": "#c8362a", "V": "#7a4a2a", "v": "#5a3420",
+                "C": "#4a6fa5", "c": "#3a5888", "P": "#3d5a8a", "p": "#2e4570", "K": "#7a4a2a", "k": "#5a321a", "Z": "#e0b070"},
+        "head": ["......OOOOOOO.......", ".....OHHHOHHHO......", ".....OHHHHHHHO......", ".....OJJJJJJJO......", "OOOOOOHHHHHHHOOOOOO.",
+                 "OhhhhhhhhhhhhhhhhhO.", ".OOOOOOOOOOOOOOOOO..", "...ODSSSSSSSSSDO....", "...ODOOOSSSOOODO....", "...ODSOSSSSSOSDO....",
+                 "...ODSSSSNSSSSDO....", "....OsSsSsSsSsO.....", "....OSSOOOSSSSZZZ...", ".....OOOOOOOOO......"],
+        "body": ["...OOOOOOOO...", "..ORRRRRRRRO..", ".OVVORRRROVVO.", ".OVVCORROCVVO.", ".OVVCCOOCCVVO.", ".OVVCCCCCCVVO.",
+                 ".OVVCcCCcCVVO.", ".OVVCCCCCCVVO.", ".OvVCCCCCCVvO.", ".OOOOOYYOOOOO.", ".OPPPPPPPPPPO.", "..OOOOOOOOOO.."],
+        "leg": [".OPPO.", ".OPpO.", ".OPPO.", ".OPpO.", ".OKKO.", ".OKKKO", "OKKKKO", ".OOOOO"],
+        "layout": {"head_y": 2},
+    },
+    "fizz": {
+        "outfit": ["Cc", "U"],
+        "pal": {"W": "#eceaf2", "w": "#bcb8c8", "U": "#7fd8ff", "S": "#f0c8a8", "s": "#d0a080", "N": "#e89a80", "C": "#f4f8fb", "c": "#c8d0da", "R": "#ef4b3f", "G": "#8fe06a",
+                "P": "#3a3440", "K": "#2a1d22"},
+        "head": ["..O....O..O....O....", ".OWO..OWOOWO..OWO...", "OWWWOOWWWWWWOOWWWO..", "OWWWWWWWWWWWWWWWWWO.", "OWWOOOOWOOOOWWWWWO..",
+                 "OWOUUUOOUUUOWWWWO...", "OWWOOOOSOOOOSSWWO...", ".OWSSSSSSSSSSSWO....", ".OWWWWSSSSWWWWSO....", ".OSSOOSSSSOOOSSO....",
+                 ".OSSOOSSSSOOOSSO....", ".OnSSSSNNNSSSSnO....", "..OSSSSNNNSSSSO.....", "..OSSSOOOOSSSO......", "...OOOOOOOOOO......."],
+        "body": ["....OOOOOOOO....", "...OCCOUUOCCO...", "..OCCCOUUOCCCO..", "..OCCCCOOCCCCCO.", ".OCCCCCOOCCRGUCO", ".OCCCCCCOCCOOOCO",
+                 ".OCCCCCCOCCCCCCO", ".OCCCCCCOCCCCCCO", "OCCCCCCCOCCCCCCO", "OcCCCCCCOCCCCCcO", "OccCCCCCOCCCCccO", "OOOOOOOOOOOOOOOO"],
+        "leg": [".OPO.", ".OPO.", "OKKKO", ".OOO."],
+        "layout": {"hx": 2},
+    },
+    "pip": {
+        "outfit": ["Cc", "Gg"],
+        "pal": {"W": "#ffffff", "w": "#d8d8e4", "H": "#e8742a", "S": "#f7d2b5", "s": "#d8aa88", "n": "#c8743a", "C": "#fafaff", "c": "#d2d2e0",
+                "G": "#6cc456", "g": "#4a9a3a", "P": "#5a4a6a", "K": "#7a4a2a"},
+        "head": ["....OOO..OOO....", "...OWWWOOWWWO...", "..OWWWWWWWWWWO..", "..OWWWWWWWWWWWO.", "...OWWWWWWWWWWO.", "...OwWWWWWWWWwO.",
+                 "....OWWWWWWWWO..", "....OwwWWWWwwO..", "...OOOOOOOOOOO..", "..OHHHHHHHHHHHO.", ".OHHSSSSSSSSSHHO", ".OHSSOOSSSOOSSHO",
+                 "..OSSOWSSSOWSSO.", "..OnSnSSSSnSnSO.", "..OSSSSOOSSSSO..", "...OOOOOOOOOO..."],
+        "body": ["...OOOOOO...", "..OCCGGCCO..", ".OCCGGGGCCO.", ".OCGGGGGGCO.", ".OCGGgGGGCO.", ".OCGGGGGGCO.", "OCGGGGGGGGCO", "OCGgGGGGgGCO",
+                 "OOGGGGGGGGOO", "..OOOOOOOO.."],
+        "leg": [".OPO.", "OKKKO", ".OOO."],
+    },
+}
+
+def sprite(rows, pal):
+    w = len(rows[0])
+    bad = [i for i, r in enumerate(rows) if len(r) != w]
+    if bad: raise SystemExit("row widths differ at rows %s (want %d): %s" % (bad, w, [rows[i] for i in bad]))
+    im = Image.new("RGBA", (w, len(rows)))
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            if ch != ".": im.putpixel((x, y), ImageColor.getrgb(pal[ch]) + (255,))
+    return im
+
+def build(cid, c):
+    pal = {**BASE, **c["pal"]}
+    sp = {"head": sprite(c["head"], pal), "body": sprite(c["body"], pal), "arm": sprite(c.get("arm", ARM), pal), "leg": sprite(c.get("leg", LEG), pal)}
+    L = dict(c.get("layout", {}))
+    lw, lh = sp["leg"].size; bw, bh = sp["body"].size; hw, hh = sp["head"].size; aw, ah = sp["arm"].size
+    by = -lh - bh + 2
+    lay = {"leg_back": [-lw, -lh], "leg_front": [1 if lw > 4 else 0, -lh], "body": [-(bw // 2), by],
+           "head": [-(hw // 2) + L.get("hx", 1), by - hh + 3 + L.get("head_y", 0)],
+           "arm_back": [-(bw // 2) - aw + 2, by + 1], "arm_front": [-(bw // 2) + bw - 2, by + 1], "hand": [aw // 2, ah - 2]}
+    if lw <= 5 and lh <= 3:   # just feet under a long skirt or hakama
+        lay["leg_back"] = [-lw - 0, -lh]; lay["leg_front"] = [1, -lh]
+    lay.update({k: v for k, v in L.items() if k in lay})
+    return sp, lay
+
+ORDER = ("leg_back", "leg_front", "arm_back", "body", "arm_front", "head")   # the head goes last so arms never cover a face
+
+def compose(sp, lay, scale=1):
+    xs = [lay[k][0] for k in ("leg_back", "leg_front", "body", "head", "arm_back", "arm_front")]
+    ys = [lay[k][1] for k in ("leg_back", "leg_front", "body", "head", "arm_back", "arm_front")]
+    ox, oy = -min(xs) + 1, -min(ys) + 1
+    W = max(lay[k][0] + sp[k.split("_")[0] if "_" in k else k].width for k in ("leg_back", "leg_front", "body", "head", "arm_back", "arm_front")) + ox + 1
+    H = oy + 1
+    im = Image.new("RGBA", (W, H))
+    for k in ORDER:
+        s = sp[k.split("_")[0] if k.startswith(("leg", "arm")) else k]
+        im.alpha_composite(s, (lay[k][0] + ox, lay[k][1] + oy))
+    return im.resize((W * scale, H * scale), Image.NEAREST)
+
+if __name__ == "__main__":
+    sheets = []
+    for cid, c in CHEFS.items():
+        sp, lay = build(cid, c)
+        d = os.path.join(OUT, cid); os.makedirs(d, exist_ok=True)
+        for k, im in sp.items(): im.save(os.path.join(d, k + ".png"))
+        pal = {**BASE, **c["pal"]}
+        coat, acc = c["outfit"]   # colours a Wardrobe outfit swaps: [main, shade] for the coat and the accent
+        recolor = {"coat": [pal[ch] for ch in coat], "accent": [pal[ch] for ch in acc]}
+        if coat == "Ww" or "C" not in pal: recolor["coat"] += [pal[ch] for ch in "Cc" if ch in c["pal"]]   # sleeves
+        json.dump({"layout": lay, "recolor": recolor}, open(os.path.join(d, "rig.json"), "w"), indent=1)
+        sheets.append(compose(sp, lay, 6))
+    if len(sys.argv) > 1:
+        W = sum(s.width for s in sheets) + 20 * len(sheets); H = max(s.height for s in sheets) + 40
+        out = Image.new("RGBA", (W, H), (217, 207, 192, 255)); x = 10
+        for s in sheets: out.alpha_composite(s, (x, H - 20 - s.height)); x += s.width + 20
+        out.save(sys.argv[1])
+    print("exported", list(CHEFS))
