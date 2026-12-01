@@ -1,0 +1,238 @@
+"""Pixel-art room tiles and props. Every image here replaces the baked sprite of the same key (same size and
+anchor at 1 art pixel per 2 game units), so Art.draw picks it up wherever the game draws that key.
+Tiles are built from per-kitchen palettes with small hand-written patches (signs, jars, ovens, candles, pots).
+Run `python -I tools/pixel/rooms.py [preview.png]` -> godot/assets/pixel/sprites/<key>.png."""
+import json, os, random, sys
+from PIL import Image, ImageColor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, "godot", "assets", "pixel", "sprites")
+MAN = json.load(open(os.path.join(ROOT, "godot", "assets", "sprites", "manifest.json")))
+O = "#1b1420"
+
+def c(h): return ImageColor.getrgb(h) + (255,)
+
+class Px:
+    def __init__(self, w, h): self.im = Image.new("RGBA", (w, h)); self.w, self.h = w, h
+    def put(self, x, y, col):
+        if 0 <= x < self.w and 0 <= y < self.h: self.im.putpixel((x, y), c(col) if isinstance(col, str) else col)
+    def rect(self, x0, y0, x1, y1, col):   # inclusive
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1): self.put(x, y, col)
+    def box(self, x0, y0, x1, y1, fill, edge=O):
+        self.rect(x0, y0, x1, y1, edge); self.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, fill)
+    def hline(self, x0, x1, y, col): self.rect(x0, y, x1, y, col)
+    def vline(self, x, y0, y1, col): self.rect(x, y0, x, y1, col)
+    def patch(self, x, y, rows, pal):
+        for j, r in enumerate(rows):
+            for i, ch in enumerate(r):
+                if ch != ".": self.put(x + i, y + j, pal[ch])
+    def speck(self, n, col, seed, x0=1, y0=1, x1=None, y1=None):
+        g = random.Random(seed)
+        for _ in range(n): self.put(g.randint(x0, (x1 or self.w - 2)), g.randint(y0, (y1 or self.h - 2)), col)
+
+FONT = {"E": ["###", "#..", "##.", "#..", "###"], "A": [".#.", "#.#", "###", "#.#", "#.#"], "T": ["###", ".#.", ".#.", ".#.", ".#."]}
+def word(p, x, y, text, col):
+    for ch in text:
+        for j, r in enumerate(FONT[ch]):
+            for i, b in enumerate(r):
+                if b == "#": p.put(x + i, y + j, col)
+        x += 4
+
+# kitchen palettes: floor A/B (base, shade, light, mark), wall (top, face, dark, trim)
+TH = {
+    "diner": {"fa": ("#f6ead2", "#e2d2b4", "#fff8ea", "#d8c49c"), "fb": ("#a8dcc8", "#8cc4b0", "#c4ece0", "#7ab09c"),
+              "wall": ("#d84848", "#c83c3c", "#8a2430", "#ffffff"), "ctop": "#f4f0f6", "cfront": "#b8b4c8", "cdark": "#8c88a0"},
+    "pantry": {"fa": ("#dff0fa", "#c4e0f0", "#f4fbff", "#9ccbe4"), "fb": ("#cfe7f6", "#b6d6ec", "#e8f6ff", "#90c0dc"),
+               "wall": ("#5878a8", "#4a6896", "#2e4468", "#c8a070"), "ctop": "#eef8ff", "cfront": "#9cc4e4", "cdark": "#6e98c0"},
+    "grill": {"fa": ("#3a2e2e", "#2e2424", "#4a3c3a", "#241c1c"), "fb": ("#342a2a", "#281f1f", "#443634", "#201818"),
+              "wall": ("#6a2a1c", "#5a2418", "#3a160e", "#8a4a2a"), "ctop": "#6a6470", "cfront": "#3e3a44", "cdark": "#2a2630"},
+    "banquet": {"fa": ("#f4e8d0", "#e0d0b0", "#fff6e4", "#d4b880"), "fb": ("#7a2a3a", "#64202e", "#8e3a4a", "#561a26"),
+                "wall": ("#5a1a2e", "#4c1626", "#300c18", "#ffcf5a"), "ctop": "#fff8ee", "cfront": "#e8d8b8", "cdark": "#c8a860"},
+}
+
+def floor(th, ab, var):
+    base, shade, light, mark = TH[th]["fa" if ab == 0 else "fb"]
+    p = Px(24, 24); p.rect(0, 0, 23, 23, base)
+    p.hline(0, 23, 0, light); p.vline(0, 0, 23, light); p.hline(0, 23, 23, shade); p.vline(23, 0, 23, shade)
+    seed = hash((th, ab, var)) & 0xffff
+    p.speck(5, shade, seed, 2, 2, 21, 21)
+    if th == "grill" and ab == 1 and var == 1:   # a glowing floor grate
+        p.box(4, 4, 19, 19, "#1a1010")
+        for x in range(6, 19, 3): p.vline(x, 5, 18, "#ff8a2a"); p.vline(x + 1, 5, 18, "#c84a10")
+    elif th == "pantry" and var == 1 and ab == 0:   # a faint frost sparkle
+        p.put(10, 9, "#ffffff"); p.put(9, 10, light); p.put(11, 10, light); p.put(10, 11, light)
+    elif th == "pantry" and var == 2 and ab == 1:   # a short crack in the ice
+        for (x, y) in [(8, 7), (9, 8), (9, 9), (10, 10), (10, 11)]: p.put(x, y, shade)
+    elif th == "banquet" and ab == 0 and var == 0:   # gold corner inlay
+        p.patch(1, 1, ["YYY", "Y..", "Y.."], {"Y": "#e8b84a"})
+    elif var == 2:
+        p.speck(6, mark, seed + 9, 3, 3, 20, 20)
+    return p.im
+
+def wall(th):
+    top, face, dark, trim = TH[th]["wall"]
+    p = Px(24, 24); p.rect(0, 0, 23, 23, top)
+    p.speck(4, face, hash(th) & 0xfff)
+    return p.im
+
+def wallfront(th, var):
+    top, face, dark, trim = TH[th]["wall"]
+    p = Px(24, 24); p.rect(0, 0, 23, 23, face)
+    if th == "diner":
+        p.rect(0, 0, 23, 6, top); p.hline(0, 23, 13, trim); p.hline(0, 23, 14, trim); p.rect(0, 17, 23, 23, dark)
+        if var in (1, 3):
+            p.box(5, 8, 18, 16, "#ffc23d"); word(p, 7, 10, "EAT", O)
+    elif th == "pantry":
+        p.rect(0, 0, 23, 8, top); p.rect(0, 15, 23, 16, trim); p.rect(0, 17, 23, 17, "#8a6a40")   # a shelf
+        jars = [("#ffb0c0", 3), ("#ffe08a", 10), ("#a8e080", 16)] if var % 2 == 0 else [("#ffe08a", 5), ("#ffb0c0", 13)]
+        for col, x in jars:
+            p.box(x, 9, x + 4, 14, col); p.hline(x + 1, x + 3, 9, "#ffffff"); p.put(x + 1, 11, "#ffffff")
+    elif th == "grill":
+        for y in range(0, 24, 5):   # bricks
+            p.hline(0, 23, y, dark)
+            off = 0 if (y // 5) % 2 == 0 else 6
+            for x in range(off, 24, 12): p.vline(x, y, min(23, y + 4), dark)
+        if var in (1, 3):   # an oven window glowing
+            p.box(5, 9, 18, 17, "#2a1010")
+            for x in (7, 11, 15): p.rect(x, 11, x + 1, 15, "#ff8a2a")
+    else:   # banquet: gold rail, candle sconce
+        p.rect(0, 0, 23, 10, top); p.hline(0, 23, 11, trim); p.hline(0, 23, 12, "#c8901e"); p.rect(0, 19, 23, 23, dark)
+        if var in (1, 3):
+            p.patch(10, 2, ["..Y..", ".YOY.", "..W..", "..W..", "..W..", "YYYYY", ".YYY."], {"Y": "#ffcf5a", "O": "#ff8a2a", "W": "#fff4e0"})
+    return p.im
+
+def counter(th, var):
+    t = TH[th]
+    p = Px(24, 28)
+    p.box(0, 2, 23, 27, t["cfront"]); p.rect(1, 3, 22, 13, t["ctop"]); p.hline(1, 22, 14, t["cdark"]); p.rect(1, 24, 22, 26, t["cdark"])
+    if var == 0:   # a pot
+        p.patch(6, 3, ["...OOOOOO...", "..OccccccO..", "OOOccccccOOO", "..OccccccO..", "..OccccccO..", "...OOOOOO..."], {"O": O, "c": "#7a7a8c"})
+    elif var == 1:   # a stack of plates
+        p.patch(7, 4, ["..OOOOOO..", ".OWWWWWWO.", "OWWWWWWWWO", ".OOOOOOOO.", ".OWWWWWWO.", "..OOOOOO.."], {"O": O, "W": "#ffffff"})
+    elif var == 2:   # a cutting board
+        p.patch(5, 5, ["OOOOOOOOOOOO..", "OZZZZZZZZZZOOO", "OZZZZZZZZZZZZO", "OOOOOOOOOOOOOO"], {"O": O, "Z": "#d8a868"})
+    return p.im
+
+# ---------------------------------------------------------------- props
+def crate():
+    p = Px(28, 30)
+    p.box(3, 8, 24, 28, "#b37a46"); p.rect(4, 9, 23, 11, "#d29a62"); p.rect(4, 25, 23, 27, "#8a5a32")
+    p.hline(4, 23, 12, O); p.hline(4, 23, 24, O)
+    for i in range(12): p.put(5 + int(i * 1.5), 23 - i, "#8a5a32"); p.put(6 + int(i * 1.5), 23 - i, "#8a5a32")
+    p.patch(6, 2, ["..OOO..OOO...", ".ORRRO.OGGO..", ".ORRRROOGGGO.", "..OOO..OOO..."], {"O": O, "R": "#ef4b3f", "G": "#6cc456"})   # veggies on top
+    return p.im
+
+def sack():
+    p = Px(28, 30)
+    p.patch(4, 4, ["......OOOO..........", ".....OSSSSO.........", "......OSSO..........", ".....OOSSOO.........", "...OOSSSSSSOO.......",
+                   "..OSSSSSSSSSSO......", ".OSSSSSSSSSSSSO.....", ".OSSSSSSSSSSSSO.....", "OSSSSSSSYSSSSSsO....", "OSSSSSYSYSYSSSsO....",
+                   "OSSSSSSYYYSSSSsO....", "OSSSSSYSYSYSSSsO....", "OSSSSSSYYYSSSSsO....", "OSSSSSSSYSSSSSsO....", "OSSSSSSSYSSSSSsO....",
+                   "OsSSSSSSSSSSSssO....", ".OssSSSSSSSSssO.....", "..OOOOOOOOOOOO......"],
+            {"O": O, "S": "#f4ead6", "s": "#d8c8a8", "Y": "#d8a040"})
+    return p.im
+
+def chest(kind, opened):
+    """Picnic baskets (room / treasure) and the golden boss basket; `opened` 0..5 lifts the lid."""
+    body, shade, lid, trim = {"room": ("#c08850", "#8a5a30", "#a86d36", "#ef4b3f"), "treasure": ("#d0985c", "#9a6a3a", "#b87a40", "#ffcf5a"),
+                              "boss": ("#ffcf5a", "#c8901e", "#ffe08a", "#ef4b3f")}[kind]
+    p = Px(45, 40)
+    p.box(7, 20, 37, 35, body)
+    for y in range(22, 35, 3):
+        for x in range(9, 36, 4): p.put(x + (y // 3) % 2 * 2, y, shade)   # weave
+    p.hline(8, 36, 34, shade)
+    lift = [0, 2, 4, 6, 8, 9][opened]
+    if opened: p.rect(8, 19, 36, 21, "#2b1d2e")   # dark inside
+    p.box(6, 14 - lift, 38, 20 - lift, lid); p.hline(7, 37, 15 - lift, "#ffffff" if kind == "boss" else "#d8a868")
+    p.box(19, 17 - lift, 25, 22 - lift, trim)   # clasp
+    if not opened:   # handle
+        p.patch(14, 6, ["..OOOOOOOOOOOOO..", ".O.............O.", "O...............O", "O...............O", "O...............O"], {"O": O})
+    if opened >= 3: p.patch(18, 12 - lift, ["Y.Y.Y", ".YYY.", "YYYYY"], {"Y": "#ffdf5a"})   # treasure glint
+    return p.im
+
+def hatch():
+    p = Px(50, 35)
+    p.box(4, 4, 45, 30, "#2b2236")
+    for x in range(5, 45):
+        for y in range(5, 30):
+            if 5 < x < 44 and 5 < y < 29 and not (8 <= x <= 41 and 8 <= y <= 26): p.put(x, y, "#ffc23d" if ((x + y) // 3) % 2 == 0 else "#1b1420")
+    p.rect(8, 8, 41, 26, "#1a1420")
+    p.patch(19, 11, ["OOOOOOOOOOOO", ".OYYYYYYYYO.", "..OYYYYYYO..", "...OYYYYO...", "....OYYO....", ".....OO....."], {"O": O, "Y": "#ffc23d"})
+    return p.im
+
+def cloche(opened):
+    p = Px(45, 45)
+    p.patch(5, 34, ["...OOOOOOOOOOOOOOOOOOOOOOOOOO...", "OOOWWWWWWWWWWWWWWWWWWWWWWWWWWOOO", ".OOOOOOOOOOOOOOOOOOOOOOOOOOOOOO."], {"O": O, "W": "#ffffff"})
+    dy = -10 if opened else 0
+    dome = ["..........OOOOOO..........", "..........OSSSSO..........", "........OOOOOOOOOO........", "......OOSSSSSSSSSSOO......", "....OOSWWSSSSSSSSSSSOO....",
+            "...OSSWWSSSSSSSSSSSSSSO...", "..OSSWWSSSSSSSSSSSSSSSSO..", "..OSWWSSSSSSSSSSSSSSSSSO..", ".OSSWSSSSSSSSSSSSSSSSSSSO.", ".OSSSSSSSSSSSSSSSSSSSSSsO.",
+            "OSSSSSSSSSSSSSSSSSSSSSSssO", "OSSSSSSSSSSSSSSSSSSSSSsssO", "OsSSSSSSSSSSSSSSSSSSSsssO.", "OOOOOOOOOOOOOOOOOOOOOOOOOO"]
+    if not opened or True: p.patch(9, 20 + dy, dome, {"O": O, "S": "#d8dee8", "s": "#9aa3b3", "W": "#ffffff"})
+    if opened: p.patch(16, 29, ["..OOOOOOOOOO..", ".OYYYYYYYYYYO.", "OYYYYRRYYYYYYO", ".OOOOOOOOOOOO."], {"O": O, "Y": "#ffcf5a", "R": "#ef4b3f"})
+    return p.im
+
+def shop_stand():
+    p = Px(32, 26)
+    p.patch(1, 9, ["....OOOOOOOOOOOOOOOOOOOOO....", "..OOWWWWWWWWWWWWWWWWWWWWWOO..", ".OWWRWWWRWWWRWWWRWWWRWWWRWWO.", "OWWWWWWWWWWWWWWWWWWWWWWWWWWWO",
+                   ".OwwwwwwwwwwwwwwwwwwwwwwwwwO.", "..OOOOOOOOOOOOOOOOOOOOOOOOO.."], {"O": O, "W": "#ffffff", "w": "#d8d0e0", "R": "#ef4b3f"})
+    return p.im
+
+def vendor(frame):
+    p = Px(80, 90)
+    p.box(10, 10, 69, 86, "#3aa890"); p.rect(11, 11, 68, 13, "#5ac8b0"); p.rect(11, 82, 68, 85, "#2a7a68")
+    p.box(14, 4, 65, 12, "#ef4b3f"); p.hline(16, 63, 7, "#ffffff")   # the sign
+    p.box(14, 16, 50, 66, "#bde4f0")
+    cols = ["#ffb0c0", "#ffe08a", "#a8e080", "#ffb0c0", "#8ad0ff", "#ffe08a"]
+    for row in range(4):
+        for k in range(3):
+            x = 17 + k * 11; y = 19 + row * 12
+            p.box(x, y, x + 8, y + 8, cols[(row * 3 + k + frame) % 6])
+            p.hline(x + 1, x + 7, y + 9, "#6a8a98")
+    p.box(53, 16, 66, 30, "#2b2236")   # screen with a face
+    p.patch(55, 19, ["O.....O..", "O.....O..", ".........", ".OOOOO..."] if frame != 1 else ["OO...OO..", ".........", ".........", ".OOOOO..."], {"O": "#7affd8"})
+    for i, y in enumerate((34, 40, 46)): p.box(56, y, 62, y + 4, ["#ef4b3f", "#ffc23d", "#6cc456"][(i + frame) % 3])
+    p.box(20, 70, 59, 79, "#1b2a2a")
+    return p.im
+
+def strip(frames):
+    w, h = frames[0].size
+    s = Image.new("RGBA", (w * len(frames), h))
+    for i, f in enumerate(frames): s.alpha_composite(f, (i * w, 0))
+    return s
+
+def build():
+    out = {}
+    for th in TH:
+        for ab in (0, 1):
+            for v in range(3): out["tile_%s_floor%d_%d" % (th, ab, v)] = floor(th, ab, v)
+        out["tile_%s_wall" % th] = wall(th)
+        for v in range(4):
+            out["tile_%s_wallfront_%d" % (th, v)] = wallfront(th, v)
+            out["tile_%s_counter_%d" % (th, v)] = counter(th, v)
+    out["prop_crate"] = crate(); out["prop_sack"] = sack()
+    for kind in ("room", "treasure", "boss"):
+        out["chest_" + kind] = chest(kind, 0)
+        out["chest_%s_open" % kind] = strip([chest(kind, i) for i in range(6)])
+    out["hatch"] = hatch(); out["cloche"] = cloche(False); out["cloche_open"] = cloche(True)
+    out["shop_stand"] = shop_stand(); out["vendor"] = strip([vendor(i) for i in range(3)])
+    return out
+
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    out = build()
+    for k, im in out.items():
+        m = MAN[k]; want = (int(float(m["w"]) / 2) * int(m["frames"]), int(float(m["h"]) / 2))
+        if im.size != want: raise SystemExit("%s is %s, the game expects %s" % (k, im.size, want))
+        im.save(os.path.join(OUT, k + ".png"))
+    if len(sys.argv) > 1:
+        S = 4; ks = list(out)
+        W = 14 * (52 * S // 2 + 8); rows = (len(ks) + 13) // 14
+        sheet = Image.new("RGBA", (W, rows * (50 * S // 2 + 12) + 20), (60, 50, 60, 255))
+        for i, k in enumerate(ks):
+            im = out[k]
+            if MAN[k]["frames"] > 1: im = im.crop((0, 0, int(float(MAN[k]["w"]) / 2), im.height))
+            sc = S if im.width <= 30 else 2
+            im = im.resize((im.width * sc, im.height * sc), Image.NEAREST)
+            sheet.alpha_composite(im, ((i % 14) * (52 * S // 2 + 8) + 4, (i // 14) * (50 * S // 2 + 12) + 8))
+        sheet.save(sys.argv[1])
+    print("exported", len(out))

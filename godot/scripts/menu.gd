@@ -119,7 +119,10 @@ func _pic(key: String, size: Vector2, fi = 0) -> TextureRect:
 	var pic = TextureRect.new()
 	var at = AtlasTexture.new()
 	var inf = Art.info[key]
-	at.atlas = inf.tex; at.region = Rect2(fi * inf.w * 2, 0, inf.w * 2, inf.h * 2); pic.texture = at
+	if Art.px_raw.has(key):   # pixel art: 1 pixel per 2 game units, kept sharp
+		at.atlas = Art.px_raw[key]; at.region = Rect2(fi * inf.w * 0.5, 0, inf.w * 0.5, inf.h * 0.5); pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	else: at.atlas = inf.tex; at.region = Rect2(fi * inf.w * 2, 0, inf.w * 2, inf.h * 2)
+	pic.texture = at
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.custom_minimum_size = size; pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return pic

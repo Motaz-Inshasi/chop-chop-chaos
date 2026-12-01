@@ -3,6 +3,8 @@ extends Node
 ## drawn at 2x; (ox, oy) is the anchor point (usually the feet).
 
 var info = {}
+var px = {}       # pixel-art replacements (assets/pixel/sprites/<key>.png, 1 art pixel per 2 game units)
+var px_raw = {}
 var glow_tex: Texture2D      # soft round glow (used additively)
 var dot_tex: Texture2D       # small hard circle for particles
 var light_tex: Texture2D     # falloff for PointLight2D
@@ -13,6 +15,11 @@ func _ready() -> void:
 	for key in man:
 		var m: Dictionary = man[key]
 		info[key] = {"tex": load("res://assets/sprites/%s.png" % key), "n": int(m.frames), "w": float(m.w), "h": float(m.h), "ox": float(m.ox), "oy": float(m.oy), "fps": float(m.fps)}
+		var pp = "res://assets/pixel/sprites/%s.png" % key
+		if ResourceLoader.exists(pp):
+			px_raw[key] = load(pp)
+			var ct = CanvasTexture.new(); ct.diffuse_texture = px_raw[key]; ct.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			px[key] = ct
 	glow_tex = _radial(64, [Color(1, 1, 1, 1), Color(1, 1, 1, 0.35), Color(1, 1, 1, 0)], [0.0, 0.35, 1.0])
 	dot_tex = _radial(32, [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)], [0.0, 0.8, 1.0])
 	light_tex = _radial(256, [Color(1, 1, 1, 1), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)], [0.0, 0.4, 1.0])
@@ -45,7 +52,8 @@ func draw(ci: CanvasItem, key: String, pos: Vector2, fi = 0, flip = false, rot =
 	var n: int = s.n
 	var i = posmod(fi, n)
 	ci.draw_set_transform(pos, rot, Vector2(-scl.x if flip else scl.x, scl.y))
-	ci.draw_texture_rect_region(s.tex, Rect2(-s.ox, -s.oy, s.w, s.h), Rect2(i * s.w * 2.0, 0, s.w * 2.0, s.h * 2.0), mod)
+	if px.has(key): ci.draw_texture_rect_region(px[key], Rect2(-s.ox, -s.oy, s.w, s.h), Rect2(i * s.w * 0.5, 0, s.w * 0.5, s.h * 0.5), mod)
+	else: ci.draw_texture_rect_region(s.tex, Rect2(-s.ox, -s.oy, s.w, s.h), Rect2(i * s.w * 2.0, 0, s.w * 2.0, s.h * 2.0), mod)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func draw_glow(ci: CanvasItem, pos: Vector2, radius: float, col: Color) -> void:
