@@ -238,5 +238,213 @@
   "oy": 6,
   "frames": 1,
   "fps": 6
+ },
+ "weapon_soy": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_edamame": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_ginger": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_squidink": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_onigiri": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_takoyaki": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_nori": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_eel": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_sashimi": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_fugu": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_dragonroll": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_harpoon": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_soy": {
+  "w": 16,
+  "h": 14,
+  "ox": 8,
+  "oy": 7,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_edamame": {
+  "w": 22,
+  "h": 14,
+  "ox": 11,
+  "oy": 7,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_edamame_split": {
+  "w": 12,
+  "h": 12,
+  "ox": 6,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_ginger": {
+  "w": 18,
+  "h": 12,
+  "ox": 9,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_squidink": {
+  "w": 20,
+  "h": 20,
+  "ox": 10,
+  "oy": 10,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_onigiri": {
+  "w": 22,
+  "h": 20,
+  "ox": 11,
+  "oy": 10,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_takoyaki": {
+  "w": 18,
+  "h": 18,
+  "ox": 9,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_nori": {
+  "w": 16,
+  "h": 44,
+  "ox": 8,
+  "oy": 22,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_eel": {
+  "w": 28,
+  "h": 14,
+  "ox": 14,
+  "oy": 7,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_sashimi": {
+  "w": 28,
+  "h": 10,
+  "ox": 14,
+  "oy": 5,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_fugu": {
+  "w": 26,
+  "h": 26,
+  "ox": 13,
+  "oy": 13,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_fugu_split": {
+  "w": 16,
+  "h": 6,
+  "ox": 8,
+  "oy": 3,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_dragonroll": {
+  "w": 32,
+  "h": 22,
+  "ox": 16,
+  "oy": 11,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_harpoon": {
+  "w": 40,
+  "h": 14,
+  "ox": 20,
+  "oy": 7,
+  "frames": 1,
+  "fps": 6
  }
 }

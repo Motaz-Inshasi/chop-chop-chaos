@@ -1,0 +1,175 @@
+"""Pixel-art guns and shots for weapons that have no baked sprite (the Sushi Bar set). Each gun is built from
+pixel shapes on the 38x20 frame the baked guns use (the grip at pixel 7,10; the muzzle about 18 pixels ahead of
+it, level with it, as Puppet.MUZZLE expects), then outlined in ink. Shots are drawn centred, pointing right (the
+game turns them along their flight). Keys go into assets/pixel/sprites/extra.json beside the room extras.
+Run `python -I tools/pixel/weapons.py [preview.png]`."""
+import json, os, sys
+from PIL import Image, ImageDraw, ImageColor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, "godot", "assets", "pixel", "sprites")
+O = "#1b1420"
+WOOD, DARKWOOD, BAMBOO, RICE, NORI, NORI_HI = "#8a5a36", "#5a3a24", "#c8a050", "#f8f4ea", "#22302a", "#3d5a48"
+
+def rgb(c): return ImageColor.getrgb(c) + (255,)
+
+class Px:
+    def __init__(self, w, h): self.im = Image.new("RGBA", (w, h)); self.d = ImageDraw.Draw(self.im)
+    def rect(self, x0, y0, x1, y1, c): self.d.rectangle((x0, y0, x1, y1), fill=rgb(c)); return self
+    def ell(self, x0, y0, x1, y1, c): self.d.ellipse((x0, y0, x1, y1), fill=rgb(c)); return self
+    def poly(self, pts, c): self.d.polygon(pts, fill=rgb(c)); return self
+    def dot(self, x, y, c): self.im.putpixel((x, y), rgb(c)); return self
+    def line(self, pts, c): self.d.line(pts, fill=rgb(c)); return self
+    def outline(self):
+        """1px ink ring around every opaque pixel."""
+        px = self.im.load(); w, h = self.im.size
+        edge = [(x, y) for y in range(h) for x in range(w) if px[x, y][3] == 0 and
+                any(0 <= x + dx < w and 0 <= y + dy < h and px[x + dx, y + dy][3] > 0 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        for p in edge: px[p] = rgb(O)
+        return self
+
+def grip(p, x0=6, c=DARKWOOD): return p.rect(x0, 12, x0 + 3, 17, c)
+
+# ---------------------------------------------------------------- guns (38x20, grip at 7,10)
+def soy():
+    p = Px(38, 20); grip(p)
+    p.rect(5, 6, 20, 13, "#3a2418").rect(21, 8, 23, 11, "#3a2418").rect(24, 8, 26, 11, "#d8382a")
+    p.outline()
+    p.rect(10, 8, 15, 11, "#f4e8d0").rect(11, 9, 14, 9, "#d8382a").line([(6, 7), (18, 7)], "#8a5a3a").rect(25, 8, 26, 8, "#ff7a6a")
+    return p.im
+
+def edamame():
+    p = Px(38, 20); grip(p, 8)
+    p.rect(2, 9, 5, 10, "#4a8a3a").ell(5, 6, 25, 13, "#5aa84a")
+    p.outline()
+    for x in (7, 12, 17): p.ell(x, 7, x + 4, 11, "#8fd86a").dot(x + 1, 8, "#c8f0a8")
+    return p.im
+
+def ginger():
+    p = Px(38, 20); grip(p, 8)
+    p.rect(5, 6, 14, 14, "#e8f4ff").rect(5, 5, 14, 6, "#d8382a").rect(15, 8, 25, 11, BAMBOO)
+    p.outline()
+    p.rect(6, 9, 13, 13, "#ffb0c0").line([(7, 10), (11, 12)], "#ff8aa0").line([(19, 8), (19, 11)], "#9a7a30").line([(23, 8), (23, 11)], "#9a7a30")
+    p.dot(6, 7, "#ffffff")
+    return p.im
+
+def squidink():
+    p = Px(38, 20); grip(p, 7, "#2a2036")
+    for x in (13, 16, 19): p.rect(x, 12, x, 15, "#4a3a6a")
+    p.poly([(4, 5), (9, 8), (4, 12)], "#4a3a6a").ell(7, 5, 23, 12, "#4a3a6a").rect(22, 8, 26, 10, "#2a2036")
+    p.outline()
+    p.line([(9, 6), (18, 6)], "#6a5a8a").dot(18, 8, "#ffffff").dot(19, 8, O)
+    return p.im
+
+def onigiri():
+    p = Px(38, 20); grip(p, 7)
+    p.poly([(5, 14), (13, 4), (21, 14)], RICE).rect(20, 8, 26, 11, BAMBOO)
+    p.outline()
+    p.rect(9, 11, 17, 14, NORI).dot(12, 6, "#ffffff").dot(13, 7, "#e0dccc").line([(24, 8), (24, 11)], "#9a7a30")
+    return p.im
+
+def takoyaki():
+    p = Px(38, 20)
+    p.rect(1, 10, 6, 11, WOOD).rect(6, 9, 26, 13, "#2a2a30")
+    for x in (8, 14, 20): p.ell(x, 4, x + 5, 9, "#d8904a")
+    p.outline()
+    for x in (8, 14, 20): p.line([(x + 1, 5), (x + 4, 5)], "#6a3a1a").dot(x + 2, 6, "#ffffff")
+    p.line([(7, 12), (25, 12)], "#44444c")
+    return p.im
+
+def nori():
+    p = Px(38, 20); grip(p, 8)
+    p.rect(5, 6, 17, 14, NORI).rect(18, 5, 19, 14, "#9aa0aa").rect(20, 6, 26, 13, "#2e4236")
+    p.outline()
+    p.line([(6, 8), (16, 8)], NORI_HI).line([(21, 8), (25, 8)], NORI_HI).line([(21, 11), (25, 11)], NORI_HI)
+    return p.im
+
+def eel():
+    p = Px(38, 20); grip(p, 7, "#2a2a36")
+    p.rect(5, 9, 23, 10, "#8a8a98")
+    for x in range(6, 22):
+        y = 9 + round(2.5 * __import__("math").sin(x * 0.8))
+        p.rect(x, y - 1, x, y + 1, "#4fb8e8")
+    p.ell(21, 6, 27, 11, "#4fb8e8")
+    p.outline()
+    p.dot(24, 7, "#ffffff").dot(25, 7, O).line([(23, 10), (26, 10)], "#2a7ab0")
+    return p.im
+
+def sashimi():
+    p = Px(38, 20)
+    p.rect(6, 11, 9, 16, DARKWOOD).rect(3, 8, 10, 11, WOOD).poly([(11, 8), (25, 8), (28, 9), (11, 11)], "#e8eef4")
+    p.outline()
+    p.line([(11, 11), (25, 9)], "#aab4c0").line([(12, 8), (24, 8)], "#ffffff").rect(10, 8, 10, 11, "#c8a050")
+    return p.im
+
+def fugu():
+    p = Px(38, 20); grip(p, 7)
+    p.rect(14, 8, 26, 12, "#5a5a66").ell(4, 4, 16, 15, "#f2d070")
+    for (x, y) in [(3, 9), (9, 3), (16, 6), (5, 5), (14, 13), (5, 14)]: p.dot(x, y, "#8a6a30")
+    p.outline()
+    p.ell(6, 6, 9, 9, "#fff0b0").dot(12, 8, "#ffffff").dot(13, 8, O).line([(15, 9), (25, 9)], "#7a7a86").dot(15, 11, "#c84a3a")
+    return p.im
+
+def dragonroll():
+    p = Px(38, 20); grip(p, 7)
+    p.rect(4, 7, 21, 13, "#6cc456").poly([(20, 6), (27, 8), (27, 11), (20, 12)], "#6cc456")
+    p.outline()
+    p.rect(5, 12, 20, 13, RICE)
+    for x in range(6, 20, 3): p.dot(x, 8, "#4a9a3a").dot(x + 1, 10, "#4a9a3a")
+    p.dot(23, 8, "#ef4b3f").line([(22, 11), (27, 11)], "#ffffff").dot(25, 6, "#ffcf5a")
+    return p.im
+
+def harpoon():
+    p = Px(38, 20)
+    p.rect(6, 12, 9, 17, DARKWOOD).rect(1, 9, 10, 13, WOOD).rect(10, 8, 21, 11, "#8a94a0").rect(21, 9, 25, 10, "#c8d4e0")
+    p.poly([(25, 7), (29, 9), (29, 10), (25, 12)], "#c8d4e0")
+    p.outline()
+    p.line([(11, 9), (20, 9)], "#b8c2cc").dot(26, 9, "#ffffff").line([(2, 10), (9, 10)], "#a8784a")
+    return p.im
+
+# ---------------------------------------------------------------- shots (centred, pointing right)
+def shot(w, h, build):
+    p = Px(w, h); build(p); return p.im
+
+SHOTS = {
+    "soy": lambda: shot(8, 7, lambda p: (p.ell(1, 1, 6, 5, "#4a2c1c"), p.outline(), p.dot(2, 2, "#a07050"))),
+    "edamame": lambda: shot(11, 7, lambda p: (p.ell(1, 1, 9, 5, "#5aa84a"), p.outline(), p.dot(3, 2, "#c8f0a8"), p.dot(6, 2, "#c8f0a8"))),
+    "edamame_split": lambda: shot(6, 6, lambda p: (p.ell(1, 1, 4, 4, "#a8e080"), p.outline(), p.dot(2, 2, "#e8ffd8"))),
+    "ginger": lambda: shot(9, 6, lambda p: (p.ell(1, 1, 7, 4, "#ffb0c0"), p.outline(), p.line([(2, 2), (5, 2)], "#ffe0e8"))),
+    "squidink": lambda: shot(10, 10, lambda p: (p.ell(1, 1, 8, 8, "#2a2036"), p.outline(), p.dot(3, 3, "#8a7aaa"))),
+    "onigiri": lambda: shot(11, 10, lambda p: (p.poly([(1, 8), (5, 1), (9, 8)], RICE), p.outline(), p.rect(3, 6, 7, 8, NORI))),
+    "takoyaki": lambda: shot(9, 9, lambda p: (p.ell(1, 1, 7, 7, "#d8904a"), p.outline(), p.line([(2, 3), (6, 3)], "#6a3a1a"), p.dot(3, 4, "#ffffff"))),
+    "nori": lambda: shot(8, 22, lambda p: (p.rect(1, 1, 6, 20, NORI), p.outline(), p.line([(3, 2), (3, 19)], NORI_HI), p.dot(5, 6, NORI_HI), p.dot(5, 14, NORI_HI))),
+    "eel": lambda: shot(14, 7, lambda p: ([p.rect(x, 3 + round(1.5 * __import__("math").sin(x)), x, 4 + round(1.5 * __import__("math").sin(x)), "#4fb8e8") for x in range(1, 9)],
+                                         p.ell(8, 1, 12, 5, "#4fb8e8"), p.outline(), p.dot(10, 2, "#ffffff"))),
+    "sashimi": lambda: shot(14, 5, lambda p: (p.poly([(1, 1), (10, 1), (12, 2), (1, 3)], "#e8eef4"), p.outline(), p.line([(2, 1), (9, 1)], "#ffffff"))),
+    "fugu": lambda: shot(13, 13, lambda p: (p.ell(2, 2, 10, 10, "#f2d070"), [p.dot(x, y, "#8a6a30") for (x, y) in [(6, 0), (0, 6), (12, 6), (6, 12), (1, 1), (11, 11), (1, 11), (11, 1)]],
+                                             p.outline(), p.dot(8, 5, "#ffffff"), p.dot(4, 4, "#fff0b0"))),
+    "fugu_split": lambda: shot(8, 3, lambda p: (p.rect(1, 1, 6, 1, "#e8c070"), p.outline())),
+    "dragonroll": lambda: shot(16, 11, lambda p: (p.rect(1, 3, 9, 8, "#6cc456"), p.poly([(9, 2), (14, 4), (14, 7), (9, 9)], "#6cc456"), p.outline(),
+                                                   p.rect(2, 7, 8, 8, RICE), p.dot(11, 4, "#ef4b3f"), p.line([(10, 7), (14, 7)], "#ffffff"))),
+    "harpoon": lambda: shot(20, 7, lambda p: (p.rect(1, 3, 14, 3, "#c8d4e0"), p.poly([(14, 1), (18, 3), (14, 5)], "#c8d4e0"), p.outline(), p.dot(15, 3, "#ffffff"))),
+}
+GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, "onigiri": onigiri, "takoyaki": takoyaki,
+        "nori": nori, "eel": eel, "sashimi": sashimi, "fugu": fugu, "dragonroll": dragonroll, "harpoon": harpoon}
+
+if __name__ == "__main__":
+    path = os.path.join(OUT, "extra.json")
+    extra = json.load(open(path)) if os.path.exists(path) else {}
+    shown = []
+    for k, fn in GUNS.items():
+        im = fn(); im.save(os.path.join(OUT, "weapon_%s.png" % k)); shown.append(im)
+        extra["weapon_" + k] = {"w": 76, "h": 40, "ox": 14, "oy": 20, "frames": 1, "fps": 6}
+    for k, fn in SHOTS.items():
+        im = fn(); im.save(os.path.join(OUT, "pb_%s.png" % k)); shown.append(im)
+        extra["pb_" + k] = {"w": im.width * 2, "h": im.height * 2, "ox": im.width, "oy": im.height, "frames": 1, "fps": 6}
+    json.dump(extra, open(path, "w"), indent=1)
+    if len(sys.argv) > 1:
+        S = 6
+        W = sum(t.width * S + 12 for t in shown) // 2 + 40; H = 2 * (20 * S + 24)
+        sheet = Image.new("RGBA", (W, H), (200, 196, 186, 255)); x = 12; y = 12
+        for i, t in enumerate(shown):
+            if i == len(GUNS): x = 12; y += 20 * S + 24
+            sheet.alpha_composite(t.resize((t.width * S, t.height * S), Image.NEAREST), (x, y)); x += t.width * S + 12
+        sheet.save(sys.argv[1])
+    print("exported", len(shown))

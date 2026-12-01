@@ -42,6 +42,11 @@ func _draw_all() -> void:
 	if r == null or g.me == null: return
 	if r.type == "start" and g.abs_floor() == 0 and g.state == "play" and g.tut_step < 0: _draw_hints()   # not behind the menus
 	for h in g.hazards: _draw_flame(h)
+	for b in g.pbul:   # Squid Ink Pistol puddles
+		if b.kind == "puddle":
+			var k = minf(1.0, b.life / 0.4)
+			ellipse(b.pos, b.r + 6, (b.r + 6) * 0.45, Color(0.16, 0.1, 0.24, 0.7 * k))
+			ellipse(b.pos + Vector2(-b.r * 0.4, -2), b.r * 0.3, b.r * 0.1, Color(0.55, 0.45, 0.72, 0.55 * k))
 	_draw_floor_hazards()
 	for m in g.mortars:
 		var k: float = m.t / m.dur

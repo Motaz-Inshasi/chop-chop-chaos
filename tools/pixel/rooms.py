@@ -330,7 +330,8 @@ def build():
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     out = build()
-    extra = {}
+    xpath = os.path.join(OUT, "extra.json")
+    extra = json.load(open(xpath)) if os.path.exists(xpath) else {}   # merge: weapons.py keeps its keys here too
     for k, im in out.items():
         if k not in MAN:   # a kitchen added after the baked art: no manifest entry, so Art finds it in extra.json
             extra[k] = {"w": im.width * 2, "h": im.height * 2, "ox": 0, "oy": 4 if "_counter_" in k else 0, "frames": 1, "fps": 6}
@@ -344,7 +345,7 @@ if __name__ == "__main__":
         strip(fr).save(os.path.join(OUT, k + ".png"))
         extra[k] = {"w": fr[0].width * 2, "h": fr[0].height * 2, "ox": ax * 2, "oy": ay * 2, "frames": len(fr), "fps": 6}
         out[k] = fr[0]; MAN[k] = {"frames": 1, "w": fr[0].width * 2}
-    json.dump(extra, open(os.path.join(OUT, "extra.json"), "w"), indent=1)
+    json.dump(extra, open(xpath, "w"), indent=1)
     if len(sys.argv) > 1:
         S = 4; ks = list(out)
         W = 14 * (52 * S // 2 + 8); rows = (len(ks) + 13) // 14

@@ -21,6 +21,7 @@ func _draw() -> void:
 			var k: float = p.charge / D.WEAPONS.pressure.charge
 			Px.arc(self, p.pos + Vector2(0, -80), 10, -PI / 2, -PI / 2 + TAU * k, 24, Color(1, 1 - k * 0.7, 1 - k * 0.8), 4)
 	for b in g.pbul:
+		if b.kind == "puddle": continue   # drawn on the floor by EntityView
 		if b.kind == "lasso" and b.owner != null: _noodle(g.muzzle(b.owner), b.pos)
 		var key: String = "pb_" + b.key
 		if not Art.has(key): key = "pb_ketchup"

@@ -1583,6 +1583,44 @@ func _test_hook(args: Array) -> void:
 			if Bosses.tentacle_lines(b).size() != 6: bad.append("phase two has %d tentacles" % Bosses.tentacle_lines(b).size())
 		print("SUSHI bad=", bad)
 		get_tree().quit()
+	if "--sushiguntest" in args:   # the Sushi Bar guns' new tricks: ink puddles, deeper sashimi cuts, the nori wall
+		var bad = []
+		_start_run()
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(2.8)   # past the floor banner
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		g.me.pos = c; g.me.hp = 99; g.me.max_hp = 99; g.me.energy = 99999.0
+		var cone = g.spawn_enemy("cone", c + Vector2(170, 0)); cone.state = "idle"; cone.hp = 9999.0; cone.max_hp = 9999.0; cone.cd = 99.0
+		g.me.weapons = ["squidink"]; g.me.wi = 0
+		test_fire = true
+		await _wait(0.5)
+		test_fire = false
+		await _wait(0.3)
+		if not g.pbul.any(func(b): return b.kind == "puddle"): bad.append("no ink puddle")
+		elif cone.slow_t <= 0: bad.append("the puddle did not slow the veggie")
+		g.pbul.clear(); g.ramp.clear()
+		g.me.weapons = ["sashimi"]; g.me.wi = 0
+		test_fire = true
+		await _wait(1.0)
+		test_fire = false
+		if g.ramp.get(cone, [0.0])[0] < 0.5: bad.append("sashimi cuts did not stack: %s" % g.ramp.get(cone, [0.0])[0])
+		g.pbul.clear()
+		g.me.weapons = ["nori"]; g.me.wi = 0; g.me.fire_cd = 0.0
+		test_fire = true
+		await _wait(0.15)
+		test_fire = false
+		await _wait(0.8)
+		var walls = g.pbul.filter(func(b): return b.key == "nori")
+		if walls.is_empty(): bad.append("no nori wall")
+		else:
+			g.ebul.clear()
+			g.eshoot(walls[0].pos + Vector2(90, 0), PI, 200, "tear")
+			await _wait(0.7)
+			if not g.ebul.is_empty(): bad.append("a veggie shot went through the nori wall")
+		print("SUSHIGUNS bad=", bad)
+		get_tree().quit()
 	if "--mimictest" in args:   # a mimic chest: walk up, it bites, the room locks, chop it, loot and the doors open again
 		var out: String = args[args.find("--mimictest") + 1]
 		var bad = []

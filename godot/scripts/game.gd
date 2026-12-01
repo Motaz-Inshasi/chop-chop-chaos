@@ -161,6 +161,7 @@ var combo = 0              # veggies chopped in a chain (D.COMBO_TIME between ki
 var combo_t = 0.0
 var mortars: Array = []
 var hazards: Array = []
+var ramp = {}   # Sashimi Knife Volley: target (or "boss") -> [extra damage, game time of the last hit]
 var icicles: Array = []
 var vents: Array = []
 var hazard_t = 2.0
@@ -432,7 +433,7 @@ func enter_room(r: World.Room, moved: String) -> void:
 	room = r; r.visited = true; r.seen = true
 	for d in r.doors:
 		if d != r.secret: r.doors[d].seen = true   # the secret room stays off the map until its wall breaks
-	enemies.clear(); pbul.clear(); ebul.clear(); mortars.clear(); hazards.clear(); turrets.clear(); strikes.clear(); icicles.clear(); vents.clear(); hazard_t = 2.0
+	enemies.clear(); pbul.clear(); ebul.clear(); mortars.clear(); hazards.clear(); turrets.clear(); strikes.clear(); icicles.clear(); vents.clear(); hazard_t = 2.0; ramp.clear()
 	if moved != "":
 		var ent: String = World.OPP[moved]
 		var p = me
@@ -1773,6 +1774,7 @@ func update_pbullets(dt: float) -> void:
 			var spot: Vector2 = b.owner.pos + Vector2(0, -18) + Vector2.from_angle(b.ang) * w.orbit.r * minf(1.0, b.age * 4.0)
 			b.vel = (spot - b.pos) / dt
 			if fmod(b.age, 0.4) < dt: b.hits.clear()   # orbiters bonk the same veggie again every 0.4 s
+		if w.has("repeat") and fmod(b.age, w.repeat) < dt: b.hits.clear()   # ink puddles sting again
 		if b.kind == "flame": b.r = b.r0 * (1 + b.age * 3)
 		var o = b.pos
 		b.pos += b.vel * dt; b.rot += dt * (14.0 if b.kind == "wheel" else 10.0)
@@ -1845,6 +1847,12 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	var crit = false
 	if (w.has("crit") and rng.randf() < w.crit) or rng.randf() < 0.1 * perk("strike"):
 		dmg *= 2; crit = true
+	if w.has("ramp"):   # the stack fades if the target goes a second without a hit
+		var key = "boss" if is_boss else tg
+		var rr: Array = ramp.get(key, [0.0, -9.0])
+		var n: float = rr[0] if t - rr[1] < 1.0 else 0.0
+		dmg *= 1.0 + n
+		ramp[key] = [minf(w.ramp.max, n + w.ramp.step), t]
 	if dmg > 0:
 		story_src = "bank" if b.banked else b.key
 		if is_boss: Bosses.damage(self, dmg, crit, false, b.owner)
@@ -1889,6 +1897,13 @@ func _ricochet(b: Bullet) -> void:
 
 func _bullet_end(b: Bullet) -> void:
 	var w = b.w
+	if w.has("puddle"):   # Squid Ink Pistol: a puddle that slows and stings veggies standing in it (drawn on the floor)
+		var pd: Dictionary = w.puddle
+		var nb = Bullet.new()
+		nb.pos = b.pos - b.vel.normalized() * 10.0 + Vector2(0, 14); nb.vel = Vector2.ZERO; nb.r = pd.r; nb.r0 = pd.r   # +14: from shot height down to the floor
+		nb.dmg = pd.dps * pd.repeat * b.dmg_mul; nb.dmg_mul = b.dmg_mul; nb.life = pd.t; nb.kind = "puddle"; nb.key = b.key + "_puddle"
+		nb.col = Color(w.col); nb.pierce = 999; nb.owner = b.owner; nb.w = {"col": w.col, "slow": pd.slow, "repeat": pd.repeat}
+		pbul.append(nb)
 	if w.has("explode"): explode_at(b.pos, w.explode.r, w.explode.dmg * b.dmg_mul, b.col, b.owner, w.explode.get("stun", 0.0))
 	if w.has("split"):
 		var s: Dictionary = w.split
@@ -2015,6 +2030,7 @@ func eshoot(p: Vector2, a: float, sp: float, kind: String, life = 6.0, split = 0
 	ebul.append(b)
 
 func update_ebullets(dt: float) -> void:
+	var walls = pbul.filter(func(q): return q.w.has("wall"))   # Nori Wall sheets
 	for i in range(ebul.size() - 1, -1, -1):
 		if i >= ebul.size(): continue
 		var b: Bullet = ebul[i]
@@ -2022,6 +2038,9 @@ func update_ebullets(dt: float) -> void:
 		var dead = b.life <= 0
 		if not dead and room.solid(int(floor(b.pos.x / T)), int(floor(b.pos.y / T))):
 			dead = true; puff(b.pos, Color.WHITE, 0.5)
+		if not dead:
+			for q in walls:
+				if b.pos.distance_to(q.pos) < q.w.wall.r: dead = true; puff(b.pos, Color("#3d5a48"), 0.5); break
 		if not dead:
 			for pl in players:
 				if not pl.dead and b.pos.distance_to(pl.pos + Vector2(0, -14)) < b.r + 8 and hurt_player(pl, 1, b.pos):
