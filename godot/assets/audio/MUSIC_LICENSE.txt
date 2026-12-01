@@ -1,0 +1,15 @@
+Music: HydroGene - "High Quality 8-bit / Chiptune Musics" (18 tracks)
+Source: https://hydrogene.itch.io/high-quality-8-bit-musics
+License: CC0 (public domain) as stated on the page ("these musics are under CC0"); no credit required. Downloaded 2026-12-01.
+
+Files in this folder:
+music_menu.mp3 = Jester Theme
+music_diner.mp3 = Slay The Evil
+music_pantry.mp3 = Unknown Planet
+music_grill.mp3 = Rush Point
+music_banquet.mp3 = Last Mission
+music_cabbage.mp3 = Boss Battle
+music_sundae.mp3 = Jester Battle
+music_chili.mp3 = Strong Boss
+music_fromage.mp3 = MonsterVania #2
+music_boss_p2.mp3 = Crisis
