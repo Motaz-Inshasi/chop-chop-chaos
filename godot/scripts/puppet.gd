@@ -243,10 +243,26 @@ static func _radial_t(p: Vector2, c0: Vector2, r0: float, c1: Vector2, r1: float
 ## Where a chef's held weapon sits, from its feet (also used by entity_view and the menu pictures).
 static func grip(p, bob: float) -> Vector2:
 	var f = 1.0 if p.facing >= 0 else -1.0
-	var px = px_rig(p.ch)
-	if px.is_empty(): return Vector2(f * 6.0, -17.0 - bob)
-	var h: Vector2 = px.lay.arm_front + px.lay.hand + _reach(p, f)   # the front fist, pushed a pixel toward the aim
+	var h: Vector2 = hand_px(p.ch) + _reach(p, f)   # the front fist, pushed a pixel toward the aim
 	return _snap(p.pos) - p.pos + Vector2(f * h.x, h.y) * PX + Vector2(0, -bob) + Vector2(3.0 - p.recoil, 0).rotated(p.aim)
+
+## The tip of the held gun: the pixel guns' muzzles sit about MUZZLE units ahead of the grip, level with it.
+const MUZZLE = 36.0
+static func muzzle(p) -> Vector2:
+	return p.pos + grip(p, 0.0) + Vector2.from_angle(p.aim) * MUZZLE
+
+## The front fist in art pixels from the feet. Read from rig.json alone, so game logic (and headless tests) can
+## use it without loading the chef's textures.
+static var _hand = {}
+static func hand_px(id: String) -> Vector2:
+	if not _hand.has(id):
+		var path = "res://assets/pixel/chefs/%s/rig.json" % id
+		var v = Vector2(3, -9)
+		if FileAccess.file_exists(path):
+			var lay: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path)).layout
+			v = Vector2(lay.arm_front[0] + lay.hand[0], lay.arm_front[1] + lay.hand[1])
+		_hand[id] = v
+	return _hand[id]
 
 static func chef_update(r: Dictionary, p, g, dt: float) -> void:
 	var v = track(r, p.pos, dt)

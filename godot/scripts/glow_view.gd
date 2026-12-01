@@ -19,7 +19,7 @@ func _draw() -> void:
 			Art.draw_glow(self, k.pos + Vector2(0, -20 - k.z), 26, Color(rc.r, rc.g, rc.b, 0.3))
 	for p in g.players:
 		if p.muzzle_t > 0 and not p.dead:
-			Art.draw_glow(self, p.pos + Vector2(0, -18) + Vector2.from_angle(p.aim) * 34, 20, Color(1.0, 0.85, 0.5, 0.5))
+			Art.draw_glow(self, g.muzzle(p), 20, Color(1.0, 0.85, 0.5, 0.5))
 	for p in g.parts:
 		if p.type == "flare":
 			var k: float = p.life / p.max

@@ -15,13 +15,13 @@ func _draw() -> void:
 	if g.room == null: return
 	for p in g.players:
 		if p.dead: continue
-		var hand: Vector2 = p.pos + Vector2(0, -18) + Vector2.from_angle(p.aim) * 26
+		var hand: Vector2 = g.muzzle(p)
 		if p.beam_t > 0: _beam(hand, p.aim, p.beam_len, g.t)
 		if p.charge > 0:
 			var k: float = p.charge / D.WEAPONS.pressure.charge
 			Px.arc(self, p.pos + Vector2(0, -80), 10, -PI / 2, -PI / 2 + TAU * k, 24, Color(1, 1 - k * 0.7, 1 - k * 0.8), 4)
 	for b in g.pbul:
-		if b.kind == "lasso" and b.owner != null: _noodle(b.owner.pos + Vector2(0, -18) + Vector2.from_angle(b.owner.aim) * 26, b.pos)
+		if b.kind == "lasso" and b.owner != null: _noodle(g.muzzle(b.owner), b.pos)
 		var key: String = "pb_" + b.key
 		if not Art.has(key): key = "pb_ketchup"
 		var up = UPRIGHT.has(b.kind)

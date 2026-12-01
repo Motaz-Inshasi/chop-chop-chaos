@@ -942,7 +942,7 @@ func update_player(p: Player, dt: float) -> void:
 		if cw.has("charge"):
 			if p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0:
 				p.charge = minf(cw.charge, p.charge + dt)
-				if rng.randf() < dt * 14 * p.charge: puff(p.pos + Vector2(0, -18) + Vector2.from_angle(p.aim) * 20 + Vector2(0, -10), Color.WHITE, 0.6)
+				if rng.randf() < dt * 14 * p.charge: puff(muzzle(p) + Vector2(0, -10), Color.WHITE, 0.6)
 				if p.charge >= cw.charge: fire_weapon(p)   # full: blows by itself, so holding fire on a phone still works
 			elif not p.inp.fire:
 				if p.charge > 0.12: fire_weapon(p)
@@ -1018,7 +1018,7 @@ func fire_weapon(p: Player) -> void:
 	var fan: float = w.get("fan", 0.0) + p.multishot * 0.12 + extra * 0.16
 	var dmul: float = p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * (1.0 + D.LV_DMG * lv)
 	var rmul: float = p.bullet_scale * (1.25 if pw(p, "power") else 1.0)
-	var hand: Vector2 = p.pos + Vector2(0, -18) + Vector2.from_angle(p.aim) * 26
+	var hand: Vector2 = muzzle(p)
 	var ck = 1.0
 	if w.has("charge"):
 		ck = clampf(p.charge / w.charge, 0.15, 1.0); p.charge = 0.0
@@ -1068,6 +1068,21 @@ func update_strikes(dt: float) -> void:
 			if not e.dead and c.distance_to(e.pos + Vector2(0, -e.r)) < s.r + e.r:
 				e.burn_t = s.w.burn.t; e.burn_dps = maxf(e.burn_dps, s.w.burn.dps * s.owner.dmg_mul)
 		for k in 10: add_part({"pos": c, "vel": Vector2(rng.randf_range(-200, 200), rng.randf_range(-260, -60)), "type": "ember", "size": rng.randf_range(2.5, 4.5), "life": rng.randf_range(0.4, 0.8), "col": [Color("#ff7a2f"), Color("#ffd24a"), Color("#ef4b3f")].pick_random(), "drag": 1.5})
+
+## Where shots leave the gun (Puppet.muzzle), pulled back out of a wall the barrel pokes into, and back to a
+## veggie (or the boss) standing between the chef and the tip, so point-blank shots still hit it.
+func muzzle(p) -> Vector2:
+	var base: Vector2 = p.pos + Vector2(0, -18)
+	var d: Vector2 = Puppet.muzzle(p) - base
+	var m: Vector2 = base + d.limit_length(maxf(0.0, ray_len(base, d.angle(), d.length() + 12.0) - 12.0))
+	var targets = []
+	for e in enemies:
+		if not e.dead and e.state != "spawn": targets.append([e.pos + Vector2(0, -e.r), e.r])
+	if boss_hittable(): targets.append([Vector2(boss.pos.x, boss.pos.y - boss.r), boss.r * 0.9])
+	for t in targets:
+		var q: Vector2 = Geometry2D.get_closest_point_to_segment(t[0], base, m)
+		if q.distance_to(t[0]) < t[1] and base.distance_to(q) < base.distance_to(m): m = q
+	return m
 
 ## How far a straight line goes before it meets a wall.
 func ray_len(from: Vector2, a: float, max_l: float) -> float:
