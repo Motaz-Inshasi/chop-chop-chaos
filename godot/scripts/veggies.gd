@@ -48,6 +48,10 @@ static func update(r: Dictionary, e, dt: float) -> void:
 
 ## Draw one veggie. `scale` already holds the elite size, hit squash and spawn pop.
 static func draw(ci: CanvasItem, r: Dictionary, e, t: float, scale: Vector2, mod: Color) -> void:
+	var px = _px_frames(e.type)
+	if not px.is_empty():
+		_px_draw(ci, px, r, e, t, scale, mod)
+		return
 	var w: float = r.get("hit", 0.0)
 	var jig = Vector2(1.0 + 0.13 * w * sin(t * 32.0), 1.0 - 0.13 * w * sin(t * 32.0))
 	var bt: float = r.get("blink", 1.0)
@@ -70,6 +74,73 @@ static func draw(ci: CanvasItem, r: Dictionary, e, t: float, scale: Vector2, mod
 		"bubbly": _bubbly(ci, r, e, t, k, mod)
 		"mimic": _mimic(ci, r, e, t, k, mod)
 	ci.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
+# ------------------------------------------------------------------ pixel veggies
+# Hand-drawn pixel frames (tools/pixel/veggies.py exports assets/pixel/veggies/<type>_<frame>.png): "idle", an
+# optional "idle2" that alternates with it, and "act" for the attack state. Hops move them by whole pixels; the
+# landing squash and take-off stretch are the frame resized by two pixels (so it stays on the pixel grid); a
+# hit flashes it white; it turns to face where it looks.
+const ACT = {"tomato": ["wind", "charge"], "onion": ["cry"], "egg": ["fuse"], "sausage": ["wind"], "broccoli": ["flex"], "carrot": ["aim"],
+	"cone": ["wind"], "burger": ["hop"], "mouse": ["pounce"], "bubbly": ["shake"], "mimic": ["crouch", "leap"]}
+const HOP = {"tomato": 2, "onion": 1, "egg": 2, "pea": 1, "peaMini": 2, "jalapeno": 1, "burger": 1, "broccoli": 1, "carrot": 1, "mouse": 1, "mimic": 2}
+static var _px = {}
+
+static func _px_frames(type: String) -> Dictionary:
+	if _px.has(type): return _px[type]
+	var a = {}
+	for fr in ["idle", "idle2", "act"]:
+		var path = "res://assets/pixel/veggies/%s_%s.png" % [type, fr]
+		if not ResourceLoader.exists(path): continue
+		var img = (load(path) as Texture2D).get_image()
+		img.convert(Image.FORMAT_RGBA8)
+		var w = img.get_width()
+		var h = img.get_height()
+		var sq = img.duplicate(); sq.resize(w + 2, maxi(1, h - 2), Image.INTERPOLATE_NEAREST)
+		var st = img.duplicate(); st.resize(maxi(1, w - 2), h + 2, Image.INTERPOLATE_NEAREST)
+		a[fr] = _px_set(img); a[fr + "_sq"] = _px_set(sq); a[fr + "_st"] = _px_set(st)
+	_px[type] = a
+	return a
+
+static func _px_set(img: Image) -> Dictionary:
+	var white = img.duplicate()
+	for y in white.get_height():
+		for x in white.get_width():
+			if white.get_pixel(x, y).a > 0: white.set_pixel(x, y, Color.WHITE)
+	return {"tex": Puppet._nearest(ImageTexture.create_from_image(img)), "white": Puppet._nearest(ImageTexture.create_from_image(white)), "size": Vector2(img.get_width(), img.get_height())}
+
+static func _px_draw(ci: CanvasItem, a: Dictionary, r: Dictionary, e, t: float, scale: Vector2, mod: Color) -> void:
+	var phase: float = r.get("phase", 0.0)
+	var act = e.state in ACT.get(e.type, []) and a.has("act")
+	var fr = "act" if act else ("idle2" if a.has("idle2") and int(phase / PI) % 2 == 1 else "idle")
+	var sq = _squash(phase)
+	var v = "_sq" if sq.x > 1.07 else ("_st" if sq.y > 1.05 else "")
+	var hop = 0.0 if act else round(absf(sin(phase)) * HOP.get(e.type, 0))
+	var ox = 0.0
+	match e.state:
+		"wind", "fuse", "shake", "crouch":   # trembling before the attack
+			ox = 1.0 if int(t * 30.0) % 2 == 0 else -1.0
+			v = "_sq"
+		"hop":
+			var q = clampf(1.0 - e.st / 0.55, 0.0, 1.0)
+			hop = round(sin(q * PI) * 8.0)
+			v = "_sq" if q > 0.85 else ("_st" if q < 0.15 else "")
+		"leap": hop = 7.0; v = "_st"
+		"charge", "pounce": v = "_st"
+		"stun": hop = 0.0; v = ""
+	var f: Dictionary = a[fr + v]
+	var face: float = r.get("face", 1.0)
+	if absf(e.look.x) > 0.2: face = signf(e.look.x)
+	r["face"] = face
+	var k = sqrt(absf(scale.x * scale.y)) * Puppet.PX   # elite size and spawn pop, kept square so the pixels stay square
+	var sz: Vector2 = f.size
+	ci.draw_set_transform_matrix(Transform2D(0.0, Puppet._snap(e.pos) + Vector2(ox, -hop) * k) * Transform2D(0.0, Vector2(face * k, k), 0.0, Vector2.ZERO))
+	ci.draw_texture_rect(f.white if r.get("hit", 0.0) > 0.6 else f.tex, Rect2(Vector2(-floor(sz.x / 2), -sz.y), sz), false, mod)
+	ci.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	if e.type == "tomato" and e.state == "charge":   # speed lines trailing behind
+		var back = -Vector2.from_angle(e.dir)
+		for i in 3:
+			var o = (e.pos + Vector2(0, -e.base_r) + back * (e.base_r + 6 + i * 3) + back.orthogonal() * (i - 1) * 8.0).snapped(Vector2(2, 2))
+			ci.draw_rect(Rect2(o, back * (10 + i * 4) + Vector2(2, 2)).abs(), Color(1, 1, 1, 0.7 * mod.a))
 
 # ------------------------------------------------------------------ helpers
 

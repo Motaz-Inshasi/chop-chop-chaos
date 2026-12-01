@@ -1,0 +1,151 @@
+"""Pixel-art veggies, drawn by hand as text (one letter per colour, '.' empty), all facing right.
+Each veggie has an "idle" frame, optionally "idle2" (alternates while idle, e.g. a flickering flame) and "act"
+(its attack state: wind-up, crying, lit fuse, aiming...). Run `python -I tools/pixel/veggies.py [preview.png]`
+to export godot/assets/pixel/veggies/<type>_<frame>.png."""
+import os, sys
+from PIL import Image, ImageColor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT = os.path.join(ROOT, "godot", "assets", "pixel", "veggies")
+BASE = {"O": "#1b1420", "W": "#ffffff", "r": "#6b1a22", "R": "#ef4b3f", "Y": "#ffd23d", "U": "#4fb8e8", "T": "#9fe0ff"}
+
+V = {
+    "tomato": {
+        "pal": {"M": "#ef4b3f", "m": "#b8302a", "h": "#ff8a7a", "G": "#45b54e", "g": "#2c7d35"},
+        "idle": ["....OO.O.OO....", "...OGGOGOGGO...", "..OOOGGgGGOOO..", ".OhMMMOgOMMMMO.", "OhhMMMMMMMMMMMO", "OhMOOMMMMMOOMMO", "OMMMWOMMMMWOMMO",
+                 "OMMMWWMMMMWWMmO", "OMMMMMMMMMMMMmO", "OMMMMMOOOMMMMmO", ".OmMMMMMMMMMmO.", ".OmmMMMMMMMmmO.", "..OOmmmmmmmOO..", "....OOOOOOO...."],
+        "act": ["....OO.O.OO....", "...OGGOGOGGO...", "..OOOGGgGGOOO..", ".OhMMMOgOMMMMO.", "OhhOOMMMMMOOMMO", "OhMMMOMMMOMMMMO", "OMMMWOMMMMWOMMO",
+                "OMMMWWMMMMWWMmO", "OMMMMOOOOOMMMmO", "OMMMMOrrrOMMMmO", ".OmMMOOOOOMMmO.", ".OmmMMMMMMMmmO.", "..OOmmmmmmmOO..", "....OOOOOOO...."],
+    },
+    "onion": {
+        "pal": {"P": "#c98ad6", "p": "#a45fb8", "G": "#6cc456"},
+        "idle": ["......OO......", ".....OGGO.....", "......OGO.....", ".....OPPO.....", "....OPpPPO....", "...OPPpPPPO...", "..OPPPpPPPPO..",
+                 ".OPPWOPpPWOPO.", ".OPPWWPpPWWPO.", "OPPPPPPpPPPPPO", "OPpPPPOOPPPpPO", "OPPpPPPPPPpPPO", ".OPPpPPPPpPPO.", "..OOPPPPPPOO..", "....OOOOOO...."],
+        "act": ["......OO......", ".....OGGO.....", "......OGO.....", ".....OPPO.....", "....OPpPPO....", "...OPPpPPPO...", "..OPPPpPPPPO..",
+                ".OPPOOPpPOOPO.", ".OPPWWPpPWWPO.", "OPPPTPPpPTPPPO", "OPpPTPOOPTPpPO", "OPPTPPPPPPTPPO", ".OPTpPPPPpTPO.", "..OOPPPPPPOO..", "....OOOOOO...."],
+    },
+    "egg": {
+        "pal": {"W": "#fff8e8", "w": "#e0d4c0"},
+        "idle": ["......O......", "......O......", "....OOOOO....", "...OWWWWWO...", "..OWWWWWWWO..", "..OWWWWWWWO..", ".OWWOWWWOWWO.",
+                 ".OWWOWWWOWwO.", ".OWWWWWWWWwO.", ".OWWWOOOWWwO.", ".OWWWWWWWWwO.", ".OwWWWWWWWwO.", "..OwWWWWWwO..", "...OwwwwwO...", "....OOOOO...."],
+        "act": [".....RYR.....", "......Y......", "....OOOOO....", "...OWWOWWO...", "..OWWWOWWWO..", "..OOWWWWWOO..", ".OWWOWWWOWWO.",
+                ".OWWOWWWOWwO.", ".OWOWWWWWWwO.", ".OWWOOOOOWwO.", ".OWWOrrrOWwO.", ".OwWOOOOOWwO.", "..OwWWWWWwO..", "...OwwwwwO...", "....OOOOO...."],
+    },
+    "sausage": {
+        "pal": {"S": "#c8553a", "B": "#e9b46a", "b": "#c48a44", "Y": "#ffd23d"},
+        "idle": ["....OOOOOOOOOOOO....", "...OSSSSSSSSSSSSO...", "..OSSWOSSSSSSWOSSO..", "..OSSWWSYSYSSWWSSO..", ".OBBSSSYSYSYSSSSBBO.",
+                 "OBBBBSSSSSSSSSSBBBBO", "OBBbBBBBBBBBBBBBbBBO", "OBBBBBBBBBBBBBBBBBBO", ".ObBBBBBBBBBBBBBBbO.", "..ObbbbbbbbbbbbbbO..", "...OOOOOOOOOOOOOO..."],
+        "act": ["....OOOOOOOOOOOO....", "...OSSSSSSSSSSSSO...", "..OSOOOSSSSSOOOSSO..", "..OSSSSSYSYSSSSSSO..", ".OBBSSSYSOOOYSSSBBO.",
+                "OBBBBSSSSSSSSSSBBBBO", "OBBbBBBBBBBBBBBBbBBO", "OBBBBBBBBBBBBBBBBBBO", ".ObBBBBBBBBBBBBBBbO.", "..ObbbbbbbbbbbbbbO..", "...OOOOOOOOOOOOOO..."],
+    },
+    "broccoli": {
+        "pal": {"G": "#4fa34a", "g": "#3a7d36", "L": "#b4dc84", "l": "#8cba5e"},
+        "idle": ["....OOO...OOO....", "..OOGGGOOOGGGOO..", ".OGGgGGGGGGGgGGO.", "OGgGGGgGGGgGGGgGO", "OGGGgGGGgGGGgGGGO", "OGgGGGGGGGGGGGgGO",
+                 ".OGGGgGGGGGgGGGO.", "..OOGGGGGGGGGOO..", "....OLLLLLLLO....", "...OLWOLLLWOLO...", "...OLWWLLLWWLO...", "...OLLLOOOLLLO...",
+                 "...OLLLLLLLLLO...", "....OlLLLLLlO....", "....OlLLLLLlO....", ".....OOOOOOO....."],
+        "act": ["....OOO...OOO....", "..OOGGGOOOGGGOO..", ".OGGgGGGGGGGgGGO.", "OGgGGGgGGGgGGGgGO", "OGGGgGGGgGGGgGGGO", "OGgGGGGGGGGGGGgGO",
+                ".OGGGgGGGGGgGGGO.", "..OOGGGGGGGGGOO..", "....OLLLLLLLO....", "...OLOOLLLOOLO...", "...OLWOLLLWOLO...", "...OLLOrrrOLLO...",
+                "...OLLOOOOOLLO...", "....OlLLLLLlO....", "....OlLLLLLlO....", ".....OOOOOOO....."],
+    },
+    "carrot": {
+        "pal": {"C": "#ff8a2a", "c": "#d86a1a", "G": "#45b54e"},
+        "idle": ["...OO...OO...", "..OGGO.OGGO..", "...OGGOGGO...", "....OGGGO....", "...OOOOOOO...", "..OCCCCCCCO..", "..OCWOCCWOCO.",
+                 "..OCWWCCWWCO.", "..OcCCCCCCCO.", "..OCCCOOOCCO.", "...OCcCCCCO..", "...OCCCCcCO..", "...OCCcCCCO..", "....OCCCCO...",
+                 "....OCcCCO...", ".....OCCO....", ".....OCcO....", "......OO....."],
+        "act": ["...OO...OO...", "..OGGO.OGGO..", "...OGGOGGO...", "....OGGGO....", "...OOOOOOO...", "..OCCCCCCCO..", "..OCOOCCWOCO.",
+                "..OCCCCCWWCO.", "..OcCCCCCCCO.", "..OCCCOOOCCO.", "...OCcCCCCO..", "...OCCCCcCO..", "...OCCcCCCO..", "....OCCCCO...",
+                "....OCcCCO...", ".....OCCO....", ".....OCcO....", "......OO....."],
+    },
+    "cone": {
+        "pal": {"P": "#ffa6c4", "p": "#e07a9c", "h": "#ffd0e0", "C": "#e9b46a", "c": "#c48a44"},
+        "idle": [".....OOOOO.....", "...OOPPPPPOO...", "..OPPhPPPPYPO..", ".OPPhPPRPPPPPO.", ".OPPWOPPPWOPPO.", "OPPPWWPPPWWPPPO", "OPPYPPPOOPPPUPO",
+                 "OpPPPPPPPPPPPpO", ".OpppPPPPPpppO.", ".OOCCCCCCCCCOO.", "..OCcCCcCCcCO..", "..OCCcCCcCCcO..", "...OCCcCCcCO...", "...OcCCcCCcO...",
+                 "....OCcCCcO....", "....OCCcCCO....", ".....OcCCO.....", ".....OCcCO.....", "......OCO......", ".......O......."],
+        "act": [".....OOOOO.....", "...OOPPPPPOO...", "..OPPhPPPPYPO..", ".OPPhPPRPPPPPO.", ".OPPOOPPPOOPPO.", "OPPPWOPPPWOPPPO", "OPPYPPOrrOPPUPO",
+                "OpPPPPOOOOPPPpO", ".OpppPPPPPpppO.", ".OOCCCCCCCCCOO.", "..OCcCCcCCcCO..", "..OCCcCCcCCcO..", "...OCCcCCcCO...", "...OcCCcCCcO...",
+                "....OCcCCcO....", "....OCCcCCO....", ".....OcCCO.....", ".....OCcCO.....", "......OCO......", ".......O......."],
+    },
+    "pea": {
+        "pal": {"L": "#8fe06a", "h": "#c8f0a8", "G": "#6cc456", "g": "#4a9a3a"},
+        "idle": ["....OOO..OOO..OOO.....", "...OLLLOOLLLOOLLLO....", "..OLLhLLLLhLLLLhLLO...", ".OGGGGGGGGGGGGGGGGGGO.", "OGGGWOGGGGGGGWOGGGGGOO",
+                 "OGGGWWGGGGGGGWWGGGGGGO", "OgGGGGGGOOOGGGGGGGGGgO", ".OgGGGGGGGGGGGGGGGGgO.", "..OggggggggggggggggO..", "...OOOOOOOOOOOOOOOO..."],
+    },
+    "peaMini": {
+        "pal": {"L": "#8fe06a", "h": "#c8f0a8", "l": "#5cb040"},
+        "idle": ["..OOOO..", ".OLLhLO.", "OLLhLLLO", "OLOLLOLO", "OLOLLOLO", "OLLLLLlO", ".OlllllO", "..OOOOO."],
+    },
+    "jalapeno": {
+        "pal": {"G": "#3fae4a", "g": "#2a7d35"},
+        "idle": [".....R.......", "....RYR..R...", "...RYYYRRYR..", "...RYOgOYR...", "....OOgOO....", "...OGGGGGO...", "..OGGGGGGGO..",
+                 "..OGOOGOOGO..", "..OGWOGWOGO..", "..OGGGGGGGO..", "..OGGOOOGGO..", "..OGGGGGGgO..", "...OGGGGGgO..", "...OGGGGgO...",
+                 "....OGGGgO...", "....OGGgO....", ".....OGgO....", "......OGO....", "......OO....."],
+        "idle2": ["......R......", "...R.RYR.....", "...RRYYYR....", "...RYOgOYR...", "....OOgOO....", "...OGGGGGO...", "..OGGGGGGGO..",
+                  "..OGOOGOOGO..", "..OGWOGWOGO..", "..OGGGGGGGO..", "..OGGOOOGGO..", "..OGGGGGGgO..", "...OGGGGGgO..", "...OGGGGgO...",
+                  "....OGGGgO...", "....OGGgO....", ".....OGgO....", "......OGO....", "......OO....."],
+    },
+    "burger": {
+        "pal": {"B": "#d39a5a", "b": "#b07838", "W": "#fff4d0", "G": "#7cc96b", "g": "#4fa34a", "P": "#7a3e22", "p": "#5a2a14"},
+        "idle": [".....OOOOOOOOOOO.....", "...OOBBWBBBBBWBBOO...", "..OBBBBBBBWBBBBBBBO..", ".OBBBWOBBBBBWOBBBBO..", ".OBBBWWBBBBBWWBBBBBO.",
+                 "OBBBBBBBBOOOBBBBBBBBO", "OGGGGGGGGGGGGGGGGGGGO", "OGgGgYYYYYYYYYYYgGgGO", "OPPPPPYPPPPPPPYPPPPPO", "OPpPPpPPPpPPPPpPPpPPO",
+                 "OPPPPPPPPPPPPPPPPPPPO", "OBBBBBBBBBBBBBBBBBBBO", ".ObBBBBBBBBBBBBBBBbO.", "..OOOOOOOOOOOOOOOOO.."],
+        "act": [".....OOOOOOOOOOO.....", "...OOBBWBBBBBWBBOO...", "..OBBBBBBBWBBBBBBBO..", ".OBBOOOBBBBBOOOBBBO..", ".OBBBWOBBBBBWOBBBBBO.",
+                "OBBBBBBOrrrOBBBBBBBBO", "OGGGGGGGGGGGGGGGGGGGO", "OGgGgYYYYYYYYYYYgGgGO", "OPPPPPYPPPPPPPYPPPPPO", "OPpPPpPPPpPPPPpPPpPPO",
+                "OPPPPPPPPPPPPPPPPPPPO", "OBBBBBBBBBBBBBBBBBBBO", ".ObBBBBBBBBBBBBBBBbO.", "..OOOOOOOOOOOOOOOOO.."],
+    },
+    "mouse": {
+        "pal": {"G": "#a39aa6", "g": "#7e7684", "P": "#ffb3c7", "p": "#e88aa6", "n": "#ff7aa0"},
+        "idle": ["..........OO.OO.", ".........OPPOPPO", "P........OPpOPpO", "P...OOOOOOGGGGO.", ".P.OGGGGGGGGWOGO", "..POGGGGGGGGGGnO",
+                 "..OGgGGGGGGGGGO.", "...OgGGGGGGGGO..", "....OggggggggO..", ".....OO....OO..."],
+        "act": ["..........OO.OO.", ".........OPPOPPO", "P........OPpOPpO", "P...OOOOOOGGGGO.", ".P.OGGGGGGGGOOGO", "..POGGGGGGGGWOnO",
+                "..OGgGGGGGGGGrO.", "...OgGGGGGGGGO..", "....OggggggggO..", "....OO......OO.."],
+    },
+    "bubbly": {
+        "pal": {"G": "#2f6b3a", "g": "#1f4a28", "h": "#5a9a64", "Y": "#ffcf5a", "y": "#c8961e", "K": "#d8a868", "W": "#fff3d0"},
+        "idle": ["....OOO....", "....OKO....", "....OKO....", "...OYYYO...", "...OYyYO...", "...OGGGO...", "...OGhGO...", "..OGGGhGO..",
+                 ".OGGGGGhGO.", "OGGGGGGGhGO", "OGWWWWWWWGO", "OGWOWWWOWGO", "OGWOWWWOWGO", "OGWWWOWWWGO", "OGWWWWWWWGO", "OGGGGGGGhGO",
+                 "OGGGGGGGhGO", "OgGGGGGGGgO", ".OgggggggO.", "..OOOOOOO.."],
+        "act": ["....OOO....", "....OKO....", "....OKO....", "...OYYYO...", "...OYyYO...", "...OGGGO...", "...OGhGO...", "..OGGGhGO..",
+                ".OGGGGGhGO.", "OGGGGGGGhGO", "OGWWWWWWWGO", "OGWWWWWWWGO", "OGOOWWWOOGO", "OGWWOOOWWGO", "OGWWOrOWWGO", "OGGGGGGGhGO",
+                "OGGGGGGGhGO", "OgGGGGGGGgO", ".OgggggggO.", "..OOOOOOO.."],
+    },
+    "mimic": {
+        "pal": {"H": "#a86d36", "h": "#7a4a20", "W": "#fff8e8", "r": "#5a1a22", "R": "#e85a6a"},
+        "idle": ["..OOOOOOOOOOOOOOOO..", ".OHhHhHhHhHhHhHhHHO.", ".OHHOOHHHHHHHHOOHHO.", ".OHHWOHHHHHHHHWOHHO.", "OOOOOOOOOOOOOOOOOOOO",
+                 "OWOWOWOWOWOWOWOWOWOO", "OrrrrrrRRRRRRrrrrrrO", "OWOWOWOWOWOWOWOWOWOO", "OOOOOOOOOOOOOOOOOOOO", "OHhHHhHHhHHhHHhHHhHO",
+                 "OHHhHHhHHhHHhHHhHHHO", "OhHHhHHhHHhHHhHHhHHO", "OHHhHHhHHhHHhHHhHHHO", ".OhhhhhhhhhhhhhhhhO.", "..OOOOOOOOOOOOOOOO.."],
+        "act": ["..OOOOOOOOOOOOOOOO..", ".OHhHhHhHhHhHhHhHHO.", ".OHHOOHHHHHHHHOOHHO.", ".OHHWOHHHHHHHHWOHHO.", "OOOOOOOOOOOOOOOOOOOO",
+                "OWOWOWOWOWOWOWOWOWOO", "OrrrrrrrrrrrrrrrrrrO", "OrrrrrrRRRRRRrrrrrrO", "OrrrrrRRRRRRRRrrrrrO", "OWOWOWOWOWOWOWOWOWOO",
+                "OOOOOOOOOOOOOOOOOOOO", "OHhHHhHHhHHhHHhHHhHO", "OHHhHHhHHhHHhHHhHHHO", "OhHHhHHhHHhHHhHHhHHO", ".OhhhhhhhhhhhhhhhhO.", "..OOOOOOOOOOOOOOOO.."],
+    },
+}
+
+def sprite(rows, pal, name):
+    w = len(rows[0])
+    bad = [i for i, r in enumerate(rows) if len(r) != w]
+    if bad: raise SystemExit("%s: row widths differ at %s (want %d)" % (name, bad, w))
+    miss = sorted({ch for r in rows for ch in r if ch != "." and ch not in pal})
+    if miss: raise SystemExit("%s: no colour for %s" % (name, miss))
+    im = Image.new("RGBA", (w, len(rows)))
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            if ch != ".": im.putpixel((x, y), ImageColor.getrgb(pal[ch]) + (255,))
+    return im
+
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    tiles = []
+    for vid, v in V.items():
+        pal = {**BASE, **v["pal"]}
+        for fr in ("idle", "idle2", "act"):
+            if fr in v:
+                im = sprite(v[fr], pal, vid + " " + fr)
+                im.save(os.path.join(OUT, "%s_%s.png" % (vid, fr)))
+                tiles.append(im)
+    if len(sys.argv) > 1:
+        S = 6
+        W = sum(t.width * S + 16 for t in tiles) + 16; H = max(t.height for t in tiles) * S + 32
+        sheet = Image.new("RGBA", (W, H), (217, 207, 192, 255)); x = 16
+        for t in tiles:
+            sheet.alpha_composite(t.resize((t.width * S, t.height * S), Image.NEAREST), (x, H - 16 - t.height * S)); x += t.width * S + 16
+        sheet.save(sys.argv[1])
+    print("exported", len(tiles), "frames")
