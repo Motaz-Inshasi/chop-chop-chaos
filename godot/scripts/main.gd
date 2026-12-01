@@ -1979,6 +1979,9 @@ func _test_hook(args: Array) -> void:
 		var stock = g.make_shop_stock(0)
 		if stock.size() != 7 or stock.filter(func(it): return it.id == "energy").size() != 1: bad.append("shop has no energy drink")
 		if D.shot_cost("pressure") <= D.ENERGY_PER_SEC[3] / D.WEAPONS.pressure.rate: bad.append("charge weapon priced per tap, not per charge")
+		e = _test_veg(at); e.hp = 999.0; g.texts.clear()   # ten quick hits make one damage number, not ten
+		for i in 10: g.damage_enemy(e, 1.0, Vector2.ZERO, false, p)
+		if g.texts.size() != 1 or g.texts[0].txt != "1": bad.append("damage numbers not merged: %s" % [g.texts.map(func(tx): return tx.txt)])
 		print("WEIRD bad=", bad)
 		get_tree().quit()
 	if "--allweapons" in args:

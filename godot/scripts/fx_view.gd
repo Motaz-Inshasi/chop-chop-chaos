@@ -29,10 +29,10 @@ func _draw() -> void:
 		var rot: float = b.rot if SPIN_KINDS.has(b.kind) else (0.0 if up else b.vel.angle())
 		var sc = Vector2.ONE * (b.r / D.WEAPONS.pressure.r) if b.kind == "steam" else Vector2.ONE
 		Art.draw(self, key, b.pos, 0, up and b.vel.x < 0, rot, sc, Color(1.6, 1.6, 1.6))
-	for b in g.ebul:
+	for p in g.parts: _part(p, g.t)
+	for b in g.ebul:   # over the particles, so nothing hides a shot coming at you
 		var rot: float = b.rot if b.kind == "leaf" else b.vel.angle()
 		Art.draw(self, "eb_" + b.kind, b.pos, 0, false, rot, Vector2.ONE, Color(1.45, 1.45, 1.45))
-	for p in g.parts: _part(p, g.t)
 	for t in g.texts:
 		var k: float = t.life / t.max
 		var pop: float = 1.0 + (k - 0.85) * 3 if k > 0.85 else 1.0

@@ -76,6 +76,8 @@ class Player:
 
 class Enemy:
 	var uid = 0
+	var num_acc = 0.0   # damage not shown yet: numbers pop at most every NUM_GAP s per veggie, adding up the hits between
+	var num_t = -9.0
 	var type = ""
 	var pos = Vector2()
 	var r = 15.0
@@ -161,7 +163,8 @@ var combo = 0              # veggies chopped in a chain (D.COMBO_TIME between ki
 var combo_t = 0.0
 var mortars: Array = []
 var hazards: Array = []
-var ramp = {}   # Sashimi Knife Volley: target (or "boss") -> [extra damage, game time of the last hit]
+var ramp = {}
+const NUM_GAP = 0.25   # damage numbers: at most one per veggie this often   # Sashimi Knife Volley: target (or "boss") -> [extra damage, game time of the last hit]
 var icicles: Array = []
 var vents: Array = []
 var hazard_t = 2.0
@@ -1147,7 +1150,7 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 		add_shake(9); hitstop = 0.05; hurt_flash = 0.35; Haptic.buzz(70 if p.hp > 2 else 140)
 	elif Lan.role == "host": Lan.send(["fx", "hurt", p.hp <= 2, (p.pos - src).normalized() * 320])
 	p.vel += (p.pos - src).normalized() * 320
-	float_text(p.pos + Vector2(0, -70), D.QUIPS_HURT.pick_random(), Color("#ff6a5e"), 0.8, 18)
+	if p.hp <= 2: float_text(p.pos + Vector2(0, -70), D.QUIPS_HURT.pick_random(), Color("#ff6a5e"), 0.8, 18)   # a low-health warning, not every hit
 	juice(p.pos + Vector2(0, -20), Color.WHITE, 6, 0.7)
 	if p.hp <= 0 and perk("second") > 0 and not p.second_used:   # Second Chance
 		p.second_used = true; p.hp = 2; p.iframes = 2.0; sfx("ready")
@@ -2165,7 +2168,11 @@ func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null,
 			e.kb += push.normalized() * kb
 		sfx("hit"); juice(e.pos + Vector2(0, -e.r), Color(D.ENEMY[e.type].juice), 3, 0.6)
 	if crit: float_text(e.pos + Vector2(rng.randf_range(-8, 8), -e.r * 2 - 12), "CRIT " + fmt(dmg), Color("#ffdf5a"), 0.7, 19)
-	elif dmg >= 1 or rng.randf() < 0.3: float_text(e.pos + Vector2(rng.randf_range(-8, 8), -e.r * 2 - 10), fmt(dmg), Color("#ffa04a") if dot else Color.WHITE, 0.5, 12.0 if dot else 14.0)
+	else:
+		e.num_acc += dmg
+		if t - e.num_t >= NUM_GAP and e.num_acc >= 0.5:
+			float_text(e.pos + Vector2(rng.randf_range(-8, 8), -e.r * 2 - 10), fmt(e.num_acc), Color("#ffa04a") if dot else Color.WHITE, 0.5, 12.0 if dot else 14.0)
+			e.num_acc = 0.0; e.num_t = t
 	if e.hp <= 0: kill_enemy(e)
 
 ## A combo reaching a tier (or every 25 past the last) rains tips and energy at my chef's feet.
@@ -2243,7 +2250,7 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 		drop_coins(e.pos, 2 * (1 + perk("hunter"))); drop_power(e.pos, 1.0 if perk("hunter") > 0 else 0.35); drop_energy(e.pos, 3)
 		float_text(e.pos + Vector2(0, -e.r * 2.6), "ELITE DOWN!", Color("#ffdf5a"), 1.1, 20)
 	sfx("splat"); add_shake(2)
-	if rng.randf() < 0.3: float_text(e.pos + Vector2(0, -e.r * 2 - 14), D.QUIPS_KILL.pick_random(), Color("#ffdf5a"), 0.7, 18)
+	if e.elite: float_text(e.pos + Vector2(0, -e.r * 2 - 14), D.QUIPS_KILL.pick_random(), Color("#ffdf5a"), 0.7, 18)   # only elites earn a quip
 	if rng.randf() < D.COIN_KILL: drop_coins(e.pos, 1)
 	if rng.randf() < 0.6: drop_energy(e.pos, 1)
 	drop_power(e.pos, D.POWER_KILL * (1.5 if e.type == "broccoli" else 1.0))
