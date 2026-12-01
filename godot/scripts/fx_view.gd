@@ -39,8 +39,7 @@ func _draw() -> void:
 		var a = minf(1, k * 3)
 		var w = font.get_string_size(t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		var at: Vector2 = t.pos + Vector2(-w / 2, size * 0.35)
-		draw_string_outline(font, at, t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(6, int(size * 0.5)), Color(INK, a))
-		draw_string(font, at, t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(t.col, a))
+		draw_string(Art.font_outlined, at, t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(t.col, a))
 
 func _part(p: Dictionary, t: float) -> void:
 	var k: float = p.life / p.max

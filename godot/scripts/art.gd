@@ -3,6 +3,7 @@ extends Node
 ## drawn at 2x; (ox, oy) is the anchor point (usually the feet).
 
 var info = {}
+var font_outlined: Font   # the pixel font with a 1px ink ring baked in (bitmap fonts can't draw outlines)
 var px = {}       # pixel-art replacements (assets/pixel/sprites/<key>.png, 1 art pixel per 2 game units)
 var px_raw = {}
 var glow_tex: Texture2D      # soft round glow (used additively)
@@ -10,6 +11,8 @@ var dot_tex: Texture2D       # small hard circle for particles
 var light_tex: Texture2D     # falloff for PointLight2D
 
 func _ready() -> void:
+	ThemeDB.fallback_font = load("res://assets/pixel/font/chop_pixel.fnt")   # the pixel font for everything drawn with code
+	font_outlined = load("res://assets/pixel/font/chop_pixel_outline.fnt")
 	var f = FileAccess.open("res://assets/sprites/manifest.json", FileAccess.READ)
 	var man: Dictionary = JSON.parse_string(f.get_as_text())
 	for key in man:
@@ -42,6 +45,13 @@ func _radial(size: int, cols: Array, offs: Array) -> Texture2D:
 	t.fill = GradientTexture2D.FILL_RADIAL
 	t.fill_from = Vector2(0.5, 0.5); t.fill_to = Vector2(1.0, 0.5)
 	return t
+
+## A pixel-style box: cut corners (one straight segment each, radius capped by callers at 6) and no smoothing.
+func box() -> StyleBoxFlat:
+	var b = StyleBoxFlat.new()
+	b.corner_detail = 1
+	b.anti_aliasing = false
+	return b
 
 func has(key: String) -> bool:
 	return info.has(key)

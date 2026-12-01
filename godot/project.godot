@@ -27,6 +27,10 @@ window/stretch/aspect="expand"
 window/handheld/orientation=4
 window/energy_saving/keep_screen_on=true
 
+[gui]
+
+theme/custom_font="res://assets/pixel/font/chop_pixel.fnt"
+
 [input_devices]
 
 pointing/emulate_touch_from_mouse=false
@@ -37,7 +41,7 @@ pointing/emulate_mouse_from_touch=false
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 viewport/hdr_2d=true
-textures/canvas_textures/default_texture_filter=1
+textures/canvas_textures/default_texture_filter=0
 environment/defaults/default_clear_color=Color(0.09, 0.06, 0.1, 1)
 rendering_device/fallback_to_opengl3=true
 textures/vram_compression/import_etc2_astc=true

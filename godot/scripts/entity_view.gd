@@ -38,8 +38,7 @@ func ellipse_ring(p: Vector2, rx: float, ry: float, col: Color, w: float, dashed
 func text(p: Vector2, s: String, size: int, col: Color, outline = 4) -> void:
 	var w = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var at = p + Vector2(-w / 2, size * 0.35)
-	draw_string_outline(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline * 2, INK)
-	draw_string(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+	draw_string(Art.font_outlined if outline > 0 else font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 var draw_us = 0.0   # smoothed time spent drawing, read by the --perf test
 
@@ -236,8 +235,8 @@ func _draw_say(v: Dictionary) -> void:
 	var tw = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 22
 	var b = Vector2(v.x + 30, v.y - 196)
 	var a = minf(1.0, v.say_t * 4)
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(CREAM, a); sb.border_color = Color(INK, a); sb.set_border_width_all(3); sb.set_corner_radius_all(12)
+	var sb = Art.box()
+	sb.bg_color = Color(CREAM, a); sb.border_color = Color(INK, a); sb.set_border_width_all(3); sb.set_corner_radius_all(6)
 	draw_colored_polygon(PackedVector2Array([b + Vector2(-14, 12), b + Vector2(-4, 12), b + Vector2(-16, 26)]), Color(CREAM, a))
 	draw_style_box(sb, Rect2(b.x - tw / 2, b.y - 15, tw, 30))
 	draw_string(font, Vector2(b.x - tw / 2 + 11, b.y + 5), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(INK, a))
@@ -253,8 +252,8 @@ func _draw_shop_item(it: Dictionary) -> void:
 	var ip = p + Vector2(0, -30 + sin(t * 3 + it.x) * 3)
 	if it.kind == "weapon": Art.draw(self, "weapon_" + it.id, ip + Vector2(-14, 4).rotated(-0.3), 0, false, -0.3)
 	else: draw_item_icon(self, it.id, ip, 1.1)
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.09, 0.06, 0.11, 0.92); sb.border_color = INK; sb.set_border_width_all(2); sb.set_corner_radius_all(9)
+	var sb = Art.box()
+	sb.bg_color = Color(0.09, 0.06, 0.11, 0.92); sb.border_color = INK; sb.set_border_width_all(2); sb.set_corner_radius_all(6)
 	draw_style_box(sb, Rect2(p.x - 24, p.y + 15, 48, 18))
 	draw_circle(p + Vector2(-13, 24), 5, Color("#ffc23d")); draw_arc(p + Vector2(-13, 24), 5, 0, TAU, 12, INK, 1.5)
 	var afford: bool = game.stats.coins >= it.price

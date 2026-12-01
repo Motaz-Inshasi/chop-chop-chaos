@@ -132,17 +132,68 @@ func over_slot(p: Vector2) -> bool:
 		if r[0].has_point(p): return true
 	return false
 
+# ------------------------------------------------------------------ pixel circles
+# The HUD's circles and arcs are built from 2x2-unit pixels so they match the pixel art: a filled circle is a
+# small image made once per size; an arc is that size's ring pixels, kept sorted by angle, drawn as blocks.
+const PX = 2.0
+var _discs = {}
+var _rings = {}
+
+func _pc(c: Vector2) -> Vector2:
+	return Vector2(snappedf(c.x, PX), snappedf(c.y, PX))
+
+func _disc_tex(ar: int) -> Texture2D:
+	if not _discs.has(ar):
+		var n = ar * 2 + 1
+		var img = Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				if (x - ar) * (x - ar) + (y - ar) * (y - ar) <= ar * ar + ar * 0.8: img.set_pixel(x, y, Color.WHITE)
+		_discs[ar] = Puppet._nearest(ImageTexture.create_from_image(img))
+	return _discs[ar]
+
+func _pcircle(c: Vector2, r: float, col: Color) -> void:
+	var ar = maxi(1, int(round(r / PX)))
+	draw_texture_rect(_disc_tex(ar), Rect2(_pc(c) - Vector2(ar + 0.5, ar + 0.5) * PX, Vector2(ar * 2 + 1, ar * 2 + 1) * PX), false, col)
+
+## A filled circle rising from the bottom to `frac` of its height (cooldowns).
+func _ppie(c: Vector2, r: float, frac: float, col: Color) -> void:
+	var ar = maxi(1, int(round(r / PX)))
+	var n = ar * 2 + 1
+	var h = int(round(n * clampf(frac, 0.0, 1.0)))
+	if h <= 0: return
+	var o = _pc(c) - Vector2(ar + 0.5, ar + 0.5) * PX
+	draw_texture_rect_region(_disc_tex(ar), Rect2(o + Vector2(0, (n - h) * PX), Vector2(n, h) * PX), Rect2(0, n - h, n, h), col)
+
+func _parc(c: Vector2, r: float, a0: float, a1: float, _n: int, col: Color, w = 2.0, _aa = false) -> void:
+	var ar = maxi(1, int(round(r / PX)))
+	var aw = maxi(1, int(round(w / PX)))
+	var key = Vector2i(ar, aw)
+	if not _rings.has(key):
+		var pts = []
+		for y in range(-ar - aw, ar + aw + 1):
+			for x in range(-ar - aw, ar + aw + 1):
+				var d = sqrt(float(x * x + y * y))
+				if d <= ar + aw * 0.5 and d > ar - aw * 0.5: pts.append([atan2(float(y), float(x)), Vector2(x, y)])
+		pts.sort_custom(func(p, q): return p[0] < q[0])
+		_rings[key] = pts
+	var span = absf(a1 - a0)
+	var start = minf(a0, a1)
+	var o = _pc(c) - Vector2(0.5, 0.5) * PX
+	for p in _rings[key]:
+		if span < TAU - 0.001 and fposmod(p[0] - start, TAU) > span: continue
+		draw_rect(Rect2(o + p[1] * PX, Vector2(PX, PX)), col)
+
 func _shape(r: Rect2, bg: Color, border: Color, bw = 3, radius = 12) -> void:
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = bg; sb.border_color = border; sb.set_border_width_all(bw); sb.set_corner_radius_all(radius)
+	var sb = Art.box()
+	sb.bg_color = bg; sb.border_color = border; sb.set_border_width_all(bw); sb.set_corner_radius_all(mini(radius, 6))
 	draw_style_box(sb, r)
 
 func otext(p: Vector2, s: String, size: int, col: Color, align = 0, outline = 4) -> void:
 	var w = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var x = p.x - (w / 2 if align == 0 else (0.0 if align < 0 else w))
 	var at = Vector2(x, p.y + size * 0.35)
-	if outline > 0: draw_string_outline(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline * 2, Color(INK, col.a))
-	draw_string(font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+	draw_string(Art.font_outlined if outline > 0 else font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 func _heart(c: Vector2, fill: float, s = 1.0) -> void:
 	var info = Art.info.heart
@@ -244,8 +295,8 @@ func _power_timers(at: Vector2) -> void:
 		var d: Dictionary = D.POWERUPS[id]
 		var full: float = d.dur * (1.5 if me.ch == "rosa" else 1.0)
 		var c = Vector2(x, at.y)
-		draw_circle(c, 15, Color(0.11, 0.08, 0.13, 0.75))
-		draw_arc(c, 15, -PI / 2, -PI / 2 + TAU * clampf(left / full, 0, 1), 28, Color(d.col), 3.5)
+		_pcircle(c, 15, Color(0.11, 0.08, 0.13, 0.75))
+		_parc(c, 15, -PI / 2, -PI / 2 + TAU * clampf(left / full, 0, 1), 28, Color(d.col), 3.5)
 		if left > 2.5 or int(game.t * 8) % 2 == 0: Art.draw(self, "power_" + id, c, 0, false, 0, Vector2.ONE * 0.5)
 		if id == "shield": otext(c + Vector2(10, 10), str(me.shield_hits), 11, CREAM, 0, 3)
 		x += 36
@@ -291,12 +342,12 @@ func _btn_icon(k: String, c: Vector2, r: float) -> void:
 			_hand(c, r)
 	for pl in lines:
 		draw_polyline(pl, INK, w + 4, true)
-		for q in [pl[0], pl[pl.size() - 1]]: draw_circle(q, (w + 4) / 2, INK)
+		for q in [pl[0], pl[pl.size() - 1]]: _pcircle(q, (w + 4) / 2, INK)
 	for pl in lines:
 		draw_polyline(pl, CREAM, w, true)
-		for q in [pl[0], pl[pl.size() - 1]]: draw_circle(q, w / 2, CREAM)
+		for q in [pl[0], pl[pl.size() - 1]]: _pcircle(q, w / 2, CREAM)
 	if k == "fire":
-		draw_circle(c, w * 0.8 + 2, INK); draw_circle(c, w * 0.8, CREAM)
+		_pcircle(c, w * 0.8 + 2, INK); _pcircle(c, w * 0.8, CREAM)
 
 ## An open hand reaching to grab: four fingers, a thumb and a palm.
 func _hand(c: Vector2, r: float) -> void:
@@ -315,16 +366,16 @@ func _ult_gauge(c: Vector2, r: float, show_key: bool) -> void:
 	var ready: bool = me.ult >= 1 and me.ult_t <= 0 and me.ult_seq == null
 	var active: bool = me.ult_t > 0 or me.ult_seq != null
 	var pulse = 1.0 + (sin(game.t * 8) * 0.06 if ready else 0.0)
-	draw_circle(c + Vector2(0, 4), r * pulse, INK)
-	draw_circle(c, r * pulse, Color(0.2, 0.15, 0.22) if not ready else col)
+	_pcircle(c + Vector2(0, 4), r * pulse, INK)
+	_pcircle(c, r * pulse, Color(0.2, 0.15, 0.22) if not ready else col)
 	var k = me.ult_t / maxf(me.ult_dur, 0.01) if me.ult_t > 0 else me.ult
-	if not ready: draw_arc(c, r - 4, -PI / 2, -PI / 2 + TAU * clampf(k, 0, 1), 32, col if not active else Color("#ffdf5a"), 6)
+	if not ready: _parc(c, r - 4, -PI / 2, -PI / 2 + TAU * clampf(k, 0, 1), 32, col if not active else Color("#ffdf5a"), 6)
 	var ia = Color(1, 1, 1, 1.0 if ready or active else 0.55)
 	if Art.info.has("ult_" + me.ch): Art.draw(self, "ult_" + me.ch, c, 0, false, 0, Vector2.ONE * (r / 30.0), ia)
 	elif me.ch == "pip":   # Food Fight: three little helpers
 		for i in 3:
 			var hx = c + Vector2((i - 1) * r * 0.36, r * 0.12)
-			draw_circle(hx, r * 0.16, Color(INK, ia.a)); draw_circle(hx, r * 0.12, Color(0.97, 0.82, 0.71, ia.a))
+			_pcircle(hx, r * 0.16, Color(INK, ia.a)); _pcircle(hx, r * 0.12, Color(0.97, 0.82, 0.71, ia.a))
 			draw_rect(Rect2(hx.x - r * 0.12, hx.y - r * 0.38, r * 0.24, r * 0.2), Color(1, 1, 1, ia.a))
 	elif me.ch == "fizz":   # Liquid Nitrogen: a snowflake
 		for i in 3:
@@ -334,20 +385,20 @@ func _ult_gauge(c: Vector2, r: float, show_key: bool) -> void:
 			var sd = Vector2.from_angle(i * PI / 3) * r * 0.44
 			draw_line(c - sd, c + sd, Color(0.78, 0.94, 1.0, ia.a), maxf(2.2, r * 0.08))
 	elif me.ch == "tex":   # Smoke Out: a puff of smoke
-		for q in [Vector2(-0.2, 0.08), Vector2(0.2, 0.08), Vector2(0, -0.14)]: draw_circle(c + q * r, r * 0.27, Color(INK, ia.a))
-		for q in [Vector2(-0.2, 0.08), Vector2(0.2, 0.08), Vector2(0, -0.14)]: draw_circle(c + q * r, r * 0.22, Color(0.86, 0.84, 0.9, ia.a))
+		for q in [Vector2(-0.2, 0.08), Vector2(0.2, 0.08), Vector2(0, -0.14)]: _pcircle(c + q * r, r * 0.27, Color(INK, ia.a))
+		for q in [Vector2(-0.2, 0.08), Vector2(0.2, 0.08), Vector2(0, -0.14)]: _pcircle(c + q * r, r * 0.22, Color(0.86, 0.84, 0.9, ia.a))
 	elif me.ch == "mei":   # Wok Tornado: a little spinning funnel
 		for i in 3:
 			var fr = r * (0.42 - i * 0.11)
 			var fa = game.t * 6.0 + i * 1.7
-			draw_arc(c + Vector2(0, -r * 0.18 + i * r * 0.2), fr, fa, fa + PI * 1.4, 14, Color(Color("#ff6a2a").lerp(Color("#ffd25a"), i / 2.0), ia.a), maxf(2.5, r * 0.1))
+			_parc(c + Vector2(0, -r * 0.18 + i * r * 0.2), fr, fa, fa + PI * 1.4, 14, Color(Color("#ff6a2a").lerp(Color("#ffd25a"), i / 2.0), ia.a), maxf(2.5, r * 0.1))
 	elif me.ch == "coco":   # Caramel Glaze: a caramel drop
 		var dc = c + Vector2(0, r * 0.14)
 		var drop = Puppet.arc_pts(dc, r * 0.32, -0.45, PI + 0.45, 14)
 		drop.append(c + Vector2(0, -r * 0.55))
 		Puppet.shade(self, drop, dc, r * 0.34, Color("#c0703a"), ia, 2.5)
 		Puppet.fill(self, Puppet.ell(dc + Vector2(-r * 0.12, -r * 0.08), r * 0.06, r * 0.1), Color(1, 1, 1, 0.7), ia, 0)
-	draw_arc(c, r * pulse, 0, TAU, 40, INK, 3)
+	_parc(c, r * pulse, 0, TAU, 40, INK, 3)
 	if show_key:
 		otext(c + Vector2(r + 8, -8), ch.ult, 13, col if ready else Color(CREAM, 0.7), -1, 3)
 		otext(c + Vector2(r + 8, 10), "R  ·  READY!" if ready else ("ACTIVE" if active else "%d%%" % int(me.ult * 100)), 11, Color("#ffdf5a") if ready else Color(CREAM, 0.7), -1, 3)
@@ -408,7 +459,7 @@ func _partner_arrow(s: Vector2) -> void:
 		var k = 1.0 + (0.18 * sin(g.t * 10.0) if p.dead else 0.0)
 		draw_set_transform(at, d.angle(), Vector2(k, k))
 		draw_colored_polygon(PackedVector2Array([Vector2(26, 0), Vector2(10, -11), Vector2(10, 11)]), col)
-		draw_circle(Vector2.ZERO, 15, Color(0.11, 0.08, 0.13, 0.85)); draw_arc(Vector2.ZERO, 15, 0, TAU, 24, col, 3)
+		_pcircle(Vector2.ZERO, 15, Color(0.11, 0.08, 0.13, 0.85)); _parc(Vector2.ZERO, 15, 0, TAU, 24, col, 3)
 		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		otext(at, "!" if p.dead else D.CHARS[p.ch].name.substr(0, 1), 15, col, 0, 3)
 
@@ -457,22 +508,22 @@ func _minimap(top_right: Vector2) -> void:
 		var col = Color("#fff4e0") if r.visited else Color(0.6, 0.55, 0.6)
 		_shape(Rect2(p, Vector2(cw, ch)), col, INK if r == g.room else Color(0, 0, 0, 0), 2 if r == g.room else 0, 3)
 		var mid = p + Vector2(cw, ch) / 2
-		if not _map_icon(r.type, mid) and r == g.room: draw_circle(mid, 3, INK)
+		if not _map_icon(r.type, mid) and r == g.room: _pcircle(mid, 3, INK)
 
 ## A room's kind on the mini-map as a tiny picture, so nobody has to learn colours: coin = shop, chest = treasure,
 ## skull = boss, arrow = the way down, star = secret, flame = altar, bell = challenge. False when it has none.
 func _map_icon(kind: String, c: Vector2) -> bool:
 	match kind:
 		"shop":
-			draw_circle(c, 6.5, INK); draw_circle(c, 5.0, Color("#ffc23d")); draw_arc(c, 2.8, 0, TAU, 12, Color("#b87a12"), 1.5)
+			_pcircle(c, 6.5, INK); _pcircle(c, 5.0, Color("#ffc23d")); _parc(c, 2.8, 0, TAU, 12, Color("#b87a12"), 1.5)
 		"treasure":
 			_map_poly([c + Vector2(-7, -2), c + Vector2(7, -2), c + Vector2(7, 5), c + Vector2(-7, 5)], Color("#a86d36"))
 			_map_poly([c + Vector2(-7, -2), c + Vector2(-5, -6), c + Vector2(5, -6), c + Vector2(7, -2)], Color("#c98a4a"))
 			draw_rect(Rect2(c.x - 1.5, c.y - 3, 3, 4), Color("#ffdf5a"))
 		"boss":
-			draw_circle(c + Vector2(0, -1), 6.2, INK); draw_circle(c + Vector2(0, -1), 5.0, Color("#f4efe6"))
+			_pcircle(c + Vector2(0, -1), 6.2, INK); _pcircle(c + Vector2(0, -1), 5.0, Color("#f4efe6"))
 			_map_poly([c + Vector2(-3.5, 2), c + Vector2(3.5, 2), c + Vector2(3.5, 6), c + Vector2(-3.5, 6)], Color("#f4efe6"))
-			draw_circle(c + Vector2(-2, -1.5), 1.6, INK); draw_circle(c + Vector2(2, -1.5), 1.6, INK)
+			_pcircle(c + Vector2(-2, -1.5), 1.6, INK); _pcircle(c + Vector2(2, -1.5), 1.6, INK)
 		"exit":
 			_map_poly([c + Vector2(-2, -7), c + Vector2(2, -7), c + Vector2(2, -1), c + Vector2(6, -1), c + Vector2(0, 6), c + Vector2(-6, -1), c + Vector2(-2, -1)], Color("#b48cff"))
 		"secret":
@@ -481,13 +532,13 @@ func _map_icon(kind: String, c: Vector2) -> bool:
 			_map_poly(st, Color("#ffdf5a"))
 		"altar":
 			_map_poly([c + Vector2(0, -7), c + Vector2(4, -1), c + Vector2(4.5, 2.5), c + Vector2(2.5, 5.5), c + Vector2(-2.5, 5.5), c + Vector2(-4.5, 2.5), c + Vector2(-4, -1)], Color("#ff7ab0"))
-			draw_circle(c + Vector2(0, 2.5), 2.0, Color("#ffe9a0"))
+			_pcircle(c + Vector2(0, 2.5), 2.0, Color("#ffe9a0"))
 		"challenge":
 			var dome = [c + Vector2(-7, 3)]
 			for i in 9: dome.append(c + Vector2(0, 3) + Vector2.from_angle(PI + i * PI / 8) * 6.0)
 			dome.append(c + Vector2(7, 3))
 			_map_poly(dome, Color("#ffcf4a"))
-			draw_rect(Rect2(c.x - 7.5, c.y + 3, 15, 2.5), INK); draw_circle(c + Vector2(0, -4), 1.8, INK)
+			draw_rect(Rect2(c.x - 7.5, c.y + 3, 15, 2.5), INK); _pcircle(c + Vector2(0, -4), 1.8, INK)
 		_:
 			return false
 	return true
@@ -647,7 +698,7 @@ func _combo(s: Vector2) -> void:
 ## A gold "+N" coin on an upgraded weapon's slot.
 func _lv_badge(c: Vector2, lv: int) -> void:
 	if lv <= 0: return
-	draw_circle(c, 9, INK); draw_circle(c, 7.5, Color("#ffdf5a"))
+	_pcircle(c, 9, INK); _pcircle(c, 7.5, Color("#ffdf5a"))
 	otext(c + Vector2(0, -1), "+%d" % lv, 11, INK, 0, 0)
 
 ## First-run tutorial card under the floor title: the step, and what to do, worded for touch or keyboard.
@@ -671,21 +722,21 @@ func _touch_controls(s: Vector2) -> void:
 		if k == "use" and (game.me.act == null): continue
 		var c: Vector2 = b[k][0]
 		var r: float = b[k][1]
-		if k == hint: draw_arc(c, r + 9 + 4 * sin(Time.get_ticks_msec() / 150.0), 0, TAU, 40, Color("#ffdf5a"), 4)   # the tutorial points at it
+		if k == hint: _parc(c, r + 9 + 4 * sin(Time.get_ticks_msec() / 150.0), 0, TAU, 40, Color("#ffdf5a"), 4)   # the tutorial points at it
 		if k == "ult":
 			_ult_gauge(c, r, false)
 			continue
 		var pressed: bool = (k == "fire" and fire_id >= 0)
 		if k == "dash":
-			draw_circle(c + Vector2(0, 4), r, INK)
-			draw_circle(c, r, Color("#6d6470"))
+			_pcircle(c + Vector2(0, 4), r, INK)
+			_pcircle(c, r, Color("#6d6470"))
 			var cd = clampf(1.0 - game.me.dash_cd / game.me.dash_cd_max, 0, 1)
-			draw_arc(c, r / 2, -PI / 2, -PI / 2 + TAU * cd, 32, b[k][3], r, false)
-			draw_arc(c, r, 0, TAU, 40, INK, 4)
+			_ppie(c, r, cd, b[k][3])   # the dash recharges filling up from the bottom
+			_parc(c, r, 0, TAU, 40, INK, 4)
 		else:
-			draw_circle(c + Vector2(0, 0 if pressed else 4), r, INK)
-			draw_circle(c + Vector2(0, 3 if pressed else 0), r - 2, Color(b[k][3], 0.92))
+			_pcircle(c + Vector2(0, 0 if pressed else 4), r, INK)
+			_pcircle(c + Vector2(0, 3 if pressed else 0), r - 2, Color(b[k][3], 0.92))
 		_btn_icon(k, c + Vector2(0, 3 if pressed else 0), r)
 	if joy_id >= 0:
-		draw_circle(joy_o, 56, Color(1, 0.96, 0.88, 0.16)); draw_arc(joy_o, 56, 0, TAU, 40, Color(1, 0.96, 0.88, 0.55), 3)
-		draw_circle(joy_p, 26, Color(CREAM, 0.9)); draw_arc(joy_p, 26, 0, TAU, 32, INK, 3)
+		_pcircle(joy_o, 56, Color(1, 0.96, 0.88, 0.16)); _parc(joy_o, 56, 0, TAU, 40, Color(1, 0.96, 0.88, 0.55), 3)
+		_pcircle(joy_p, 26, Color(CREAM, 0.9)); _parc(joy_p, 26, 0, TAU, 32, INK, 3)

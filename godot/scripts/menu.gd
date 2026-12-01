@@ -89,6 +89,7 @@ func label(txt: String, size: int, col = CREAM, outline = 8) -> Label:
 	var l = Label.new(); l.text = txt; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var ls = LabelSettings.new(); ls.font_size = size; ls.font_color = col; ls.outline_size = outline; ls.outline_color = INK
 	ls.shadow_size = 0; ls.shadow_color = INK; ls.shadow_offset = Vector2(0, outline * 0.5)
+	if outline > 0: ls.font = Art.font_outlined
 	l.label_settings = ls
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
@@ -96,15 +97,15 @@ func label(txt: String, size: int, col = CREAM, outline = 8) -> Label:
 func button(txt: String, col = TOMATO, size = 24, fg = CREAM) -> Button:
 	var b = Button.new(); b.text = txt; b.focus_mode = Control.FOCUS_ALL
 	for st in ["normal", "hover", "pressed", "focus"]:
-		var sb = StyleBoxFlat.new()
+		var sb = Art.box()
 		sb.bg_color = col.lightened(0.08) if st == "hover" else (col.darkened(0.1) if st == "pressed" else col)
-		sb.border_color = MUSTARD if st == "focus" else INK; sb.set_border_width_all(4); sb.set_corner_radius_all(16)
+		sb.border_color = MUSTARD if st == "focus" else INK; sb.set_border_width_all(4); sb.set_corner_radius_all(6)
 		sb.shadow_color = INK; sb.shadow_size = 0; sb.shadow_offset = Vector2(0, 2 if st == "pressed" else 5)
 		sb.content_margin_left = 22; sb.content_margin_right = 22; sb.content_margin_top = 6; sb.content_margin_bottom = 8
 		b.add_theme_stylebox_override(st, sb)
 	b.add_theme_font_size_override("font_size", size)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, fg)
-	b.add_theme_color_override("font_outline_color", INK); b.add_theme_constant_override("outline_size", 6 if fg == CREAM else 0)
+	if fg == CREAM: b.add_theme_font_override("font", Art.font_outlined)   # light text gets the ink-ringed font
 	b.pressed.connect(func(): Snd.sfx("swap"))
 	_springy(b)
 	return b
@@ -188,8 +189,8 @@ func _mission_row(m: Dictionary) -> Control:
 	var bar = ProgressBar.new(); bar.custom_minimum_size = Vector2(150, 16); bar.show_percentage = false
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.max_value = d.goal; bar.value = int(m.prog)
-	var bg = StyleBoxFlat.new(); bg.bg_color = Color(0.11, 0.08, 0.13, 0.8); bg.set_corner_radius_all(9); bg.border_color = INK; bg.set_border_width_all(2)
-	var fg = StyleBoxFlat.new(); fg.bg_color = MINT if done else MUSTARD; fg.set_corner_radius_all(9)
+	var bg = Art.box(); bg.bg_color = Color(0.11, 0.08, 0.13, 0.8); bg.set_corner_radius_all(6); bg.border_color = INK; bg.set_border_width_all(2)
+	var fg = Art.box(); fg.bg_color = MINT if done else MUSTARD; fg.set_corner_radius_all(6)
 	bar.add_theme_stylebox_override("background", bg); bar.add_theme_stylebox_override("fill", fg)
 	row.add_child(bar)
 	for l in [label("%d/%d" % [int(m.prog), d.goal], 14, CREAM, 3), label("★%d" % d.stars, 16, MUSTARD, 4)]:
@@ -292,9 +293,9 @@ func _codex_cell(k: String) -> Button:
 	var rc: Color = D.RARITY[D.WEAPONS[k].tier].col
 	var b = Button.new(); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(52, 40)
 	for st in ["normal", "hover", "pressed", "focus"]:
-		var sb = StyleBoxFlat.new(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9 if known else 0.55)
+		var sb = Art.box(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9 if known else 0.55)
 		sb.border_color = MUSTARD if st == "focus" or st == "hover" else Color(rc, 1.0 if known else 0.35)
-		sb.set_border_width_all(3 if st == "focus" or st == "hover" else 2); sb.set_corner_radius_all(8)
+		sb.set_border_width_all(3 if st == "focus" or st == "hover" else 2); sb.set_corner_radius_all(6)
 		b.add_theme_stylebox_override(st, sb)
 	var pic = _pic("weapon_" + k, Vector2(48, 30)); pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if not known: pic.modulate = Color(0, 0, 0, 0.6)
@@ -335,7 +336,7 @@ func show_pets() -> void:
 		var d: Dictionary = D.PETS[id]
 		var owned: bool = Meta.pets_owned.get(id, false)
 		var card = PanelContainer.new()
-		var sb = StyleBoxFlat.new(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9); sb.set_corner_radius_all(14); sb.set_border_width_all(3)
+		var sb = Art.box(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9); sb.set_corner_radius_all(6); sb.set_border_width_all(3)
 		sb.border_color = MUSTARD if Meta.pet == id else INK
 		sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 8; sb.content_margin_bottom = 10
 		card.add_theme_stylebox_override("panel", sb); r.add_child(card)
@@ -379,9 +380,9 @@ func _guide_cell(k: String) -> Button:
 	var known = Meta.guide.has(k)
 	var b = Button.new(); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(76, 76); b.clip_contents = true
 	for st in ["normal", "hover", "pressed", "focus"]:
-		var sb = StyleBoxFlat.new(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9 if known else 0.55)
+		var sb = Art.box(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9 if known else 0.55)
 		sb.border_color = MUSTARD if st == "focus" or st == "hover" else Color(TOMATO if k.begins_with("boss:") else CREAM, 0.8 if known else 0.25)
-		sb.set_border_width_all(3 if st == "focus" or st == "hover" else 2); sb.set_corner_radius_all(10)
+		sb.set_border_width_all(3 if st == "focus" or st == "hover" else 2); sb.set_corner_radius_all(6)
 		b.add_theme_stylebox_override(st, sb)
 	var boss = k.begins_with("boss:")
 	var pic = _guide_pic(k, Vector2(76, 76), 0.46 if boss else minf(1.35, 21.0 / D.ENEMY[k].r))
@@ -463,7 +464,7 @@ func show_wardrobe(coop_role = "") -> void:
 		var d: Dictionary = D.OUTFITS[id]
 		var owned: bool = Meta.outfits_owned.get(id, false)
 		var card = PanelContainer.new()
-		var sb = StyleBoxFlat.new(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9); sb.set_corner_radius_all(14); sb.set_border_width_all(3)
+		var sb = Art.box(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9); sb.set_corner_radius_all(6); sb.set_border_width_all(3)
 		sb.border_color = MUSTARD if wearing == id else INK
 		sb.content_margin_left = 6; sb.content_margin_right = 6; sb.content_margin_top = 6; sb.content_margin_bottom = 8
 		card.add_theme_stylebox_override("panel", sb); r.add_child(card)
@@ -530,7 +531,7 @@ func show_trophies() -> void:
 func _trophy_cell(a: Dictionary) -> Control:
 	var got: bool = Meta.achs.has(a.id)
 	var box = PanelContainer.new(); box.custom_minimum_size = Vector2(300, 0)
-	var sb = StyleBoxFlat.new(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.92 if got else 0.6); sb.set_corner_radius_all(10)
+	var sb = Art.box(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.92 if got else 0.6); sb.set_corner_radius_all(6)
 	sb.border_color = MUSTARD if got else Color(INK, 0.8); sb.set_border_width_all(3 if got else 2)
 	sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 4; sb.content_margin_bottom = 5
 	box.add_theme_stylebox_override("panel", sb)
@@ -556,7 +557,7 @@ func show_kitchen() -> void:
 		var lv = Meta.lv(u.id)
 		var maxed: bool = lv >= u.costs.size()
 		var box = PanelContainer.new()
-		var sb = StyleBoxFlat.new(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9); sb.border_color = MUSTARD if maxed else INK; sb.set_border_width_all(3); sb.set_corner_radius_all(14)
+		var sb = Art.box(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9); sb.border_color = MUSTARD if maxed else INK; sb.set_border_width_all(3); sb.set_corner_radius_all(6)
 		sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 8; sb.content_margin_bottom = 8
 		box.add_theme_stylebox_override("panel", sb)
 		var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 10); box.add_child(h)
@@ -592,7 +593,7 @@ func show_chars(coop_role = "") -> void:
 	for id in D.CHAR_ORDER:
 		var open: bool = Meta.is_unlocked(id)
 		var b = Button.new(); b.custom_minimum_size = Vector2(96, 116) * ck; b.toggle_mode = true; b.button_pressed = id == sel
-		var sb = StyleBoxFlat.new(); sb.bg_color = CREAM if open else Color("#8a7f8c"); sb.border_color = INK; sb.set_border_width_all(4); sb.set_corner_radius_all(16)
+		var sb = Art.box(); sb.bg_color = CREAM if open else Color("#8a7f8c"); sb.border_color = INK; sb.set_border_width_all(4); sb.set_corner_radius_all(6)
 		var sbs = sb.duplicate(); sbs.border_color = Color(D.CHARS[id].col); sbs.set_border_width_all(6)
 		b.add_theme_stylebox_override("normal", sb); b.add_theme_stylebox_override("hover", sb); b.add_theme_stylebox_override("pressed", sbs); b.add_theme_stylebox_override("focus", sbs)
 		var pic = _chef_pic(id, Meta.outfit_for(id), Vector2(90, 94) * ck, 1.05 * ck)
@@ -732,9 +733,9 @@ func show_perks(ids: Array, can_pick: bool) -> void:
 		var tc = Color(tier.col)
 		var b = Button.new(); b.custom_minimum_size = Vector2(200, 240); b.disabled = not can_pick
 		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-			var sb = StyleBoxFlat.new(); sb.bg_color = CREAM.darkened(0.06) if st == "hover" else CREAM
+			var sb = Art.box(); sb.bg_color = CREAM.darkened(0.06) if st == "hover" else CREAM
 			sb.border_color = MUSTARD if (st == "focus" or st == "hover") else (INK if d.tier == "common" else tc)
-			sb.set_border_width_all(6 if st == "focus" or d.tier != "common" else 4); sb.set_corner_radius_all(18)
+			sb.set_border_width_all(6 if st == "focus" or d.tier != "common" else 4); sb.set_corner_radius_all(6)
 			b.add_theme_stylebox_override(st, sb)
 		var col = VBoxContainer.new(); col.set_anchors_preset(Control.PRESET_FULL_RECT); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.alignment = BoxContainer.ALIGNMENT_CENTER; col.add_theme_constant_override("separation", 4)
@@ -793,9 +794,9 @@ func show_recipes(ids: Array, can_pick: bool) -> void:
 			if x.id == id: rc = x
 		var b = Button.new(); b.custom_minimum_size = Vector2(190, 230); b.disabled = not can_pick
 		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-			var sb = StyleBoxFlat.new(); sb.bg_color = CREAM.darkened(0.06) if st == "hover" else CREAM
+			var sb = Art.box(); sb.bg_color = CREAM.darkened(0.06) if st == "hover" else CREAM
 			sb.border_color = MUSTARD if (st == "focus" or st == "hover") else INK
-			sb.set_border_width_all(5 if st == "focus" else 4); sb.set_corner_radius_all(18)
+			sb.set_border_width_all(5 if st == "focus" else 4); sb.set_corner_radius_all(6)
 			b.add_theme_stylebox_override(st, sb)
 		var col = VBoxContainer.new(); col.set_anchors_preset(Control.PRESET_FULL_RECT); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.alignment = BoxContainer.ALIGNMENT_CENTER; col.add_theme_constant_override("separation", 4)

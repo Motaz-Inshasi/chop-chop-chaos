@@ -691,7 +691,7 @@ func _test_hook(args: Array) -> void:
 			"heal": g.make_shop_stock(0)[0].price, "hps": g.hp_scale(), "cost": g.shot_cost("meteor"), "slot": g.slot_cost()}
 		for id in ["holster", "knives", "hands", "apron", "battery", "shoes", "coupon", "greedy", "saver", "slotclub"]:
 			if g.perk(id) < D.PERKS[id].max: g.take_perk(id)
-		if g.max_weapons(p) != e0.slots + 1: bad.append("holster: %d slots" % g.max_weapons(p))
+		if g.max_weapons(p) != e0.slots + (0 if first == "holster" else 1): bad.append("holster: %d slots" % g.max_weapons(p))   # already taken if it was the first pick
 		if p.dmg_mul <= e0.dmg or p.rate_mul <= e0.rate or p.speed <= e0.spd: bad.append("knives/hands/shoes")
 		if p.max_hp != e0.hp + 2 or p.max_energy != e0.en + 50.0: bad.append("apron/battery: hp %d energy %s" % [p.max_hp, p.max_energy])
 		if g.make_shop_stock(0)[0].price >= e0.heal: bad.append("coupon: heal %d" % g.make_shop_stock(0)[0].price)

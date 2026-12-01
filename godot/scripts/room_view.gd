@@ -27,16 +27,16 @@ func _draw() -> void:
 		for x in D.RW:
 			if r.at(x, y) == D.T_DOOR: draw_rect(Rect2(x * T + 4, y * T + 4, T - 8, T - 8), Color(0.17, 0.11, 0.18, 0.16))
 	if r.type == "start":
-		var sb = StyleBoxFlat.new()
-		sb.bg_color = Color(Color(thd.accent), 0.45); sb.set_corner_radius_all(40); sb.border_color = Color(1, 1, 1, 0.6); sb.set_border_width_all(4)
+		var sb = Art.box()
+		sb.bg_color = Color(Color(thd.accent), 0.45); sb.set_corner_radius_all(6); sb.border_color = Color(1, 1, 1, 0.6); sb.set_border_width_all(4)
 		draw_style_box(sb, Rect2((D.CX + 0.5) * T - 150, (D.CY + 0.5) * T - 86, 300, 172))
 	if r.type == "secret":   # a golden rug under the treasure
-		var sb3 = StyleBoxFlat.new()
-		sb3.bg_color = Color(1.0, 0.85, 0.3, 0.2); sb3.set_corner_radius_all(40); sb3.border_color = Color(1, 0.87, 0.35, 0.6); sb3.set_border_width_all(4)
+		var sb3 = Art.box()
+		sb3.bg_color = Color(1.0, 0.85, 0.3, 0.2); sb3.set_corner_radius_all(6); sb3.border_color = Color(1, 0.87, 0.35, 0.6); sb3.set_border_width_all(4)
 		draw_style_box(sb3, Rect2((D.CX + 0.5) * T - 120, (D.CY + 0.5) * T - 70, 240, 150))
 	if r.type == "shop":
-		var sb2 = StyleBoxFlat.new()
-		sb2.bg_color = Color(0.56, 0.86, 0.78, 0.18); sb2.set_corner_radius_all(30); sb2.border_color = Color(1, 0.87, 0.35, 0.45); sb2.set_border_width_all(3)
+		var sb2 = Art.box()
+		sb2.bg_color = Color(0.56, 0.86, 0.78, 0.18); sb2.set_corner_radius_all(6); sb2.border_color = Color(1, 0.87, 0.35, 0.45); sb2.set_border_width_all(3)
 		draw_style_box(sb2, Rect2(2.4 * T, (D.CY + 0.2) * T, 14.2 * T, 2.6 * T))
 	if r.type == "boss":
 		var c = Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T)
