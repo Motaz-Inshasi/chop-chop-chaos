@@ -20,6 +20,7 @@ const RARITY = [
 	{"name": "Rare", "col": Color("#4fb3ff"), "price": 40},
 	{"name": "Epic", "col": Color("#c06bff"), "price": 62},
 	{"name": "Legendary", "col": Color("#ffb52e"), "price": 95},
+	{"name": "Mythic", "col": Color("#ff3045"), "price": 150},   # only from boss and golden chests, or the workbench
 ]
 const SPRINKLES = ["#ef4b3f", "#ffc23d", "#7fd0ff", "#8fdcc8", "#ff8ad8", "#b48cff"]
 
@@ -59,7 +60,7 @@ const WEAPONS = {
 	"foam": {"name": "Foam Blaster", "tier": 0, "rate": 5.0, "dmg": 1.0, "speed": 500.0, "spread": 0.06, "count": 1, "life": 0.9, "kind": "blob", "col": "#bfefff", "r": 6.5, "slow": 0.6, "sfx": "squirt", "kick": 2.0, "trait": "Fizzy foam that makes veggies sluggish."},
 	"bbq": {"name": "BBQ Sauce Splasher", "tier": 0, "rate": 5.0, "dmg": 1.4, "speed": 540.0, "spread": 0.06, "count": 1, "life": 0.85, "kind": "blob", "col": "#7a3a1e", "r": 7.0, "knock": 1.8, "sfx": "squirt", "kick": 4.0, "trait": "Smoky globs that shove veggies back."},
 	"olive": {"name": "Olive Pitter", "tier": 0, "rate": 9.0, "dmg": 0.75, "speed": 680.0, "spread": 0.08, "count": 1, "life": 0.8, "kind": "pea", "col": "#4b5d23", "r": 4.5, "sfx": "pip", "kick": 2.0, "trait": "Rapid-fire olive pits."},
-	"spatula": {"name": "Spatula Slapper", "tier": 0, "rate": 1.8, "dmg": 1.8, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "swing", "col": "#b9c2cc", "r": 10.0, "knock": 3.0, "swing": {"r": 100.0, "arc": 2.2}, "sfx": "whir", "kick": 5.0, "trait": "Swing to slap veggies away and bat their shots straight back."},
+	"spatula": {"name": "Spatula Slapper", "tier": 0, "rate": 1.8, "dmg": 1.8, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "swing", "col": "#b9c2cc", "r": 10.0, "knock": 3.0, "melee": true, "bat": true, "swing": {"r": 100.0, "arc": 2.2}, "sfx": "whir", "kick": 5.0, "trait": "Swing to slap veggies away and bat their shots straight back."},
 	"salt": {"name": "Salt Shaker", "tier": 0, "rate": 0.8, "dmg": 0.7, "speed": 620.0, "spread": 0.05, "count": 3, "fan": 0.2, "life": 0.6, "kind": "pellet", "col": "#f4f4f4", "r": 3.5, "turret": {"life": 6.0, "max": 2, "rate": 1.8, "range": 340.0}, "sfx": "crack", "kick": 3.0, "trait": "Plant a shaker that salts nearby veggies by itself. Two at a time."},
 	"sprout": {"name": "Sprout Bouncer", "tier": 0, "rate": 3.0, "dmg": 1.6, "speed": 460.0, "spread": 0.05, "count": 1, "life": 1.2, "kind": "pea", "col": "#7fbf4d", "r": 6.5, "bounce": 2, "sfx": "bonk", "kick": 3.0, "trait": "Little sprouts that bounce off walls."},
 	"noodle": {"name": "Noodle Whip", "tier": 0, "rate": 1.6, "dmg": 1.5, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "whip", "col": "#ffe3a0", "r": 5.0, "whip": {"len": 190.0, "w": 16.0, "tip": 2.0}, "sfx": "whir", "kick": 3.0, "trait": "Crack it at every veggie in a line. The tip hits hardest."},
@@ -125,6 +126,15 @@ const WEAPONS = {
 	"fugu": {"name": "Fugu Cannon", "tier": 3, "rate": 0.9, "dmg": 3.0, "speed": 360.0, "spread": 0.02, "count": 1, "life": 0.9, "kind": "orb", "col": "#f2d070", "r": 10.0, "drag": 0.8, "split": {"n": 12, "dmg": 1.2, "speed": 420.0, "life": 0.45, "r": 4.0, "kind": "dart", "col": "#e8c070"}, "sfx": "pop", "kick": 7.0, "shake": 2.0, "trait": "A pufferfish that bursts into a ring of spines."},
 	"dragonroll": {"name": "Dragon Roll", "tier": 4, "rate": 1.6, "dmg": 3.0, "speed": 420.0, "spread": 0.05, "count": 1, "life": 2.2, "kind": "dart", "col": "#6cc456", "r": 10.0, "homing": 4.5, "pierce": 4, "wave": {"a": 8.0, "f": 10.0}, "sfx": "whir", "kick": 5.0, "trait": "A sushi dragon that hunts veggies and bites through 4."},
 	"harpoon": {"name": "Bluefin Harpoon", "tier": 4, "rate": 0.8, "dmg": 6.0, "speed": 900.0, "spread": 0.0, "count": 1, "life": 0.8, "kind": "dart", "col": "#c8d4e0", "r": 9.0, "pierce": 99, "pull": true, "sfx": "rail", "kick": 9.0, "shake": 4.0, "trait": "Skewers every veggie in a line and reels them in."},
+	# melee: free to use ("melee"), up close
+	"santoku": {"name": "Santoku Slicer", "tier": 0, "rate": 3.2, "dmg": 1.2, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "swing", "col": "#e8eef4", "r": 8.0, "melee": true, "swing": {"r": 82.0, "arc": 1.5}, "combo": {"n": 3, "mul": 2.5}, "sfx": "slice", "kick": 8.0, "trait": "Quick slashes; every third is a heavy finishing cut. Cuts veggie shots out of the air."},
+	"tenderizer": {"name": "Meat Tenderizer", "tier": 0, "rate": 1.1, "dmg": 3.2, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "slam", "col": "#c8ccd4", "r": 8.0, "melee": true, "slam": {"r": 95.0, "stun": 0.8}, "sfx": "bonk", "kick": 10.0, "shake": 4.0, "trait": "Pound the floor: the shockwave around you leaves veggies seeing stars."},
+	"rollingpin": {"name": "Rolling Pin Rush", "tier": 1, "rate": 1.1, "dmg": 3.0, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "rush", "col": "#e0b878", "r": 8.0, "melee": true, "rush": {"dist": 170.0, "w": 24.0}, "sfx": "whir", "kick": 8.0, "shake": 3.0, "trait": "Charge ahead and flatten every veggie in your path."},
+	"chopper": {"name": "Bone Chopper", "tier": 1, "rate": 0.9, "dmg": 5.0, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "swing", "col": "#b8c0c8", "r": 8.0, "melee": true, "swing": {"r": 92.0, "arc": 1.6}, "knock": 2.0, "execute": 0.25, "sfx": "slice", "kick": 10.0, "shake": 3.0, "trait": "Slow, heavy chops. Finishes off any veggie under a quarter health."},
+	"rapier": {"name": "Breadstick Rapier", "tier": 2, "rate": 3.4, "dmg": 1.7, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.14, "kind": "thrust", "col": "#e0b070", "r": 8.0, "melee": true, "thrust": true, "whip": {"len": 135.0, "w": 12.0, "tip": 2.0}, "sfx": "tink", "kick": 6.0, "trait": "Lightning-fast thrusts with a long reach. The tip always crits."},
+	"pizzapeel": {"name": "Pizza Peel", "tier": 2, "rate": 1.3, "dmg": 2.4, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "swing", "col": "#c89858", "r": 8.0, "melee": true, "swing": {"r": 96.0, "arc": 2.0}, "fling": {"speed": 620.0, "t": 0.5, "mul": 2.0}, "sfx": "whir", "kick": 9.0, "trait": "Scoop veggies up and fling them into their friends."},
+	"flail": {"name": "Sausage Link Flail", "tier": 3, "rate": 5.0, "dmg": 1.3, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "flail", "col": "#c8584a", "r": 8.0, "melee": true, "flail": {"r": 78.0, "slow": 0.65}, "sfx": "", "kick": 12.0, "trait": "Hold to whirl it round you: it hits everything close and swats shots away, but you walk slower."},
+	"katana": {"name": "Kitchen Katana", "tier": 5, "rate": 1.2, "dmg": 6.0, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "swing", "col": "#ff3045", "r": 8.0, "melee": true, "charge": 0.8, "swing": {"r": 90.0, "arc": 2.0}, "katana": {"marks": 5, "range": 340.0, "every": 0.16}, "sfx": "slice", "kick": 10.0, "shake": 5.0, "trait": "Hold to mark up to 5 cuts on veggies in reach, let go to dash through them all in one stroke."},
 }
 
 ## What a fortune cookie can hide; each shot merges one of these into its weapon.
@@ -195,7 +205,7 @@ const STATION_INFO = {
 	"trophies": {"name": "Trophies", "col": "#ffcf4a", "tag": "TROPHY SHELF", "desc": "Goals that pay stars."},
 	"bench": {"name": "Workbench", "col": "#ffc23d", "tag": "BUILD A WEAPON  ·  ONE RUN", "desc": "Build a weapon you've found for stars. Your next run starts with it."},
 }
-const CRAFT_STARS = [10, 20, 35, 55, 80]   # the workbench, by rarity
+const CRAFT_STARS = [10, 20, 35, 55, 80, 120]   # the workbench, by rarity
 
 const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna", "coco", "mei", "tex", "fizz", "pip"]
 const UNLOCKS = {
@@ -467,7 +477,7 @@ const THEMES = [
 	{"key": "sushi", "name": "The Sushi Bar", "song": "sushi", "void": "#0d1820", "accent": "#ff8a6a", "dust": "#e8f4ff", "ice": false, "ambient": Color(0.8, 0.83, 0.9), "boss_ambient": Color(0.72, 0.75, 0.82)},
 	{"key": "banquet", "name": "The Grand Banquet", "song": "banquet", "void": "#170a12", "accent": "#ffcf5a", "dust": "#fff4e0", "ice": false, "ambient": Color(0.72, 0.62, 0.7), "boss_ambient": Color(0.66, 0.57, 0.64)},
 ]
-const TIER_W = [[55.0, 30.0, 12.0, 3.0, 0.6], [35.0, 34.0, 20.0, 9.0, 2.0], [18.0, 30.0, 28.0, 17.0, 7.0], [14.0, 27.0, 29.0, 20.0, 10.0], [10.0, 24.0, 30.0, 23.0, 13.0]]
+const TIER_W = [[55.0, 30.0, 12.0, 3.0, 0.6, 0.0], [35.0, 34.0, 20.0, 9.0, 2.0, 0.15], [18.0, 30.0, 28.0, 17.0, 7.0, 0.4], [14.0, 27.0, 29.0, 20.0, 10.0, 0.6], [10.0, 24.0, 30.0, 23.0, 13.0, 0.9]]
 const QUIPS_CLEAR = ["CLEAN PLATE!", "ORDER UP!", "CHEF'S KISS!", "NICE CHOP!"]
 const QUIPS_HURT = ["OUCH!", "YIKES!", "HOT HOT!", "OOF!"]
 const QUIPS_KILL = ["SPLAT!", "SQUISH!", "DICED!", "MASHED!"]
@@ -538,7 +548,7 @@ static func ult_speed(c: Dictionary) -> String:
 
 # Energy: every weapon except a chef's starter spends it per shot; veggies drop orbs, each new floor refills half.
 const ENERGY_MAX = 200.0
-const ENERGY_PER_SEC = [2.0, 3.0, 4.0, 5.5, 7.0]   # what holding fire drains per second, by rarity
+const ENERGY_PER_SEC = [2.0, 3.0, 4.0, 5.5, 7.0, 8.5]   # what holding fire drains per second, by rarity
 const ENERGY_ORB = 6.0
 
 ## Energy one shot of weapon k costs: priced so weapons of a rarity drain alike per second of fire. Starters are free.
@@ -546,7 +556,7 @@ static func shot_cost(k: String) -> float:
 	for c in CHARS.values():
 		if c.weapon == k: return 0.0
 	var w: Dictionary = WEAPONS[k]
-	if w.has("heat"): return 0.0   # it overheats instead
+	if w.has("heat") or w.has("melee"): return 0.0   # it overheats instead; melee never needs energy
 	return ENERGY_PER_SEC[w.tier] * (1.0 / w.rate + w.get("charge", 0.0))
 
 ## "2-3" for the 8th floor of a run (kitchen 2, floor 3); n counts from 1.

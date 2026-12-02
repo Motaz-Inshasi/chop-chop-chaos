@@ -127,6 +127,75 @@ def harpoon():
     p.line([(11, 9), (20, 9)], "#b8c2cc").dot(26, 9, "#ffffff").line([(2, 10), (9, 10)], "#a8784a")
     return p.im
 
+# ---------------------------------------------------------------- melee tools (same frame: held at the grip, pointing right)
+STEEL, STEEL_HI, STEEL_LO = "#d8dee6", "#ffffff", "#9aa4b0"
+
+def santoku():
+    p = Px(38, 20)
+    p.rect(2, 9, 10, 11, DARKWOOD).poly([(11, 7), (27, 7), (31, 9), (29, 11), (11, 11)], STEEL)
+    p.outline()
+    p.line([(11, 7), (27, 7)], STEEL_LO).line([(12, 11), (28, 10)], STEEL_HI).dot(5, 10, "#c8a050").dot(8, 10, "#c8a050")
+    for x in (14, 18, 22): p.dot(x, 9, STEEL_LO)
+    return p.im
+
+def tenderizer():
+    p = Px(38, 20)
+    p.rect(2, 9, 17, 10, WOOD).rect(18, 4, 27, 15, "#b8bec8")
+    p.outline()
+    p.line([(3, 9), (16, 9)], "#b8845a").line([(18, 4), (18, 15)], "#8a929e")
+    for y in (5, 8, 11, 14):
+        for x in (20, 23, 26): p.dot(x, y, "#ffffff").dot(x + 1, y, "#7a828e")
+    return p.im
+
+def rollingpin():
+    p = Px(38, 20)
+    p.rect(1, 9, 6, 11, DARKWOOD).rect(7, 6, 28, 14, "#e0b878").rect(29, 9, 33, 11, DARKWOOD)
+    p.outline()
+    p.line([(8, 7), (27, 7)], "#f4d8a0").line([(8, 13), (27, 13)], "#b88a50")
+    for x in (12, 18, 24): p.dot(x, 10, "#c89a60")
+    return p.im
+
+def chopper():
+    p = Px(38, 20)
+    p.rect(2, 9, 10, 11, "#3a2a22").rect(11, 3, 27, 13, "#c8d0d8")
+    p.outline()
+    p.line([(11, 3), (27, 3)], "#8a94a0").line([(11, 13), (27, 13)], STEEL_HI).ell(22, 5, 25, 8, O)
+    p.dot(4, 10, "#c8c8c8").dot(8, 10, "#c8c8c8").line([(13, 5), (13, 11)], "#e8eef4")
+    return p.im
+
+def rapier():
+    p = Px(38, 20)
+    p.rect(3, 9, 8, 11, "#6a3a22").ell(8, 5, 12, 15, "#e8b040").rect(13, 8, 34, 11, "#e0b070")
+    p.outline()
+    p.line([(9, 6), (9, 14)], "#fff0a0").line([(14, 8), (33, 8)], "#f8d8a0").line([(14, 11), (33, 11)], "#b8844a")
+    for x in range(16, 33, 4): p.dot(x, 9, "#fff6e0").dot(x + 2, 10, "#8a5a30")
+    return p.im
+
+def pizzapeel():
+    p = Px(38, 20)
+    p.rect(1, 9, 18, 10, WOOD).ell(18, 2, 35, 17, "#d8a868")
+    p.outline()
+    p.line([(2, 9), (17, 9)], "#b8845a").ell(21, 5, 32, 14, "#e8c088")
+    for (x, y) in [(24, 8), (28, 11), (26, 13), (30, 7)]: p.dot(x, y, "#c89050")
+    return p.im
+
+def flail():
+    p = Px(38, 20)
+    p.rect(2, 9, 10, 11, DARKWOOD)
+    for x in (11, 14): p.ell(x, 8, x + 3, 12, "#d8705a")
+    p.ell(18, 5, 30, 15, "#c8584a")
+    p.outline()
+    p.line([(20, 7), (27, 7)], "#ff9a88").dot(29, 10, "#f4e0c0").dot(18, 10, "#f4e0c0").dot(12, 9, "#ffb0a0").dot(15, 9, "#ffb0a0")
+    return p.im
+
+def katana():
+    p = Px(38, 20)
+    p.rect(1, 9, 9, 11, "#3a1a20").rect(10, 6, 11, 14, "#e8b040").poly([(12, 8), (33, 8), (36, 7), (35, 10), (12, 11)], STEEL)
+    p.outline()
+    for x in range(2, 9, 2): p.dot(x, 10, "#ff3045")
+    p.line([(12, 8), (33, 8)], STEEL_HI).line([(13, 10), (33, 10)], "#ff3045").dot(35, 8, STEEL_HI).line([(10, 7), (10, 13)], "#fff0a0")
+    return p.im
+
 # ---------------------------------------------------------------- shots (centred, pointing right)
 def shot(w, h, build):
     p = Px(w, h); build(p); return p.im
@@ -151,7 +220,9 @@ SHOTS = {
     "harpoon": lambda: shot(20, 7, lambda p: (p.rect(1, 3, 14, 3, "#c8d4e0"), p.poly([(14, 1), (18, 3), (14, 5)], "#c8d4e0"), p.outline(), p.dot(15, 3, "#ffffff"))),
 }
 GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, "onigiri": onigiri, "takoyaki": takoyaki,
-        "nori": nori, "eel": eel, "sashimi": sashimi, "fugu": fugu, "dragonroll": dragonroll, "harpoon": harpoon}
+        "nori": nori, "eel": eel, "sashimi": sashimi, "fugu": fugu, "dragonroll": dragonroll, "harpoon": harpoon,
+        "santoku": santoku, "tenderizer": tenderizer, "rollingpin": rollingpin, "chopper": chopper, "rapier": rapier,
+        "pizzapeel": pizzapeel, "flail": flail, "katana": katana}
 
 if __name__ == "__main__":
     path = os.path.join(OUT, "extra.json")

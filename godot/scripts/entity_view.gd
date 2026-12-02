@@ -577,7 +577,19 @@ func _draw_chef(p) -> void:
 
 func _draw_weapon(p, bob: float, mod: Color) -> void:
 	var o: Vector2 = p.pos + Puppet.grip(p, bob)
-	Art.draw(self, "weapon_" + p.weapons[p.wi], o, 0, false, p.aim, Vector2(1, -1 if cos(p.aim) < 0 else 1), mod)
+	var w: Dictionary = D.WEAPONS.get(p.weapons[p.wi], {})
+	var a: float = p.aim
+	if w.has("melee") and p.recoil > 0 and not w.has("flail") and not w.has("thrust"):   # a swing sweeps across the aim and settles back
+		var s: float = 1.0 - clampf(p.recoil / w.kick, 0, 1)
+		var arc: float = w.get("swing", {"arc": 1.6}).arc * 0.6 * (1.0 if cos(p.aim) >= 0 else -1.0)
+		a += lerpf(-arc, arc, s / 0.6) if s < 0.6 else lerpf(arc, 0.0, (s - 0.6) / 0.4)
+	Art.draw(self, "weapon_" + p.weapons[p.wi], o, 0, false, a, Vector2(1, -1 if cos(p.aim) < 0 else 1), mod)
+	if w.has("flail") and p.recoil > 0:   # the links whirl round the chef
+		var head: Vector2 = p.pos + Vector2(0, -16) + Vector2.from_angle(game.t * 14.0 * (1.0 if p.facing >= 0 else -1.0)) * w.flail.r
+		for i in 5:
+			var q: Vector2 = o.lerp(head, (i + 1) / 6.0)
+			Px.circle(self, q, 5, INK); Px.circle(self, q, 3, Color("#d8705a"))
+		Px.circle(self, head, 11, INK); Px.circle(self, head, 9, Color(w.col)); Px.circle(self, head + Vector2(-3, -3), 3, Color("#ffb0a0"))
 
 func _draw_tag(p) -> void:
 	var col = Color(D.CHARS[p.ch].col)

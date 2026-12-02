@@ -25,10 +25,20 @@ func _draw() -> void:
 			Px.arc(self, p.pos + Vector2(0, -80), 10, -PI / 2, -PI / 2 + TAU * p.heat, 24, Color.WHITE if p.jam_t > 0 else Color(1, 0.75 - p.heat * 0.55, 0.25), 4)
 		if hw.has("spin") and p.spin > 0.02 and p.spin < 0.99:   # spinning up
 			Px.arc(self, p.pos + Vector2(0, -80), 8, -PI / 2, -PI / 2 + TAU * p.spin, 20, Color("#ffd24a"), 3)
+		var seen = {}
+		for uid in p.marks:   # Kitchen Katana: a red notch over each mark (stacked when a veggie is marked twice)
+			var at = null
+			if uid == -1 and g.boss != null: at = Vector2(g.boss.pos.x, g.boss.pos.y - g.boss.r * 2.2)
+			for e in g.enemies:
+				if e.uid == uid: at = e.pos + Vector2(0, -e.r * 2 - 16)
+			if at == null: continue
+			at += Vector2(0, -12 * seen.get(uid, 0)); seen[uid] = seen.get(uid, 0) + 1
+			draw_colored_polygon(PackedVector2Array([at + Vector2(-9, -9), at + Vector2(9, -9), at + Vector2(0, 3)]), INK)
+			draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -7), at + Vector2(6, -7), at + Vector2(0, 0)]), Color("#ff3045"))
 	for b in g.pbul:
 		if b.kind == "puddle": continue   # drawn on the floor by EntityView
 		if b.kind == "lasso" and b.owner != null: _noodle(g.muzzle(b.owner), b.pos)
-		if b.kind == "whip":
+		if b.kind == "whip" or b.kind == "thrust":
 			_whip(b)
 			continue
 		var key: String = b.key if b.kind == "bat" else "pb_" + b.key   # a batted veggie shot keeps its look
@@ -92,6 +102,11 @@ func _beam(from: Vector2, a: float, l: float, t: float) -> void:
 
 ## Noodle Whip: the noodle snaps out to full length, then goes slack.
 func _whip(b) -> void:
+	if b.kind == "thrust":   # Breadstick Rapier: a straight jab that shoots out and pulls back
+		var to: Vector2 = b.pos + Vector2.from_angle(b.rot) * b.r * sin(PI * clampf(b.age / 0.14, 0, 1))
+		draw_line(b.pos, to, INK, 9); draw_line(b.pos, to, b.col, 5)
+		Px.circle(self, to, 4, Color("#fff0c8"))
+		return
 	var k: float = clampf(b.age / 0.06, 0, 1)
 	var slack: float = clampf((b.age - 0.06) / 0.14, 0, 1)
 	var d = Vector2.from_angle(b.rot)

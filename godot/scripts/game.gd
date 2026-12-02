@@ -70,6 +70,10 @@ class Player:
 	var heat = 0.0       # overheat weapons (espresso): 0 cold .. 1 jams
 	var jam_t = 0.0      # overheated: seconds until it fires again
 	var fire_was = false # fire was held last frame (letting go pops jelly beans)
+	var swing_n = 0      # Santoku: slashes in the current string (every combo.n-th is the finisher)
+	var swing_last = -9.0
+	var marks = []       # Kitchen Katana: uids of the veggies marked while it's held (-1 = the boss; one can repeat)
+	var mark_t = 0.0
 	var pet = ""         # D.PETS id of the pet following this chef
 	var wlv = {}         # weapon key -> upgrade level, 0..D.WEAPON_MAX_LV
 	var outfit = ""      # D.OUTFITS id this chef wears (looks only)
@@ -124,6 +128,11 @@ class Enemy:
 	var jelly_dmg = 0.0
 	var jelly_t = 0.0
 	var jelly_owner = null
+	var fling_t = 0.0    # Pizza Peel: flying, bowling over the veggies it crashes into
+	var fling_v = Vector2()
+	var fling_dmg = 0.0
+	var fling_owner = null
+	var fling_hit = {}
 	var target = Vector2()
 
 class Bullet:
@@ -665,7 +674,7 @@ func _process(delta: float) -> void:
 	update_enemies(edt)
 	if boss and boss.get("chill_t", 0.0) > 0: boss.chill_t -= dt
 	if boss: Bosses.update(self, dt * (0.6 if frz else 1.0) * (0.5 if boss.get("chill_t", 0.0) > 0 else 1.0))
-	update_pbullets(dt); _jelly_tick(dt); update_strikes(dt); Ults.update_turrets(self, dt); update_ebullets(edt)
+	update_pbullets(dt); _jelly_tick(dt); _fling_tick(dt); update_strikes(dt); Ults.update_turrets(self, dt); update_ebullets(edt)
 	Hazards.update(self, edt)
 	update_pickups(dt); update_interact(dt)
 	for pr in room.props: pr.flash -= dt
@@ -955,7 +964,8 @@ func _steer(p: Player, dt: float) -> void:
 		if p.ch == "yuki" and not guest: _yuki_dash_cut(p)
 	elif not coast:
 		var k = 1 - exp(-(4.5 if theme.ice else 16.0) * dt)
-		var spd = p.speed * (1.4 if pw(p, "speed") else 1.0) * (1.5 if p.ult_kind == "sugar" else 1.0) * (0.55 if p.ink_t > 0 else 1.0)
+		var hw: Dictionary = D.WEAPONS[p.weapons[p.wi]]
+		var spd = p.speed * (1.4 if pw(p, "speed") else 1.0) * (1.5 if p.ult_kind == "sugar" else 1.0) * (0.55 if p.ink_t > 0 else 1.0) * (hw.flail.slow if hw.has("flail") and p.recoil > 0 else 1.0)
 		p.vel += (mv * spd - p.vel) * k
 	p.ink_t = maxf(0.0, p.ink_t - dt)
 	p.pos = World.move_box(room, p.pos, p.vel * dt, p.r)[0]
@@ -988,12 +998,12 @@ func update_player(p: Player, dt: float) -> void:
 	p.blink_t -= dt
 	if p.blink_t < -0.12: p.blink_t = rng.randf_range(2, 4.5)
 	if p.inp.swap and p.weapons.size() > 1:
-		p.wi = (p.wi + 1) % p.weapons.size(); sfx("swap"); p.charge = 0.0; p.spin = 0.0
+		p.wi = (p.wi + 1) % p.weapons.size(); sfx("swap"); p.charge = 0.0; p.spin = 0.0; p.marks.clear()
 		_swap_name(p)
 	p.inp.swap = false
 	if p.inp.wi >= 0:
 		if p.inp.wi < p.weapons.size() and p.inp.wi != p.wi:
-			p.wi = p.inp.wi; sfx("swap"); p.charge = 0.0; p.spin = 0.0
+			p.wi = p.inp.wi; sfx("swap"); p.charge = 0.0; p.spin = 0.0; p.marks.clear()
 			_swap_name(p)
 		p.inp.wi = -1
 	if p.inp.item >= 0:
@@ -1019,10 +1029,11 @@ func update_player(p: Player, dt: float) -> void:
 			if p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0:
 				p.charge = minf(cw.charge, p.charge + dt)
 				if rng.randf() < dt * 14 * p.charge: puff(muzzle(p) + Vector2(0, -10), Color.WHITE, 0.6)
+				if cw.has("katana"): _katana_mark(p, cw, dt)
 				if p.charge >= cw.charge: fire_weapon(p)   # full: blows by itself, so holding fire on a phone still works
 			elif not p.inp.fire:
 				if p.charge > 0.12: fire_weapon(p)
-				p.charge = 0.0
+				p.charge = 0.0; p.marks.clear()
 		elif cw.has("heat") and p.jam_t > 0:   # jammed: it only steams
 			if rng.randf() < dt * 10: puff(muzzle(p) + Vector2(0, -8), Color.WHITE, 0.7)
 		elif p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0: fire_weapon(p)
@@ -1114,7 +1125,11 @@ func fire_weapon(p: Player) -> void:
 	if w.has("strike"): _call_meteors(p, w, n, dmul, rmul, hand)
 	elif w.has("beam"): _fire_beam(p, w, dmul, rmul, hand)
 	elif w.has("whip"): _crack_whip(p, w, dmul, rmul, hand)
+	elif w.has("katana"): _katana(p, w, dmul, rmul)
 	elif w.has("swing"): _swing(p, w, dmul, rmul)
+	elif w.has("slam"): _slam(p, w, dmul, rmul)
+	elif w.has("rush"): _rush(p, w, dmul, rmul)
+	elif w.has("flail"): _flail(p, w, dmul, rmul)
 	elif w.has("drone") or w.has("turret"): _deploy_drone(p, w)
 	else:
 		for i in n:
@@ -1135,7 +1150,7 @@ func fire_weapon(p: Player) -> void:
 			if w.has("charge") and w.has("explode"):
 				b.w = w.duplicate(true); b.w.explode.r *= 0.4 + 0.6 * ck
 			pbul.append(b)
-	p.recoil = w.kick; p.muzzle_t = 0.06
+	p.recoil = w.kick; p.muzzle_t = 0.0 if w.has("melee") else 0.06   # a melee weapon's swing reads p.recoil
 	if w.has("shake") and p == me: add_shake(w.shake * ck)
 	if pw(p, "rapid"): add_part({"pos": hand, "vel": Vector2(cos(p.aim) * 60 + rng.randf_range(-30, 30), -rng.randf_range(40, 90)), "type": "ember", "size": rng.randf_range(2, 3.5), "life": 0.35, "col": Color("#ff7a2f"), "drag": 1.0})
 	for i in 3: add_part({"pos": hand, "vel": Vector2.from_angle(p.aim) * rng.randf_range(40, 140) + Vector2(rng.randf_range(-30, 30), rng.randf_range(-30, 30)), "type": "dot", "size": rng.randf_range(2, 4), "life": 0.2, "col": Color(w.col)})
@@ -1527,11 +1542,12 @@ func equip_weapon(p: Player, id: String) -> void:
 	sfx("equip"); float_text(p.pos + Vector2(0, -88), d.name.to_upper() + "!", col, 1.5, 20)
 	for i in 12: add_part({"pos": p.pos + Vector2(0, -24), "vel": Vector2(rng.randf_range(-150, 150), rng.randf_range(-150, 60)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.5, "col": col, "drag": 3.0})
 
-func roll_weapon(min_tier: int, bonus = 0.0, avoid = []) -> String:
+## A weapon of min_tier or better, more often rarer with bonus; Mythic only when asked for (boss and golden chests).
+func roll_weapon(min_tier: int, bonus = 0.0, avoid = [], mythic = false) -> String:
 	var row: Array = D.TIER_W[mini(fi, D.TIER_W.size() - 1)]
 	if mod == "lucky": bonus += 1.0
 	var wts = []
-	for i in row.size(): wts.append(0.0 if i < min_tier else row[i] * (1.0 + bonus * i))
+	for i in row.size(): wts.append(0.0 if i < min_tier or (i >= 5 and not mythic) else row[i] * (1.0 + bonus * i))
 	var total = 0.0
 	for v in wts: total += v
 	var r = rng.randf() * total
@@ -1587,7 +1603,7 @@ func open_chest(ch: Dictionary) -> void:
 	flash_light(cp + Vector2(0, -20), col, 1.2, 1.6)
 	var wp = cp + Vector2(0, 48)
 	if ch.tier == "boss":
-		room.pickups.append(_pickup("weapon", roll_weapon(3, 0.5 + _luck()), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 6); drop_energy(cp + Vector2(0, 30), 8)
+		room.pickups.append(_pickup("weapon", roll_weapon(3, 0.5 + _luck(), [], true), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 6); drop_energy(cp + Vector2(0, 30), 8)
 	elif ch.tier == "treasure":
 		room.pickups.append(_pickup("weapon", roll_weapon(2, _luck()), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 3); drop_energy(cp + Vector2(0, 30), 5)
 	else:
@@ -1929,7 +1945,7 @@ func update_pbullets(dt: float) -> void:
 		var b: Bullet = pbul[i]
 		var w: Dictionary = b.w
 		b.age += dt
-		if b.kind == "whip":   # only the noodle's look: its crack already hit
+		if b.kind == "whip" or b.kind == "thrust":   # only the noodle's (or breadstick's) look: its crack already hit
 			b.life -= dt
 			if b.life <= 0: pbul.remove_at(i)
 			continue
@@ -2093,17 +2109,25 @@ func _crack_whip(p: Player, w: Dictionary, dmul: float, rmul: float, hand: Vecto
 			Bosses.damage(self, w.dmg * dmul * (w.whip.tip if along > l * 0.66 else 1.0), along > l * 0.66, false, p)
 			tip_hit = tip_hit or along > l * 0.66
 	var b = Bullet.new()
-	b.pos = hand; b.vel = dir; b.rot = p.aim; b.r = l; b.r0 = l; b.life = w.life; b.kind = "whip"; b.key = "noodle"; b.w = w; b.col = Color(w.col); b.owner = p
+	b.pos = hand; b.vel = dir; b.rot = p.aim; b.r = l; b.r0 = l; b.life = w.life; b.kind = "thrust" if w.has("thrust") else "whip"; b.key = "noodle"; b.w = w; b.col = Color(w.col); b.owner = p
 	pbul.append(b)
 	add_part({"pos": hand + dir * l, "type": "star", "size": 9.0 if tip_hit else 5.0, "life": 0.25, "col": Color.WHITE})
 	if tip_hit: sfx("crack"); add_shake(2)
 
-## Spatula: one wide slap in front of the chef. Veggies in the arc are hit and knocked away; veggie shots in it fly
-## back as the chef's own and hit as hard as the slap.
+## Melee swings (Spatula, Santoku, Bone Chopper, Pizza Peel, a Katana with nothing marked): one wide sweep in front of
+## the chef. Veggies in the arc are hit (and knocked away by w.knock); veggie shots in it are cut out of the air, or with
+## w.bat fly back as the chef's own and hit as hard as the slap. w.combo: every n-th slash in a string is a heavy
+## finisher. w.execute: finishes off a veggie under that share of its health. w.fling: hit veggies fly off (_fling_tick).
 func _swing(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
 	var c: Vector2 = p.pos + Vector2(0, -18)
 	var rr: float = w.swing.r * rmul
 	var half: float = w.swing.arc / 2
+	var fin = false
+	if w.has("combo"):   # a string breaks after 0.8 s without a slash
+		if t - p.swing_last > 0.8: p.swing_n = 0
+		p.swing_n += 1; p.swing_last = t
+		fin = p.swing_n % w.combo.n == 0
+		if fin: dmul *= w.combo.mul; rr *= 1.25; half *= 1.3
 	var in_arc = func(q: Vector2, extra: float) -> bool:
 		var d: Vector2 = q - c
 		return d.length() < rr + extra and absf(wrapf(d.angle() - p.aim, -PI, PI)) < half + extra / maxf(d.length(), 1.0)
@@ -2112,21 +2136,147 @@ func _swing(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
 		var ep: Vector2 = e.pos + Vector2(0, -e.r)
 		if not in_arc.call(ep, e.r): continue
 		var dir = (ep - c).normalized()
-		damage_enemy(e, w.dmg * dmul, dir, false, p)
-		if e.type != "cone": e.kb += dir * 170.0 * (w.knock - 1.0)
-	if boss_hittable() and in_arc.call(Vector2(boss.pos.x, boss.pos.y - boss.r), boss.r * 0.9): Bosses.damage(self, w.dmg * dmul, false, false, p)
+		var chop: bool = w.has("execute") and e.hp <= e.max_hp * w.execute
+		damage_enemy(e, maxf(w.dmg * dmul, e.hp + 0.01) if chop else w.dmg * dmul, dir, chop or fin, p)
+		if chop: float_text(ep + Vector2(0, -34), "CHOP!", Color("#ff6a5e"), 0.8, 20)
+		if e.dead or e.type == "cone": continue
+		e.kb += dir * 170.0 * (w.get("knock", 1.0) - 1.0)
+		if w.has("fling"):
+			e.fling_t = w.fling.t; e.fling_v = dir * w.fling.speed; e.fling_dmg = w.dmg * dmul * w.fling.mul; e.fling_owner = p; e.fling_hit = {}
+			e.stun_t = maxf(e.stun_t, w.fling.t)
+	if boss_hittable() and in_arc.call(Vector2(boss.pos.x, boss.pos.y - boss.r), boss.r * 0.9): Bosses.damage(self, w.dmg * dmul, fin, false, p)
 	var batted = 0
 	for i in range(ebul.size() - 1, -1, -1):
 		var eb: Bullet = ebul[i]
 		if not in_arc.call(eb.pos, eb.r): continue
-		ebul.remove_at(i); batted += 1
+		ebul.remove_at(i)
+		if not w.get("bat", false):
+			puff(eb.pos, eb.col, 0.6)
+			continue
+		batted += 1
 		var b = Bullet.new()
 		b.pos = eb.pos; b.vel = (eb.pos - c).normalized() * maxf(520.0, eb.vel.length() * 1.4); b.r = maxf(eb.r, 6.0); b.r0 = b.r
 		b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.life = 1.2; b.kind = "bat"; b.key = "eb_" + eb.kind; b.w = {"col": w.col}; b.col = eb.col; b.rot = b.vel.angle(); b.owner = p
 		pbul.append(b)
-	add_part({"pos": c + Vector2.from_angle(p.aim) * rr * 0.55, "type": "slash", "size": rr * 1.3, "life": 0.2, "rot": p.aim, "col": Color.WHITE})
+	add_part({"pos": c + Vector2.from_angle(p.aim) * rr * 0.55, "type": "slash", "size": rr * 1.3, "life": 0.2, "rot": p.aim, "col": Color("#ffdf5a") if fin else Color.WHITE})
+	if fin: sfx("crack"); add_shake(3)
 	if batted > 0:
 		sfx("clang"); float_text(c + Vector2(0, -62), "RETURN TO SENDER!" if batted > 2 else "BATTED!", Color("#cfe8ff"), 0.8, 16)
+
+## Meat Tenderizer: pound the floor. Every veggie within slam.r is hit, shoved out and left dizzy.
+func _slam(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
+	var c: Vector2 = p.pos + Vector2(0, -6)
+	var r: float = w.slam.r * rmul
+	for e in enemies.duplicate():
+		if e.dead or e.state == "spawn": continue
+		var d: Vector2 = e.pos - c
+		if d.length() > r + e.r: continue
+		damage_enemy(e, w.dmg * dmul, d, false, p)
+		if not e.dead: e.stun_t = maxf(e.stun_t, w.slam.stun)
+	if boss_hittable() and boss.pos.distance_to(c) < r + boss.r * 0.9: Bosses.damage(self, w.dmg * dmul, false, false, p)
+	add_part({"pos": c, "type": "wave", "size": r * 1.1, "life": 0.35, "col": Color("#e8dcc8")})
+	for i in 8: puff(c + Vector2.from_angle(i * TAU / 8) * r * 0.6, Color(theme.dust), 1.1)
+
+## Rolling Pin Rush: the chef charges rush.dist ahead (stopping at walls) and flattens every veggie on the way. It is a
+## jump, not a dash, so a guest's phone takes the new spot like any other the host places (warp).
+func _rush(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
+	var dir = Vector2.from_angle(p.aim)
+	var a: Vector2 = p.pos
+	var b: Vector2 = a
+	for i in 14: b = World.move_box(room, b, dir * w.rush.dist / 14.0, p.r)[0]   # short steps: no slipping through a wall
+	var hw: float = w.rush.w * rmul
+	for e in enemies.duplicate():
+		if e.dead or e.state == "spawn": continue
+		if e.pos.distance_to(Geometry2D.get_closest_point_to_segment(e.pos, a, b)) > e.r + hw: continue
+		damage_enemy(e, w.dmg * dmul, dir, false, p)
+		if not e.dead: e.stun_t = maxf(e.stun_t, 0.35)
+	if boss_hittable() and boss.pos.distance_to(Geometry2D.get_closest_point_to_segment(boss.pos, a, b)) < boss.r * 0.9 + hw:
+		Bosses.damage(self, w.dmg * dmul, false, false, p)
+	var l = a.distance_to(b)
+	for i in int(l / 26.0): add_part({"pos": a.lerp(b, i * 26.0 / l), "type": "ghost", "life": 0.3, "size": 1.0, "col": Color("#ffe2b0")})
+	p.pos = b; p.vel = dir * 160.0; p.iframes = maxf(p.iframes, 0.25); p.warp += 1; p.remote_t = 0.0
+
+## Sausage Link Flail: held fire whirls the links round the chef, hitting every veggie they reach and swatting veggie
+## shots away; the chef walks slower while it spins (_steer reads p.recoil).
+func _flail(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
+	var c: Vector2 = p.pos + Vector2(0, -16)
+	var r: float = w.flail.r * rmul
+	var hit = false
+	for e in enemies.duplicate():
+		if e.dead or e.state == "spawn": continue
+		var ep: Vector2 = e.pos + Vector2(0, -e.r)
+		if c.distance_to(ep) > r + e.r: continue
+		damage_enemy(e, w.dmg * dmul, ep - c, false, p); hit = true
+	if boss_hittable() and c.distance_to(Vector2(boss.pos.x, boss.pos.y - boss.r)) < r + boss.r * 0.9:
+		Bosses.damage(self, w.dmg * dmul, false, false, p); hit = true
+	for i in range(ebul.size() - 1, -1, -1):
+		if c.distance_to(ebul[i].pos) < r + ebul[i].r: puff(ebul[i].pos, ebul[i].col, 0.6); ebul.remove_at(i)
+	if hit: sfx("bonk")
+
+## Kitchen Katana held: every katana.every s, mark the nearest unmarked veggie (or the boss) in reach; with all of them
+## marked, the nearest takes another cut.
+func _katana_mark(p: Player, w: Dictionary, dt: float) -> void:
+	p.mark_t -= dt
+	if p.mark_t > 0 or p.marks.size() >= w.katana.marks: return
+	var c: Vector2 = p.pos + Vector2(0, -16)
+	var cands = []   # [distance to its edge, uid]
+	for e in enemies:
+		if not e.dead and e.state != "spawn" and e.charm_t <= 0: cands.append([c.distance_to(e.pos + Vector2(0, -e.r)) - e.r, e.uid])
+	if boss_hittable(): cands.append([c.distance_to(Vector2(boss.pos.x, boss.pos.y - boss.r)) - boss.r, -1])
+	cands = cands.filter(func(q): return q[0] < w.katana.range)
+	if cands.is_empty(): return
+	cands.sort_custom(func(x, y): return x[0] < y[0])
+	var fresh = cands.filter(func(q): return not p.marks.has(q[1]))
+	p.marks.append((fresh if fresh.size() else cands)[0][1]); p.mark_t = w.katana.every; sfx("tink")
+
+## Kitchen Katana let go: one stroke through every mark in order - each a crit, and whatever the stroke passes through
+## or stands by a cut takes half - and the chef lands by the last one. Nothing marked: a plain slash.
+func _katana(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
+	var pts = []
+	for uid in p.marks:
+		if uid == -1:
+			if boss_hittable(): pts.append(Vector2(boss.pos.x, boss.pos.y - boss.r))
+			continue
+		for e in enemies:
+			if e.uid == uid and not e.dead: pts.append(e)
+	p.marks.clear()
+	if pts.is_empty():
+		_swing(p, w, dmul, rmul)
+		return
+	var from: Vector2 = p.pos + Vector2(0, -16)
+	var dmg: float = w.dmg * dmul
+	var hit = {}
+	for q in pts:
+		var at: Vector2 = q if q is Vector2 else q.pos + Vector2(0, -q.r)
+		for e in enemies.duplicate():
+			if e.dead or e.state == "spawn" or hit.has(e) or (not q is Vector2 and e == q): continue
+			var ep: Vector2 = e.pos + Vector2(0, -e.r)
+			if ep.distance_to(Geometry2D.get_closest_point_to_segment(ep, from, at)) < e.r + 18 or ep.distance_to(at) < e.r + 50:
+				hit[e] = true; damage_enemy(e, dmg * 0.5, ep - at, false, p)
+		if q is Vector2: Bosses.damage(self, dmg, true, false, p)
+		elif not q.dead: damage_enemy(q, dmg, at - from, true, p)
+		add_part({"pos": at, "type": "slash", "size": 70.0, "life": 0.3, "rot": (at - from).angle(), "col": Color("#ff8a96")})
+		for i in 4: add_part({"pos": from.lerp(at, (i + 0.5) / 4.0) + Vector2(0, 16), "type": "ghost", "life": 0.3, "size": 1.0, "col": Color("#ff3045")})
+		from = at
+	var land: Vector2 = from + Vector2(0, 16) - (from - p.pos).normalized() * 26.0
+	var b: Vector2 = p.pos
+	for i in 16: b = World.move_box(room, b, (land - p.pos) / 16.0, p.r)[0]
+	p.pos = b; p.vel = Vector2.ZERO; p.iframes = maxf(p.iframes, 0.45); p.warp += 1; p.remote_t = 0.0
+	if pts.size() >= 3: float_text(b + Vector2(0, -90), "%d CUTS!" % pts.size(), Color("#ff3045"), 1.0, 22)
+
+## Pizza Peel: a flung veggie flies on and hits every other veggie (and the boss) it crashes into, once each.
+func _fling_tick(dt: float) -> void:
+	for e in enemies.duplicate():
+		if e.fling_t <= 0 or e.dead: continue
+		e.fling_t -= dt
+		move_e(e, e.fling_v * dt)
+		e.fling_v *= exp(-3.0 * dt)
+		for o in enemies.duplicate():
+			if o == e or o.dead or o.state == "spawn" or e.fling_hit.has(o) or e.pos.distance_to(o.pos) > e.r + o.r: continue
+			e.fling_hit[o] = true
+			damage_enemy(o, e.fling_dmg, e.fling_v, false, e.fling_owner); sfx("bonk"); add_shake(2)
+		if boss_hittable() and not e.fling_hit.has("boss") and e.pos.distance_to(boss.pos) < e.r + boss.r * 0.9:
+			e.fling_hit["boss"] = true; Bosses.damage(self, e.fling_dmg, false, false, e.fling_owner)
 
 ## A lobbed shot lands: it thumps the veggies right under it (the burst that follows skips them).
 func _lob_land(b: Bullet) -> void:
@@ -2583,7 +2733,7 @@ func _snapshot() -> Array:
 	var pl = []
 	for p in players:
 		pl.append([p.pid, p.ch, p.pos, p.vel, p.hp, p.max_hp, p.aim, p.facing, p.moving, p.walk_t, p.dash_t, p.iframes, p.recoil, p.muzzle_t, p.dead, p.ko_t, p.revive_t,
-			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir, p.spin, p.heat, p.jam_t])
+			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir, p.spin, p.heat, p.jam_t, p.marks])
 	var en = []
 	for e in enemies: en.append([e.uid, e.type, e.pos, _q(e.r), e.state, _q(e.st), _q(e.flash), e.look, e.elite, _q(e.hit_t), _q(e.pop_t), _q(e.dir), _q(e.aim_a), e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, _q(e.gum_t), snappedf(e.heat, 1), e.glaze_t > 0, e.frost_t > 0, e.jelly])
 	var pb = []
@@ -2714,6 +2864,7 @@ func apply_snapshot(s: Array) -> void:
 		p.beam_t = a[31]; p.beam_len = a[32]; p.charge = a[33]; p.energy = a[34]; p.max_energy = a[35]; p.wlv = a[36]
 		if a.size() > 40: p.speed = a[37]
 		if a.size() > 43: p.spin = a[41]; p.heat = a[42]; p.jam_t = a[43]
+		if a.size() > 44: p.marks = a[44]
 		if p.pid == Lan.my_pid(): me = p
 	var by_id = {}
 	for e in enemies: by_id[e.uid] = e

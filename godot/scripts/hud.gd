@@ -591,7 +591,7 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 	elif a.get("item_kind", "") == "weapon": wid = a.id
 	if wid != "":
 		var d: Dictionary = D.WEAPONS[wid]
-		title = d.name; tcol = D.RARITY[d.tier].col; tag = D.RARITY[d.tier].name.to_upper()
+		title = d.name; tcol = D.RARITY[d.tier].col; tag = D.RARITY[d.tier].name.to_upper() + ("  ·  MELEE" if d.has("melee") else "")
 		body.append("DMG %s%s   ·   RATE %s/s" % [g.fmt(d.dmg), (" x%d" % d.count) if d.count > 1 else "", g.fmt(d.rate)])
 		if me.weapons.has(wid):
 			var lv = int(me.wlv.get(wid, 0))
@@ -627,7 +627,9 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 ## Epic an inner line, Legendary pixel twinkles - and one pip per rarity step next to the rarity name.
 func _rarity_box(r: Rect2, tier: int, tag: String) -> void:
 	var col: Color = D.RARITY[tier].col
-	_shape(r, Color(0.09, 0.06, 0.11, 0.92).lerp(Color(col.darkened(0.75), 0.94), tier * 0.12), col, 2 if tier == 0 else 3, 14)
+	var t = Time.get_ticks_msec() / 1000.0
+	_shape(r, Color(0.09, 0.06, 0.11, 0.92).lerp(Color(col.darkened(0.75), 0.94), minf(tier * 0.12, 0.5)), col, 2 if tier == 0 else 3, 14)
+	if tier >= 5: draw_rect(r.grow(-3), Color(col.lightened(0.45), 0.3 + 0.3 * sin(t * 4.0)), false, 2.0)   # Mythic: the frame pulses
 	if tier >= 1:
 		draw_rect(Rect2(r.position.x + 3, r.position.y + 3, r.size.x - 6, 45), Color(col, 0.08 + 0.04 * tier))
 		draw_rect(Rect2(r.position.x + 8, r.position.y + 48, r.size.x - 16, 2), Color(col, 0.55))
@@ -635,11 +637,10 @@ func _rarity_box(r: Rect2, tier: int, tag: String) -> void:
 	if tier >= 2:
 		for c in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
 			draw_rect(Rect2(c - Vector2(5, 5), Vector2(10, 10)), INK)
-			draw_rect(Rect2(c - Vector2(3, 3), Vector2(6, 6)), col.lightened(0.3) if tier == 4 else col)
+			draw_rect(Rect2(c - Vector2(3, 3), Vector2(6, 6)), col.lightened(0.3) if tier >= 4 else col)
 	var px = r.position.x + 12 + font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 8
 	for i in D.RARITY.size(): draw_rect(Rect2(px + i * 8, r.position.y + 34, 6, 6), col if i <= tier else Color(col, 0.22))
-	if tier == D.RARITY.size() - 1:
-		var t = Time.get_ticks_msec() / 1000.0
+	if tier >= 4:
 		for i in 4:
 			var k = sin(t * 3.0 + i * 1.7)
 			if k > 0.2: Px.sparkle(self, r.position + Vector2(r.size.x * (0.2 + 0.2 * i), 0.0 if i % 2 == 0 else r.size.y), 2.0 + 2.0 * k, Color(1, 0.95, 0.75, k))

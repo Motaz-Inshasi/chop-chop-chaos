@@ -2234,6 +2234,143 @@ func _test_hook(args: Array) -> void:
 		print("LOBBY bad=", bad)
 		get_tree().quit()
 		return
+	if "--bladetest" in args:   # melee weapons and the Mythic rarity; --bladetest <dir> saves blade_<weapon>.png (use --fixed-fps 60)
+		var out: String = args[args.find("--bladetest") + 1]
+		var bad = []
+		Meta.tutorial_done = true
+		_start_run()
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		for i in cr.tiles.size():
+			if cr.tiles[i] == D.T_COUNTER or cr.tiles[i] == D.T_PROP: cr.tiles[i] = D.T_FLOOR
+		cr.props = []
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(2.8)
+		g.pets.clear(); g.demo_zoom = 1.5
+		var p = g.me
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		var veg = func(at: Vector2):
+			var e = _test_veg(at); e.tame = true; e.hp = 1e5; e.max_hp = 1e5
+			return e
+		var arm = func(k: String):
+			g.enemies.clear(); g.ebul.clear(); g.pbul.clear(); g.parts.clear()
+			p.weapons = [k]; p.wi = 0; p.fire_cd = 0.0; p.charge = 0.0; p.marks.clear(); p.energy = 100.0
+		# santoku: every third slash is the heavy one; slashes cut veggie shots; no energy
+		arm.call("santoku")
+		var d1 = veg.call(c + Vector2(60, 0))
+		var pins = [[d1, c + Vector2(60, 0)]]
+		var hits = []
+		for s in 3:
+			var hp0: float = d1.hp
+			p.fire_cd = 0.0; test_fire = true
+			await _hold(1, c, pins, false)
+			test_fire = false
+			hits.append(hp0 - d1.hp)
+			await _hold(6, c, pins, false)
+		if hits[2] < hits[0] * 2.0: bad.append("santoku finisher: %s" % [hits])
+		g.eshoot(c + Vector2(50, -10), PI, 120, "tear")
+		p.fire_cd = 0.0; test_fire = true
+		await _hold(1, c, pins, false)
+		test_fire = false
+		if not g.ebul.is_empty(): bad.append("santoku did not cut the veggie shot")
+		if absf(p.energy - 100.0) > 0.01: bad.append("santoku used energy: %.1f" % p.energy)
+		_grab().save_png(out + "/blade_santoku.png")
+		# tenderizer: everything around is hit and dizzy
+		arm.call("tenderizer")
+		var ring = []
+		for i in 4:
+			var at = c + Vector2(55, 0).rotated(i * TAU / 4 + 0.3)
+			ring.append([veg.call(at), at])
+		p.fire_cd = 0.0; test_fire = true
+		await _hold(1, c, ring, false)
+		test_fire = false
+		await _hold(3, c, ring, false)
+		_grab().save_png(out + "/blade_tenderizer.png")
+		if ring.any(func(q): return q[0].hp >= 1e5 or q[0].stun_t <= 0): bad.append("tenderizer: %s" % [ring.map(func(q): return [1e5 - q[0].hp, q[0].stun_t])])
+		# rolling pin: the chef charges ahead through a veggie
+		arm.call("rollingpin")
+		var d2 = veg.call(c + Vector2(110, 0))
+		p.fire_cd = 0.0; test_fire = true
+		await _hold(1, c, [[d2, c + Vector2(110, 0)]], false)
+		test_fire = false
+		var moved: float = p.pos.distance_to(c)
+		_grab().save_png(out + "/blade_rollingpin.png")
+		if moved < 100 or d2.hp >= 1e5: bad.append("rolling pin: moved %.0f, dmg %.1f" % [moved, 1e5 - d2.hp])
+		# bone chopper: a veggie under a quarter health goes in one chop
+		arm.call("chopper")
+		var d3 = veg.call(c + Vector2(60, 0)); d3.hp = 2e4
+		p.fire_cd = 0.0; test_fire = true
+		await _hold(1, c, [[d3, c + Vector2(60, 0)]], false)
+		test_fire = false
+		if not d3.dead: bad.append("bone chopper left a weak veggie on %.0f" % d3.hp)
+		await _hold(4, c, [], false)
+		_grab().save_png(out + "/blade_chopper.png")
+		# rapier: one thrust reaches far, the tip hits hardest
+		arm.call("rapier")
+		var nv = veg.call(c + Vector2(50, 0))
+		var tv = veg.call(c + Vector2(150, 0))
+		pins = [[nv, c + Vector2(50, 0)], [tv, c + Vector2(150, 0)]]
+		p.fire_cd = 0.0; test_fire = true
+		await _hold(1, c, pins, false)
+		test_fire = false
+		await _hold(2, c, pins, false)
+		_grab().save_png(out + "/blade_rapier.png")
+		if 1e5 - nv.hp <= 0 or (1e5 - tv.hp) < (1e5 - nv.hp) * 1.5: bad.append("rapier: near %.1f, tip %.1f" % [1e5 - nv.hp, 1e5 - tv.hp])
+		# pizza peel: the veggie in front is flung into the one behind it
+		arm.call("pizzapeel")
+		var fv = veg.call(c + Vector2(60, 0))
+		var bv = veg.call(c + Vector2(170, 0))
+		p.fire_cd = 0.0; test_fire = true
+		await _hold(1, c, [[bv, c + Vector2(170, 0)]], false)
+		test_fire = false
+		await _hold(8, c, [[bv, c + Vector2(170, 0)]], false)
+		_grab().save_png(out + "/blade_pizzapeel.png")
+		await _hold(24, c, [[bv, c + Vector2(170, 0)]], false)
+		if fv.pos.x < c.x + 120 or bv.hp >= 1e5: bad.append("pizza peel: flung %.0f, the one behind took %.1f" % [fv.pos.x - c.x, 1e5 - bv.hp])
+		# flail: held, it hits all round and swats shots
+		arm.call("flail")
+		var fl = []
+		for i in 3:
+			var at = c + Vector2(60, 0).rotated(i * TAU / 3)
+			fl.append([veg.call(at), at])
+		g.eshoot(c + Vector2(-40, -60), PI / 2, 60, "tear")
+		test_fire = true
+		await _hold(20, c, fl, false)
+		_grab().save_png(out + "/blade_flail.png")
+		test_fire = false
+		if fl.any(func(q): return q[0].hp >= 1e5): bad.append("flail missed a veggie")
+		if not g.ebul.is_empty(): bad.append("flail did not swat the shot")
+		await _hold(20, c, fl, false)
+		# katana: hold to mark, let go to cut through them all
+		arm.call("katana")
+		var ks = []
+		for i in 3:
+			var at = c + Vector2(140 + i * 50, -40 + i * 40)
+			ks.append([veg.call(at), at])
+		test_fire = true
+		await _hold(30, c, ks, false)
+		var marked: int = p.marks.size()
+		_grab().save_png(out + "/blade_katana_marks.png")
+		test_fire = false
+		await _hold(1, c, ks, false)
+		var jumped: float = p.pos.distance_to(c)
+		_grab().save_png(out + "/blade_katana.png")
+		if marked < 3 or jumped < 60 or ks.any(func(q): return q[0].hp >= 1e5): bad.append("katana: %d marks, jumped %.0f, dmg %s" % [marked, jumped, ks.map(func(q): return 1e5 - q[0].hp)])
+		# Mythic: never from a plain roll, sometimes from a boss chest
+		p.weapons = ["ketchup"]; g.enemies.clear()
+		var fi0 = g.fi
+		g.fi = 4
+		var plain = 0
+		var from_boss = 0
+		for i in 3000:
+			if D.WEAPONS[g.roll_weapon(0)].tier == 5: plain += 1
+			if D.WEAPONS[g.roll_weapon(3, 0.5, [], true)].tier == 5: from_boss += 1
+		g.fi = fi0
+		if plain > 0 or from_boss == 0: bad.append("mythic rolls: %d plain, %d from boss chests" % [plain, from_boss])
+		print("BLADE mythic in 3000 boss chests: ", from_boss)
+		print("BLADE bad=", bad)
+		get_tree().quit()
+		return
 	if "--raritybox" in args:   # the weapon info box at each rarity and the swap name's colour; --raritybox <dir> saves rarity_<tier>.png
 		var out: String = args[args.find("--raritybox") + 1]
 		var bad = []
@@ -2478,8 +2615,9 @@ func _test_hook(args: Array) -> void:
 			var row = {"k": k, "tier": D.WEAPONS[k].tier}
 			for crowd in [false, true]:
 				game.pbul.clear(); game.strikes.clear(); game.turrets.clear(); game.enemies.clear()
-				var c0 = home + Vector2(120, 0)
-				var spots = [home + Vector2(200, 0)]
+				var near: bool = D.WEAPONS[k].has("melee")   # melee weapons are measured up close
+				var c0 = home + Vector2(75 if near else 120, 0)
+				var spots = [home + Vector2(70 if near else 200, 0)]
 				if crowd: spots = [c0] + range(6).map(func(i): return c0 + Vector2(45, 0).rotated(i * TAU / 6))
 				var dum = []
 				for s in spots:
@@ -2527,7 +2665,7 @@ func _test_hook(args: Array) -> void:
 			# fired = a shot still flying, or the cooldown it starts (a very fast shot can already be gone into a wall)
 			if game.pbul.is_empty() and game.strikes.is_empty() and game.turrets.is_empty() and game.me.beam_t <= 0 and game.me.fire_cd <= 0: bad.append(k + " fired nothing")
 			await get_tree().create_timer(0.4).timeout
-			if not Art.has("pb_" + k): bad.append(k + " has no shot sprite")
+			if not D.WEAPONS[k].has("melee") and not Art.has("pb_" + k): bad.append(k + " has no shot sprite")   # melee weapons shoot nothing
 		print("ALLWEAPONS ", D.WEAPONS.size(), " bad=", bad)
 		get_tree().quit()
 	if "--shot" in args:
