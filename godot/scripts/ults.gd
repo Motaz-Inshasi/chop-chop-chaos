@@ -252,6 +252,27 @@ static func _tornado_tick(g, tt: Dictionary, dt: float) -> void:
 		var a = g.rng.randf() * TAU
 		g.add_part({"pos": tt.pos + Vector2(cos(a) * 40, -g.rng.randf_range(10, 90)), "vel": Vector2(-sin(a) * 160, g.rng.randf_range(-120, -40)), "type": "ember", "size": g.rng.randf_range(2, 4), "life": 0.5, "col": Color("#ff8a2a"), "drag": 1.0})
 
+## A planted Salt Shaker: a little fan of salt at the nearest veggie in range.
+static func _shaker_tick(g, tt: Dictionary) -> void:
+	if tt.cd > 0: return
+	var w: Dictionary = D.WEAPONS.salt
+	var muzzle: Vector2 = tt.pos + Vector2(0, -30)
+	var tg = g.nearest_foe(muzzle, w.turret.range)
+	if tg == null:
+		tt.cd = 0.15
+		return
+	tt.cd = 1.0 / w.turret.rate; tt.recoil = 1.0
+	var o = tt.owner
+	var dm: float = o.dmg_mul * (1.0 + D.LV_DMG * int(o.wlv.get("salt", 0)))
+	var a0 = (tg - muzzle).angle()
+	for i in w.count:
+		var a = a0 + w.fan * (float(i) / (w.count - 1) - 0.5) + g.rng.randf_range(-w.spread, w.spread)
+		var b = Game.Bullet.new()
+		b.pos = muzzle; b.vel = Vector2.from_angle(a) * w.speed; b.r = w.r; b.r0 = w.r; b.dmg = w.dmg * dm; b.dmg_mul = dm
+		b.life = w.life; b.kind = w.kind; b.key = "salt"; b.col = Color(w.col); b.w = w; b.rot = a; b.owner = o
+		g.pbul.append(b)
+	g.sfx(w.sfx)
+
 static func update_turrets(g, dt: float) -> void:
 	for i in range(g.turrets.size() - 1, -1, -1):
 		var tt: Dictionary = g.turrets[i]
@@ -268,6 +289,9 @@ static func update_turrets(g, dt: float) -> void:
 			continue
 		if tt.get("kind", "") == "tornado":
 			_tornado_tick(g, tt, dt)
+			continue
+		if tt.get("kind", "") == "shaker":
+			_shaker_tick(g, tt)
 			continue
 		var drone = tt.get("kind", "") == "drone"
 		if drone:   # pizza drone: circles its chef

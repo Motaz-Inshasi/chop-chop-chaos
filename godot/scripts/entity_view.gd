@@ -97,6 +97,7 @@ func _draw_all() -> void:
 				elif it[2].get("kind", "") == "tornado": _draw_tornado(it[2])
 				elif it[2].get("kind", "") == "smoke": _draw_smoke(it[2])
 				elif it[2].get("kind", "") == "helper": _draw_helper(it[2])
+				elif it[2].get("kind", "") == "shaker": _draw_shaker(it[2])
 				else: _draw_pot(it[2])
 			10: _draw_cleavers(it[2])
 			11: _draw_pan(it[2])
@@ -395,6 +396,22 @@ func _draw_pet(pt: Dictionary) -> void:
 	Pets.draw(self, rg, pt, game.t, Color.WHITE)
 
 ## Pizza drone: a delivery box on two rotors, bobbing above its shadow.
+## A planted Salt Shaker: a glass shaker with a steel cap that hops as it fires, and a ring for the time it has left.
+func _draw_shaker(tt: Dictionary) -> void:
+	var p: Vector2 = tt.pos
+	var a = clampf(tt.t / 0.4, 0, 1)
+	shadow(p, 12, 4, 0.22 * a)
+	var c: Vector2 = p + Vector2(0, -tt.recoil * 3)
+	var ink = Color(INK, a)
+	draw_rect(Rect2(c + Vector2(-9, -26), Vector2(18, 26)), ink)
+	draw_rect(Rect2(c + Vector2(-7, -24), Vector2(14, 22)), Color(Color("#f4f6f8"), a))
+	draw_rect(Rect2(c + Vector2(-7, -12), Vector2(14, 10)), Color(Color("#dfe6ee"), a))
+	draw_rect(Rect2(c + Vector2(-5, -22), Vector2(3, 14)), Color(1, 1, 1, a))
+	draw_rect(Rect2(c + Vector2(-10, -34), Vector2(20, 9)), ink)
+	draw_rect(Rect2(c + Vector2(-8, -32), Vector2(16, 5)), Color(Color("#aab4c0"), a))
+	for x in [-4, 0, 4]: draw_rect(Rect2(c + Vector2(x - 1, -31), Vector2(2, 2)), ink)
+	Px.arc(self, p + Vector2(0, -46), 6, -PI / 2, -PI / 2 + TAU * tt.t / tt.max, 16, Color(Color("#cfd8e0"), a), 2)
+
 func _draw_drone(tt: Dictionary) -> void:
 	var t: float = game.t
 	var p: Vector2 = tt.pos
@@ -523,6 +540,10 @@ func _draw_enemy(e) -> void:
 		for i in 3:
 			var a = t * 7 + i * TAU / 3
 			_star(e.pos + Vector2(cos(a) * e.r * 0.9, -e.r * 2.3 + sin(a) * 4), 4.5, Color("#ffdf5a"))
+	for i in mini(e.jelly, 10):   # jelly beans stuck on, waiting to pop
+		var ja = i * 2.4 + e.uid
+		var jq: Vector2 = e.pos + Vector2(cos(ja) * e.r * 0.75, -e.r + sin(ja) * e.r * 0.7)
+		Px.circle(self, jq, 3.4, INK); Px.circle(self, jq, 2.4, Color(D.SPRINKLES[i % D.SPRINKLES.size()]))
 	if e.elite and e.state != "spawn": Art.draw(self, "crown", e.pos + Vector2(0, -e.base_r * CROWN_Y.get(e.type, 2.4) * 1.2 - 4 + sin(t * 4) * 1.5 - rg.get("top", 0.0) * 0.05))
 	if game.any_pw("freeze") and e.state != "spawn":
 		_star(e.pos + Vector2(e.r * 0.6, -e.r * 1.8), 4 + sin(t * 6 + e.wob) * 2, Color.WHITE)

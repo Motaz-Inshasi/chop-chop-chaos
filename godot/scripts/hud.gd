@@ -204,7 +204,8 @@ func _draw() -> void:
 	if ek > 0.01: _shape(Rect2(L + 2, ey + 2, 128 * ek, 8), Color("#4fc3ff"), Color("#4fc3ff"), 0, 4)
 	var etxt = "FREE" if D.shot_cost(wk) == 0 else str(int(me.energy))
 	if g.shot_weapon(me) == "": etxt = "MELEE ONLY"
-	otext(Vector2(L + 140, ey + 6), etxt, 12, Color("#ff9a8a") if etxt == "MELEE ONLY" else Color("#9fe0ff"), -1, 3)
+	elif me.jam_t > 0 and D.WEAPONS[wk].has("heat"): etxt = "TOO HOT!"
+	otext(Vector2(L + 140, ey + 6), etxt, 12, Color("#ff9a8a") if etxt == "MELEE ONLY" or etxt == "TOO HOT!" else Color("#9fe0ff"), -1, 3)
 	_belt(Vector2(L, wy + 70))
 	if not touch: _ult_gauge(Vector2(L + 30, s.y - 44), 26.0, true)
 	_partner(L + hearts * 30 + 34, Tp)

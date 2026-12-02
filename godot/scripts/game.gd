@@ -65,7 +65,11 @@ class Player:
 	var pan_done = false
 	var beam_t = 0.0     # microwave ray: >0 while it is on
 	var beam_len = 0.0
-	var charge = 0.0     # pressure cooker: seconds held
+	var charge = 0.0     # charge weapons (pressure cooker, kebab): seconds held
+	var spin = 0.0       # spin-up weapons (minigun, grinder): 0 slow .. 1 full speed
+	var heat = 0.0       # overheat weapons (espresso): 0 cold .. 1 jams
+	var jam_t = 0.0      # overheated: seconds until it fires again
+	var fire_was = false # fire was held last frame (letting go pops jelly beans)
 	var pet = ""         # D.PETS id of the pet following this chef
 	var wlv = {}         # weapon key -> upgrade level, 0..D.WEAPON_MAX_LV
 	var outfit = ""      # D.OUTFITS id this chef wears (looks only)
@@ -116,6 +120,10 @@ class Enemy:
 	var gum_owner = null
 	var heat = 0.0       # microwave ray ramp
 	var tame = false     # tutorial dummy: never moves or attacks
+	var jelly = 0        # jelly beans stuck on, waiting to pop
+	var jelly_dmg = 0.0
+	var jelly_t = 0.0
+	var jelly_owner = null
 	var target = Vector2()
 
 class Bullet:
@@ -657,7 +665,7 @@ func _process(delta: float) -> void:
 	update_enemies(edt)
 	if boss and boss.get("chill_t", 0.0) > 0: boss.chill_t -= dt
 	if boss: Bosses.update(self, dt * (0.6 if frz else 1.0) * (0.5 if boss.get("chill_t", 0.0) > 0 else 1.0))
-	update_pbullets(dt); update_strikes(dt); Ults.update_turrets(self, dt); update_ebullets(edt)
+	update_pbullets(dt); _jelly_tick(dt); update_strikes(dt); Ults.update_turrets(self, dt); update_ebullets(edt)
 	Hazards.update(self, edt)
 	update_pickups(dt); update_interact(dt)
 	for pr in room.props: pr.flash -= dt
@@ -895,11 +903,12 @@ func nearest_target(p: Player, max_d: float):
 	var best = null
 	var bd = max_d * max_d
 	var eye: Vector2 = p.pos + Vector2(0, -18)
+	var over: Dictionary = D.WEAPONS[p.weapons[p.wi]].get("lob", {})   # lobbed shots go over walls, so they may aim past one
 	for e in enemies:
 		if e.state == "spawn" or e.dead: continue
 		var ep: Vector2 = e.pos + Vector2(0, -e.r)
 		var d = eye.distance_squared_to(ep)
-		if d < bd and World.los(room, eye, ep): bd = d; best = ep
+		if d < bd and ((not over.is_empty() and d < over.max * over.max) or World.los(room, eye, ep)): bd = d; best = ep
 	if boss_hittable():
 		var bp = Vector2(boss.pos.x, boss.pos.y - boss.r)
 		if eye.distance_squared_to(bp) < bd: best = bp
@@ -979,18 +988,22 @@ func update_player(p: Player, dt: float) -> void:
 	p.blink_t -= dt
 	if p.blink_t < -0.12: p.blink_t = rng.randf_range(2, 4.5)
 	if p.inp.swap and p.weapons.size() > 1:
-		p.wi = (p.wi + 1) % p.weapons.size(); sfx("swap"); p.charge = 0.0
+		p.wi = (p.wi + 1) % p.weapons.size(); sfx("swap"); p.charge = 0.0; p.spin = 0.0
 		float_text(p.pos + Vector2(0, -84), D.WEAPONS[p.weapons[p.wi]].name, Color.WHITE, 0.9, 16)
 	p.inp.swap = false
 	if p.inp.wi >= 0:
 		if p.inp.wi < p.weapons.size() and p.inp.wi != p.wi:
-			p.wi = p.inp.wi; sfx("swap"); p.charge = 0.0
+			p.wi = p.inp.wi; sfx("swap"); p.charge = 0.0; p.spin = 0.0
 		p.inp.wi = -1
 	if p.inp.item >= 0:
 		use_item(p, p.inp.item); p.inp.item = -1
 	if p.inp.ult:
 		p.inp.ult = false; Ults.activate(self, p)
 	p.fire_cd -= dt; p.beam_t -= dt
+	var hcfg: Dictionary = D.WEAPONS[p.weapons[p.wi]].get("heat", {"cool": 0.5, "jam": 1.8})
+	if p.jam_t > 0:
+		p.jam_t -= dt; p.heat = maxf(0.0, p.jam_t / hcfg.jam)
+	else: p.heat = maxf(0.0, p.heat - hcfg.cool * dt)
 	var knives = room.challenge != null and room.challenge.state == "running" and room.challenge.kind == "knife"
 	var sk = "" if knives else shot_weapon(p)
 	if sk == "":   # dry and the free starter was dropped (or a Knife Fight): the gun just clicks, the melee swing still works
@@ -999,6 +1012,8 @@ func update_player(p: Player, dt: float) -> void:
 			float_text(p.pos + Vector2(0, -84), "KNIVES ONLY!" if knives else "OUT OF ENERGY!  GET CLOSE!", Color("#ef4b3f") if knives else Color("#4fc3ff"), 1.0, 16)
 	else:
 		var cw: Dictionary = D.WEAPONS[sk]
+		if cw.has("spin") and p.inp.fire and p.dash_t <= 0: p.spin = minf(1.0, p.spin + dt / cw.spin.t)
+		else: p.spin = maxf(0.0, p.spin - dt / 0.6)
 		if cw.has("charge"):
 			if p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0:
 				p.charge = minf(cw.charge, p.charge + dt)
@@ -1007,7 +1022,11 @@ func update_player(p: Player, dt: float) -> void:
 			elif not p.inp.fire:
 				if p.charge > 0.12: fire_weapon(p)
 				p.charge = 0.0
+		elif cw.has("heat") and p.jam_t > 0:   # jammed: it only steams
+			if rng.randf() < dt * 10: puff(muzzle(p) + Vector2(0, -8), Color.WHITE, 0.7)
 		elif p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0: fire_weapon(p)
+	if p.fire_was and not p.inp.fire and not guest: _pop_all_jelly(p)   # letting go of fire pops the chef's jelly beans
+	p.fire_was = p.inp.fire
 	_melee(p, dt)
 	_find_interact(p)
 	if p.inp.use and p.act != null: _do_interact(p, p.act)
@@ -1072,20 +1091,30 @@ func fire_weapon(p: Player) -> void:
 	p.energy -= cost
 	if cost > 0 and p.energy < cost:
 		float_text(p.pos + Vector2(0, -84), "OUT OF ENERGY!", Color("#4fc3ff"), 1.2, 17); sfx("deny")
-	p.fire_cd = 1.0 / (w.rate * p.rate_mul * (1.0 + D.LV_RATE * lv) * (2.0 if pw(p, "rapid") else 1.0) * (3.0 if p.ult_kind == "sugar" else 1.0))
+	var spin_k: float = lerpf(w.spin.min, 1.0, p.spin) if w.has("spin") else 1.0
+	p.fire_cd = 1.0 / (w.rate * spin_k * p.rate_mul * (1.0 + D.LV_RATE * lv) * (2.0 if pw(p, "rapid") else 1.0) * (3.0 if p.ult_kind == "sugar" else 1.0))
 	var extra = 2 if pw(p, "spread") else 0
 	var n: int = w.count + p.multishot + extra
 	var fan: float = w.get("fan", 0.0) + p.multishot * 0.12 + extra * 0.16
 	var dmul: float = p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * (1.0 + D.LV_DMG * lv)
 	var rmul: float = p.bullet_scale * (1.25 if pw(p, "power") else 1.0)
 	var hand: Vector2 = muzzle(p)
+	if w.has("heat"):   # espresso: hotter shots hit harder; full heat jams it
+		dmul *= 1.0 + 0.6 * p.heat
+		p.heat += w.heat.per
+		if p.heat >= 1.0:
+			p.heat = 1.0; p.jam_t = w.heat.jam; sfx("deny")
+			float_text(p.pos + Vector2(0, -84), "OVERHEATED!", Color("#ff7a2f"), 1.0, 17)
+			for i in 6: puff(hand + Vector2(rng.randf_range(-10, 10), -8), Color.WHITE, 1.0)
 	var ck = 1.0
 	if w.has("charge"):
 		ck = clampf(p.charge / w.charge, 0.15, 1.0); p.charge = 0.0
 		dmul *= ck; rmul *= 0.5 + 0.7 * ck
 	if w.has("strike"): _call_meteors(p, w, n, dmul, rmul, hand)
 	elif w.has("beam"): _fire_beam(p, w, dmul, rmul, hand)
-	elif w.has("drone"): _deploy_drone(p, w)
+	elif w.has("whip"): _crack_whip(p, w, dmul, rmul, hand)
+	elif w.has("swing"): _swing(p, w, dmul, rmul)
+	elif w.has("drone") or w.has("turret"): _deploy_drone(p, w)
 	else:
 		for i in n:
 			var a = p.aim + (fan * (float(i) / (n - 1) - 0.5) if n > 1 else 0.0) + rng.randf_range(-w.spread, w.spread)
@@ -1094,10 +1123,15 @@ func fire_weapon(p: Player) -> void:
 			b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.life = w.life * rng.randf_range(0.9, 1.1); b.kind = w.kind; b.key = wk; b.w = w
 			b.col = Color(D.SPRINKLES.pick_random()) if w.kind == "sprinkle" else Color(w.col)
 			b.pierce = w.get("pierce", 0) + p.pierce; b.bounce = w.get("bounce", 0) + (1 if p.ch == "mei" else 0); b.rot = a; b.ang = a; b.owner = p
+			if w.has("lob"):   # thrown in an arc over walls and veggies; lands on the veggie it's aimed at (or a spot ahead)
+				var dir = Vector2.from_angle(a)
+				var tg = nearest_foe(hand + dir * 200, 170)
+				var dist: float = clampf((tg - hand).dot(dir) if tg != null else 240.0, w.lob.min, w.lob.max)
+				b.vel = dir * dist / w.lob.t; b.life = w.lob.t
 			if w.has("fortune"):
 				var f: Dictionary = D.FORTUNES[rng.randi() % D.FORTUNES.size()]
 				b.w = w.merged(f, true); b.col = Color(f.col)
-			if w.has("charge"):
+			if w.has("charge") and w.has("explode"):
 				b.w = w.duplicate(true); b.w.explode.r *= 0.4 + 0.6 * ck
 			pbul.append(b)
 	p.recoil = w.kick; p.muzzle_t = 0.06
@@ -1172,19 +1206,23 @@ func _fire_beam(p: Player, w: Dictionary, dmul: float, rmul: float, hand: Vector
 	elif rng.randf() < 0.25: sfx("fizz")
 	p.beam_t = 0.15; p.beam_len = l
 
-## Pizza drones are turrets that follow their chef; at the cap, firing refreshes the oldest one instead.
+## Pizza drones are turrets that follow their chef; salt shakers stay where they're planted. At the cap, firing
+## refreshes the oldest one instead (a shaker also moves to the chef's feet).
 func _deploy_drone(p: Player, w: Dictionary) -> void:
+	var kind = "drone" if w.has("drone") else "shaker"
+	var cfg: Dictionary = w.drone if w.has("drone") else w.turret
 	var mine = []
 	for tt in turrets:
-		if tt.get("kind", "") == "drone" and tt.owner == p: mine.append(tt)
-	if mine.size() >= w.drone.max:
+		if tt.get("kind", "") == kind and tt.owner == p: mine.append(tt)
+	if mine.size() >= cfg.max:
 		var old = mine[0]
 		for tt in mine:
 			if tt.t < old.t: old = tt
 		old.t = old.max
+		if kind == "shaker": old.pos = p.pos
 		return
-	turrets.append({"kind": "drone", "pos": p.pos, "t": w.drone.life, "max": w.drone.life, "cd": 0.3, "recoil": 0.0, "owner": p, "ang": rng.randf() * TAU})
-	for i in 6: puff(p.pos + Vector2(rng.randf_range(-16, 16), -50), Color.WHITE, 0.8)
+	turrets.append({"kind": kind, "pos": p.pos, "t": cfg.life, "max": cfg.life, "cd": 0.3, "recoil": 0.0, "owner": p, "ang": rng.randf() * TAU})
+	for i in 6: puff(p.pos + Vector2(rng.randf_range(-16, 16), -50 if kind == "drone" else -16), Color.WHITE, 0.8)
 
 func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 	if p.iframes > 0 or p.dash_t > 0 or state != "play" or p.dead: return false
@@ -1885,6 +1923,11 @@ func update_pbullets(dt: float) -> void:
 		var b: Bullet = pbul[i]
 		var w: Dictionary = b.w
 		b.age += dt
+		if b.kind == "whip":   # only the noodle's look: its crack already hit
+			b.life -= dt
+			if b.life <= 0: pbul.remove_at(i)
+			continue
+		var lob = w.has("lob")   # in the air: over walls and veggies until it lands
 		if w.has("homing"):
 			var tg = nearest_foe(b.pos, 380)
 			if tg != null:
@@ -1912,6 +1955,9 @@ func update_pbullets(dt: float) -> void:
 			if fmod(b.age, 0.4) < dt: b.hits.clear()   # orbiters bonk the same veggie again every 0.4 s
 		if w.has("repeat") and fmod(b.age, w.repeat) < dt: b.hits.clear()   # ink puddles sting again
 		if b.kind == "flame": b.r = b.r0 * (1 + b.age * 3)
+		if w.has("grow"):   # ice cube: bigger and harder-hitting the farther it slides
+			var gk: float = 1.0 + w.grow * minf(1.0, b.age / w.life)
+			b.r = b.r0 * gk; b.dmg = w.dmg * b.dmg_mul * gk
 		var o = b.pos
 		b.pos += b.vel * dt; b.rot += dt * (14.0 if b.kind == "wheel" else 10.0)
 		if w.has("wave"): b.pos += b.vel.orthogonal().normalized() * cos(b.age * w.wave.f) * w.wave.a * w.wave.f * dt
@@ -1919,7 +1965,7 @@ func update_pbullets(dt: float) -> void:
 		var dead = b.life <= 0
 		var tx = int(floor(b.pos.x / T))
 		var ty = int(floor(b.pos.y / T))
-		if not dead and not b.ret and not orbit and room.solid(tx, ty):
+		if not dead and not b.ret and not orbit and not lob and room.solid(tx, ty):
 			var pr = null
 			for q in room.props:
 				if q.tx == tx and q.ty == ty: pr = q
@@ -1942,7 +1988,7 @@ func update_pbullets(dt: float) -> void:
 		var mine = w.get("mine")
 		var hr: float = b.r if mine == null else mine.r   # mines go off when a veggie comes near
 		if mine != null and b.age < mine.arm: hr = -999.0
-		if not dead:
+		if not dead and not lob:
 			for e in enemies:
 				if e.state == "spawn" or e.dead or b.hits.has(e): continue
 				if b.pos.distance_to(e.pos + Vector2(0, -e.r)) < e.r + hr:
@@ -1952,7 +1998,7 @@ func update_pbullets(dt: float) -> void:
 						dead = true; break
 					if w.has("ricochet"):
 						_ricochet(b); break
-		if not dead and boss_hittable() and not b.hits.has("boss") and b.pos.distance_to(Vector2(boss.pos.x, boss.pos.y - boss.r)) < boss.r * 0.9 + hr:
+		if not dead and not lob and boss_hittable() and not b.hits.has("boss") and b.pos.distance_to(Vector2(boss.pos.x, boss.pos.y - boss.r)) < boss.r * 0.9 + hr:
 			b.hits["boss"] = true; _bullet_hit(b, boss, true); juice(b.pos, Color(boss.color), 3, 0.5)
 			b.pierce -= 1
 			if b.pierce < 0: dead = true
@@ -2005,6 +2051,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	if perk("chili") > 0 and rng.randf() < 0.15 * perk("chili"):   # Chili Glaze
 		tg.burn_t = maxf(tg.burn_t, 2.0); tg.burn_dps = maxf(tg.burn_dps, 1.5 * b.dmg_mul)
 	if w.has("chain"): _chain_zap(tg, is_boss, b.dmg * w.chain.mul, w.chain.n, w.chain.r, b.owner)
+	if w.has("stick"): _stick_bean(tg, is_boss, b)
 	if w.has("coin") and not is_boss:
 		drop_coins(tg.pos, 1); float_text(tg.pos + Vector2(0, -tg.r * 2 - 24), "LUCKY!", Color("#ffd23d"), 0.8, 16)
 	if is_boss:
@@ -2017,6 +2064,119 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	if w.has("pull") and b.owner != null and tg.type != "cone":
 		var dv: Vector2 = b.owner.pos - tg.pos
 		tg.kb = dv.normalized() * clampf(dv.length() - 56, 0, 300) * 10   # knockback decays at 10/s, so this lands ~56 px from the chef
+
+## Noodle Whip: one crack along the aim, out to a wall or its reach. Every veggie on the line is hit; the far third
+## (the tip) hits w.whip.tip times harder. A short-lived "whip" shot only draws the noodle.
+func _crack_whip(p: Player, w: Dictionary, dmul: float, rmul: float, hand: Vector2) -> void:
+	var dir = Vector2.from_angle(p.aim)
+	var l = ray_len(hand, p.aim, w.whip.len)
+	var hw: float = w.whip.w * rmul
+	var tip_hit = false
+	for e in enemies.duplicate():
+		if e.dead or e.state == "spawn": continue
+		var c: Vector2 = e.pos + Vector2(0, -e.r)
+		var along = (c - hand).dot(dir)
+		if along < -e.r or along > l + e.r or c.distance_to(hand + dir * clampf(along, 0, l)) > e.r + hw: continue
+		var tip = along > l * 0.66
+		tip_hit = tip_hit or tip
+		damage_enemy(e, w.dmg * dmul * (w.whip.tip if tip else 1.0), dir, tip, p)
+	if boss_hittable():
+		var bc = Vector2(boss.pos.x, boss.pos.y - boss.r)
+		var along = (bc - hand).dot(dir)
+		if along > -boss.r and along < l + boss.r and bc.distance_to(hand + dir * clampf(along, 0, l)) < boss.r * 0.9 + hw:
+			Bosses.damage(self, w.dmg * dmul * (w.whip.tip if along > l * 0.66 else 1.0), along > l * 0.66, false, p)
+			tip_hit = tip_hit or along > l * 0.66
+	var b = Bullet.new()
+	b.pos = hand; b.vel = dir; b.rot = p.aim; b.r = l; b.r0 = l; b.life = w.life; b.kind = "whip"; b.key = "noodle"; b.w = w; b.col = Color(w.col); b.owner = p
+	pbul.append(b)
+	add_part({"pos": hand + dir * l, "type": "star", "size": 9.0 if tip_hit else 5.0, "life": 0.25, "col": Color.WHITE})
+	if tip_hit: sfx("crack"); add_shake(2)
+
+## Spatula: one wide slap in front of the chef. Veggies in the arc are hit and knocked away; veggie shots in it fly
+## back as the chef's own and hit as hard as the slap.
+func _swing(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
+	var c: Vector2 = p.pos + Vector2(0, -18)
+	var rr: float = w.swing.r * rmul
+	var half: float = w.swing.arc / 2
+	var in_arc = func(q: Vector2, extra: float) -> bool:
+		var d: Vector2 = q - c
+		return d.length() < rr + extra and absf(wrapf(d.angle() - p.aim, -PI, PI)) < half + extra / maxf(d.length(), 1.0)
+	for e in enemies.duplicate():
+		if e.dead or e.state == "spawn": continue
+		var ep: Vector2 = e.pos + Vector2(0, -e.r)
+		if not in_arc.call(ep, e.r): continue
+		var dir = (ep - c).normalized()
+		damage_enemy(e, w.dmg * dmul, dir, false, p)
+		if e.type != "cone": e.kb += dir * 170.0 * (w.knock - 1.0)
+	if boss_hittable() and in_arc.call(Vector2(boss.pos.x, boss.pos.y - boss.r), boss.r * 0.9): Bosses.damage(self, w.dmg * dmul, false, false, p)
+	var batted = 0
+	for i in range(ebul.size() - 1, -1, -1):
+		var eb: Bullet = ebul[i]
+		if not in_arc.call(eb.pos, eb.r): continue
+		ebul.remove_at(i); batted += 1
+		var b = Bullet.new()
+		b.pos = eb.pos; b.vel = (eb.pos - c).normalized() * maxf(520.0, eb.vel.length() * 1.4); b.r = maxf(eb.r, 6.0); b.r0 = b.r
+		b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.life = 1.2; b.kind = "bat"; b.key = "eb_" + eb.kind; b.w = {"col": w.col}; b.col = eb.col; b.rot = b.vel.angle(); b.owner = p
+		pbul.append(b)
+	add_part({"pos": c + Vector2.from_angle(p.aim) * rr * 0.55, "type": "slash", "size": rr * 1.3, "life": 0.2, "rot": p.aim, "col": Color.WHITE})
+	if batted > 0:
+		sfx("clang"); float_text(c + Vector2(0, -62), "RETURN TO SENDER!" if batted > 2 else "BATTED!", Color("#cfe8ff"), 0.8, 16)
+
+## A lobbed shot lands: it thumps the veggies right under it (the burst that follows skips them).
+func _lob_land(b: Bullet) -> void:
+	for e in enemies.duplicate():
+		if e.dead or e.state == "spawn": continue
+		if b.pos.distance_to(e.pos + Vector2(0, -e.r)) < b.w.lob.r + e.r:
+			b.hits[e] = true; damage_enemy(e, b.dmg, Vector2.ZERO, false, b.owner)
+	if boss_hittable() and b.pos.distance_to(Vector2(boss.pos.x, boss.pos.y - boss.r)) < b.w.lob.r + boss.r * 0.9:
+		b.hits["boss"] = true; Bosses.damage(self, b.dmg, false, false, b.owner)
+	juice(b.pos, b.col, 6, 0.8); splat(b.pos + Vector2(0, 16), 7, b.col)
+
+## Jelly Bean Blaster: a bean sticks to what it hit; at w.stick.max beans they all pop.
+func _stick_bean(tg, is_boss: bool, b: Bullet) -> void:
+	var s: Dictionary = b.w.stick
+	var o = boss if is_boss else tg
+	if not is_boss and tg.dead: return
+	if is_boss and not boss.has("jelly"): boss.jelly = 0
+	if o.jelly == 0: o.jelly_t = 0.0; o.jelly_dmg = 0.0
+	o.jelly += 1; o.jelly_dmg += s.pop * b.dmg_mul; o.jelly_owner = b.owner
+	if o.jelly >= s.max: _pop_jelly(o, is_boss)
+
+## Every bean stuck on a veggie (or the boss) pops at once; a fuller load pops harder per bean.
+func _pop_jelly(o, is_boss: bool) -> void:
+	var n: int = o.jelly
+	if n <= 0: return
+	var full: bool = n >= D.WEAPONS.jelly.stick.max
+	var dmg: float = o.jelly_dmg * (1.0 + 0.05 * n)
+	var owner = o.jelly_owner
+	o.jelly = 0; o.jelly_dmg = 0.0
+	var at: Vector2
+	if is_boss:
+		at = Vector2(boss.pos.x, boss.pos.y - boss.r)
+		if boss_hittable(): Bosses.damage(self, dmg, full, false, owner)
+	else:
+		at = o.pos + Vector2(0, -o.r)
+		if not o.dead: damage_enemy(o, dmg, Vector2.ZERO, full, owner)
+	for i in mini(n * 2, 16): add_part({"pos": at, "vel": Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(90, 220), "type": "chunk", "size": 4.0, "life": 0.45, "col": Color(D.SPRINKLES.pick_random()), "drag": 2.5})
+	float_text(at + Vector2(0, -34), "POP x%d" % n, Color("#ff8ad8"), 0.7, 14 + mini(n, 8))
+	sfx("pop")
+
+## Letting go of fire pops every bean this chef stuck.
+func _pop_all_jelly(p: Player) -> void:
+	for e in enemies.duplicate():
+		if e.jelly > 0 and e.jelly_owner == p: _pop_jelly(e, false)
+	if boss != null and boss.get("jelly", 0) > 0 and boss.get("jelly_owner") == p: _pop_jelly(boss, true)
+
+## Beans pop by themselves D.WEAPONS.jelly.stick.wait s after the first one stuck (so holding fire still pops them).
+func _jelly_tick(dt: float) -> void:
+	var wait: float = D.WEAPONS.jelly.stick.wait
+	for e in enemies.duplicate():
+		if e.jelly > 0:
+			e.jelly_t += dt
+			if e.jelly_t >= wait: _pop_jelly(e, false)
+	if boss != null and boss.get("jelly", 0) > 0:
+		boss.jelly_t += dt
+		if boss.jelly_t >= wait: _pop_jelly(boss, true)
 
 ## Rubber chicken: bounce off toward the nearest veggie it has not hit yet.
 func _ricochet(b: Bullet) -> void:
@@ -2033,6 +2193,7 @@ func _ricochet(b: Bullet) -> void:
 
 func _bullet_end(b: Bullet) -> void:
 	var w = b.w
+	if w.has("lob"): _lob_land(b)
 	if w.has("puddle"):   # Squid Ink Pistol: a puddle that slows and stings veggies standing in it (drawn on the floor)
 		var pd: Dictionary = w.puddle
 		var nb = Bullet.new()
@@ -2416,9 +2577,9 @@ func _snapshot() -> Array:
 	var pl = []
 	for p in players:
 		pl.append([p.pid, p.ch, p.pos, p.vel, p.hp, p.max_hp, p.aim, p.facing, p.moving, p.walk_t, p.dash_t, p.iframes, p.recoil, p.muzzle_t, p.dead, p.ko_t, p.revive_t,
-			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir])
+			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir, p.spin, p.heat, p.jam_t])
 	var en = []
-	for e in enemies: en.append([e.uid, e.type, e.pos, _q(e.r), e.state, _q(e.st), _q(e.flash), e.look, e.elite, _q(e.hit_t), _q(e.pop_t), _q(e.dir), _q(e.aim_a), e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, _q(e.gum_t), snappedf(e.heat, 1), e.glaze_t > 0, e.frost_t > 0])
+	for e in enemies: en.append([e.uid, e.type, e.pos, _q(e.r), e.state, _q(e.st), _q(e.flash), e.look, e.elite, _q(e.hit_t), _q(e.pop_t), _q(e.dir), _q(e.aim_a), e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, _q(e.gum_t), snappedf(e.heat, 1), e.glaze_t > 0, e.frost_t > 0, e.jelly])
 	var pb = []
 	for b in pbul: pb.append([b.pos, b.vel, b.key, b.kind, b.rot, b.life, b.col.to_html(), b.r, b.age])
 	var eb = []
@@ -2546,6 +2707,7 @@ func apply_snapshot(s: Array) -> void:
 				if not Meta.codex.has(k) and Meta.discover(k): float_text(p.pos + Vector2(0, -108), "NEW IN CODEX!  +%d ★" % Meta.CODEX_STARS, Color("#ffc23d"), 1.6, 18)
 		p.beam_t = a[31]; p.beam_len = a[32]; p.charge = a[33]; p.energy = a[34]; p.max_energy = a[35]; p.wlv = a[36]
 		if a.size() > 40: p.speed = a[37]
+		if a.size() > 43: p.spin = a[41]; p.heat = a[42]; p.jam_t = a[43]
 		if p.pid == Lan.my_pid(): me = p
 	var by_id = {}
 	for e in enemies: by_id[e.uid] = e
@@ -2557,6 +2719,7 @@ func apply_snapshot(s: Array) -> void:
 		e.type = a[1]; e.target = a[2]; e.r = a[3]; e.base_r = D.ENEMY[e.type].r; e.state = a[4]; e.st = a[5]; e.flash = a[6]; e.look = a[7]; e.elite = a[8]
 		e.hit_t = a[9]; e.pop_t = a[10]; e.dir = a[11]; e.aim_a = a[12]; e.burn_t = 1.0 if a[13] else 0.0; e.slow_t = 1.0 if a[14] else 0.0
 		e.stun_t = 1.0 if a[15] else 0.0; e.charm_t = 1.0 if a[16] else 0.0; e.gum_t = a[17]; e.heat = a[18]; e.glaze_t = 1.0 if a.size() > 19 and a[19] else 0.0; e.frost_t = 1.0 if a.size() > 20 and a[20] else 0.0
+		e.jelly = a[21] if a.size() > 21 else 0
 		if e.pos.distance_to(e.target) > 140: e.pos = e.target
 		en.append(e)
 	enemies = en

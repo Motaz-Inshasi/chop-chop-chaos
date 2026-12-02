@@ -2,7 +2,7 @@ extends Node2D
 ## Shots, particles and floating text (drawn above the characters).
 
 const INK = Color("#2b1d2e")
-const SPIN_KINDS = ["wheel", "egg", "kernel", "cleaver", "chicken", "cookie"]
+const SPIN_KINDS = ["wheel", "egg", "kernel", "cleaver", "chicken", "cookie", "snowball"]
 const UPRIGHT = ["ghost", "gum", "steam"]   # never tilt; face the way they drift
 var game
 var font: Font
@@ -17,18 +17,33 @@ func _draw() -> void:
 		if p.dead: continue
 		var hand: Vector2 = g.muzzle(p)
 		if p.beam_t > 0: _beam(hand, p.aim, p.beam_len, g.t)
+		var hw: Dictionary = D.WEAPONS.get(p.weapons[p.wi], {}) if p.wi < p.weapons.size() else {}
 		if p.charge > 0:
-			var k: float = p.charge / D.WEAPONS.pressure.charge
+			var k: float = minf(1.0, p.charge / hw.get("charge", D.WEAPONS.pressure.charge))
 			Px.arc(self, p.pos + Vector2(0, -80), 10, -PI / 2, -PI / 2 + TAU * k, 24, Color(1, 1 - k * 0.7, 1 - k * 0.8), 4)
+		if hw.has("heat") and p.heat > 0.01:   # espresso: fills orange to red as it heats, steam-white while jammed
+			Px.arc(self, p.pos + Vector2(0, -80), 10, -PI / 2, -PI / 2 + TAU * p.heat, 24, Color.WHITE if p.jam_t > 0 else Color(1, 0.75 - p.heat * 0.55, 0.25), 4)
+		if hw.has("spin") and p.spin > 0.02 and p.spin < 0.99:   # spinning up
+			Px.arc(self, p.pos + Vector2(0, -80), 8, -PI / 2, -PI / 2 + TAU * p.spin, 20, Color("#ffd24a"), 3)
 	for b in g.pbul:
 		if b.kind == "puddle": continue   # drawn on the floor by EntityView
 		if b.kind == "lasso" and b.owner != null: _noodle(g.muzzle(b.owner), b.pos)
-		var key: String = "pb_" + b.key
+		if b.kind == "whip":
+			_whip(b)
+			continue
+		var key: String = b.key if b.kind == "bat" else "pb_" + b.key   # a batted veggie shot keeps its look
 		if not Art.has(key): key = "pb_ketchup"
+		var lw: Dictionary = D.WEAPONS.get(b.key, {})
+		var z = 0.0
+		if lw.has("lob"):   # high in the air, with its shadow on the floor
+			z = sin(PI * clampf(b.age / lw.lob.t, 0, 1)) * lw.lob.h
+			Px.ellipse(self, b.pos + Vector2(0, 16), 8, 3, Color(0, 0, 0, 0.22))
 		var up = UPRIGHT.has(b.kind)
 		var rot: float = b.rot if SPIN_KINDS.has(b.kind) else (0.0 if up else b.vel.angle())
-		var sc = Vector2.ONE * (b.r / D.WEAPONS.pressure.r) if b.kind == "steam" else Vector2.ONE
-		Art.draw(self, key, b.pos, 0, up and b.vel.x < 0, rot, sc, Color(1.6, 1.6, 1.6))
+		var sc = Vector2.ONE
+		if b.kind == "steam": sc = Vector2.ONE * (b.r / D.WEAPONS.pressure.r)
+		elif b.kind == "snowball": sc = Vector2.ONE * (b.r / D.WEAPONS.ice.r)
+		Art.draw(self, key, b.pos - Vector2(0, z), 0, up and b.vel.x < 0, rot, sc, Color(1.1, 1.45, 1.7) if b.kind == "snowball" else Color(1.6, 1.6, 1.6))
 	for p in g.parts: _part(p, g.t)
 	for b in g.ebul:   # over the particles, so nothing hides a shot coming at you
 		var rot: float = b.rot if b.kind == "leaf" else b.vel.angle()
@@ -74,6 +89,19 @@ func _beam(from: Vector2, a: float, l: float, t: float) -> void:
 		var u = fmod(t * 2.5 + i / 6.0, 1.0)
 		Px.arc(self, from + d * l * u, 11, a - 1.1, a + 1.1, 8, Color(1, 0.9, 0.5, 0.8 * (1 - u)), 2.5)
 	Px.circle(self, to, 10 * fl, Color(1, 0.85, 0.4, 0.6))
+
+## Noodle Whip: the noodle snaps out to full length, then goes slack.
+func _whip(b) -> void:
+	var k: float = clampf(b.age / 0.06, 0, 1)
+	var slack: float = clampf((b.age - 0.06) / 0.14, 0, 1)
+	var d = Vector2.from_angle(b.rot)
+	var n = d.orthogonal()
+	var pts = PackedVector2Array()
+	for i in 13:
+		var u = i / 12.0
+		pts.append(b.pos + d * b.r * k * u + n * sin(u * 9.0 - b.age * 40) * (2 + 9 * slack) * u)
+	draw_polyline(pts, INK, 6)
+	draw_polyline(pts, b.col, 3.5)
 
 ## Spaghetti lasso: a wobbly noodle from the chef's hand to the loop.
 func _noodle(from: Vector2, to: Vector2) -> void:

@@ -173,6 +173,19 @@ func _test_veg(pos: Vector2):
 	e.state = "idle"; e.hp = 500.0; e.max_hp = 500.0
 	return e
 
+## Test helper: n frames with the chef held at c (full health, no melee, endless energy unless told not to) and
+## each pinned veggie ([enemy, spot]) kept on its spot.
+func _hold(n: int, c: Vector2, pins: Array, energy := true) -> void:
+	for f in n:
+		game.me.pos = c; game.me.hp = 99; game.me.melee_cd = 1e9
+		if energy: game.me.energy = 1e9
+		for pe in pins: pe[0].pos = pe[1]
+		await get_tree().process_frame
+
+## Test helper: the shots of weapon k flying right now.
+func _shots(k: String) -> Array:
+	return game.pbul.filter(func(b): return b.key == k)
+
 func _test_shot(k: String):
 	var b = Game.Bullet.new()
 	b.w = D.WEAPONS[k]; b.key = k; b.kind = D.WEAPONS[k].kind; b.r = D.WEAPONS[k].r; b.dmg = 1.0; b.dmg_mul = 1.0
@@ -2219,6 +2232,162 @@ func _test_hook(args: Array) -> void:
 		leave_to_title()
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("LOBBY bad=", bad)
+		get_tree().quit()
+		return
+	if "--mechtest" in args:   # weapons that fire their own way; --mechtest <dir> saves a shot of each
+		var out: String = args[args.find("--mechtest") + 1]
+		var bad = []
+		_start_run()
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		for i in cr.tiles.size():
+			if cr.tiles[i] == D.T_COUNTER or cr.tiles[i] == D.T_PROP: cr.tiles[i] = D.T_FLOOR
+		cr.props = []
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(2.8)   # past the floor banner
+		g.pets.clear(); g.demo_zoom = 1.5
+		var p = g.me
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		var spot = c + Vector2(200, 0)
+		var dummy = _test_veg(spot); dummy.tame = true; dummy.hp = 1e5; dummy.max_hp = 1e5
+		var pins = [[dummy, spot]]
+		# charge: a tap throws a weak skewer, holding throws a full one that goes through everything
+		p.weapons = ["kebab"]; p.wi = 0; p.fire_cd = 0.0; p.charge = 0.0
+		test_fire = true
+		await _hold(10, c, pins)
+		test_fire = false
+		await _hold(2, c, pins)
+		var tap = _shots("kebab")
+		if tap.is_empty() or tap[0].dmg > 3.0: bad.append("a kebab tap: %s" % [tap.map(func(b): return b.dmg)])
+		g.pbul.clear(); await _hold(30, c, pins)
+		test_fire = true
+		var full = []
+		for f in 60:
+			await _hold(1, c, pins)
+			if p.charge > 0.45 and f < 50: _grab().save_png(out + "/mech_charge.png")
+			full += _shots("kebab")
+		test_fire = false
+		if full.is_empty() or full.map(func(b): return b.dmg).max() < 5.5 or full[0].pierce < 50: bad.append("no full kebab: %s" % [full.map(func(b): return b.dmg)])
+		# spin-up: the grinder starts slow and reaches full speed
+		g.pbul.clear(); p.weapons = ["grinder"]; p.wi = 0; p.fire_cd = 0.0; p.spin = 0.0
+		test_fire = true
+		await _hold(3, c, pins)
+		var cd_slow: float = 1.0 / (D.WEAPONS.grinder.rate * lerpf(D.WEAPONS.grinder.spin.min, 1.0, p.spin))
+		await _hold(110, c, pins)
+		if p.spin < 0.99: bad.append("grinder spin only %.2f after 1.9 s" % p.spin)
+		_grab().save_png(out + "/mech_spin.png")
+		test_fire = false
+		await _hold(50, c, pins)
+		if p.spin > 0.05: bad.append("grinder still spinning %.2f after letting go" % p.spin)
+		if cd_slow < 0.25: bad.append("grinder started fast")
+		# overheat: free to fire, jams when hot and won't fire while jammed
+		g.pbul.clear(); p.weapons = ["coffee"]; p.wi = 0; p.fire_cd = 0.0; p.heat = 0.0; p.jam_t = 0.0; p.energy = 100.0
+		test_fire = true
+		var jammed = false
+		var fired_jammed = false
+		var shot_hot = false
+		for f in 300:
+			await _hold(1, c, pins, false)
+			if p.heat > 0.85 and not jammed and not shot_hot: _grab().save_png(out + "/mech_heat.png"); shot_hot = true
+			if p.jam_t > 0.3 and p.jam_t < D.WEAPONS.coffee.heat.jam - 0.1:   # the shot that jams it fired just before
+				jammed = true
+				if _shots("coffee").any(func(b): return b.age < 0.02): fired_jammed = true
+		test_fire = false
+		if absf(p.energy - 100.0) > 0.01: bad.append("espresso used energy: %.1f" % p.energy)
+		if not jammed: bad.append("espresso never overheated")
+		if fired_jammed: bad.append("espresso fired while jammed")
+		# growing shot: the ice cube gets bigger as it slides
+		g.pbul.clear(); p.weapons = ["ice"]; p.wi = 0; p.fire_cd = 0.0
+		dummy.pos = spot + Vector2(0, 400); pins = [[dummy, spot + Vector2(0, 400)]]   # out of the way: the cube flies free
+		test_fire = true
+		await _hold(2, c, pins)
+		test_fire = false
+		var cubes = _shots("ice")
+		await _hold(30, c, pins)
+		if cubes.is_empty() or cubes[0].r < cubes[0].r0 * 1.5: bad.append("the ice cube did not grow: %s" % [cubes.map(func(b): return [b.r0, b.r])])
+		_grab().save_png(out + "/mech_grow.png")
+		# turret: firing plants salt shakers (two at most) that salt a veggie by themselves
+		g.pbul.clear(); p.weapons = ["salt"]; p.wi = 0; p.fire_cd = 0.0
+		pins = [[dummy, spot]]; dummy.hp = 1e5
+		test_fire = true
+		await _hold(200, c, pins)
+		test_fire = false
+		var shakers = g.turrets.filter(func(tt): return tt.get("kind", "") == "shaker")
+		if shakers.size() != 2: bad.append("%d salt shakers" % shakers.size())
+		p.weapons = ["ketchup"]
+		var hp0 = dummy.hp
+		await _hold(60, c + Vector2(-150, 0), pins)
+		_grab().save_png(out + "/mech_turret.png")
+		if dummy.hp >= hp0: bad.append("the shakers did not salt the veggie")
+		g.turrets.clear(); g.pbul.clear()
+		# whip: one crack hits every veggie on the line, the tip hardest
+		var near = _test_veg(c + Vector2(110, 0)); near.tame = true; near.hp = 1e5; near.max_hp = 1e5
+		dummy.hp = 1e5
+		pins = [[dummy, spot], [near, c + Vector2(110, 0)]]
+		p.weapons = ["noodle"]; p.wi = 0; p.fire_cd = 0.0
+		test_fire = true
+		await _hold(1, c, pins)
+		test_fire = false
+		await _hold(4, c, pins)
+		_grab().save_png(out + "/mech_whip.png")
+		var far_dmg: float = 1e5 - dummy.hp
+		var near_dmg: float = 1e5 - near.hp
+		if near_dmg <= 0 or far_dmg <= near_dmg * 1.5: bad.append("whip: near %.1f, tip %.1f" % [near_dmg, far_dmg])
+		if not g.pbul.any(func(b): return b.kind == "whip"): bad.append("no noodle drawn")
+		await _hold(20, c, pins)
+		# swing: slaps the veggie in reach away and bats a veggie shot back
+		g.enemies.erase(near)
+		var close = c + Vector2(80, 0)
+		dummy.hp = 1e5; pins = [[dummy, close]]
+		await _hold(2, c, pins)
+		g.ebul.clear(); g.eshoot(c + Vector2(40, -70), PI, 200, "tear")   # above the veggie, so the batted shot flies clear
+		p.weapons = ["spatula"]; p.wi = 0; p.fire_cd = 0.0
+		test_fire = true
+		await _hold(1, c, pins)
+		test_fire = false
+		if dummy.hp >= 1e5 or dummy.kb.length() < 100: bad.append("spatula: dmg %.1f, knock %.0f" % [1e5 - dummy.hp, dummy.kb.length()])
+		if not g.ebul.is_empty() or not g.pbul.any(func(b): return b.kind == "bat"): bad.append("spatula did not bat the shot back")
+		await _hold(4, c, pins)
+		_grab().save_png(out + "/mech_swing.png")
+		await _hold(30, c, pins)
+		# lob: flies over a block straight at the veggie behind it
+		var bt = int(floor((c.x + 100) / D.TILE)) + int(floor(c.y / D.TILE)) * D.RW
+		var cover = [bt - D.RW, bt, bt + D.RW]   # a counter in the way
+		var keep_tiles = cover.map(func(i): return cr.tiles[i])
+		for i in cover: cr.tiles[i] = D.T_COUNTER
+		g.room_view.queue_redraw()
+		g.pbul.clear(); dummy.hp = 1e5; pins = [[dummy, spot]]
+		p.weapons = ["pomegranate"]; p.wi = 0; p.fire_cd = 0.0
+		test_fire = true
+		await _hold(1, c, pins)
+		test_fire = false
+		await _hold(16, c, pins)
+		_grab().save_png(out + "/mech_lob.png")
+		await _hold(40, c, pins)
+		if dummy.hp >= 1e5: bad.append("the pomegranate never landed on the veggie behind the block")
+		for j in cover.size(): cr.tiles[cover[j]] = keep_tiles[j]
+		g.room_view.queue_redraw()
+		# stick and pop: beans stick, letting go pops them all
+		g.pbul.clear(); dummy.hp = 1e5; dummy.jelly = 0
+		p.weapons = ["jelly"]; p.wi = 0; p.fire_cd = 0.0
+		test_fire = true
+		await _hold(40, c, pins)
+		var stuck: int = dummy.jelly
+		test_fire = false
+		_grab().save_png(out + "/mech_stick.png")
+		var before: float = dummy.hp
+		await _hold(2, c, pins)
+		if stuck < 3 or dummy.jelly != 0 or before - dummy.hp < stuck * 0.3: bad.append("jelly: %d stuck, %d left, pop %.1f" % [stuck, dummy.jelly, before - dummy.hp])
+		await _hold(30, c, pins)
+		test_fire = true
+		var popped_full = false
+		for f in 150:
+			await _hold(1, c, pins)
+			if dummy.jelly == 0 and f > 20: popped_full = true
+		test_fire = false
+		if not popped_full: bad.append("held jelly beans never popped by themselves")
+		g.pbul.clear()
+		print("MECH bad=", bad)
 		get_tree().quit()
 		return
 	if "--powercheck" in args:   # every weapon for 6 s at pinned dummy veggies: damage per second on one, then on a crowd of 7
