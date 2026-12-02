@@ -2137,6 +2137,55 @@ func _test_hook(args: Array) -> void:
 		if e.flash <= 0.0: bad.append("a fresh veggie did not flash when hit")
 		print("WEIRD bad=", bad)
 		get_tree().quit()
+	if "--powercheck" in args:   # every weapon for 6 s at pinned dummy veggies: damage per second on one, then on a crowd of 7
+		_start_run()
+		var cr: World.Room = null
+		for r in game.rooms:
+			if r.type == "combat": cr = r; break
+		for i in cr.tiles.size():   # nothing in the way
+			if cr.tiles[i] == D.T_COUNTER or cr.tiles[i] == D.T_PROP: cr.tiles[i] = D.T_FLOOR
+		cr.props = []
+		game.enter_room(cr, ""); game.lock_room()
+		await get_tree().create_timer(1.5).timeout
+		game.pets.clear()
+		var home = Vector2(D.CX + 0.5, D.CY + 0.5) * D.TILE
+		var p: Game.Player = game.me
+		var rows = []
+		for k in D.WEAPONS:
+			var row = {"k": k, "tier": D.WEAPONS[k].tier}
+			for crowd in [false, true]:
+				game.pbul.clear(); game.strikes.clear(); game.turrets.clear(); game.enemies.clear()
+				var c0 = home + Vector2(120, 0)
+				var spots = [home + Vector2(200, 0)]
+				if crowd: spots = [c0] + range(6).map(func(i): return c0 + Vector2(45, 0).rotated(i * TAU / 6))
+				var dum = []
+				for s in spots:
+					var e = game.spawn_enemy("tomato", s)
+					e.tame = true; e.state = "idle"; e.hp = 1e5; e.max_hp = 1e5; dum.append(e)
+				p.weapons = [k]; p.wi = 0; p.fire_cd = 0.0; p.charge = 0.0
+				test_fire = true
+				for f in 360:
+					p.pos = home; p.melee_cd = 1e9; p.energy = 1e9; p.hp = 99
+					for j in dum.size(): dum[j].pos = spots[j]   # knockback and lassos don't carry them out of reach
+					await get_tree().process_frame
+				test_fire = false
+				row["crowd" if crowd else "solo"] = dum.reduce(func(a, e): return a + (1e5 - e.hp), 0.0) / 6.0
+			rows.append(row)
+		var med = {}
+		for t in D.RARITY.size():
+			for col in ["solo", "crowd"]:
+				var v = rows.filter(func(r): return r.tier == t).map(func(r): return r[col]); v.sort()
+				med[[t, col]] = v[v.size() / 2]
+		var op = []; var weak = []
+		for r in rows:
+			var rs = r.solo / maxf(med[[r.tier, "solo"]], 0.01); var rc = r.crowd / maxf(med[[r.tier, "crowd"]], 0.01)
+			var tag = "OP" if maxf(rs, rc) >= 1.6 else ("WEAK" if maxf(rs, rc) < 0.6 else "")
+			if tag == "OP": op.append(r.k)
+			if tag == "WEAK": weak.append(r.k)
+			print("POWER %s %d %.1f %.1f %.2f %.2f %s" % [r.k, r.tier, r.solo, r.crowd, rs, rc, tag])
+		for t in D.RARITY.size(): print("MEDIAN %d %.1f %.1f" % [t, med[[t, "solo"]], med[[t, "crowd"]]])
+		print("POWERCHECK op=", op, " weak=", weak)
+		get_tree().quit()
 	if "--allweapons" in args:
 		_start_run()
 		for r in game.rooms:
