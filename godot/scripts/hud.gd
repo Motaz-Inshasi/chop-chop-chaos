@@ -616,11 +616,33 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 	var sp: Vector2 = g.get_viewport().get_canvas_transform() * Vector2(a.x, a.y)
 	var x = clampf(sp.x - w / 2, 8, s.x - w - 8)
 	var y = clampf(sp.y - h - 8, 8, s.y - h - 8)
-	_shape(Rect2(x, y, w, h), Color(0.09, 0.06, 0.11, 0.92), tcol, 3, 14)
+	if wid != "": _rarity_box(Rect2(x, y, w, h), D.WEAPONS[wid].tier, tag)
+	else: _shape(Rect2(x, y, w, h), Color(0.09, 0.06, 0.11, 0.92), tcol, 3, 14)
 	otext(Vector2(x + 12, y + 18), title, 17, tcol, -1, 3)
 	draw_string(font, Vector2(x + 12, y + 41), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, tcol)
 	for i in lines.size(): draw_string(font, Vector2(x + 12, y + 60 + i * 16), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CREAM)
 	draw_string(font, Vector2(x + 12, y + h - 11), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, foot_col)
+
+## A weapon's info box: the rarer, the richer the frame - Common plain, Uncommon a header band, Rare corner studs,
+## Epic an inner line, Legendary pixel twinkles - and one pip per rarity step next to the rarity name.
+func _rarity_box(r: Rect2, tier: int, tag: String) -> void:
+	var col: Color = D.RARITY[tier].col
+	_shape(r, Color(0.09, 0.06, 0.11, 0.92).lerp(Color(col.darkened(0.75), 0.94), tier * 0.12), col, 2 if tier == 0 else 3, 14)
+	if tier >= 1:
+		draw_rect(Rect2(r.position.x + 3, r.position.y + 3, r.size.x - 6, 45), Color(col, 0.08 + 0.04 * tier))
+		draw_rect(Rect2(r.position.x + 8, r.position.y + 48, r.size.x - 16, 2), Color(col, 0.55))
+	if tier >= 3: draw_rect(r.grow(-6), Color(col, 0.4), false, 2.0)
+	if tier >= 2:
+		for c in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
+			draw_rect(Rect2(c - Vector2(5, 5), Vector2(10, 10)), INK)
+			draw_rect(Rect2(c - Vector2(3, 3), Vector2(6, 6)), col.lightened(0.3) if tier == 4 else col)
+	var px = r.position.x + 12 + font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 8
+	for i in D.RARITY.size(): draw_rect(Rect2(px + i * 8, r.position.y + 34, 6, 6), col if i <= tier else Color(col, 0.22))
+	if tier == D.RARITY.size() - 1:
+		var t = Time.get_ticks_msec() / 1000.0
+		for i in 4:
+			var k = sin(t * 3.0 + i * 1.7)
+			if k > 0.2: Px.sparkle(self, r.position + Vector2(r.size.x * (0.2 + 0.2 * i), 0.0 if i % 2 == 0 else r.size.y), 2.0 + 2.0 * k, Color(1, 0.95, 0.75, k))
 
 func _toast(s: Vector2, t: Dictionary) -> void:
 	var a = clampf(minf(t.t / 0.15, (t.dur - t.t) / 0.4), 0, 1)

@@ -989,11 +989,12 @@ func update_player(p: Player, dt: float) -> void:
 	if p.blink_t < -0.12: p.blink_t = rng.randf_range(2, 4.5)
 	if p.inp.swap and p.weapons.size() > 1:
 		p.wi = (p.wi + 1) % p.weapons.size(); sfx("swap"); p.charge = 0.0; p.spin = 0.0
-		float_text(p.pos + Vector2(0, -84), D.WEAPONS[p.weapons[p.wi]].name, Color.WHITE, 0.9, 16)
+		_swap_name(p)
 	p.inp.swap = false
 	if p.inp.wi >= 0:
 		if p.inp.wi < p.weapons.size() and p.inp.wi != p.wi:
 			p.wi = p.inp.wi; sfx("swap"); p.charge = 0.0; p.spin = 0.0
+			_swap_name(p)
 		p.inp.wi = -1
 	if p.inp.item >= 0:
 		use_item(p, p.inp.item); p.inp.item = -1
@@ -1492,6 +1493,11 @@ func _slot_payout(sl: Dictionary) -> void:
 		drop_coins(at, 12); msg = "A PAIR! +12"; sfx("coin")
 	else: sfx("deny")
 	float_text(Vector2(sl.x, sl.y - 96), msg, Color("#ffdf5a"), 1.4, 22)
+
+## The held weapon's name over the chef after a swap, in its rarity colour and bigger the rarer it is.
+func _swap_name(p: Player) -> void:
+	var d: Dictionary = D.WEAPONS[p.weapons[p.wi]]
+	float_text(p.pos + Vector2(0, -84), d.name, D.RARITY[d.tier].col, 0.9 + d.tier * 0.1, 16 + d.tier * 1.5)
 
 func equip_weapon(p: Player, id: String) -> void:
 	if p == me and Meta.discover(id):

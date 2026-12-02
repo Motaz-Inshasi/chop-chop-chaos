@@ -2234,6 +2234,36 @@ func _test_hook(args: Array) -> void:
 		print("LOBBY bad=", bad)
 		get_tree().quit()
 		return
+	if "--raritybox" in args:   # the weapon info box at each rarity and the swap name's colour; --raritybox <dir> saves rarity_<tier>.png
+		var out: String = args[args.find("--raritybox") + 1]
+		var bad = []
+		Meta.tutorial_done = true
+		_start_run()
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(2.8)
+		var p = g.me
+		for tier in D.RARITY.size():
+			var k: String = D.WEAPONS.keys().filter(func(w): return D.WEAPONS[w].tier == tier)[0]
+			g.room.pickups.clear()
+			g.room.pickups.append(g._pickup("weapon", k, p.pos + Vector2(0, 26), 0.0, Vector2.ZERO, 0.0))
+			await _wait(0.9)
+			if p.act == null or p.act.get("id", "") != k: bad.append("no info box for " + k)
+			_grab().save_png("%s/rarity_%d.png" % [out, tier])
+		g.room.pickups.clear()
+		var lk: String = D.WEAPONS.keys().filter(func(w): return D.WEAPONS[w].tier == 4)[0]
+		p.weapons = [p.weapons[0], lk]; p.wi = 0
+		g.texts.clear(); p.inp.swap = true
+		await _wait(0.15)
+		if not g.texts.any(func(tx): return tx.txt == D.WEAPONS[lk].name and tx.col == D.RARITY[4].col): bad.append("swap name not in the Legendary colour")
+		_grab().save_png(out + "/rarity_swap.png")
+		g.texts.clear(); p.inp.wi = 0
+		await _wait(0.15)
+		if not g.texts.any(func(tx): return tx.txt == D.WEAPONS[p.weapons[0]].name): bad.append("tapping a slot shows no name")
+		print("RARITY bad=", bad)
+		get_tree().quit()
+		return
 	if "--ulttime" in args:   # each chef's ult in a fight: frame time before, during and after (a slow frame that stays = a leak); --ulttime <dir> saves ult_<chef>.png
 		var ui = args.find("--ulttime") + 1
 		var out: String = args[ui] if ui < args.size() else ""
