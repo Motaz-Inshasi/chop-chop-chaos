@@ -1,27 +1,56 @@
 extends Node2D
-## Floor, walls, counters, wall shadows and splats of the current room.
+## Floor, walls, counters, wall shadows and splats of the current room, its corridors and the rooms next door.
 
 const T = D.TILE
 const INK = Color("#2b1d2e")
 var game
+var kid = false            # a child view drawing one room next door at its offset (Art.draw resets draw offsets)
+var only: World.Room = null
+var _kids = []
+var _laid = []
 
-func tick(_dt: float) -> void:
-	pass
+## When the room changes, the child views move to the rooms next door.
+func _process(_dt: float) -> void:
+	if kid or game == null or game.room == null: return
+	var r: World.Room = game.room
+	if [r, r.secret] == _laid: return
+	_laid = [r, r.secret]
+	if _kids.is_empty():
+		for i in 4:
+			var k = get_script().new(); k.kid = true; k.game = game; add_child(k); _kids.append(k)
+	var n = 0
+	for d in r.doors:
+		if d == r.secret: continue
+		var k = _kids[n]; n += 1
+		k.only = r.doors[d]; k.position = Vector2(World.DIRS[d]) * World.stride(); k.visible = true; k.queue_redraw()
+	for i in range(n, _kids.size()): _kids[i].visible = false
 
 func _vh(x: int, y: int, idx: int, m: int) -> int:
 	return absi((x * 73856093) ^ (y * 19349663) ^ (idx * 83492791)) % m
 
 func _draw() -> void:
+	if kid:
+		if only: _room(only, game.theme, false)
+		return
 	var r: World.Room = game.room
 	if r == null: return
 	var thd: Dictionary = game.theme
+	var s = World.stride()
+	draw_rect(Rect2(-s - Vector2(600, 600), Vector2(D.RW, D.RH) * T + 2 * s + Vector2(1200, 1200)), Color(thd.void))
+	_room(r, thd, true)
+
+## World tile of a room's tile: corridors and the floor checker line up seen from either room.
+func _world(r: World.Room, x: int, y: int) -> Vector2i:
+	return Vector2i(r.gx * (D.RW + World.CORR) + x, r.gy * (D.RH + World.CORR) + y)
+
+func _room(r: World.Room, thd: Dictionary, halls: bool) -> void:
 	var th: String = thd.key
-	draw_rect(Rect2(-600, -600, D.RW * T + 1200, D.RH * T + 1200), Color(thd.void))
 	var open = func(x: int, y: int) -> bool: return r.at(x, y) != D.T_WALL
 	for y in D.RH:
 		for x in D.RW:
 			if r.at(x, y) == D.T_WALL: continue
-			Art.draw(self, "tile_%s_floor%d_%d" % [th, (x + y) & 1, World.floor_variant(th, x, y, r.idx)], Vector2(x * T, y * T))
+			var w = _world(r, x, y)
+			Art.draw(self, "tile_%s_floor%d_%d" % [th, (w.x + w.y) & 1, World.floor_variant(th, x, y, r.idx)], Vector2(x * T, y * T))
 	# doorways look worn
 	for y in D.RH:
 		for x in D.RW:
@@ -70,6 +99,33 @@ func _draw() -> void:
 			if r.at(x, y) != D.T_COUNTER: continue
 			_shadow(Vector2(x * T + T / 2, y * T + T - 2), 26, 6, 0.25)
 			Art.draw(self, "tile_%s_counter_%d" % [th, _vh(x, y, r.idx, 4)], Vector2(x * T, y * T))
+	if halls:
+		for d in r.doors:
+			if d != r.secret: _hall(r, d, th)
+
+## The corridor out of door d: 3 floor tiles between two walls, up to the next room's door.
+func _hall(r: World.Room, d: String, th: String) -> void:
+	var across = d == "N" or d == "S"
+	for k in World.CORR:
+		for s in range(-2, 3):
+			var c: Vector2i
+			match d:
+				"E": c = Vector2i(D.RW + k, D.CY + s)
+				"W": c = Vector2i(-1 - k, D.CY + s)
+				"S": c = Vector2i(D.CX + s, D.RH + k)
+				_: c = Vector2i(D.CX + s, -1 - k)
+			var p = Vector2(c) * T
+			var w = _world(r, c.x, c.y)
+			if absi(s) <= 1:
+				Art.draw(self, "tile_%s_floor%d_%d" % [th, (w.x + w.y) & 1, World.floor_variant(th, w.x, w.y, 0)], p)
+				if s == -1 and not across: draw_polygon(PackedVector2Array([p, p + Vector2(T, 0), p + Vector2(T, 18), p + Vector2(0, 18)]), PackedColorArray([Color(0.08, 0.02, 0.08, 0.34), Color(0.08, 0.02, 0.08, 0.34), Color(0.08, 0.02, 0.08, 0), Color(0.08, 0.02, 0.08, 0)]))
+				if s == -1 and across: draw_polygon(PackedVector2Array([p, p + Vector2(10, 0), p + Vector2(10, T), p + Vector2(0, T)]), PackedColorArray([Color(0.08, 0.02, 0.08, 0.25), Color(0.08, 0.02, 0.08, 0), Color(0.08, 0.02, 0.08, 0), Color(0.08, 0.02, 0.08, 0.25)]))
+			elif not across and s < 0:
+				Art.draw(self, "tile_%s_wallfront_%d" % [th, _vh(w.x, w.y, 0, 4)], p)
+			else:
+				Art.draw(self, "tile_%s_wall" % th, p)
+				if not across: draw_rect(Rect2(p.x, p.y, T, 2.5), INK)
+				else: draw_rect(Rect2(p.x + (T - 2.5 if s < 0 else 0.0), p.y, 2.5, T), INK)
 
 func _shadow(p: Vector2, rx: float, ry: float, a: float) -> void:
 	Px.ellipse(self, p, rx, ry, Color(0.1, 0.04, 0.12, a))

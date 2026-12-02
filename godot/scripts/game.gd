@@ -436,12 +436,18 @@ func _spread_team(side: Vector2) -> void:
 		p.pos = np if World.box_free(room, np, p.r) else me.pos
 		p.vel = me.vel; p.enter_t = me.enter_t; p.enter_dir = me.enter_dir; p.warp += 1; p.remote_t = 0.0
 
-func enter_room(r: World.Room, moved: String) -> void:
+## `moved`: the door `who` (default me) left the last room by. Down a corridor everyone carries on in the new room's
+## coordinates (one room's stride over), so nothing jumps; otherwise the chef walks in through the door.
+func enter_room(r: World.Room, moved: String, who: Player = null) -> void:
 	room = r; r.visited = true; r.seen = true
 	for d in r.doors:
 		if d != r.secret: r.doors[d].seen = true   # the secret room stays off the map until its wall breaks
 	enemies.clear(); pbul.clear(); ebul.clear(); mortars.clear(); hazards.clear(); turrets.clear(); strikes.clear(); icicles.clear(); vents.clear(); hazard_t = 2.0; ramp.clear()
-	if moved != "":
+	var shift = Vector2(World.DIRS[moved]) * World.stride() if moved != "" else Vector2.ZERO
+	var w: Player = who if who else me
+	if moved != "" and World.box_free(r, w.pos - shift, w.r):
+		_carry_team(w, shift)
+	elif moved != "":
 		var ent: String = World.OPP[moved]
 		var p = me
 		if ent == "E": p.pos = Vector2(D.RW * T - 26, (D.CY + 0.5) * T + 8); p.vel = Vector2(-260, 0)
@@ -462,6 +468,18 @@ func enter_room(r: World.Room, moved: String) -> void:
 	room_view.queue_redraw()
 	if Lan.role == "host": _send_room()
 	save_run()
+
+## Everyone and everything on screen moves into the new room's coordinates; a partner left far behind is pulled along.
+func _carry_team(w: Player, shift: Vector2) -> void:
+	for q in players:
+		q.pos -= shift; q.warp += 1; q.remote_t = 0.0
+		if q != w and (q.pos.distance_to(w.pos) > 3 * T or not World.box_free(room, q.pos, q.r)):
+			var np = w.pos + Vector2(rng.randf_range(-24, 24), rng.randf_range(-12, 12))
+			q.pos = np if World.box_free(room, np, q.r) else w.pos
+	for pt in parts: pt.pos -= shift
+	for tx in texts: tx.pos -= shift
+	if w == me: cam.position -= shift
+	else: snap_camera()
 
 ## On the grill, the glowing grates are where flame vents erupt (and they cast a warm light).
 func _find_grates(r: World.Room) -> void:
@@ -543,17 +561,16 @@ func _room_chest(rr: World.Room) -> void:
 		sfx("pop")
 		for i in 10: puff(Vector2(rr.chest.x + rng.randf_range(-30, 30), rr.chest.y - 10), Color.WHITE, 1.2)
 
+## Halfway down a corridor the chef is in the next room (12 px past the middle, so standing on it can't flip back and forth).
 func check_exit(p: Player) -> void:
 	if room.locked or trans != null: return
-	var m = T * 0.45
+	var h = World.CORR * T / 2.0 + 12.0
 	var dir = ""
-	if p.pos.x < m and room.doors.has("W"): dir = "W"
-	elif p.pos.x > D.RW * T - m and room.doors.has("E"): dir = "E"
-	elif p.pos.y < m and room.doors.has("N"): dir = "N"
-	elif p.pos.y > D.RH * T - m and room.doors.has("S"): dir = "S"
-	if dir != "":
-		var nxt: World.Room = room.doors[dir]
-		trans = {"t": 0.0, "dur": 0.4, "did": false, "mid": enter_room.bind(nxt, dir)}
+	if p.pos.x < -h: dir = "W"
+	elif p.pos.x > D.RW * T + h: dir = "E"
+	elif p.pos.y < -h: dir = "N"
+	elif p.pos.y > D.RH * T + h: dir = "S"
+	if dir != "" and room.doors.has(dir): enter_room(room.doors[dir], dir, p)
 
 func later(s: float, fn: Callable) -> void:
 	timers.append({"t": s, "fn": fn})
@@ -692,10 +709,17 @@ func _update_camera(dt: float) -> void:
 	var target: Vector2 = me.pos + Vector2(0, -24)
 	if cine and boss: target = target.lerp(Vector2(boss.pos.x, boss.pos.y - boss.r - minf(boss.z, 160)), 0.85)
 	var vs = get_viewport_rect().size / cam.zoom
-	var rw = D.RW * T
-	var rh = D.RH * T
-	target.x = rw / 2 if vs.x >= rw else clampf(target.x, vs.x / 2, rw - vs.x / 2)
-	target.y = rh / 2 if vs.y >= rh else clampf(target.y, vs.y / 2, rh - vs.y / 2)
+	# the camera keeps to the room, but down a corridor it lets go, catching up with the chef by the middle
+	var lo = Vector2.ZERO
+	var hi = Vector2(D.RW, D.RH) * T
+	var k = Vector2.ONE + vs / (World.CORR * T)
+	var mp: Vector2 = me.pos
+	if mp.x < lo.x: lo.x = mp.x * k.x
+	elif mp.x > hi.x: hi.x += (mp.x - hi.x) * k.x
+	if mp.y < lo.y: lo.y = mp.y * k.y
+	elif mp.y > hi.y: hi.y += (mp.y - hi.y) * k.y
+	target.x = (lo.x + hi.x) / 2 if vs.x >= hi.x - lo.x else clampf(target.x, lo.x + vs.x / 2, hi.x - vs.x / 2)
+	target.y = (lo.y + hi.y) / 2 if vs.y >= hi.y - lo.y else clampf(target.y, lo.y + vs.y / 2, hi.y - vs.y / 2)
 	cam.position = cam.position.lerp(target, 1 - exp(-8 * dt))
 	cam.offset = Vector2(rng.randf_range(-shake, shake), rng.randf_range(-shake, shake)) if shake > 0.1 and Meta.shake_on else Vector2.ZERO
 
@@ -2406,7 +2430,7 @@ func _send_floor() -> void:
 	for r in rooms:
 		var doors = {}
 		for k in r.doors: doors[k] = r.doors[k].idx
-		rs.append([r.gx, r.gy, r.type, doors, r.secret])
+		rs.append([r.gx, r.gy, r.type, doors, r.secret, r.tiles])
 	Lan.send(["floor", fi, rs, floor_n])
 
 func _send_room() -> void:
@@ -2445,7 +2469,7 @@ func guest_floor(m: Array) -> void:
 	for i in m[2].size():
 		var r = World.Room.new(); r.idx = i
 		r.gx = m[2][i][0]; r.gy = m[2][i][1]; r.type = m[2][i][2]; r.secret = m[2][i][4] if m[2][i].size() > 4 else ""
-		var tiles = PackedByteArray(); tiles.resize(D.RW * D.RH); r.tiles = tiles
+		var tiles = PackedByteArray(); tiles.resize(D.RW * D.RH); r.tiles = m[2][i][5] if m[2][i].size() > 5 else tiles
 		rooms.append(r)
 	for i in m[2].size():
 		for k in m[2][i][3]: rooms[i].doors[k] = rooms[m[2][i][3][k]]
@@ -2458,7 +2482,9 @@ func guest_room(m: Array) -> void:
 	if rooms.is_empty() or d[0] >= rooms.size(): return
 	var r: World.Room = rooms[d[0]]
 	r.tiles = d[1]; r.props = d[2]; r.decals = d[3]; r.type = d[4]; r.vendor = d[5]; r.shop = d[6]
+	var old = room
 	room = r
+	if _last_room != r.idx: _guest_moved(old, true)
 	_find_grates(r)
 	enemies.clear(); pbul.clear(); ebul.clear()
 	_build_occluders(); room_view.queue_redraw()
@@ -2572,9 +2598,26 @@ func apply_snapshot(s: Array) -> void:
 	for a in s[22]: icicles.append({"pos": a[0], "t": a[1], "dur": a[2], "big": a[3]})
 	vents = []
 	for a in s[23]: vents.append({"pos": a[0], "t": a[1], "warn": a[2]})
-	if room.idx != s[2] and s[2] < rooms.size(): room = rooms[s[2]]
-	if _last_room != room.idx:
-		_last_room = room.idx; snap_camera()
+	if room.idx != s[2] and s[2] < rooms.size():
+		var old = room
+		room = rooms[s[2]]
+		_guest_moved(old, false)   # this snapshot's warp already put my chef in the new room
+	if _last_room != room.idx: _guest_moved(null, false)
+
+## Guest: the room changed. Down a corridor everything slides one room over (the host's warp then places my chef
+## exactly); any other change is a cut.
+func _guest_moved(old, move_me: bool) -> void:
+	_last_room = room.idx
+	var shift = Vector2.ZERO
+	if old:
+		for d in old.doors:
+			if old.doors[d] == room: shift = Vector2(World.DIRS[d]) * World.stride()
+	if shift == Vector2.ZERO or me == null:
+		snap_camera(); return
+	if move_me: me.pos -= shift; me.target -= shift
+	cam.position -= shift
+	for pt in parts: pt.pos -= shift
+	for tx in texts: tx.pos -= shift
 
 ## A broken crate turns back into floor on the guest's map too.
 func _sync_prop_tiles() -> void:

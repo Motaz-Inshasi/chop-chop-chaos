@@ -4,6 +4,13 @@ extends RefCounted
 
 const DIRS = {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "E": Vector2i(1, 0), "W": Vector2i(-1, 0)}
 const OPP = {"N": "S", "S": "N", "E": "W", "W": "E"}
+## Rooms are joined by corridors CORR tiles long. Each room keeps its own coordinates; a corridor counts as floor
+## from both ends, and the chef changes rooms halfway down it (game.check_exit), so there is no cut.
+const CORR = 6
+
+## From one room's origin to the next room's along the grid.
+static func stride() -> Vector2:
+	return Vector2(D.RW + CORR, D.RH + CORR) * D.TILE
 
 class Room:
 	var gx = 0
@@ -40,15 +47,24 @@ class Room:
 	var lights = []           # grill grates: Vector2
 
 	func at(x: int, y: int) -> int:
-		if x < 0 or y < 0 or x >= D.RW or y >= D.RH: return D.T_WALL
+		if x < 0 or y < 0 or x >= D.RW or y >= D.RH: return D.T_FLOOR if hall(x, y) else D.T_WALL
 		return tiles[y * D.RW + x]
 
 	func solid(x: int, y: int) -> bool:
-		if x < 0 or y < 0 or x >= D.RW or y >= D.RH: return true
+		if x < 0 or y < 0 or x >= D.RW or y >= D.RH: return not hall(x, y)
 		var v = tiles[y * D.RW + x]
 		if v == D.T_FLOOR: return false
 		if v == D.T_DOOR: return locked
 		return true
+
+	## A tile outside the room on the floor of a corridor: 3 tiles wide, out of an open (not secret) doorway.
+	func hall(x: int, y: int) -> bool:
+		var d = ""
+		if absi(y - D.CY) <= 1 and x >= D.RW and x < D.RW + World.CORR: d = "E"
+		elif absi(y - D.CY) <= 1 and x < 0 and x >= -World.CORR: d = "W"
+		elif absi(x - D.CX) <= 1 and y >= D.RH and y < D.RH + World.CORR: d = "S"
+		elif absi(x - D.CX) <= 1 and y < 0 and y >= -World.CORR: d = "N"
+		return d != "" and doors.has(d) and d != secret
 
 ## Which floor-tile variant a tile uses. On the grill, variant 1 is a glowing grate (vents erupt there).
 static func floor_variant(theme_key: String, x: int, y: int, idx: int) -> int:

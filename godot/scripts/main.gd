@@ -1840,6 +1840,56 @@ func _test_hook(args: Array) -> void:
 		Meta.codex = keep[0]; Meta.stars = keep[1]; Meta.save()
 		print("CODEX bad=", bad)
 		get_tree().quit()
+	if "--musictest" in args:   # a song never loops: near its end the next song of its album fades in
+		var bad = []
+		for pair in [["diner", 0], ["chili", 1], ["boss_p2", 1]]:
+			Snd.play(pair[0])
+			if Snd.cur != pair[0]: bad.append("%s did not start" % pair[0])
+			var pl: AudioStreamPlayer = Snd._music
+			pl.seek(pl.stream.get_length() - 1.0)
+			await _wait(0.3)
+			if Snd.cur == pair[0] or not Snd.ALBUMS[pair[1]].has(Snd.cur) or Snd.cur == "boss_p2": bad.append("%s ran out into %s" % [pair[0], Snd.cur])
+			if not Snd._music.playing: bad.append("nothing playing after " + pair[0])
+		Snd.play("menu"); Snd.play("menu")
+		if Snd.cur != "menu": bad.append("asking twice restarted the song")
+		print("MUSIC bad=", bad)
+		get_tree().quit()
+	if "--halltest" in args:   # walk down a corridor into the next room and back: no fade, no jump; --halltest <dir> saves shots
+		var out: String = args[args.find("--halltest") + 1]
+		var bad = []
+		_start_run()
+		var g = game
+		await _wait(0.3)
+		var a: World.Room = g.room
+		var world = func() -> Vector2: return Vector2(g.room.gx, g.room.gy) * World.stride() + g.me.pos
+		var wcam = func() -> Vector2: return Vector2(g.room.gx, g.room.gy) * World.stride() + g.cam.position
+		var step = 0.0
+		var cstep = 0.0
+		for d in a.doors:   # out of every door of the first room and back
+			var b: World.Room = a.doors[d]
+			b.cleared = true   # no lock-in: the walk back needs the door open
+			g.me.pos = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+			g.snap_camera()
+			var shot = false
+			for leg in [[d, b], [World.OPP[d], a]]:
+				test_move = Vector2(World.DIRS[leg[0]])
+				var p0 = world.call()
+				var c0 = wcam.call()
+				for f in 300:
+					await get_tree().process_frame
+					if g.trans != null: bad.append("faded to black")
+					step = maxf(step, world.call().distance_to(p0)); p0 = world.call()
+					cstep = maxf(cstep, wcam.call().distance_to(c0)); c0 = wcam.call()
+					if out != "" and not shot and g.room == b and not g._inside(g.me.pos, 0):
+						shot = true; await _wait(0.1); _grab().save_png(out + "/hall_%s.png" % d); p0 = world.call(); c0 = wcam.call()
+					if g.room == leg[1] and g._inside(g.me.pos, g.me.r): break
+				if g.room != leg[1]: bad.append("walking %s never got to room %d (in %d at %s)" % [leg[0], leg[1].idx, g.room.idx, g.me.pos])
+			if not b.visited: bad.append("room %s not visited" % d)
+		test_move = Vector2.ZERO
+		if step > 30: bad.append("chef jumped %.0f px" % step)
+		if cstep > 60: bad.append("camera jumped %.0f px" % cstep)
+		print("HALL bad=", bad, " step=%.1f cam=%.1f" % [step, cstep])
+		get_tree().quit()
 	if "--settingstest" in args:   # flip every setting, check it took effect and was saved, put them back; --settingstest <dir> saves High/Low shots
 		var out: String = args[args.find("--settingstest") + 1]
 		var bad = []
