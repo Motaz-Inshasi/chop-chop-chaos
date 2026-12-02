@@ -458,8 +458,8 @@ const QUIPS_HURT = ["OUCH!", "YIKES!", "HOT HOT!", "OOF!"]
 const QUIPS_KILL = ["SPLAT!", "SQUISH!", "DICED!", "MASHED!"]
 const QUIPS_LOSE = ["The broccoli sends its regards.", "Back to dish duty.", "Even the onion is crying for you.", "Tough crowd tonight."]
 const BOSS_DPS_CAP = 0.055
-# Each kitchen is 5 floors: 4 normal floors that end at an exit hatch, then a 5th floor with the boss.
-const FLOORS_PER_KITCHEN = 5
+# Each kitchen is 3 floors: 2 normal floors that end at an exit hatch, then a 3rd floor with the boss.
+const FLOORS_PER_KITCHEN = 3
 
 # Combo: veggies chopped in a chain, each within COMBO_TIME of the last. Reaching a tier pays out once per chain
 # (past the last tier, every 25 more pays it again).
@@ -548,7 +548,7 @@ const MISSIONS_DAILY = [
 	{"id": "tips80", "text": "Earn 80 tips", "stat": "tips_earned", "goal": 80, "stars": 8},
 	{"id": "ult3", "text": "Use your ultimate 3 times", "stat": "ults", "goal": 3, "stars": 8},
 	{"id": "dash40", "text": "Dash 40 times", "stat": "dashes", "goal": 40, "stars": 6},
-	{"id": "floor2", "text": "Reach the Frozen Pantry (floor 2-1)", "stat": "floor_max", "goal": 6, "stars": 10},
+	{"id": "floor2", "text": "Reach the Frozen Pantry (floor 2-1)", "stat": "floor_max", "goal": 4, "stars": 10},
 	{"id": "buy2", "text": "Buy 2 things from the vendor", "stat": "buys", "goal": 2, "stars": 8},
 	{"id": "potion2", "text": "Drink 2 potions", "stat": "potions", "goal": 2, "stars": 6},
 	{"id": "combo15", "text": "Chain a x15 combo", "stat": "combo:15", "goal": 1, "stars": 8},
@@ -561,7 +561,7 @@ const MISSIONS_WEEKLY = [
 	{"id": "combo35", "text": "Chain a x35 combo", "stat": "combo:35", "goal": 1, "stars": 30},
 	{"id": "daily3", "text": "Play 3 daily challenges", "stat": "daily", "goal": 3, "stars": 30},
 	{"id": "tips800", "text": "Earn 800 tips", "stat": "tips_earned", "goal": 800, "stars": 30},
-	{"id": "floor4", "text": "Reach the Grand Banquet (floor 4-1)", "stat": "floor_max", "goal": 16, "stars": 35},
+	{"id": "floor4", "text": "Reach the Grand Banquet (floor 5-1)", "stat": "floor_max", "goal": 13, "stars": 35},
 	{"id": "mice40", "text": "Chop 40 kitchen mice", "stat": "by:mouse", "goal": 40, "stars": 30},
 ]
 # The daily challenge: everyone gets the same floors that day, plus one twist.

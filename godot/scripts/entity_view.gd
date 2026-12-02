@@ -5,7 +5,7 @@ extends Node2D
 const T = D.TILE
 const INK = Color("#2b1d2e")
 const CREAM = Color("#fff4e0")
-const FLASH = Color(3.2, 3.2, 3.2)   # HDR white: a hit makes sprites blaze (and bloom)
+const FLASH = Color(1.4, 1.4, 1.4)   # a hit: the white silhouette a little brighter (3.2 made bosses under fire a glowing blob)
 const CROWN_Y = {"tomato": 2.3, "onion": 3.3, "broccoli": 2.9, "carrot": 3.4, "egg": 2.5, "sausage": 1.9, "cone": 3.2, "pea": 1.9, "peaMini": 2.3,
 	"jalapeno": 3.3, "burger": 2.6, "mouse": 2.3, "bubbly": 3.9}
 var game

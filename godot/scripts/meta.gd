@@ -44,13 +44,17 @@ func _ready() -> void:
 			spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
 			achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {})
 			outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
+			var fpk = int(d.get("fpk", 5))   # floors per kitchen when the best floor was set (kitchens went from 5 floors to 3)
+			if fpk != D.FLOORS_PER_KITCHEN and int(best.get("floor", 0)) > 1:
+				var f0 = int(best.floor) - 1
+				best.floor = f0 / fpk * D.FLOORS_PER_KITCHEN + mini(f0 % fpk, D.FLOORS_PER_KITCHEN - 1) + 1
 	unlocked["gusto"] = true; outfits_owned["classic"] = true
 	Haptic.on = vibration
 	refresh_missions()
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "story": story}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "story": story, "fpk": D.FLOORS_PER_KITCHEN}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
@@ -69,6 +73,7 @@ func load_run() -> Dictionary:
 	if not (d is Dictionary) or not d.get("v", 0) in [1, 2] or not D.CHARS.has(d.get("ch", "")): return {}
 	if d.daily and d.day != today(): return {}
 	if d.v == 1 and int(d.fi) >= 3: d.fi = int(d.fi) + 1   # v1 runs had no Sushi Bar: their kitchen 4 is now the banquet (5)
+	if int(d.floor_n) >= D.FLOORS_PER_KITCHEN: d.floor_n = D.FLOORS_PER_KITCHEN - 1   # kitchens were 5 floors long: go on at the boss
 	return d
 
 ## A weapon picked up: counts toward its codex page. The first time pays CODEX_STARS (chef starters are free pages).

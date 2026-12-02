@@ -100,7 +100,7 @@ static func _px_draw(ci: CanvasItem, a: Dictionary, r: Dictionary, e, t: float, 
 	var k = sqrt(absf(scale.x * scale.y)) * Puppet.PX   # elite size and spawn pop, kept square so the pixels stay square
 	var sz: Vector2 = f.size
 	ci.draw_set_transform_matrix(Transform2D(0.0, Puppet._snap(e.pos) + Vector2(ox, -hop) * k) * Transform2D(0.0, Vector2(face * k, k), 0.0, Vector2.ZERO))
-	ci.draw_texture_rect(f.white if r.get("hit", 0.0) > 0.6 else f.tex, Rect2(Vector2(-floor(sz.x / 2), -sz.y), sz), false, mod)
+	ci.draw_texture_rect(f.white if e.flash > 0 else f.tex, Rect2(Vector2(-floor(sz.x / 2), -sz.y), sz), false, mod)
 	ci.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	if e.type == "tomato" and e.state == "charge":   # speed lines trailing behind
 		var back = -Vector2.from_angle(e.dir)

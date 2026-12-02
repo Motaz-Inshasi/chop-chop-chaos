@@ -456,6 +456,7 @@ var test_fire = false
 ## like the screen does, or dark kitchens come out nearly black. shortcut: 8-bit linear bands the darkest shades.
 func _grab() -> Image:
 	var img = get_viewport().get_texture().get_image()
+	if img == null: return Image.create(1, 1, false, Image.FORMAT_RGBA8)   # --headless: no picture, the test still runs
 	if img.get_format() != Image.FORMAT_RGBA8: img.convert(Image.FORMAT_RGBA8); img.linear_to_srgb()
 	return img
 
@@ -587,14 +588,15 @@ func _test_hook(args: Array) -> void:
 		_grab().save_png(args[args.find("--shot") + 1])
 		get_tree().quit()
 		return
-	if "--progress" in args:   # step through floors: 4 normal (exit room) then a boss floor, then the next kitchen
+	if "--progress" in args:   # step through floors: 2 normal (exit room) then a boss floor, then the next kitchen
 		_start_run()
 		var seen = []
 		for i in 7:
 			seen.append("%s:%s" % [D.floor_name(game.abs_floor() + 1), "boss" if game.rooms.any(func(r): return r.type == "boss") else ("exit" if game.rooms.any(func(r): return r.type == "exit") else "?")])
 			game.next_floor()
 			await get_tree().create_timer(1.3).timeout
-		print("PROGRESS ", seen, " theme=", game.theme.key)
+		var want = ["1-1:exit", "1-2:exit", "1-3:boss", "2-1:exit", "2-2:exit", "2-3:boss", "3-1:exit"]
+		print("PROGRESS ", seen, " theme=", game.theme.key, " bad=", [] if seen == want else ["floors go %s" % [seen]])
 		get_tree().quit()
 		return
 	if "--dailytest" in args:   # daily challenge: same floors, every twist applied, rewards and missions settle
@@ -1565,9 +1567,18 @@ func _test_hook(args: Array) -> void:
 			for f in 20:   # every frame: a leap into that counter is over in a frame or two
 				await get_tree().process_frame
 				if sh.state == "spring": seen.spring = true
+		if mk.pos.distance_to(mk0) < 20: bad.append("maki did not roll")
+		if not seen.has("rice"):   # counters hid every bounce from the chef: roll it into the wall right beside the chef
+			var corner = Vector2(2.5 * D.TILE, 2.5 * D.TILE)
+			g.me.pos = corner + Vector2(0, 30); g.me.iframes = 2.0
+			if mk.dead: mk = g.spawn_enemy("maki", corner + Vector2(70, 0))
+			mk.pos = corner + Vector2(70, 0); mk.dir = PI; mk.cd = 0.0; mk.state = "idle"
+			for f in 60:
+				await get_tree().process_frame
+				if g.ebul.any(func(b): return b.kind == "rice"): seen.rice = true
+			g.me.pos = c
 		for k in ["ink", "rice", "spring"]:
 			if not seen.has(k): bad.append("never saw " + k)
-		if mk.pos.distance_to(mk0) < 20: bad.append("maki did not roll")
 		var puddles = g.hazards.filter(func(h): return h.get("ink", false))
 		if not puddles.is_empty():
 			puddles.sort_custom(func(a, b): return a.life > b.life)   # the freshest one, and no hit to knock the chef off it
@@ -2070,6 +2081,7 @@ func _test_hook(args: Array) -> void:
 		e = _test_veg(at); e.hp = 999.0; g.texts.clear()   # ten quick hits make one damage number, not ten
 		for i in 10: g.damage_enemy(e, 1.0, Vector2.ZERO, false, p)
 		if g.texts.size() != 1 or g.texts[0].txt != "1": bad.append("damage numbers not merged: %s" % [g.texts.map(func(tx): return tx.txt)])
+		if e.flash <= 0.0: bad.append("a fresh veggie did not flash when hit")
 		print("WEIRD bad=", bad)
 		get_tree().quit()
 	if "--allweapons" in args:

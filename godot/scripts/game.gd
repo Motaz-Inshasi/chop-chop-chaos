@@ -89,7 +89,7 @@ class Enemy:
 	var state = "spawn"
 	var st = 0.7
 	var t = 0.0
-	var flash = 0.0
+	var flash = -1.0   # counts down past 0 (damage_enemy flashes once it is under -0.2); start ready to flash
 	var kb = Vector2()
 	var cd = 1.5
 	var look = Vector2(0, 1)
@@ -1581,8 +1581,7 @@ func update_interact(dt: float) -> void:
 		h.t += dt
 		if h.t > 0.8 and not h.used and _near_any(h.x, h.y, 34):
 			h.used = true
-			if floor_n == 1 or floor_n == 3: open_perks()
-			else: next_floor()
+			open_perks()   # a perk on the way out of every normal floor: 2 a kitchen
 
 func make_shop_stock(f: int) -> Array:
 	var mul = (1.0 + 0.15 * f + 0.03 * floor_n) * (0.5 if mod == "sale" else 1.0) * (1.25 if spice >= 3 else 1.0) * pow(0.75, perk("coupon"))
@@ -2244,7 +2243,8 @@ func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null,
 	if e.glaze_t > 0: dmg *= D.GLAZE_DMG
 	if tex_team and e.burn_t > 0: dmg *= 1.25
 	add_ult(owner if owner else nearest_player(e.pos), minf(dmg, e.hp) / hp_scale())   # floor-1 health, no overkill: every weapon and floor charges alike
-	e.hp -= dmg; e.flash = maxf(e.flash, 0.04) if dot else 0.09
+	e.hp -= dmg
+	if e.flash < -0.2: e.flash = 0.04 if dot else 0.09   # flash counts down past 0: at most one flash every ~0.3 s
 	if not dot:
 		e.hit_t = 0.12
 		if push.length() > 0:
