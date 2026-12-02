@@ -52,6 +52,9 @@ static func ring(ci: CanvasItem, c: Vector2, rx: float, ry: float, a0: float, a1
 	var ax = maxi(1, int(round(rx / PX)))
 	var ay = maxi(1, int(round(ry / PX)))
 	var aw = maxi(1, int(round(w / PX)))
+	if ax + ay > BIG_RING:   # room-wide waves: a pixel ring that size is ~100k cells to work out, every frame it grows
+		_big_ring(ci, snap(c), rx, ry, a0, a1, col, aw * PX, dash)
+		return
 	var key = Vector3i(ax, ay, aw)
 	if not _rings.has(key):
 		if _rings.size() > 400: _rings.clear()
@@ -71,6 +74,23 @@ static func ring(ci: CanvasItem, c: Vector2, rx: float, ry: float, a0: float, a1
 		if span < TAU - 0.001 and a > span: continue
 		if dash > 0 and int(a / dash) % 2 == 1: continue
 		ci.draw_rect(Rect2(o + p[1] * PX, Vector2(PX, PX)), col)
+
+const BIG_RING = 120   # rx + ry in art pixels above which a ring is drawn as line segments
+
+## A big ring (or arc, or dashed ring) as up to 180 short pixel-snapped segments, same angles as ring().
+static func _big_ring(ci: CanvasItem, c: Vector2, rx: float, ry: float, a0: float, a1: float, col: Color, w: float, dash: float) -> void:
+	var span = minf(absf(a1 - a0), TAU)
+	var start = minf(a0, a1)
+	var n = clampi(int(TAU * sqrt((rx * rx + ry * ry) * 0.5) * span / TAU / 10.0), 12, 180)
+	var pts = PackedVector2Array()
+	for i in n + 1:
+		var a = start + span * i / n
+		if dash > 0 and int((a - start) / dash) % 2 == 1:
+			if pts.size() > 1: ci.draw_polyline(pts, col, w)
+			pts.clear()
+			continue
+		pts.append(snap(c + Vector2(cos(a) * rx, sin(a) * ry)))
+	if pts.size() > 1: ci.draw_polyline(pts, col, w)
 
 ## Same arguments as CanvasItem.draw_arc (a circular arc).
 static func arc(ci: CanvasItem, c: Vector2, r: float, a0: float, a1: float, _n: int, col: Color, w = -1.0, _aa = false) -> void:

@@ -2234,6 +2234,46 @@ func _test_hook(args: Array) -> void:
 		print("LOBBY bad=", bad)
 		get_tree().quit()
 		return
+	if "--ulttime" in args:   # each chef's ult in a fight: frame time before, during and after (a slow frame that stays = a leak); --ulttime <dir> saves ult_<chef>.png
+		var ui = args.find("--ulttime") + 1
+		var out: String = args[ui] if ui < args.size() else ""
+		var bad = []
+		Meta.tutorial_done = true
+		_start_run()
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		g.enter_room(cr, ""); g.lock_room()
+		await _wait(1.5)
+		var p = g.me
+		var ms = func(n: int) -> Array:   # [average, worst] frame time in ms over n frames
+			var tot = 0.0
+			var worst = 0.0
+			for f in n:
+				var t0 = Time.get_ticks_usec()
+				p.hp = 99; p.iframes = 1.0
+				await get_tree().process_frame
+				var d = (Time.get_ticks_usec() - t0) / 1000.0
+				tot += d; worst = maxf(worst, d)
+			return [tot / n, worst]
+		for ch in D.CHAR_ORDER:
+			g.enemies.clear(); g.ebul.clear(); g.pbul.clear(); g.turrets.clear(); g.parts.clear()
+			for i in 6:
+				var e = _test_veg(p.pos + Vector2(140, 0).rotated(i * TAU / 6)); e.tame = true
+			p.ch = ch; p.ult = 1.0; p.ult_t = 0.0; p.ult_kind = ""; p.ult_seq = null
+			var before = await ms.call(60)
+			Ults.activate(g, p)
+			var during = await ms.call(12)
+			if out != "": _grab().save_png("%s/ult_%s.png" % [out, ch])
+			var during2 = await ms.call(48)
+			during = [(during[0] * 12 + during2[0] * 48) / 60.0, maxf(during[1], during2[1])]
+			await ms.call(240)
+			var after = await ms.call(60)
+			print("ULTTIME %s before %.1f/%.1f during %.1f/%.1f after %.1f/%.1f parts=%d" % [ch, before[0], before[1], during[0], during[1], after[0], after[1], g.parts.size()])
+			if after[0] > before[0] * 1.5 + 2.0: bad.append("%s stays slow after its ult" % ch)
+			p.ult_t = 0.0; p.ult_kind = ""; p.ult_seq = null
+		print("ULTTIME bad=", bad)
+		get_tree().quit()
+		return
 	if "--mechtest" in args:   # weapons that fire their own way; --mechtest <dir> saves a shot of each
 		var out: String = args[args.find("--mechtest") + 1]
 		var bad = []
