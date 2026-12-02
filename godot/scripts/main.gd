@@ -40,6 +40,7 @@ func _ready() -> void:
 	game = Game.new(); add_child(game)
 	game.ended.connect(_on_ended)
 	game.recipes_offered.connect(_on_recipes)
+	game.stove_opened.connect(_on_stove)
 	game.perks_offered.connect(_on_perks)
 	var pl = CanvasLayer.new(); pl.layer = 5; add_child(pl)
 	var rect = ColorRect.new(); rect.set_anchors_preset(Control.PRESET_FULL_RECT); rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -181,7 +182,7 @@ func leave_to_title() -> void:
 	_title_scene(); menu.show_title(); Snd.play("menu")
 
 func toggle_pause() -> void:
-	if not playing or game.state == "recipe" or game.state == "perk" or waiting or rejoin_t > 0: return
+	if not playing or game.state == "recipe" or game.state == "perk" or game.state == "cook" or waiting or rejoin_t > 0: return
 	if coop == "guest": Lan.send(["pause", not paused]); return
 	_set_paused(not paused)
 
@@ -221,6 +222,22 @@ func pick_perk(id: String) -> void:
 func _on_recipes(ids: Array) -> void:
 	menu.show_recipes(ids, true)
 	if coop == "host": Lan.send(["recipes", ids])
+
+func _on_stove() -> void:
+	menu.show_stove(true)
+	if coop == "host": Lan.send(["stove"])
+
+func cook(pot: Array) -> void:
+	if coop == "guest": return
+	game.cook(pot)
+	menu.hide_all()
+	if coop == "host": Lan.send(["stove_done"])
+
+func leave_stove() -> void:
+	if coop == "guest": return
+	game.leave_stove()
+	menu.hide_all()
+	if coop == "host": Lan.send(["stove_done"])
 
 func pick_recipe(id: String) -> void:
 	if coop == "guest": return
@@ -328,6 +345,9 @@ func _on_packet(m: Array) -> void:
 			game.new_run(m[1], 1, true, m[2] if m.size() > 2 else [])
 			playing = true; paused = false
 		"recipes": if coop == "guest": menu.show_recipes(m[1], false)
+		"stove": if coop == "guest": menu.show_stove(false)
+		"stove_done":
+			if coop == "guest" and menu.screen == "stove": menu.hide_all()
 		"perks": if coop == "guest": menu.show_perks(m[1], false)
 		"perk_done":
 			if coop == "guest" and menu.screen == "perks": menu.hide_all()
@@ -1606,6 +1626,33 @@ func _test_hook(args: Array) -> void:
 		if int(g.pantry().veg) != D.PANTRY_MAX or g.room.pickups.filter(func(k): return k.type == "ingredient").size() != 1: bad.append("a full shelf still took an ingredient")
 		g.save_run()
 		if int(Meta.load_run().get("stats", {}).get("pantry", {}).get("veg", 0)) != D.PANTRY_MAX: bad.append("the saved run lost the pantry")
+		# the stove in the exit room: fill the pot through the screen, cook, the dish feeds the chef and the stove is spent
+		if D.dish_for(["veg", "spice", "veg"]).id != "salsa" or D.dish_for(["sweet", "spice", "greens"]).id != "stew": bad.append("dish combos mixed up")
+		var ex = g.rooms.filter(func(r): return r.type == "exit")[0]
+		g.enter_room(ex, "")
+		await _wait(0.5)
+		if ex.stove == null: bad.append("no stove in the exit room")
+		else:
+			g.me.pos = Vector2(ex.stove.x, ex.stove.y + 40)
+			g.pantry()["spice"] = 2
+			await _wait(0.3)
+			if g.me.act == null or g.me.act.kind != "stove": bad.append("no COOK prompt by the stove")
+			g.open_stove(g.me)
+			await _wait(0.5)
+			if menu.screen != "stove": bad.append("the stove screen did not open")
+			menu._stove_add("veg"); menu._stove_add("spice"); menu._stove_add("veg")
+			await _wait(0.6)
+			_grab().save_png(out + "/stove.png")
+			if menu._stove.name.text != "Salsa": bad.append("the pot shows %s" % menu._stove.name.text)
+			var rate0: float = g.me.rate_mul
+			cook(menu._pot.duplicate())
+			await _wait(0.4)
+			if g.state != "play" or menu.screen == "stove": bad.append("still at the stove after cooking")
+			if not ex.stove.used or absf(g.me.rate_mul - rate0 * 1.06) > 0.001: bad.append("salsa did not take: rate %s" % g.me.rate_mul)
+			if int(g.pantry().veg) != D.PANTRY_MAX - 2 or int(g.pantry().spice) != 1: bad.append("pantry after cooking: %s" % g.pantry())
+			g.open_stove(g.me)
+			if g.state == "cook": bad.append("a used stove opened again")
+			_grab().save_png(out + "/stove_used.png")
 		print("COOK bad=", bad)
 		get_tree().quit()
 	if "--sushiguntest" in args:   # the Sushi Bar guns' new tricks: ink puddles, deeper sashimi cuts, the nori wall

@@ -283,6 +283,31 @@ const INGREDIENT_OF = {"tomato": "veg", "onion": "veg", "carrot": "veg", "brocco
 	"boss:cabbage": "greens", "boss:sundae": "sweet", "boss:chili": "spice", "boss:kraken": "protein", "boss:fromage": "sweet"}
 const INGREDIENT_DROP = 0.35   # chance a chopped veggie drops one; elites always drop two, bosses three
 const PANTRY_MAX = 9           # of each kind
+# What 3 ingredients cook into at a stove (the order in the pot doesn't matter). Every dish is a small bonus for the rest
+# of the run: there is a stove on every normal floor, so they add up. Any other mix is Mystery Stew (the last entry).
+const DISHES = [
+	{"id": "tomato_soup", "name": "Tomato Soup", "combo": ["veg", "veg", "veg"], "desc": "Heals a heart and adds half a heart."},
+	{"id": "green_salad", "name": "Green Salad", "combo": ["greens", "greens", "greens"], "desc": "+6% move speed."},
+	{"id": "mixed_grill", "name": "Mixed Grill", "combo": ["protein", "protein", "protein"], "desc": "+8% damage."},
+	{"id": "layer_cake", "name": "Layer Cake", "combo": ["sweet", "sweet", "sweet"], "desc": "+40 max energy, and a refill."},
+	{"id": "inferno_chili", "name": "Inferno Chili", "combo": ["spice", "spice", "spice"], "desc": "+12% damage, but half a heart less."},
+	{"id": "salsa", "name": "Salsa", "combo": ["spice", "veg", "veg"], "desc": "+6% fire rate."},
+	{"id": "ramen", "name": "Ramen Bowl", "combo": ["greens", "protein", "veg"], "desc": "Heals a heart, +3% speed and damage."},
+	{"id": "stir_fry", "name": "Stir-Fry", "combo": ["greens", "greens", "protein"], "desc": "+8% fire rate."},
+	{"id": "bbq", "name": "BBQ Ribs", "combo": ["protein", "protein", "spice"], "desc": "+10% damage."},
+	{"id": "kimchi", "name": "Kimchi", "combo": ["greens", "greens", "spice"], "desc": "Your dash recharges 12% faster."},
+	{"id": "taco", "name": "Taco", "combo": ["protein", "spice", "veg"], "desc": "Shots 10% bigger."},
+	{"id": "pudding", "name": "Custard Pudding", "combo": ["protein", "sweet", "sweet"], "desc": "Adds half a heart, already full."},
+	{"id": "matcha", "name": "Matcha Mochi", "combo": ["greens", "sweet", "sweet"], "desc": "+30 max energy and +3% fire rate."},
+	{"id": "stew", "name": "Mystery Stew", "combo": [], "desc": "Any other mix. A small surprise."},
+]
+
+static func dish_for(pot: Array) -> Dictionary:
+	var k = pot.duplicate(); k.sort()
+	for d in DISHES:
+		var c: Array = d.combo.duplicate(); c.sort()
+		if c == k: return d
+	return DISHES[-1]
 
 # Veggie Guide entries in screen order (bosses take their names from BOSS_DEF).
 const GUIDE = {

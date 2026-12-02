@@ -812,6 +812,85 @@ func show_recipes(ids: Array, can_pick: bool) -> void:
 		if first == null: first = b
 	if first and can_pick: first.grab_focus()
 
+## The stove: tap ingredients from the pantry into the pot (tap a pot slot to take one back); with 3 in, it shows the
+## dish they make and Cook! serves it to the team.
+var _pot = []
+var _stove = {}
+
+func show_stove(can_cook: bool) -> void:
+	_clear(); screen = "stove"; _scrim()
+	_pot = []; _stove = {}
+	var v = _column(12)
+	v.add_child(label("The Stove", 38, MUSTARD, 10))
+	v.add_child(label("Put 3 ingredients in the pot. The dish lasts the rest of the run." if can_cook else "Your partner is cooking for the team…", 16, CREAM, 5))
+	if not can_cook: return
+	var shelf = _row(10)
+	_stove.shelf = {}
+	for id in D.INGREDIENTS:
+		var b = _stove_card(Vector2(96, 96))
+		b.pressed.connect(_stove_add.bind(id))
+		shelf.add_child(b); _stove.shelf[id] = b
+	v.add_child(label("↓", 22, CREAM, 6))
+	var pot = _row(10)
+	_stove.pot = []
+	for i in 3:
+		var b = _stove_card(Vector2(84, 84))
+		b.pressed.connect(_stove_take.bind(i))
+		pot.add_child(b); _stove.pot.append(b)
+	_stove.name = label("", 24, TOMATO, 8); v.add_child(_stove.name)
+	_stove.desc = label("", 16, CREAM, 5); v.add_child(_stove.desc)
+	var acts = _row(14)
+	_stove.cook = button("Cook!", TOMATO, 26); acts.add_child(_stove.cook); _stove.cook.pressed.connect(func(): main.cook(_pot.duplicate()))
+	var leave = button("Leave", CREAM, 20, INK); acts.add_child(leave); leave.pressed.connect(main.leave_stove)
+	_stove_refresh()
+	var first = _stove.shelf.values().filter(func(b): return not b.disabled)
+	(first[0] if not first.is_empty() else leave).grab_focus()
+
+func _stove_card(size: Vector2) -> Button:
+	var b = Button.new(); b.custom_minimum_size = size; b.focus_mode = Control.FOCUS_ALL
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var sb = Art.box(); sb.bg_color = CREAM.darkened(0.06) if st == "hover" else (CREAM.darkened(0.35) if st == "disabled" else CREAM)
+		sb.border_color = MUSTARD if (st == "focus" or st == "hover") else INK
+		sb.set_border_width_all(5 if st == "focus" else 4); sb.set_corner_radius_all(6)
+		b.add_theme_stylebox_override(st, sb)
+	_springy(b, 1.06)
+	return b
+
+func _stove_add(id: String) -> void:
+	if _pot.size() >= 3: return
+	_pot.append(id); Snd.sfx("pip"); _stove_refresh()
+
+func _stove_take(i: int) -> void:
+	if i >= _pot.size(): return
+	_pot.remove_at(i); Snd.sfx("swap"); _stove_refresh()
+
+func _stove_refresh() -> void:
+	var pan: Dictionary = main.game.pantry()
+	for id in _stove.shelf:
+		var b: Button = _stove.shelf[id]
+		var left = int(pan.get(id, 0)) - _pot.count(id)
+		b.disabled = left <= 0 or _pot.size() >= 3
+		for c in b.get_children(): c.queue_free()
+		var col = _stove_pic("ing_" + id, Vector2(52, 44))
+		col.add_child(label("%s  x%d" % [D.INGREDIENTS[id].name, left], 13, INK, 0))
+		b.add_child(col)
+	for i in 3:
+		var b: Button = _stove.pot[i]
+		for c in b.get_children(): c.queue_free()
+		if i < _pot.size(): b.add_child(_stove_pic("ing_" + _pot[i], Vector2(56, 48)))
+	if _pot.size() < 3:
+		_stove.name.text = "Add %d more" % (3 - _pot.size()); _stove.desc.text = " "
+	else:
+		var d: Dictionary = D.dish_for(_pot)
+		_stove.name.text = d.name; _stove.desc.text = d.desc
+	_stove.cook.disabled = _pot.size() < 3
+
+func _stove_pic(key: String, size: Vector2) -> VBoxContainer:
+	var col = VBoxContainer.new(); col.set_anchors_preset(Control.PRESET_FULL_RECT); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.alignment = BoxContainer.ALIGNMENT_CENTER; col.add_theme_constant_override("separation", 2)
+	col.add_child(_pic(key, size))
+	return col
+
 func set_status(s: String) -> void:
 	if _box and _box.get_node_or_null("Status"): _box.get_node("Status").text = s
 

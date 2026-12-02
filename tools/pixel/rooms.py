@@ -288,6 +288,44 @@ def ingredient(kind):
     p = Px(11, 9); p.patch(0, 0, rows, pal)
     return p.im
 
+# The exit-room stove (two frames: the pot lid rattles) and the dishes it cooks.
+def stove(f):
+    p = Px(28, 26)
+    p.box(2, 10, 25, 25, "#5a5a66"); p.rect(3, 11, 24, 12, "#7a7a86"); p.box(6, 15, 21, 23, "#2a2a36")   # body, top edge, oven door
+    p.rect(8, 17, 19, 21, "#ff8a2a" if f else "#e0601a"); p.hline(8, 19, 17, "#ffc23d")   # the oven glows
+    for x in (5, 22): p.put(x, 13, "#ffdf5a")   # knobs
+    lid = 1 if f else 0
+    p.box(7, 3, 20, 10, "#b8c2cc"); p.hline(8, 19, 4, "#e8eef4")   # the pot
+    p.box(9, 1 - lid, 18, 3 - lid, "#9aa0aa"); p.box(12, 0 - lid, 15, 1 - lid, O) if lid == 0 else p.rect(12, 0, 15, 0, O)
+    p.rect(5, 6, 6, 7, O); p.rect(21, 6, 22, 7, O)   # handles
+    return p.im
+
+def dish(style, food, top, dots):
+    """A served dish: a bowl, a plate or a cake slice, the food in two tones with garnish dots."""
+    p = Px(24, 16)
+    if style == "bowl":
+        p.patch(0, 0, ["......OOOOOOOOOOOO......", "....OOFFTFFFFFFTFFOO....", "..OOFFFFFFDFFFFFFFFFOO..", ".OFFTFFFFFFFFFTFFFDFFFO.",
+                       "OOOOOOOOOOOOOOOOOOOOOOOO", "OWWWWWWWWWWWWWWWWWWWWWWO", ".OWwWWWWWWWWWWWWWWWWwWO.", "..OWwwWWWWWWWWWWWWwwWO..", "...OOWwwwwwwwwwwwwwOO...",
+                       ".....OOOOOOOOOOOOOO.....", "......OWWWWWWWWWWO......", ".......OOOOOOOOOO......."],
+                {"O": O, "F": food, "T": top, "D": dots, "W": "#ffffff", "w": "#c8d4e0"})
+    elif style == "cake":
+        p.patch(2, 0, ["....OOOOOOOOOOO.....", "..OODTTTDTTTDTTOO...", ".OTTTTTTTTTTTTTTTO..", "OFFFFFFFFFFFFFFFFFO.", "OTTTTTTTTTTTTTTTTTO.",
+                       "OFFFFFFFFFFFFFFFFFO.", "OFFFFFFFFFFFFFFFFFO.", "OOOOOOOOOOOOOOOOOOO.", "OWWWWWWWWWWWWWWWWWWO", ".OOOOOOOOOOOOOOOOOO."],
+                {"O": O, "F": food, "T": top, "D": dots, "W": "#ffffff"})
+    else:   # a plate with a heap on it
+        p.patch(0, 2, [".......OOOOOOOOOO.......", ".....OOFFFTFFFTFFOO.....", "....OFFTFFDFFFTFFDFO....", "...OFFFFTFFFFDFFFTFFO...",
+                       "OOOOFFFFFFFFFFFFFFFFOOOO", "OWWWOOOOOOOOOOOOOOOOWWWO", "OWwWWWWWWWWWWWWWWWWWWwWO", ".OOwwwwwwwwwwwwwwwwwwOO.", "...OOOOOOOOOOOOOOOOOO..."],
+                {"O": O, "F": food, "T": top, "D": dots, "W": "#ffffff", "w": "#c8d4e0"})
+    return p.im
+
+DISH_LOOKS = {"tomato_soup": ("bowl", "#e8392f", "#ff7a6a", "#ffffff"), "green_salad": ("plate", "#6cc456", "#a8e080", "#ef4b3f"),
+              "mixed_grill": ("plate", "#a05a32", "#c8784a", "#3a2418"), "layer_cake": ("cake", "#ffe0b0", "#ff9ac0", "#ef4b3f"),
+              "inferno_chili": ("bowl", "#b8281f", "#ff5a2a", "#ffdf5a"), "salsa": ("bowl", "#e8392f", "#6cc456", "#fff4e0"),
+              "ramen": ("bowl", "#f2d070", "#fff4c0", "#6cc456"), "stir_fry": ("plate", "#c8784a", "#6cc456", "#ffdf5a"),
+              "bbq": ("plate", "#7a3a1e", "#a05a32", "#ffdf5a"), "kimchi": ("bowl", "#ff7a4a", "#ffb080", "#6cc456"),
+              "taco": ("plate", "#ffcf5a", "#a05a32", "#6cc456"), "pudding": ("cake", "#ffe07a", "#a0602a", "#fff4e0"),
+              "matcha": ("cake", "#a8e080", "#e8f8d0", "#ff9ac0"), "stew": ("bowl", "#8a6a4a", "#b8946a", "#6cc456")}
+
 def slot():
     p = Px(30, 42)
     p.box(1, 0, 28, 5, "#ffc23d")
@@ -313,6 +351,8 @@ EXTRA = {   # key: (builder, anchor x px, anchor y px, frames)
     "altar_runes": (lambda: [altar_runes()], 18, 25), "pact_flame": (lambda: [pact_flame(0), pact_flame(1)], 6, 15),
     "slot": (lambda: [slot()], 15, 41),
     **{"ing_" + k: ((lambda k=k: [ingredient(k)]), 5, 4) for k in ("veg", "greens", "protein", "sweet", "spice")},
+    "stove": (lambda: [stove(0), stove(1)], 14, 25),
+    **{"dish_" + k: ((lambda k=k: [dish(*DISH_LOOKS[k])]), 12, 8) for k in DISH_LOOKS},
     "eb_rice": (lambda: [eb_rice()], 3, 2), "eb_ink": (lambda: [eb_ink()], 4, 4), "eb_spine": (lambda: [eb_spine()], 4, 1),
     **{"slot_" + k: ((lambda k=k: [slot_sym(k)]), 3, 3) for k in ("cherry", "coin", "heart", "bolt", "star")},
 }

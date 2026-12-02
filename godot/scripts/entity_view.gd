@@ -72,6 +72,7 @@ func _draw_all() -> void:
 	if r.altar: list.append([r.altar.y, 14, r.altar])
 	if r.slot: list.append([r.slot.y, 15, r.slot])
 	if r.challenge: list.append([r.challenge.y, 16, r.challenge])
+	if r.stove: list.append([r.stove.y, 17, r.stove])
 	for p in g.players:
 		list.append([p.pos.y, 4, p])
 		if p.ult_kind == "cleavers": list.append([p.pos.y + 0.6, 10, p])
@@ -103,6 +104,7 @@ func _draw_all() -> void:
 			14: _draw_altar(it[2])
 			15: _draw_slot(it[2])
 			16: _draw_challenge(it[2])
+			17: _draw_stove(it[2])
 	_draw_telegraphs()
 	_draw_falling()
 	for st in g.strikes:
@@ -328,6 +330,17 @@ func _draw_challenge(ch: Dictionary) -> void:
 		text(p + Vector2(0, -82 + sin(t * 2.0) * 2), D.CHALLENGES[ch.kind].name, 13, col)
 
 ## A stone altar; its pact burns as a bobbing flame in the bowl until it's taken, then only smoke is left.
+## The exit-room stove: the pot rattles and steams until you cook on it.
+func _draw_stove(sv: Dictionary) -> void:
+	var t: float = game.t
+	var p = Vector2(sv.x, sv.y)
+	shadow(p, 30, 8, 0.3)
+	Art.draw(self, "stove", p, 0 if sv.used else int(t * 6.0) % 2)
+	if sv.used: return
+	var k = fmod(t * 0.9, 1.0)
+	Px.circle(self, p + Vector2(sin(t * 2.5) * 4, -50 - k * 26), 4 + k * 5, Color(1, 1, 1, 0.45 * (1.0 - k)))
+	if game.pantry().values().reduce(func(a, b): return a + b, 0) >= 3: text(p + Vector2(0, -92 + sin(t * 2.0) * 2), "STOVE", 13, Color("#ffdf5a"))
+
 func _draw_altar(al: Dictionary) -> void:
 	var t: float = game.t
 	var p = Vector2(al.x, al.y)

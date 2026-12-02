@@ -486,5 +486,125 @@
   "oy": 8,
   "frames": 1,
   "fps": 6
+ },
+ "stove": {
+  "w": 56,
+  "h": 52,
+  "ox": 28,
+  "oy": 50,
+  "frames": 2,
+  "fps": 6
+ },
+ "dish_tomato_soup": {
+  "w": 48,
+  "h": 32,
+  "ox": 24,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "dish_green_salad": {
+  "w": 48,
+  "h": 32,
+  "ox": 24,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "dish_mixed_grill": {
+  "w": 48,
+  "h": 32,
+  "ox": 24,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "dish_layer_cake": {
+  "w": 48,
+  "h": 32,
+  "ox": 24,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "dish_inferno_chili": {
+  "w": 48,
+  "h": 32,
+  "ox": 24,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "dish_salsa": {
+  "w": 48,
+  "h": 32,
+  "ox": 24,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "dish_ramen": {
+  "w": 48,
+  "h": 32,
+  "ox": 24,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "dish_stir_fry": {
+  "w": 48,
+  "h": 32,
+  "ox": 24,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "dish_bbq": {
+  "w": 48,
+  "h": 32,
+  "ox": 24,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "dish_kimchi": {
+  "w": 48,
+  "h": 32,
+  "ox": 24,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "dish_taco": {
+  "w": 48,
+  "h": 32,
+  "ox": 24,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "dish_pudding": {
+  "w": 48,
+  "h": 32,
+  "ox": 24,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "dish_matcha": {
+  "w": 48,
+  "h": 32,
+  "ox": 24,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "dish_stew": {
+  "w": 48,
+  "h": 32,
+  "ox": 24,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
  }
 }

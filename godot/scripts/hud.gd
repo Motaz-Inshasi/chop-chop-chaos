@@ -535,6 +535,12 @@ func _tooltip_box(s: Vector2, a: Dictionary, key: String) -> void:
 		title = cd.name; tcol = Color(cd.col); tag = "CHALLENGE ROOM  ·  ONE TRY"
 		body = [D.challenge_text(g.room.challenge.kind), "Win: a treasure chest."]
 		foot = key + "RING THE BELL"
+	elif a.kind == "stove":
+		var have: int = g.pantry().values().reduce(func(x, y): return x + y, 0)
+		title = "The Stove"; tcol = Color("#ffdf5a"); tag = "COOK ONE DISH  ·  LASTS THE RUN"
+		body = ["Put 3 ingredients from your pantry in the pot.", "Chopped veggies drop them."]
+		foot = key + "COOK" + ("" if have >= 3 else "  (you have %d)" % have)
+		if have < 3: foot_col = Color("#ff6a5e")
 	elif a.kind == "altar":
 		var pact: Dictionary = D.PACTS[g.room.altar.pact]
 		title = pact.name; tcol = Color(pact.col); tag = "ALTAR  ·  ONE PACT ONLY"
@@ -570,7 +576,7 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 	var foot_col = Color("#ffdf5a")
 	var key = "TAP " if touch else "[E] "
 	var wid = ""
-	if a.kind == "altar" or a.kind == "slot" or a.kind == "challenge":
+	if a.kind == "altar" or a.kind == "slot" or a.kind == "challenge" or a.kind == "stove":
 		_tooltip_box(s, a, key)
 		return
 	if a.kind == "weapon": wid = a.id

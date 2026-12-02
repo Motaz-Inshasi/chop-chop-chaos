@@ -6,6 +6,7 @@ extends Node2D
 
 signal ended(win: bool)
 signal recipes_offered(ids: Array)
+signal stove_opened
 signal perks_offered(ids: Array)
 
 const T = D.TILE
@@ -314,7 +315,9 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 		if r.type == "altar":
 			var pk = D.PACTS.keys()
 			r.altar = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 10, "pact": pk[rng.randi_range(0, pk.size() - 1)], "used": false}
-		if r.type == "exit": r.hatch = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T, "t": 0.0, "used": false}
+		if r.type == "exit":
+			r.hatch = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T, "t": 0.0, "used": false}
+			r.stove = {"x": (D.CX - 2.5) * T, "y": (D.CY - 0.5) * T, "used": false}
 		if r.type == "secret": r.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "boss"}   # the golden chest
 	var back = _restore_rooms(saved.get("rooms", []))
 	room = rooms[0]
@@ -348,6 +351,7 @@ func _restore_rooms(rs: Array) -> bool:
 		if a.size() > 10: r.secret = a[10]
 		if a.size() > 11: r.altar = a[11]
 		if a.size() > 12: r.challenge = a[12]
+		if a.size() > 13: r.stove = a[13]
 		if r.challenge and r.challenge.state == "running": r.challenge.state = "ready"   # saved mid-try: ring it again
 	return true
 
@@ -410,7 +414,7 @@ func end_tutorial() -> void:
 func save_run() -> void:
 	if not autosave or guest or Lan.role != "" or players.size() != 1 or state != "play": return
 	var rs = []
-	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type, r.secret, r.altar, r.challenge])
+	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type, r.secret, r.altar, r.challenge, r.stove])
 	var d = {"v": 2, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
 		"rng": floor_rng, "room": room.idx, "pos": me.pos, "stats": stats, "rooms": rs, "ch": me.ch}
 	for k in RUN_FIELDS: d[k] = me.get(k)
@@ -1299,6 +1303,9 @@ func _find_interact(p: Player) -> void:
 	var sl = room.slot
 	if sl and sl.spin <= 0 and p.pos.distance_squared_to(Vector2(sl.x, sl.y + 20)) < 60 * 60:
 		bd = p.pos.distance_squared_to(Vector2(sl.x, sl.y + 20)); p.act = {"kind": "slot", "x": sl.x, "y": sl.y - 80, "verb": "SPIN %d" % slot_cost(), "price": slot_cost()}
+	var sv = room.stove
+	if sv and not sv.used and p.pos.distance_squared_to(Vector2(sv.x, sv.y + 20)) < 64 * 64:
+		bd = p.pos.distance_squared_to(Vector2(sv.x, sv.y + 20)); p.act = {"kind": "stove", "x": sv.x, "y": sv.y - 70, "verb": "COOK"}
 	if room.shop:
 		for i in room.shop.size():
 			var it: Dictionary = room.shop[i]
@@ -1317,6 +1324,7 @@ func _do_interact(p: Player, a: Dictionary) -> void:
 	elif a.kind == "altar": take_pact(p)
 	elif a.kind == "challenge": start_challenge()
 	elif a.kind == "slot": spin_slot()
+	elif a.kind == "stove": open_stove(p)
 
 ## Altar: pay the pact's price, get its gift. Heart prices need a heart to spare; greed needs 30 tips.
 func take_pact(p: Player) -> void:
@@ -1723,6 +1731,63 @@ func take_perk(id: String) -> void:
 			"reckless": p.rate_mul *= 1.3
 		float_text(p.pos + Vector2(0, -86), D.PERKS[id].name.to_upper() + "!", Color(D.PERK_TIERS[D.PERKS[id].tier].col).lightened(0.3), 1.6, 22)
 	sfx("buff")
+
+## The exit-room stove: pick 3 ingredients from the pantry (menu.show_stove), cook() them into a dish for the team.
+## In co-op the host cooks, like the boss dish.
+func open_stove(p: Player) -> void:
+	if room.stove == null or room.stove.used or state != "play": return
+	if p != me:
+		float_text(p.pos + Vector2(0, -84), "THE HOST COOKS", Color("#ffdf5a"), 1.0, 15)
+		return
+	state = "cook"
+	for q in players: q.inp.fire = false
+	stove_opened.emit()
+
+func leave_stove() -> void:
+	if state == "cook": state = "play"
+
+func cook(pot: Array) -> void:
+	if state != "cook" or pot.size() != 3: return
+	var need = {}
+	for k in pot: need[k] = int(need.get(k, 0)) + 1
+	for k in need:
+		if int(pantry().get(k, 0)) < need[k]: return
+	for k in need: pantry()[k] = int(pantry()[k]) - need[k]
+	state = "play"
+	var dish: Dictionary = D.dish_for(pot)
+	if room.stove: room.stove.used = true
+	stats.dishes = int(stats.get("dishes", 0)) + 1
+	var stew = rng.randi_range(0, 3)   # Mystery Stew: the same surprise for the whole team
+	for p in players:
+		_eat(p, dish.id, stew)
+		p.buffs.append(dish.id)
+		float_text(p.pos + Vector2(0, -86), dish.name.to_upper() + "!", Color("#ffdf5a"), 1.6, 22)
+		if p != me: toast_for(p, dish.name.to_upper() + "!", dish.desc, Color("#ffdf5a"), 2.6)
+	if room.stove:
+		for i in 10: puff(Vector2(room.stove.x + rng.randf_range(-16, 16), room.stove.y - 40), Color.WHITE, 1.2)
+	sfx("buff"); save_run()
+
+func _eat(p: Player, id: String, stew: int) -> void:
+	match id:
+		"tomato_soup": p.max_hp += 1; p.hp = mini(p.max_hp, p.hp + 2)
+		"green_salad": p.speed *= 1.06
+		"mixed_grill": p.dmg_mul *= 1.08
+		"layer_cake": p.max_energy += 40.0; p.energy = p.max_energy
+		"inferno_chili": p.dmg_mul *= 1.12; p.max_hp = maxi(2, p.max_hp - 1); p.hp = mini(p.hp, p.max_hp)
+		"salsa": p.rate_mul *= 1.06
+		"ramen": p.hp = mini(p.max_hp, p.hp + 2); p.speed *= 1.03; p.dmg_mul *= 1.03
+		"stir_fry": p.rate_mul *= 1.08
+		"bbq": p.dmg_mul *= 1.1
+		"kimchi": p.dash_cd_max *= 0.88
+		"taco": p.bullet_scale *= 1.1
+		"pudding": p.max_hp += 1; p.hp += 1
+		"matcha": p.max_energy += 30.0; p.rate_mul *= 1.03
+		_:   # Mystery Stew
+			match stew:
+				0: p.dmg_mul *= 1.04
+				1: p.rate_mul *= 1.04
+				2: p.speed *= 1.03
+				_: p.hp = mini(p.max_hp, p.hp + 2)
 
 func open_recipes() -> void:
 	var ids = []
@@ -2309,7 +2374,7 @@ func _snapshot() -> Array:
 			boss.tx, boss.ty, boss.at, boss.resist_t, boss.aim_a, boss.roll_spin, boss.burn_t > 0, boss.glaze_t > 0, boss.get("chill_t", 0.0) > 0]
 	var pk = []
 	for k in room.pickups: pk.append([k.uid, k.type, k.id, k.pos, k.z, k.t, k.seed])
-	var rm = [room.locked, room.lock_t, room.chest, room.hatch, room.props, room.cloche, room.vendor, _shop_sold(), room.altar, room.slot, room.challenge]
+	var rm = [room.locked, room.lock_t, room.chest, room.hatch, room.props, room.cloche, room.vendor, _shop_sold(), room.altar, room.slot, room.challenge, room.stove]
 	var flags = ""
 	for r in rooms: flags += str(int(r.seen) | (int(r.visited) << 1) | (int(r.cleared) << 2))
 	var tu = []
@@ -2460,6 +2525,7 @@ func apply_snapshot(s: Array) -> void:
 	room.pickups = pk
 	var rm: Array = s[9]
 	room.locked = rm[0]; room.lock_t = rm[1]; room.chest = rm[2]; room.hatch = rm[3]; room.cloche = rm[5]; room.vendor = rm[6]
+	if rm.size() > 11: room.stove = rm[11]
 	room.altar = rm[8]; room.slot = rm[9]
 	if rm.size() > 10: room.challenge = rm[10]
 	if room.shop:
