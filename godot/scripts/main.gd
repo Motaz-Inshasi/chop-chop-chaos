@@ -42,6 +42,8 @@ func _ready() -> void:
 	game.recipes_offered.connect(_on_recipes)
 	game.stove_opened.connect(_on_stove)
 	game.perks_offered.connect(_on_perks)
+	game.station_opened.connect(_on_station)
+	game.lobby_left.connect(_on_lobby_left)
 	var pl = CanvasLayer.new(); pl.layer = 5; add_child(pl)
 	var rect = ColorRect.new(); rect.set_anchors_preset(Control.PRESET_FULL_RECT); rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	post = ShaderMaterial.new(); post.shader = load("res://scripts/post.gdshader"); rect.material = post
@@ -94,9 +96,44 @@ func on_pick(id: String) -> void:
 	if coop == "host": Lan.send(["pick", id])
 	elif coop == "guest" and i_am_ready: Lan.send(["ready", id, _my_ups()])
 
-## What this phone sends along with its chef: kitchen upgrades, pet and outfit.
+## What this phone sends along with its chef: kitchen upgrades, pet, outfit and the workbench's weapon (not on the daily).
 func _my_ups() -> Dictionary:
-	return Meta.up.merged({"pet": Meta.pet, "outfit": Meta.outfit_for(story_ch if story_ch != "" else my_char)})
+	return Meta.up.merged({"pet": Meta.pet, "outfit": Meta.outfit_for(story_ch if story_ch != "" else my_char), "craft": "" if daily_run else Meta.craft})
+
+# ------------------------------------------------------------------ the lobby (the Back Kitchen)
+var in_lobby = false
+
+## Title's Play: the Back Kitchen. The chef walks between the stations (each opens its screen) and steps into the
+## hatch to start the run.
+func open_lobby(at = null) -> void:
+	daily_run = false; story_ch = ""; in_lobby = true
+	menu.hide_all()
+	game.autosave = false; game.spice = Meta.spice
+	game.start_lobby(my_char, _my_ups(), at)
+	playing = true; paused = false
+
+## Back from a station's screen: the lobby again, rebuilt so a new chef, outfit, pet or weapon shows.
+func back_to_lobby() -> void:
+	open_lobby(game.me.pos)
+
+func _on_station(id: String) -> void:
+	paused = true; game.state = "pause"
+	menu.sel = my_char
+	match id:
+		"chefs": menu.show_chars()
+		"wardrobe": menu.show_wardrobe()
+		"pets": menu.show_pets()
+		"kitchen": menu.show_kitchen()
+		"codex": menu.show_codex()
+		"trophies": menu.show_trophies()
+		"bench": menu.show_workbench()
+
+func _on_lobby_left() -> void:
+	_start_run()
+
+## The workbench's weapon is used up once a run starts with it in hand.
+func _spend_craft() -> void:
+	if Meta.craft != "" and game.me.weapons.has(Meta.craft): Meta.craft = ""; Meta.save()
 
 func coop_status() -> String:
 	var who: String = D.CHARS[partner_char].name if partner_char != "" else "choosing…"
@@ -143,6 +180,7 @@ func _test_shot(k: String):
 	return b
 
 func _start_run() -> void:
+	in_lobby = false
 	game.spice = D.STORY_LV[story_lv].spice if story_ch != "" else (0 if daily_run else Meta.spice)   # the daily has its own twist
 	var chars = [story_ch if story_ch != "" else my_char]
 	var ups = [_my_ups()]
@@ -155,6 +193,7 @@ func _start_run() -> void:
 	if story_ch != "": game.start_story(story_ch, story_lv)
 	elif not Meta.tutorial_done and coop == "" and not daily_run: game.start_tutorial()
 	for k in game.me.weapons: Meta.discover(k)   # the kit you start with counts as found
+	_spend_craft()
 	playing = true; paused = false
 
 ## Title's Continue: picks the saved solo run back up in the room it was saved in.
@@ -178,10 +217,11 @@ func again_pressed() -> void:
 func leave_to_title() -> void:
 	if Lan.role != "": Lan.send(["bye"]); Lan.stop()
 	coop = ""; partner_char = ""; partner_ready = false; i_am_ready = false; waiting = false; rejoin_t = 0.0
-	playing = false; paused = false; daily_run = false; story_ch = ""
+	playing = false; paused = false; daily_run = false; story_ch = ""; in_lobby = false
 	_title_scene(); menu.show_title(); Snd.play("menu")
 
 func toggle_pause() -> void:
+	if in_lobby and paused and menu.screen != "pause": back_to_lobby(); return   # Esc closes a station's screen
 	if not playing or game.state == "recipe" or game.state == "perk" or game.state == "cook" or waiting or rejoin_t > 0: return
 	if coop == "guest": Lan.send(["pause", not paused]); return
 	_set_paused(not paused)
@@ -343,6 +383,7 @@ func _on_packet(m: Array) -> void:
 			menu.hide_all()
 			game.spice = int(m[3]) if m.size() > 3 else 0
 			game.new_run(m[1], 1, true, m[2] if m.size() > 2 else [])
+			_spend_craft()
 			playing = true; paused = false
 		"recipes": if coop == "guest": menu.show_recipes(m[1], false)
 		"stove": if coop == "guest": menu.show_stove(false)
@@ -2137,6 +2178,49 @@ func _test_hook(args: Array) -> void:
 		if e.flash <= 0.0: bad.append("a fresh veggie did not flash when hit")
 		print("WEIRD bad=", bad)
 		get_tree().quit()
+	if "--lobbytest" in args:   # the Back Kitchen: every station opens its screen and Back comes back; the workbench
+		# builds a found weapon for stars (one at a time, no starters); the hatch starts a run holding it; <dir> gets shots
+		var out: String = args[args.find("--lobbytest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.tutorial_done = true; Meta.stars = 100; Meta.craft = ""; Meta.codex = {"cheese": 1, "egg": 1, "ketchup": 1}
+		open_lobby()
+		await get_tree().create_timer(0.6).timeout
+		var g = game
+		if g.room.type != "lobby" or g.room.stations.size() != D.STATIONS.size(): bad.append("no lobby with %d stations" % D.STATIONS.size())
+		if not World.box_free(g.room, g.me.pos, g.me.r): bad.append("the chef starts inside something")
+		_grab().save_png(out + "/lobby.png")
+		var screens = {"chefs": "chars", "wardrobe": "wardrobe", "pets": "pets", "kitchen": "kitchen", "codex": "codex", "trophies": "trophies", "bench": "bench"}
+		for s in g.room.stations:
+			g.me.pos = Vector2(s.x, s.y + 40); g.me.vel = Vector2.ZERO
+			await get_tree().create_timer(0.15).timeout
+			if g.me.act == null or g.me.act.kind != "station" or g.me.act.id != s.id: bad.append("no prompt at the %s" % s.id); continue
+			g._do_interact(g.me, g.me.act)
+			await get_tree().process_frame
+			if menu.screen != screens[s.id] or not paused: bad.append("the %s opened %s" % [s.id, menu.screen])
+			if s.id == "bench":
+				if Meta.craft_weapon("ketchup") or Meta.craft_weapon("melon"): bad.append("built a starter or an unfound weapon")
+				menu._build("cheese")
+				if Meta.craft != "cheese" or Meta.stars != 100 - D.CRAFT_STARS[1]: bad.append("build cheese: craft=%s stars=%d" % [Meta.craft, Meta.stars])
+				menu._build("egg")
+				if Meta.craft != "cheese": bad.append("built a second weapon")
+				await get_tree().create_timer(0.8).timeout
+				_grab().save_png(out + "/bench.png")
+			menu._home()
+			await get_tree().process_frame
+			if menu.screen != "" or paused or not in_lobby or g.state != "play": bad.append("Back from the %s did not return to the lobby" % s.id)
+		if not g.me.weapons.has("cheese"): bad.append("the lobby chef is not holding the built weapon")
+		g.me.pos = Vector2(g.room.hatch.x, g.room.hatch.y)
+		await get_tree().create_timer(0.6).timeout
+		if in_lobby or g.room.type != "start": bad.append("the hatch did not start a run (room %s)" % g.room.type)
+		if not g.me.weapons.has("cheese") or Meta.craft != "": bad.append("run weapons %s, craft left %s" % [g.me.weapons, Meta.craft])
+		await get_tree().create_timer(1.0).timeout
+		_grab().save_png(out + "/run.png")
+		leave_to_title()
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("LOBBY bad=", bad)
+		get_tree().quit()
+		return
 	if "--powercheck" in args:   # every weapon for 6 s at pinned dummy veggies: damage per second on one, then on a crowd of 7
 		_start_run()
 		var cr: World.Room = null

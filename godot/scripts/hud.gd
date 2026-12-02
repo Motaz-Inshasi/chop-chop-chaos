@@ -212,9 +212,10 @@ func _draw() -> void:
 	_story_bar(s, Tp)
 	_partner_arrow(s)
 	# floor title, boss bar
-	if s.x >= 700 and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "FLOOR %s  ·  %s%s" % [D.floor_name(g.abs_floor() + 1), g.theme.name.to_upper(), "  ·  SPICE %d" % g.spice if g.spice > 0 else ""], 16, CREAM)
+	if g.room.type == "lobby": otext(Vector2(s.x / 2, Tp + 18), "THE BACK KITCHEN  ·  ★ %d" % Meta.stars, 16, CREAM)
+	elif s.x >= 700 and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "FLOOR %s  ·  %s%s" % [D.floor_name(g.abs_floor() + 1), g.theme.name.to_upper(), "  ·  SPICE %d" % g.spice if g.spice > 0 else ""], 16, CREAM)
 	_boss_bar(s, Tp)
-	_minimap(Vector2(s.x - 76, Tp + 8))
+	if g.room.type != "lobby": _minimap(Vector2(s.x - 76, Tp + 8))
 	if g.tut_step >= 0: _tutorial(s)
 	_combo(s)
 	if me.act != null and not g.cine and g.trans == null and g.state == "play": _tooltip(s, me.act)
@@ -530,7 +531,13 @@ func _tooltip_box(s: Vector2, a: Dictionary, key: String) -> void:
 	var body = []
 	var foot: String
 	var foot_col = Color("#ffdf5a")
-	if a.kind == "challenge":
+	if a.kind == "station":
+		var si: Dictionary = D.STATION_INFO[a.id]
+		title = si.name; tcol = Color(si.col); tag = si.tag
+		body = [si.desc]
+		if a.id == "bench" and Meta.craft != "": body.append("Ready on the bench: " + D.WEAPONS[Meta.craft].name)
+		foot = key + "OPEN"
+	elif a.kind == "challenge":
 		var cd: Dictionary = D.CHALLENGES[g.room.challenge.kind]
 		title = cd.name; tcol = Color(cd.col); tag = "CHALLENGE ROOM  ·  ONE TRY"
 		body = [D.challenge_text(g.room.challenge.kind), "Win: a treasure chest."]
@@ -576,7 +583,7 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 	var foot_col = Color("#ffdf5a")
 	var key = "TAP " if touch else "[E] "
 	var wid = ""
-	if a.kind == "altar" or a.kind == "slot" or a.kind == "challenge" or a.kind == "stove":
+	if a.kind == "altar" or a.kind == "slot" or a.kind == "challenge" or a.kind == "stove" or a.kind == "station":
 		_tooltip_box(s, a, key)
 		return
 	if a.kind == "weapon": wid = a.id

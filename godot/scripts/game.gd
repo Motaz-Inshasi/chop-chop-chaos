@@ -8,6 +8,8 @@ signal ended(win: bool)
 signal recipes_offered(ids: Array)
 signal stove_opened
 signal perks_offered(ids: Array)
+signal station_opened(id: String)   # the lobby: a station's screen
+signal lobby_left                   # the lobby: stepped into the hatch
 
 const T = D.TILE
 
@@ -254,6 +256,8 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 		if u.get("potion", 0) and p.belt.size() < D.BELT_MAX: p.belt.append("heal")
 		p.pet = u.get("pet", "")   # each phone sends its own pet with its upgrades
 		p.outfit = u.get("outfit", "")
+		var cw = str(u.get("craft", ""))
+		if D.WEAPONS.has(cw) and not p.weapons.has(cw): p.weapons.append(cw); p.wi = p.weapons.size() - 1   # built at the lobby's workbench
 		stats.coins += 15 * int(u.get("tips", 0))
 		if mod == "glass":
 			p.max_hp = 2; p.hp = 2
@@ -281,6 +285,22 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 		if D.PETS.has(p.pet): pets.append(Pets.make(p))
 	tex_team = players.any(func(q): return q.ch == "tex")
 	if not guest: start_floor(saved.get("fi", 0), saved.get("floor_n", 0), saved)
+
+## The Back Kitchen before a run: one room with a station for each menu, the workbench in the middle and the hatch
+## down to floor 1. `at`: where the chef stands (back from a station's screen).
+func start_lobby(ch: String, ups: Dictionary, at = null) -> void:
+	new_run([ch], 0, false, [ups])
+	var r = World.Room.new(); r.type = "lobby"; r.cleared = true
+	World.build_room(r, rng)
+	r.hatch = {"x": (D.CX + 0.5) * T, "y": 2.5 * T, "t": 1.0, "used": false}
+	for s in D.STATIONS:
+		r.stations.append({"id": s[0], "x": (s[1] + 0.5) * T, "y": (s[2] + 1) * T - 6})
+		for i in s[3]: r.tiles[s[2] * D.RW + s[1] - s[3] / 2 + i] = D.T_BLOCK
+	rooms = [r]; theme = D.THEMES[0]; banner = null
+	enter_room(r, "")
+	me.pos = at if at != null else Vector2((D.CX + 0.5) * T, 4.3 * T)   # under the hatch, so it and the workbench are in view
+	Pets.regroup(self)
+	Snd.play("menu"); snap_camera()
 
 func _new_player(cid: String) -> Player:
 	var c: Dictionary = D.CHARS.get(cid, D.CHARS.gusto)
@@ -1330,6 +1350,10 @@ func _find_interact(p: Player) -> void:
 	var sv = room.stove
 	if sv and not sv.used and p.pos.distance_squared_to(Vector2(sv.x, sv.y + 20)) < 64 * 64:
 		bd = p.pos.distance_squared_to(Vector2(sv.x, sv.y + 20)); p.act = {"kind": "stove", "x": sv.x, "y": sv.y - 70, "verb": "COOK"}
+	for s in room.stations:
+		var d = p.pos.distance_squared_to(Vector2(s.x, s.y + 24))
+		if d < 70 * 70 and d < bd:
+			bd = d; p.act = {"kind": "station", "id": s.id, "x": s.x, "y": s.y - 80, "verb": "OPEN"}
 	if room.shop:
 		for i in room.shop.size():
 			var it: Dictionary = room.shop[i]
@@ -1349,6 +1373,7 @@ func _do_interact(p: Player, a: Dictionary) -> void:
 	elif a.kind == "challenge": start_challenge()
 	elif a.kind == "slot": spin_slot()
 	elif a.kind == "stove": open_stove(p)
+	elif a.kind == "station": station_opened.emit(a.id)
 
 ## Altar: pay the pact's price, get its gift. Heart prices need a heart to spare; greed needs 30 tips.
 func take_pact(p: Player) -> void:
@@ -1605,7 +1630,8 @@ func update_interact(dt: float) -> void:
 		h.t += dt
 		if h.t > 0.8 and not h.used and _near_any(h.x, h.y, 34):
 			h.used = true
-			open_perks()   # a perk on the way out of every normal floor: 2 a kitchen
+			if room.type == "lobby": lobby_left.emit()
+			else: open_perks()   # a perk on the way out of every normal floor: 2 a kitchen
 
 func make_shop_stock(f: int) -> Array:
 	var mul = (1.0 + 0.15 * f + 0.03 * floor_n) * (0.5 if mod == "sale" else 1.0) * (1.25 if spice >= 3 else 1.0) * pow(0.75, perk("coupon"))

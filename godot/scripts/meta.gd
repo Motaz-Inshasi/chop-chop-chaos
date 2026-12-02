@@ -24,6 +24,7 @@ var guide = {}      # Veggie Guide: veggie type or "boss:<kind>" -> times choppe
 const CODEX_STARS = 5   # paid for each weapon found for the first time
 const GUIDE_STARS = 5   # paid for each new Veggie Guide entry (a boss pays 3x)
 var cookbook = {}   # Cookbook: dish id -> times cooked at a stove
+var craft = ""      # the weapon built at the lobby's workbench, waiting for the next run ("" if none)
 const COOK_STARS = 10   # paid for each dish cooked for the first time
 var missions = {"day": -1, "week": -1, "daily": [], "weekly": []}   # entries: {"id", "prog", "done"}
 var daily = {"day": -1, "best": 0, "runs": 0, "streak": 0, "last": -1}
@@ -42,7 +43,7 @@ func _ready() -> void:
 			gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
 			codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
 			spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
-			achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {})
+			achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); craft = str(d.get("craft", ""))
 			outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
 			var fpk = int(d.get("fpk", 5))   # floors per kitchen when the best floor was set (kitchens went from 5 floors to 3)
 			if fpk != D.FLOORS_PER_KITCHEN and int(best.get("floor", 0)) > 1:
@@ -54,7 +55,7 @@ func _ready() -> void:
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "story": story, "fpk": D.FLOORS_PER_KITCHEN}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "story": story, "craft": craft, "fpk": D.FLOORS_PER_KITCHEN}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
@@ -93,6 +94,15 @@ func cooked(id: String) -> bool:
 	if first: stars += COOK_STARS
 	save()
 	return first
+
+## The workbench: pay a found weapon's price in stars and the next run starts with it. One at a time; chefs'
+## starters can't be built (every chef has its own).
+func craft_weapon(k: String) -> bool:
+	if craft != "" or not codex.has(k) or not D.WEAPONS.has(k) or _starters().has(k): return false
+	var cost: int = D.CRAFT_STARS[D.WEAPONS[k].tier]
+	if stars < cost: return false
+	stars -= cost; craft = k; save()
+	return true
 
 func _starters() -> Array:
 	return D.CHARS.values().map(func(c): return c.weapon)

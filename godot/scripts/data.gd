@@ -182,6 +182,21 @@ const MELEE_DMG = 3.0       # x the chef's damage, +25% per kitchen
 const MELEE_CD = 0.45
 const MELEE_REACH = 34.0    # px between the chef's chest and the veggie's edge
 const MELEE_ENERGY = 4.0
+## The Back Kitchen, the lobby before a run: [id, tile x, tile y, tiles wide] of each station (all solid). The hatch
+## down to floor 1 is top centre; the workbench stands in the middle.
+const STATIONS = [["chefs", 3, 3, 1], ["wardrobe", 3, 6, 1], ["pets", 3, 9, 1], ["kitchen", 15, 3, 1], ["codex", 15, 6, 1],
+	["trophies", 15, 9, 1], ["bench", 9, 6, 3]]
+const STATION_INFO = {
+	"chefs": {"name": "Chef Board", "col": "#8fdcc8", "tag": "PICK YOUR CHEF", "desc": "Swap chefs, set the Spice, read their stories."},
+	"wardrobe": {"name": "Wardrobe", "col": "#ff8ad8", "tag": "OUTFITS", "desc": "Buy an outfit once, wear it on any chef."},
+	"pets": {"name": "Pet Basket", "col": "#ffd23d", "tag": "PETS", "desc": "Pick the pet that comes along, or adopt a new one."},
+	"kitchen": {"name": "Upgrades", "col": "#4fb3ff", "tag": "KITCHEN UPGRADES", "desc": "Spend stars on bonuses for every run."},
+	"codex": {"name": "Codex", "col": "#ef4b3f", "tag": "WEAPONS, VEGGIES, DISHES", "desc": "Everything you've found so far."},
+	"trophies": {"name": "Trophies", "col": "#ffcf4a", "tag": "TROPHY SHELF", "desc": "Goals that pay stars."},
+	"bench": {"name": "Workbench", "col": "#ffc23d", "tag": "BUILD A WEAPON  ·  ONE RUN", "desc": "Build a weapon you've found for stars. Your next run starts with it."},
+}
+const CRAFT_STARS = [10, 20, 35, 55, 80]   # the workbench, by rarity
+
 const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna", "coco", "mei", "tex", "fizz", "pip"]
 const UNLOCKS = {
 	"rosa": {"cost": 40, "goal": "boss1", "text": "Beat King Cabbage"},

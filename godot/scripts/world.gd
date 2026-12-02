@@ -43,6 +43,7 @@ class Room:
 	var challenge = null      # {x, y, kind, state: ready/running/won/lost, t, n, spawn}
 	var slot = null           # shop slot machine {x, y, spin, reels}
 	var stove = null          # exit rooms: {x, y, used} - cook one dish from the pantry
+	var stations = []         # the lobby: {id, x, y} (D.STATIONS)
 	var secret_hp = 0.0
 	var lights = []           # grill grates: Vector2
 

@@ -326,6 +326,80 @@ DISH_LOOKS = {"tomato_soup": ("bowl", "#e8392f", "#ff7a6a", "#ffffff"), "green_s
               "taco": ("plate", "#ffcf5a", "#a05a32", "#6cc456"), "pudding": ("cake", "#ffe07a", "#a0602a", "#fff4e0"),
               "matcha": ("cake", "#a8e080", "#e8f8d0", "#ff9ac0"), "stew": ("bowl", "#8a6a4a", "#b8946a", "#6cc456")}
 
+# ---------------------------------------------------------------- the lobby's stations (anchor: bottom centre)
+WOOD, WOOD_D, WOOD_L = "#b37a46", "#8a5a32", "#d29a62"
+CLEAR = (0, 0, 0, 0)
+
+def st_chefs():   # a chalkboard on an easel with three chef hats drawn on it
+    p = Px(30, 36)
+    p.box(5, 20, 8, 35, WOOD_D); p.box(21, 20, 24, 35, WOOD_D); p.box(8, 29, 21, 31, WOOD)
+    p.box(0, 0, 29, 23, WOOD); p.hline(1, 28, 1, WOOD_L); p.box(2, 2, 27, 21, "#2f4a3a", WOOD_D)
+    hat = [".WWW.", "WWWWW", "WWWWW", ".WWW.", ".W.W."]
+    for x in (5, 12, 19): p.patch(x, 5, hat, {"W": "#e8f0e8"})
+    p.hline(5, 24, 14, "#b8d0b8"); p.hline(5, 17, 17, "#b8d0b8")
+    p.patch(21, 16, ["Y.Y", ".Y.", "Y.Y"], {"Y": "#ffcf4a"})
+    return p.im
+
+def st_wardrobe():   # a coat stand with an apron and a chef's hat on its hooks
+    p = Px(26, 40)
+    p.box(11, 3, 14, 37, WOOD); p.vline(12, 4, 36, WOOD_L)
+    p.box(5, 35, 20, 39, WOOD_D); p.box(9, 0, 16, 4, WOOD_L)
+    p.hline(6, 19, 7, O); p.put(5, 6, O); p.put(20, 6, O)
+    p.box(2, 8, 11, 27, "#ef4b3f"); p.rect(3, 9, 10, 10, "#ff8a7a"); p.box(4, 16, 9, 21, "#ffcf4a", "#c8901e")   # apron with a pocket
+    p.vline(4, 6, 8, O); p.vline(9, 6, 8, O)
+    p.patch(14, 7, ["..OOOO..", ".OWWWWO.", "OWWWWWWO", "OWWWWWWO", ".OWWWWO.", ".OwwwwO.", ".OOOOOO."], {"O": O, "W": "#ffffff", "w": "#d8d0e0"})
+    return p.im
+
+def st_pets():   # a woven pet bed with a cushion and a toy bone
+    p = Px(32, 22)
+    p.box(1, 9, 30, 21, "#c08850")
+    for y in range(11, 21, 3):
+        for x in range(3, 29, 4): p.put(x + (y // 3) % 2 * 2, y, "#8a5a30")
+    p.box(3, 5, 28, 11, "#ff8ad8"); p.hline(5, 26, 6, "#ffc0e8")
+    for (x, y) in ((1, 9), (30, 9), (1, 21), (30, 21), (3, 5), (28, 5)): p.put(x, y, CLEAR)
+    p.patch(18, 0, ["OO...OO", "OWOOOWO", ".OWWWO.", "OWOOOWO", "OO...OO"], {"O": O, "W": "#fff4e0"})
+    return p.im
+
+def st_kitchen():   # a tool chest with a hammer and a star on top
+    p = Px(28, 32)
+    p.box(2, 9, 25, 31, "#4f8fbf"); p.hline(3, 24, 10, "#7fb8e0")
+    for y in (13, 19, 25):
+        p.box(4, y, 23, y + 4, "#3a6f9a"); p.hline(11, 16, y + 2, "#dfe5ec")
+    p.box(3, 4, 16, 6, WOOD); p.box(14, 0, 19, 9, "#9aa0aa"); p.hline(15, 18, 1, "#d0d4da")
+    p.patch(20, 2, ["..Y..", ".YYY.", "YYYYY", ".Y.Y."], {"Y": "#ffcf4a"})
+    return p.im
+
+def st_codex():   # a reading stand with a big open book
+    p = Px(28, 34)
+    p.box(11, 15, 16, 31, WOOD_D); p.box(5, 30, 22, 33, WOOD_D)
+    p.box(1, 11, 26, 16, WOOD); p.hline(2, 25, 12, WOOD_L)
+    p.box(2, 2, 13, 12, "#fff4e0"); p.box(13, 2, 25, 12, "#fff4e0"); p.hline(2, 25, 13, "#ef4b3f")
+    for y in (5, 7, 9): p.hline(4, 11, y, "#b8a8a0")
+    p.patch(16, 4, ["..OO..", ".ORRO.", "ORRRRO", "ORWWRO", "ORRRRO", ".OOOO."], {"O": O, "R": "#ef4b3f", "W": "#fff4e0"})   # a ketchup page
+    return p.im
+
+def st_trophies():   # a shelf of gold cups and medals
+    p = Px(28, 36)
+    p.box(0, 2, 27, 35, WOOD_D); p.rect(2, 4, 25, 33, "#5a3a22")
+    p.box(1, 17, 26, 19, WOOD); p.box(1, 32, 26, 35, WOOD)
+    cup = [".OOOOO.", "OYYYYYO", "OYyYYYO", ".OYYYO.", "..OYO..", ".OYYYO.", "OOOOOOO"]
+    p.patch(4, 10, cup, {"O": O, "Y": "#ffcf4a", "y": "#fff4c0"}); p.patch(15, 9, [".OOOOO.", "OYYYYYO"] + cup[1:], {"O": O, "Y": "#d8dce8", "y": "#ffffff"})
+    for x, col in ((5, "#ef4b3f"), (12, "#4fb3ff"), (19, "#6cc456")):
+        p.vline(x + 2, 21, 24, col); p.patch(x, 25, [".OOO.", "OYYYO", "OYYYO", ".OOO."], {"O": O, "Y": "#ffcf4a"})
+    return p.im
+
+def st_bench():   # a sturdy workbench: a vice, gears, a screwdriver and a blaster half built
+    p = Px(46, 30)
+    p.box(3, 14, 7, 29, WOOD_D); p.box(38, 14, 42, 29, WOOD_D); p.box(7, 22, 38, 25, WOOD_D)
+    p.box(16, 17, 28, 22, "#ef4b3f"); p.hline(17, 27, 18, "#ff8a7a"); p.hline(20, 24, 17, O)   # a toolbox below
+    p.box(0, 9, 45, 15, WOOD); p.hline(1, 44, 10, WOOD_L); p.hline(1, 44, 14, WOOD_D)
+    p.box(2, 3, 10, 9, "#7a7a86"); p.rect(4, 1, 5, 3, "#9aa0aa"); p.rect(7, 1, 8, 3, "#9aa0aa")   # the vice
+    p.patch(14, 2, [".OOOOOOOO..", "ORRRRRRRROO", "ORWWRRRRRRO", "ORRRRRRRROO", ".OOOOOOOO.."], {"O": O, "R": "#e8392f", "W": "#ffc0b0"})
+    gear = [".O.O.", "OGGGO", ".GOG.", "OGGGO", ".O.O."]
+    p.patch(29, 3, gear, {"O": O, "G": "#9aa0aa"}); p.patch(34, 5, gear, {"O": O, "G": "#ffcf4a"})
+    p.hline(38, 41, 7, "#ffc23d"); p.hline(42, 44, 7, "#9aa0aa")
+    return p.im
+
 def slot():
     p = Px(30, 42)
     p.box(1, 0, 28, 5, "#ffc23d")
@@ -350,6 +424,10 @@ EXTRA = {   # key: (builder, anchor x px, anchor y px, frames)
     "bell_grey": (lambda: [bell("#9aa0aa", "#6e747e", "#d0d4da")], 11, 13), "altar": (lambda: [altar()], 18, 25),
     "altar_runes": (lambda: [altar_runes()], 18, 25), "pact_flame": (lambda: [pact_flame(0), pact_flame(1)], 6, 15),
     "slot": (lambda: [slot()], 15, 41),
+    "station_chefs": (lambda: [st_chefs()], 15, 35), "station_wardrobe": (lambda: [st_wardrobe()], 13, 39),
+    "station_pets": (lambda: [st_pets()], 16, 21), "station_kitchen": (lambda: [st_kitchen()], 14, 31),
+    "station_codex": (lambda: [st_codex()], 14, 33), "station_trophies": (lambda: [st_trophies()], 14, 35),
+    "station_bench": (lambda: [st_bench()], 23, 29),
     **{"ing_" + k: ((lambda k=k: [ingredient(k)]), 5, 4) for k in ("veg", "greens", "protein", "sweet", "spice")},
     "stove": (lambda: [stove(0), stove(1)], 14, 25),
     **{"dish_" + k: ((lambda k=k: [dish(*DISH_LOOKS[k])]), 12, 8) for k in DISH_LOOKS},

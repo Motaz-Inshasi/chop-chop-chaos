@@ -142,7 +142,7 @@ func show_title(msg = "") -> void:
 	if not saved.is_empty():   # a solo run left mid-way: offer it first
 		cont = button("CONTINUE", MINT, 32, INK); v.add_child(cont); cont.pressed.connect(main.continue_run)
 		v.add_child(label("%s  ·  floor %s%s" % [D.CHARS[saved.ch].name, D.floor_name(saved.fi * D.FLOORS_PER_KITCHEN + saved.floor_n + 1), "  ·  daily" if saved.daily else ("  ·  spice %d" % saved.stats.spice if int(saved.stats.get("spice", 0)) > 0 else "")], 14, CREAM, 4))
-	var play = button("NEW RUN" if cont else "PLAY", TOMATO, 28 if cont else 36); v.add_child(play); play.pressed.connect(main.open_chars.bind(false))
+	var play = button("NEW RUN" if cont else "PLAY", TOMATO, 28 if cont else 36); v.add_child(play); play.pressed.connect(main.open_lobby)
 	var r = _row()
 	var dl = button("Daily!" if not Meta.daily_played_today() else "Daily", MUSTARD, 20, INK); r.add_child(dl); dl.pressed.connect(show_daily)
 	var coop = button("Co-op", MINT, 20, INK); r.add_child(coop); coop.pressed.connect(show_coop)
@@ -266,12 +266,7 @@ var _codex_info: VBoxContainer
 func show_codex() -> void:
 	_clear(); screen = "codex"; _scrim()
 	var v = _column(6)
-	var order = []
-	var i = 0
-	for k in D.WEAPONS:
-		order.append([D.WEAPONS[k].tier * 1000 + i, k]); i += 1
-	order.sort()
-	var keys = order.map(func(o): return o[1])
+	var keys = _weapon_order()
 	var found = keys.filter(func(k): return Meta.codex.has(k)).size()
 	v.add_child(label("Weapon Codex", 32, TOMATO, 8))
 	v.add_child(label("%d / %d found   ·   ★ %d for each new one" % [found, keys.size(), Meta.CODEX_STARS], 14, MUSTARD, 4))
@@ -286,10 +281,63 @@ func show_codex() -> void:
 	var br = _row(12)
 	var vg = button("Veggie Guide", MUSTARD, 20, INK); br.add_child(vg); vg.pressed.connect(show_guide)
 	var cb = button("Cookbook", TOMATO, 20); br.add_child(cb); cb.pressed.connect(show_cookbook)
-	var back = button("Back", MINT, 20, INK); br.add_child(back); back.pressed.connect(show_title.bind(""))
+	var back = button("Back", MINT, 20, INK); br.add_child(back); back.pressed.connect(_home)
 	_codex_show(keys[0]); first.grab_focus()
 
-func _codex_cell(k: String) -> Button:
+## Every weapon key, by rarity, in table order within a rarity.
+func _weapon_order() -> Array:
+	var order = []
+	var i = 0
+	for k in D.WEAPONS:
+		order.append([D.WEAPONS[k].tier * 1000 + i, k]); i += 1
+	order.sort()
+	return order.map(func(o): return o[1])
+
+## Where a screen's Back goes: the lobby when one of its stations opened it, else the title.
+func _home() -> void:
+	if main.in_lobby: main.back_to_lobby()
+	else: show_title()
+
+## The lobby's workbench: build a weapon you've found for stars (D.CRAFT_STARS by rarity); the next run starts with
+## it in hand. One waits on the bench at a time.
+func show_workbench() -> void:
+	_clear(); screen = "bench"; _scrim()
+	var v = _column(6)
+	v.add_child(label("The Workbench", 32, MUSTARD, 8))
+	var ready = "Ready for your next run: " + D.WEAPONS[Meta.craft].name if Meta.craft != "" else "Build a weapon you've found. Your next run starts with it."
+	v.add_child(label(ready, 14, MINT if Meta.craft != "" else CREAM, 4))
+	v.add_child(_stars_label())
+	var keys = _weapon_order().filter(func(k): return not Meta._starters().has(k))
+	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
+	var grid = GridContainer.new(); grid.columns = 10
+	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4); h.add_child(grid)
+	_codex_info = VBoxContainer.new(); _codex_info.custom_minimum_size = Vector2(280, 0); h.add_child(_codex_info)
+	for k in keys: grid.add_child(_codex_cell(k, _bench_show, false))   # no hover: the pointer crosses cells on its way to Build
+	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(_home)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var found = keys.filter(func(k): return Meta.codex.has(k))
+	_bench_show(Meta.craft if Meta.craft != "" else (found[0] if found.size() else keys[0]))
+	back.grab_focus()
+
+func _bench_show(k: String) -> void:
+	_codex_show(k)
+	if not Meta.codex.has(k): return
+	var cost: int = D.CRAFT_STARS[D.WEAPONS[k].tier]
+	var b = button("ON THE BENCH" if Meta.craft == k else "BUILD  ★ %d" % cost, MINT, 20, INK)
+	b.disabled = Meta.craft != "" or Meta.stars < cost
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(_build.bind(k)); _codex_info.add_child(b)
+	var why = ""
+	if Meta.craft != "" and Meta.craft != k: why = "One at a time: take it on a run first."
+	elif Meta.craft == "" and Meta.stars < cost: why = "Not enough stars yet."
+	if why != "":
+		var l = label(why, 12, MUSTARD, 3); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; _codex_info.add_child(l)
+
+func _build(k: String) -> void:
+	if Meta.craft_weapon(k): Snd.sfx("buy"); show_workbench()
+	else: Snd.sfx("deny")
+
+func _codex_cell(k: String, show := Callable(), hover := true) -> Button:
 	var known = Meta.codex.has(k)
 	var rc: Color = D.RARITY[D.WEAPONS[k].tier].col
 	var b = Button.new(); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(52, 40)
@@ -301,7 +349,9 @@ func _codex_cell(k: String) -> Button:
 	var pic = _pic("weapon_" + k, Vector2(48, 30)); pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if not known: pic.modulate = Color(0, 0, 0, 0.6)
 	b.add_child(pic)
-	b.pressed.connect(_codex_show.bind(k)); b.focus_entered.connect(_codex_show.bind(k)); b.mouse_entered.connect(_codex_show.bind(k))
+	var f: Callable = _codex_show if show.is_null() else show
+	b.pressed.connect(f.bind(k)); b.focus_entered.connect(f.bind(k))
+	if hover: b.mouse_entered.connect(f.bind(k))
 	return b
 
 func _codex_show(k: String) -> void:
@@ -351,7 +401,7 @@ func show_pets() -> void:
 		b.disabled = Meta.pet == id or (not owned and Meta.stars < d.cost)
 		b.pressed.connect(_pick_pet.bind(id)); c.add_child(b)
 		if focus_b == null and not b.disabled: focus_b = b
-	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(show_title.bind(""))
+	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(_home)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	(focus_b if focus_b else back).grab_focus()
 
@@ -386,7 +436,7 @@ func show_cookbook() -> void:
 	var br = _row(12)
 	var wc = button("Weapon Codex", MINT, 20, INK); br.add_child(wc); wc.pressed.connect(show_codex)
 	var vg = button("Veggie Guide", MUSTARD, 20, INK); br.add_child(vg); vg.pressed.connect(show_guide)
-	var back = button("Back", MINT, 20, INK); br.add_child(back); back.pressed.connect(show_title.bind(""))
+	var back = button("Back", MINT, 20, INK); br.add_child(back); back.pressed.connect(_home)
 	_cook_show(D.DISHES[0]); first.grab_focus()
 
 func _cook_show(d: Dictionary) -> void:
@@ -427,7 +477,7 @@ func show_guide() -> void:
 	var br = _row(12)
 	var wc = button("Weapon Codex", MINT, 20, INK); br.add_child(wc); wc.pressed.connect(show_codex)
 	var cb = button("Cookbook", TOMATO, 20); br.add_child(cb); cb.pressed.connect(show_cookbook)
-	var back = button("Back", MINT, 20, INK); br.add_child(back); back.pressed.connect(show_title.bind(""))
+	var back = button("Back", MINT, 20, INK); br.add_child(back); back.pressed.connect(_home)
 	_guide_show(D.GUIDE.keys()[0]); first.grab_focus()
 
 func _guide_cell(k: String) -> Button:
@@ -530,7 +580,8 @@ func show_wardrobe(coop_role = "") -> void:
 		b.disabled = wearing == id or (not owned and Meta.stars < d.cost)
 		b.pressed.connect(_pick_outfit.bind(id, coop_role)); c.add_child(b)
 		if focus_b == null and not b.disabled: focus_b = b
-	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(show_chars.bind(coop_role))
+	var back = button("Back", MINT, 22, INK); v.add_child(back)
+	back.pressed.connect(_home if main.in_lobby and coop_role == "" else show_chars.bind(coop_role))
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	(focus_b if focus_b else back).grab_focus()
 
@@ -579,7 +630,7 @@ func show_trophies() -> void:
 	var grid = GridContainer.new(); grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 6); v.add_child(grid)
 	for a in D.ACHIEVEMENTS: grid.add_child(_trophy_cell(a))
-	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(show_title.bind(""))
+	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(_home)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; back.grab_focus()
 
 func _trophy_cell(a: Dictionary) -> Control:
@@ -626,7 +677,7 @@ func show_kitchen() -> void:
 		h.add_child(b)
 		grid.add_child(box)
 		if focus_b == null and not b.disabled: focus_b = b
-	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(show_title.bind(""))
+	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(_home)
 	if focus_b: focus_b.grab_focus()
 	else: back.grab_focus()
 
@@ -663,14 +714,15 @@ func show_chars(coop_role = "") -> void:
 	info.custom_minimum_size = Vector2(600, 0); v.add_child(info)
 	if Meta.spice_max > 0 and coop_role != "guest" and not main.daily_run: _spice_row(v, coop_role)
 	var r = _row(14)
-	var back = button("Back", MINT, 22, INK); r.add_child(back); back.pressed.connect(main.leave_to_title)
+	var lobby: bool = main.in_lobby and coop_role == ""   # opened from the lobby's chef board
+	var back = button("Back", MINT, 22, INK); r.add_child(back); back.pressed.connect(_home if lobby else main.leave_to_title)
 	var wr = button("Wardrobe", MUSTARD, 22, INK); r.add_child(wr); wr.pressed.connect(show_wardrobe.bind(coop_role))
 	if coop_role == "" and not main.daily_run:
 		var sto = button("Story %d/3" % int(Meta.story.get(sel, 0)), CREAM, 22, INK); r.add_child(sto); sto.pressed.connect(show_story.bind(sel))
-	var go_txt = "COOK!"
+	var go_txt = "DONE" if lobby else "COOK!"
 	if coop_role == "guest": go_txt = "READY ✓" if main.i_am_ready else "READY!"
 	elif coop_role == "host": go_txt = "COOK!" if main.partner_ready else "WAITING…"
-	var go = button(go_txt, TOMATO, 30); r.add_child(go); go.pressed.connect(main.start_pressed)
+	var go = button(go_txt, TOMATO, 30); r.add_child(go); go.pressed.connect(_home if lobby else main.start_pressed)
 	v.add_child(_stars_label(15))
 	if coop_role != "": set_status(main.coop_status())
 	go.grab_focus()

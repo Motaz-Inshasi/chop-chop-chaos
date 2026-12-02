@@ -58,7 +58,7 @@ func _room(r: World.Room, thd: Dictionary, halls: bool) -> void:
 	for y in D.RH:
 		for x in D.RW:
 			if r.at(x, y) == D.T_DOOR: draw_rect(Rect2(x * T + 4, y * T + 4, T - 8, T - 8), Color(0.17, 0.11, 0.18, 0.16))
-	if r.type == "start":
+	if r.type == "start" or r.type == "lobby":
 		var sb = Art.box()
 		sb.bg_color = Color(Color(thd.accent), 0.45); sb.set_corner_radius_all(6); sb.border_color = Color(1, 1, 1, 0.6); sb.set_border_width_all(4)
 		draw_style_box(sb, Rect2((D.CX + 0.5) * T - 150, (D.CY + 0.5) * T - 86, 300, 172))

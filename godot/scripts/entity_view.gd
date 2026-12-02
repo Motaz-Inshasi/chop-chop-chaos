@@ -73,6 +73,7 @@ func _draw_all() -> void:
 	if r.slot: list.append([r.slot.y, 15, r.slot])
 	if r.challenge: list.append([r.challenge.y, 16, r.challenge])
 	if r.stove: list.append([r.stove.y, 17, r.stove])
+	for s in r.stations: list.append([s.y, 19, s])
 	for p in g.players:
 		list.append([p.pos.y, 4, p])
 		if p.ult_kind == "cleavers": list.append([p.pos.y + 0.6, 10, p])
@@ -105,6 +106,7 @@ func _draw_all() -> void:
 			15: _draw_slot(it[2])
 			16: _draw_challenge(it[2])
 			17: _draw_stove(it[2])
+			19: _draw_station(it[2])
 	_draw_telegraphs()
 	_draw_falling()
 	for st in g.strikes:
@@ -207,7 +209,7 @@ func _draw_hatch(h: Dictionary) -> void:
 	var p = Vector2(h.x, h.y)
 	var k = clampf(h.t / 0.4, 0, 1)
 	Art.draw(self, "hatch", p, 0, false, 0, Vector2(k, k))
-	if k >= 1: text(p + Vector2(0, -44 + sin(game.t * 4) * 4), "NEXT FLOOR", 14, Color("#ffdf5a"))
+	if k >= 1: text(p + Vector2(0, -44 + sin(game.t * 4) * 4), "START THE RUN" if game.room.type == "lobby" else "NEXT FLOOR", 14, Color("#ffdf5a"))
 
 func _draw_cloche(cl: Dictionary) -> void:
 	var p = Vector2(cl.x, cl.y)
@@ -331,6 +333,16 @@ func _draw_challenge(ch: Dictionary) -> void:
 
 ## A stone altar; its pact burns as a bobbing flame in the bowl until it's taken, then only smoke is left.
 ## The exit-room stove: the pot rattles and steams until you cook on it.
+## A lobby station with its name over it; the workbench shows the weapon waiting on it.
+func _draw_station(s: Dictionary) -> void:
+	var p = Vector2(s.x, s.y)
+	shadow(p + Vector2(0, -3), 46 if s.id == "bench" else 26, 7)
+	Art.draw(self, "station_" + s.id, p)
+	var info: Dictionary = D.STATION_INFO[s.id]
+	text(p + Vector2(0, -84 if s.id == "wardrobe" else -76), info.name.to_upper(), 12, Color(info.col), 3)
+	if s.id == "bench" and Meta.craft != "":
+		Art.draw(self, "weapon_" + Meta.craft, p + Vector2(-14, -36 + sin(game.t * 3) * 3), 0, false, 0, Vector2(0.8, 0.8))
+
 func _draw_stove(sv: Dictionary) -> void:
 	var t: float = game.t
 	var p = Vector2(sv.x, sv.y)
