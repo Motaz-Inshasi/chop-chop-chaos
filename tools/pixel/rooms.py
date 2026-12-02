@@ -276,6 +276,18 @@ def eb_ink():
 def eb_spine():
     p = Px(8, 3); p.patch(0, 0, [".OOOOO..", "OSSSSSOO", ".OOOOO.."], {"O": O, "S": "#e8c070"}); return p.im
 
+# Ingredients (pickups and the HUD pantry): veggies, greens, protein, sweets, spice.
+def ingredient(kind):
+    pal = {"O": O, "R": "#ef4b3f", "r": "#b8302a", "G": "#6cc456", "g": "#3f8a32", "B": "#c8784a", "b": "#8a4a2a", "W": "#fff4e0",
+           "P": "#ff9ac0", "p": "#e06a90", "Y": "#ffdf5a", "H": "#ff5a2a", "h": "#c83a18", "w": "#ffffff"}
+    rows = {"veg": ["....OGO....", "..OOGgGOO..", ".OwRRRRRRO.", "ORwRRRRRRrO", "ORRRRRRRRrO", "ORRRRRRRRrO", "ORRRRRRRrrO", ".OrRRRRRrO.", "..OOOOOOO.."],
+            "greens": ["...OOOOO...", "..OGGgGGO..", ".OGGGgGGGO.", "OGGgGgGgGGO", "OGgGGgGGgGO", ".OGGGgGGGO.", "..OGgggGO..", "...OOgOO...", ".....O....."],
+            "protein": ["...OOOOO...", "..OBBBBBO..", ".OBwBBBBBO.", ".OBBBBBBbO.", ".OBBBBBbbO.", "..OBBbbbO..", "...OOOWO...", ".....OWWO..", "......OOO.."],
+            "sweet": ["....OOO....", "...OYwYO...", "..OPPPPPO..", ".OPwPPPPPO.", ".OPPPPPPpO.", "OWWWWWWWWWO", ".ObWbWbWbO.", ".ObWbWbWbO.", "..OOOOOOO.."],
+            "spice": [".......OO..", "......OGO..", ".....OOgO..", "...OOHHOO..", "..OHwHHHO..", ".OHHHHHhO..", ".OHHHHhO...", "OHHHhhO....", ".OOOOO....."]}[kind]
+    p = Px(11, 9); p.patch(0, 0, rows, pal)
+    return p.im
+
 def slot():
     p = Px(30, 42)
     p.box(1, 0, 28, 5, "#ffc23d")
@@ -300,6 +312,7 @@ EXTRA = {   # key: (builder, anchor x px, anchor y px, frames)
     "bell_grey": (lambda: [bell("#9aa0aa", "#6e747e", "#d0d4da")], 11, 13), "altar": (lambda: [altar()], 18, 25),
     "altar_runes": (lambda: [altar_runes()], 18, 25), "pact_flame": (lambda: [pact_flame(0), pact_flame(1)], 6, 15),
     "slot": (lambda: [slot()], 15, 41),
+    **{"ing_" + k: ((lambda k=k: [ingredient(k)]), 5, 4) for k in ("veg", "greens", "protein", "sweet", "spice")},
     "eb_rice": (lambda: [eb_rice()], 3, 2), "eb_ink": (lambda: [eb_ink()], 4, 4), "eb_spine": (lambda: [eb_spine()], 4, 1),
     **{"slot_" + k: ((lambda k=k: [slot_sym(k)]), 3, 3) for k in ("cherry", "coin", "heart", "bolt", "star")},
 }

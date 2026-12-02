@@ -1583,6 +1583,31 @@ func _test_hook(args: Array) -> void:
 			if Bosses.tentacle_lines(b).size() != 6: bad.append("phase two has %d tentacles" % Bosses.tentacle_lines(b).size())
 		print("SUSHI bad=", bad)
 		get_tree().quit()
+	if "--cooktest" in args:   # "Cook what you chop": an elite drops two ingredients, they fly to the pantry, a full shelf waits, a saved run keeps them
+		var out: String = args[args.find("--cooktest") + 1]
+		var bad = []
+		_start_run()
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(2.8)   # past the floor banner
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		g.me.pos = c; g.me.hp = 99; g.me.max_hp = 99
+		var e = g.spawn_enemy("tomato", c + Vector2(60, 0), true); e.state = "idle"
+		g.damage_enemy(e, 999.0, Vector2.ZERO, false, g.me)
+		var drops = g.room.pickups.filter(func(k): return k.type == "ingredient")
+		if drops.size() != 2 or drops.any(func(k): return k.id != "veg"): bad.append("an elite tomato dropped %s" % [drops.map(func(k): return k.id)])
+		await _wait(1.2)
+		_grab().save_png(out + "/pantry.png")
+		if int(g.pantry().get("veg", 0)) != 2: bad.append("pantry has %s" % g.pantry())
+		g.pantry()["veg"] = D.PANTRY_MAX
+		g.drop_ingredients(g.me.pos, "veg", 1)
+		await _wait(1.0)
+		if int(g.pantry().veg) != D.PANTRY_MAX or g.room.pickups.filter(func(k): return k.type == "ingredient").size() != 1: bad.append("a full shelf still took an ingredient")
+		g.save_run()
+		if int(Meta.load_run().get("stats", {}).get("pantry", {}).get("veg", 0)) != D.PANTRY_MAX: bad.append("the saved run lost the pantry")
+		print("COOK bad=", bad)
+		get_tree().quit()
 	if "--sushiguntest" in args:   # the Sushi Bar guns' new tricks: ink puddles, deeper sashimi cuts, the nori wall
 		var bad = []
 		_start_run()
@@ -1990,12 +2015,17 @@ func _test_hook(args: Array) -> void:
 			if r.type == "combat": game.enter_room(r, ""); game.lock_room(); break
 		await get_tree().create_timer(1.5).timeout
 		var bad = []
+		var home: Vector2 = game.me.pos   # where the chef came in: always open floor
 		test_fire = true; test_move = Vector2(0, 0.01)
 		for k in D.WEAPONS:
 			game.pbul.clear(); game.strikes.clear(); game.turrets.clear(); game.me.weapons = [k]; game.me.wi = 0; game.me.fire_cd = 0.0; game.me.hp = 99; game.me.energy = 99999.0
+			# a shot that hits a veggie or a wall in its first frames is gone before we look ("egg fired nothing"): no veggies,
+			# and the chef (drifting down all test long) back where it came in
+			game.enemies.clear(); game.me.pos = home
 			game.me.charge = D.WEAPONS[k].get("charge", 0.0)   # a full cooker blows on the next frame
 			for f in 3: await get_tree().process_frame
-			if game.pbul.is_empty() and game.strikes.is_empty() and game.turrets.is_empty() and game.me.beam_t <= 0: bad.append(k + " fired nothing")
+			# fired = a shot still flying, or the cooldown it starts (a very fast shot can already be gone into a wall)
+			if game.pbul.is_empty() and game.strikes.is_empty() and game.turrets.is_empty() and game.me.beam_t <= 0 and game.me.fire_cd <= 0: bad.append(k + " fired nothing")
 			await get_tree().create_timer(0.4).timeout
 			if not Art.has("pb_" + k): bad.append(k + " has no shot sprite")
 		print("ALLWEAPONS ", D.WEAPONS.size(), " bad=", bad)

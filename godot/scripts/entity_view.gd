@@ -156,6 +156,9 @@ func _draw_pickup(k: Dictionary) -> void:
 		"coin":
 			shadow(p, 7, 3)
 			Art.draw(self, "coin", p + Vector2(0, -8 - k.z), int((t * 12 + k.seed * 3)) % 8)
+		"ingredient":
+			shadow(p, 6, 2.5)
+			Art.draw(self, "ing_" + k.id, p + Vector2(0, -10 - k.z + sin(t * 5 + k.seed) * 2))
 		"energy":
 			shadow(p, 6, 2.5)
 			var c = p + Vector2(0, -9 - k.z + sin(t * 5 + k.seed) * 2)

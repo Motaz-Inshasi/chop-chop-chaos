@@ -268,6 +268,22 @@ const ENEMY = {
 	"puffer": {"hp": 5.0, "r": 14.0, "speed": 55.0, "juice": "#ffe9a0", "body": "#f2d070", "bit": "#ffffff"},
 	"mimic": {"hp": 30.0, "r": 20.0, "speed": 95.0, "juice": "#ffb52e", "body": "#a86d36", "bit": "#ffdf5a"},   # a room chest with teeth (game._mimic_reveal)
 }
+# "Cook what you chop": chopped veggies drop ingredients of five kinds into the team's pantry (game.stats.pantry),
+# to be cooked into dishes at stoves.
+const INGREDIENTS = {
+	"veg": {"name": "Veggies", "col": "#ef4b3f"},
+	"greens": {"name": "Greens", "col": "#6cc456"},
+	"protein": {"name": "Protein", "col": "#c8784a"},
+	"sweet": {"name": "Sweets", "col": "#ff9ac0"},
+	"spice": {"name": "Spice", "col": "#ff5a2a"},
+}
+const INGREDIENT_OF = {"tomato": "veg", "onion": "veg", "carrot": "veg", "broccoli": "greens", "pea": "greens", "maki": "greens",
+	"jalapeno": "spice", "puffer": "spice", "egg": "protein", "sausage": "protein", "burger": "protein", "shrimp": "protein", "octopus": "protein",
+	"cone": "sweet", "bubbly": "sweet",
+	"boss:cabbage": "greens", "boss:sundae": "sweet", "boss:chili": "spice", "boss:kraken": "protein", "boss:fromage": "sweet"}
+const INGREDIENT_DROP = 0.35   # chance a chopped veggie drops one; elites always drop two, bosses three
+const PANTRY_MAX = 9           # of each kind
+
 # Veggie Guide entries in screen order (bosses take their names from BOSS_DEF).
 const GUIDE = {
 	"tomato": {"name": "Tomato", "desc": "Hops your way, then winds up a headbutt. Dodge when it shows the \"!\"."},

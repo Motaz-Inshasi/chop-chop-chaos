@@ -172,7 +172,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2(L + 28, Tp + 48), 0, Vector2(cp, cp))
 	otext(Vector2.ZERO, str(int(_coins_shown)), 20, CREAM.lerp(Color("#ffc23d"), _coin_k), -1)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	_power_timers(Vector2(L + 92, Tp + 48))
+	_power_timers(Vector2(L + 92 + _pantry(Vector2(L + 82, Tp + 48)), Tp + 48))
 	# weapons: the held one big, the rest small (tap to switch, or Q)
 	_slot_rects.clear()
 	var wx = L
@@ -426,6 +426,18 @@ func _boss_bar(s: Vector2, Tp: float) -> void:
 	if k > 0: _shape(Rect2(bx + 3, by + 15, (bw - 6) * k, 14), Color("#ff4a2a") if b.phase2 else Color(b.color), Color(1, 1, 1, 0.25), 1, 7)
 	draw_rect(Rect2(bx + bw / 2 - 1.5, by + 13, 3, 18), INK)
 	if b.get("resist_t", 0.0) > 0: otext(Vector2(bx + bw - 30, by + 44), "ARMOR UP", 12, Color("#cfe0ee"), 0, 3)
+
+## The pantry next to the tips: each ingredient kind you hold, with its count. Returns the width used.
+func _pantry(at: Vector2) -> float:
+	var pan: Dictionary = game.stats.get("pantry", {})
+	var x = 0.0
+	for id in D.INGREDIENTS:
+		var n = int(pan.get(id, 0))
+		if n <= 0: continue
+		Art.draw(self, "ing_" + id, at + Vector2(x + 10, 0), 0, false, 0, Vector2(1.2, 1.2))
+		otext(at + Vector2(x + 22, 0), str(n), 16, Color("#ffdf5a") if n >= D.PANTRY_MAX else CREAM, -1)
+		x += 44.0
+	return x
 
 func _minimap(top_right: Vector2) -> void:
 	var g = game

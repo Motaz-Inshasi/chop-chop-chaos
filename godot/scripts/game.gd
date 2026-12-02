@@ -810,6 +810,14 @@ func drop_coins(p: Vector2, n: int) -> void:
 			if rng.randf() < 0.6: n += 1
 	for i in n: room.pickups.append(_pickup("coin", "", p, rng.randf_range(160, 280), Vector2(rng.randf_range(-130, 130), rng.randf_range(-130, 130)), 2.0))
 
+## The team's ingredients this run (lives in stats, so saved runs and the co-op guest get it too).
+func pantry() -> Dictionary:
+	if not stats.has("pantry"): stats.pantry = {}
+	return stats.pantry
+
+func drop_ingredients(p: Vector2, id: String, n: int) -> void:
+	for i in n: room.pickups.append(_pickup("ingredient", id, p, rng.randf_range(180, 300), Vector2(rng.randf_range(-100, 100), rng.randf_range(-100, 100)), 4.0))
+
 func drop_energy(p: Vector2, n: int) -> void:
 	for i in n: room.pickups.append(_pickup("energy", "", p, rng.randf_range(160, 280), Vector2(rng.randf_range(-110, 110), rng.randf_range(-110, 110)), 2.0))
 
@@ -1517,6 +1525,12 @@ func update_pickups(dt: float) -> void:
 					var v = (2 if mag else 1) * (2 if rng.randf() < 0.4 * perk("tipjar") else 1)
 					stats.coins += v; stats.tips_earned += v; sfx("coin"); story_add("tips")
 					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color("#ffdf5a")})
+			"ingredient":   # pulled in like tips while that pantry shelf has room
+				var room_for = int(pantry().get(k.id, 0)) < D.PANTRY_MAX
+				if k.t > 0.45 and room_for and d < (260 if p.ch == "pip" else 110): k.pos = k.pos.lerp(p.pos, minf(1, dt * 9.0))
+				if k.t > 0.45 and room_for and d < 20:
+					room.pickups.remove_at(i); pantry()[k.id] = int(pantry().get(k.id, 0)) + 1; sfx("pip")
+					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color(D.INGREDIENTS[k.id].col)})
 			"energy":
 				if k.t > 0.45 and d < (260 if p.ch == "pip" else 110) and p.energy < p.max_energy: k.pos = k.pos.lerp(p.pos, minf(1, dt * 9.0))
 				if k.t > 0.45 and d < 20 and p.energy < p.max_energy:
@@ -2228,6 +2242,8 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	flash_light(c, Color(d.juice).lightened(0.3), 0.9, 1.0)
 	if quiet: return
 	_story_kill(e)
+	var ing: String = D.INGREDIENT_OF.get(e.type, "")
+	if ing != "" and (e.elite or rng.randf() < D.INGREDIENT_DROP): drop_ingredients(e.pos, ing, 2 if e.elite else 1)
 	combo += 1; combo_t = D.COMBO_TIME + perk("combo"); stats.combo = maxi(int(stats.get("combo", 0)), combo)
 	_combo_payout()
 	match e.type:
