@@ -89,7 +89,7 @@ def wall(th):
     p.speck(4, face, zlib.crc32(th.encode()) & 0xfff)
     return p.im
 
-def wallfront(th, var):
+def wallfront(th, var):   # var -1: the plain face at the end of a wall run (no sign, jar or window)
     top, face, dark, trim = TH[th]["wall"]
     p = Px(24, 24); p.rect(0, 0, 23, 23, face)
     if th == "diner":
@@ -98,7 +98,7 @@ def wallfront(th, var):
             p.box(5, 8, 18, 16, "#ffc23d"); word(p, 7, 10, "EAT", O)
     elif th == "pantry":
         p.rect(0, 0, 23, 8, top); p.rect(0, 15, 23, 16, trim); p.rect(0, 17, 23, 17, "#8a6a40")   # a shelf
-        jars = [("#ffb0c0", 3), ("#ffe08a", 10), ("#a8e080", 16)] if var % 2 == 0 else [("#ffe08a", 5), ("#ffb0c0", 13)]
+        jars = [] if var < 0 else [("#ffb0c0", 3), ("#ffe08a", 10), ("#a8e080", 16)] if var % 2 == 0 else [("#ffe08a", 5), ("#ffb0c0", 13)]
         for col, x in jars:
             p.box(x, 9, x + 4, 14, col); p.hline(x + 1, x + 3, 9, "#ffffff"); p.put(x + 1, 11, "#ffffff")
     elif th == "grill":
@@ -369,6 +369,7 @@ def build():
         for ab in (0, 1):
             for v in range(3): out["tile_%s_floor%d_%d" % (th, ab, v)] = floor(th, ab, v)
         out["tile_%s_wall" % th] = wall(th)
+        out["tile_%s_wallface" % th] = wallfront(th, -1)
         for v in range(4):
             out["tile_%s_wallfront_%d" % (th, v)] = wallfront(th, v)
             out["tile_%s_counter_%d" % (th, v)] = counter(th, v)

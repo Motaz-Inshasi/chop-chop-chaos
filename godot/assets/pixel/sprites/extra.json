@@ -606,5 +606,45 @@
   "oy": 16,
   "frames": 1,
   "fps": 6
+ },
+ "tile_diner_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pantry_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_grill_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_sushi_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_banquet_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
  }
 }

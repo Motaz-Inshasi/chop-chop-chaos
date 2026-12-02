@@ -710,13 +710,13 @@ func _update_camera(dt: float) -> void:
 	if cine and boss: target = target.lerp(Vector2(boss.pos.x, boss.pos.y - boss.r - minf(boss.z, 160)), 0.85)
 	var vs = get_viewport_rect().size / cam.zoom
 	# the camera keeps to the room, but down a corridor it lets go, catching up with the chef by the middle
-	var lo = Vector2.ZERO
+	var lo = Vector2(0, -T)   # a tile above the room: the top of the back wall stands up there
 	var hi = Vector2(D.RW, D.RH) * T
 	var k = Vector2.ONE + vs / (World.CORR * T)
 	var mp: Vector2 = me.pos
 	if mp.x < lo.x: lo.x = mp.x * k.x
 	elif mp.x > hi.x: hi.x += (mp.x - hi.x) * k.x
-	if mp.y < lo.y: lo.y = mp.y * k.y
+	if mp.y < 0: lo.y = minf(lo.y, mp.y * k.y)
 	elif mp.y > hi.y: hi.y += (mp.y - hi.y) * k.y
 	target.x = (lo.x + hi.x) / 2 if vs.x >= hi.x - lo.x else clampf(target.x, lo.x + vs.x / 2, hi.x - vs.x / 2)
 	target.y = (lo.y + hi.y) / 2 if vs.y >= hi.y - lo.y else clampf(target.y, lo.y + vs.y / 2, hi.y - vs.y / 2)

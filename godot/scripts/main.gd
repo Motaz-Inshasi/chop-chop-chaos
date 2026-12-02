@@ -1691,6 +1691,9 @@ func _test_hook(args: Array) -> void:
 		await _wait(2.8)   # past the floor banner
 		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
 		g.me.pos = c; g.me.hp = 99; g.me.max_hp = 99; g.me.energy = 99999.0
+		for i in cr.tiles.size():   # some layouts put a counter on the row between the chef and the cone
+			if cr.tiles[i] == D.T_COUNTER or cr.tiles[i] == D.T_PROP: cr.tiles[i] = D.T_FLOOR
+		cr.props = []
 		var cone = g.spawn_enemy("cone", c + Vector2(170, 0)); cone.state = "idle"; cone.hp = 9999.0; cone.max_hp = 9999.0; cone.cd = 99.0
 		g.me.weapons = ["squidink"]; g.me.wi = 0
 		test_fire = true
@@ -2209,6 +2212,10 @@ func _test_hook(args: Array) -> void:
 				game.me.pos = Vector2(game.room.cloche.x, game.room.cloche.y + 30) if game.room.cloche else game.me.pos
 				await get_tree().create_timer(1.2).timeout
 				print("RECIPE state=", game.state, " opts=", game.recipe_opts, " menu_size=", menu.size)
+		if "--at" in args:   # --at x,y: put the chef on that tile first (to look at a room's walls)
+			var at: PackedStringArray = args[args.find("--at") + 1].split(",")
+			game.enemies.clear(); game.me.hp = 99
+			game.me.pos = (Vector2(float(at[0]), float(at[1])) + Vector2(0.5, 0.5)) * D.TILE; game.snap_camera()
 		await get_tree().create_timer(0.5).timeout
 		var img = _grab()
 		var out: String = args[args.find("--shot") + 1]
