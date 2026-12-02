@@ -23,6 +23,8 @@ var outfit = {}     # chef id -> outfit id it wears
 var guide = {}      # Veggie Guide: veggie type or "boss:<kind>" -> times chopped (filled at the end of each run)
 const CODEX_STARS = 5   # paid for each weapon found for the first time
 const GUIDE_STARS = 5   # paid for each new Veggie Guide entry (a boss pays 3x)
+var cookbook = {}   # Cookbook: dish id -> times cooked at a stove
+const COOK_STARS = 10   # paid for each dish cooked for the first time
 var missions = {"day": -1, "week": -1, "daily": [], "weekly": []}   # entries: {"id", "prog", "done"}
 var daily = {"day": -1, "best": 0, "runs": 0, "streak": 0, "last": -1}
 
@@ -40,7 +42,7 @@ func _ready() -> void:
 			gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
 			codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
 			spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
-			achs = d.get("achs", {}); guide = d.get("guide", {})
+			achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {})
 			outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
 	unlocked["gusto"] = true; outfits_owned["classic"] = true
 	Haptic.on = vibration
@@ -48,7 +50,7 @@ func _ready() -> void:
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "outfits_owned": outfits_owned, "outfit": outfit, "story": story}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "story": story}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
@@ -78,6 +80,14 @@ func discover(k: String) -> bool:
 	if paid: stars += CODEX_STARS
 	save()
 	return paid
+
+## A dish cooked at a stove: counts in the Cookbook. The first time pays COOK_STARS; true then, so the game can cheer.
+func cooked(id: String) -> bool:
+	var first = not cookbook.has(id)
+	cookbook[id] = int(cookbook.get(id, 0)) + 1
+	if first: stars += COOK_STARS
+	save()
+	return first
 
 func _starters() -> Array:
 	return D.CHARS.values().map(func(c): return c.weapon)

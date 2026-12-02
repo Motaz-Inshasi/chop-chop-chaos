@@ -217,7 +217,7 @@ func _draw() -> void:
 	_minimap(Vector2(s.x - 76, Tp + 8))
 	if g.tut_step >= 0: _tutorial(s)
 	_combo(s)
-	if me.act != null and not g.cine and g.trans == null: _tooltip(s, me.act)
+	if me.act != null and not g.cine and g.trans == null and g.state == "play": _tooltip(s, me.act)
 	# banner / cinematic / toast / fades
 	if g.banner:
 		var bn = g.banner

@@ -1537,6 +1537,9 @@ func update_pickups(dt: float) -> void:
 				var room_for = int(pantry().get(k.id, 0)) < D.PANTRY_MAX
 				if k.t > 0.45 and room_for and d < (260 if p.ch == "pip" else 110): k.pos = k.pos.lerp(p.pos, minf(1, dt * 9.0))
 				if k.t > 0.45 and room_for and d < 20:
+					if Meta.cookbook.is_empty() and not stats.get("cook_hint", false):
+						stats.cook_hint = true
+						toast_for(p, "INGREDIENT!", "Cook 3 at the stove by the exit hatch.", Color("#ffdf5a"), 3.2)
 					room.pickups.remove_at(i); pantry()[k.id] = int(pantry().get(k.id, 0)) + 1; sfx("pip")
 					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color(D.INGREDIENTS[k.id].col)})
 			"energy":
@@ -1758,6 +1761,8 @@ func cook(pot: Array) -> void:
 	if room.stove: room.stove.used = true
 	stats.dishes = int(stats.get("dishes", 0)) + 1
 	var stew = rng.randi_range(0, 3)   # Mystery Stew: the same surprise for the whole team
+	if Meta.cooked(dish.id):   # a new page in the Cookbook
+		float_text(me.pos + Vector2(0, -116), "NEW RECIPE!  +%d ★" % Meta.COOK_STARS, Color("#8fdcc8"), 2.0, 20); sfx("ready")
 	for p in players:
 		_eat(p, dish.id, stew)
 		p.buffs.append(dish.id)

@@ -1547,6 +1547,7 @@ func _test_hook(args: Array) -> void:
 		g.me.hp = 99; g.me.max_hp = 99
 		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
 		g.me.pos = c
+		g.pets.clear()   # the pet would chop the test veggies
 		var oc = g.spawn_enemy("octopus", c + Vector2(-260, 0)); oc.state = "idle"; oc.cd = 0.0
 		var mk = g.spawn_enemy("maki", c + Vector2(0, -150)); mk.state = "idle"
 		var sh = g.spawn_enemy("shrimp", c + Vector2(220, 60)); sh.state = "idle"; sh.cd = 0.0
@@ -1558,12 +1559,19 @@ func _test_hook(args: Array) -> void:
 			if g.ebul.any(func(b): return b.kind == "rice"): seen.rice = true
 			if sh.state == "spring": seen.spring = true
 			if i == 25: _grab().save_png(out + "/sushi_0_veggies.png")
+		if not seen.has("spring"):   # a counter between them (random layout) kept it from leaping, or the pet chopped it: start a curl ourselves
+			if sh.dead: sh = g.spawn_enemy("shrimp", c + Vector2(120, 0))
+			sh.state = "curl"; sh.st = 0.0
+			for f in 20:   # every frame: a leap into that counter is over in a frame or two
+				await get_tree().process_frame
+				if sh.state == "spring": seen.spring = true
 		for k in ["ink", "rice", "spring"]:
 			if not seen.has(k): bad.append("never saw " + k)
 		if mk.pos.distance_to(mk0) < 20: bad.append("maki did not roll")
 		var puddles = g.hazards.filter(func(h): return h.get("ink", false))
 		if not puddles.is_empty():
-			g.me.pos = puddles.back().pos
+			puddles.sort_custom(func(a, b): return a.life > b.life)   # the freshest one, and no hit to knock the chef off it
+			g.me.pos = puddles[0].pos; g.me.iframes = 1.0
 			await _wait(0.2)
 			if g.me.ink_t <= 0: bad.append("ink did not slow the chef")
 		g.me.pos = c
@@ -1626,7 +1634,9 @@ func _test_hook(args: Array) -> void:
 		if int(g.pantry().veg) != D.PANTRY_MAX or g.room.pickups.filter(func(k): return k.type == "ingredient").size() != 1: bad.append("a full shelf still took an ingredient")
 		g.save_run()
 		if int(Meta.load_run().get("stats", {}).get("pantry", {}).get("veg", 0)) != D.PANTRY_MAX: bad.append("the saved run lost the pantry")
-		# the stove in the exit room: fill the pot through the screen, cook, the dish feeds the chef and the stove is spent
+		# the stove in the exit room: fill the pot through the screen, cook, the dish feeds the chef and the stove is spent;
+		# a dish never cooked before shows as ??? and pays Cookbook stars once
+		Meta.cookbook.erase("salsa")
 		if D.dish_for(["veg", "spice", "veg"]).id != "salsa" or D.dish_for(["sweet", "spice", "greens"]).id != "stew": bad.append("dish combos mixed up")
 		var ex = g.rooms.filter(func(r): return r.type == "exit")[0]
 		g.enter_room(ex, "")
@@ -1643,16 +1653,22 @@ func _test_hook(args: Array) -> void:
 			menu._stove_add("veg"); menu._stove_add("spice"); menu._stove_add("veg")
 			await _wait(0.6)
 			_grab().save_png(out + "/stove.png")
-			if menu._stove.name.text != "Salsa": bad.append("the pot shows %s" % menu._stove.name.text)
+			if not menu._stove.name.text.begins_with("???"): bad.append("an uncooked dish shows as %s" % menu._stove.name.text)
 			var rate0: float = g.me.rate_mul
+			var stars0: int = Meta.stars
 			cook(menu._pot.duplicate())
 			await _wait(0.4)
 			if g.state != "play" or menu.screen == "stove": bad.append("still at the stove after cooking")
 			if not ex.stove.used or absf(g.me.rate_mul - rate0 * 1.06) > 0.001: bad.append("salsa did not take: rate %s" % g.me.rate_mul)
 			if int(g.pantry().veg) != D.PANTRY_MAX - 2 or int(g.pantry().spice) != 1: bad.append("pantry after cooking: %s" % g.pantry())
+			if int(Meta.cookbook.get("salsa", 0)) != 1 or Meta.stars != stars0 + Meta.COOK_STARS: bad.append("cookbook %s, stars %d -> %d" % [Meta.cookbook, stars0, Meta.stars])
 			g.open_stove(g.me)
 			if g.state == "cook": bad.append("a used stove opened again")
 			_grab().save_png(out + "/stove_used.png")
+			menu.show_cookbook()
+			await _wait(0.8)
+			_grab().save_png(out + "/cookbook.png")
+			menu.hide_all()
 		print("COOK bad=", bad)
 		get_tree().quit()
 	if "--sushiguntest" in args:   # the Sushi Bar guns' new tricks: ink puddles, deeper sashimi cuts, the nori wall

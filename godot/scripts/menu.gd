@@ -285,6 +285,7 @@ func show_codex() -> void:
 		if first == null: first = b
 	var br = _row(12)
 	var vg = button("Veggie Guide", MUSTARD, 20, INK); br.add_child(vg); vg.pressed.connect(show_guide)
+	var cb = button("Cookbook", TOMATO, 20); br.add_child(cb); cb.pressed.connect(show_cookbook)
 	var back = button("Back", MINT, 20, INK); br.add_child(back); back.pressed.connect(show_title.bind(""))
 	_codex_show(keys[0]); first.grab_focus()
 
@@ -354,6 +355,58 @@ func show_pets() -> void:
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	(focus_b if focus_b else back).grab_focus()
 
+## Cookbook (from the Codex and the Guide): every stove dish. Cooked ones show their mix, bonus and count; the rest
+## are dark shapes until you cook them once.
+var _cook_info: VBoxContainer
+func show_cookbook() -> void:
+	_clear(); screen = "cookbook"; _scrim()
+	var v = _column(6)
+	v.add_child(label("Cookbook", 32, TOMATO, 8))
+	var found = D.DISHES.filter(func(d): return Meta.cookbook.has(d.id)).size()
+	v.add_child(label("%d / %d cooked   ·   ★ %d for each new one" % [found, D.DISHES.size(), Meta.COOK_STARS], 14, CREAM, 4))
+	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
+	var grid = GridContainer.new(); grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4); h.add_child(grid)
+	_cook_info = VBoxContainer.new(); _cook_info.custom_minimum_size = Vector2(300, 0); _cook_info.add_theme_constant_override("separation", 4); h.add_child(_cook_info)
+	var first = null
+	for d in D.DISHES:
+		var known = Meta.cookbook.has(d.id)
+		var b = Button.new(); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(84, 64)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			var sb = Art.box(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.9 if known else 0.55)
+			sb.border_color = MUSTARD if st == "focus" or st == "hover" else Color(CREAM, 0.8 if known else 0.25)
+			sb.set_border_width_all(3 if st == "focus" or st == "hover" else 2); sb.set_corner_radius_all(6)
+			b.add_theme_stylebox_override(st, sb)
+		var pic = _pic("dish_" + d.id, Vector2(76, 52)); pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		if not known: pic.modulate = Color(0, 0, 0, 0.55)
+		b.add_child(pic)
+		b.pressed.connect(_cook_show.bind(d)); b.focus_entered.connect(_cook_show.bind(d)); b.mouse_entered.connect(_cook_show.bind(d))
+		grid.add_child(b)
+		if first == null: first = b
+	var br = _row(12)
+	var wc = button("Weapon Codex", MINT, 20, INK); br.add_child(wc); wc.pressed.connect(show_codex)
+	var vg = button("Veggie Guide", MUSTARD, 20, INK); br.add_child(vg); vg.pressed.connect(show_guide)
+	var back = button("Back", MINT, 20, INK); br.add_child(back); back.pressed.connect(show_title.bind(""))
+	_cook_show(D.DISHES[0]); first.grab_focus()
+
+func _cook_show(d: Dictionary) -> void:
+	for c in _cook_info.get_children(): c.queue_free()
+	var known = Meta.cookbook.has(d.id)
+	var pic = _pic("dish_" + d.id, Vector2(300, 150))
+	if not known: pic.modulate = Color(0, 0, 0, 0.6)
+	_cook_info.add_child(pic)
+	_cook_info.add_child(label(d.name if known else "???", 22, TOMATO, 6))
+	if not known:
+		_cook_info.add_child(label("Cook it once at a stove to fill in its page.", 14, CREAM, 4))
+		return
+	var mix = HBoxContainer.new(); mix.alignment = BoxContainer.ALIGNMENT_CENTER; mix.add_theme_constant_override("separation", 6)
+	if d.combo.is_empty(): mix.add_child(label("Any other mix of 3", 14, MUSTARD, 4))
+	for k in d.combo: mix.add_child(_pic("ing_" + k, Vector2(40, 34)))
+	_cook_info.add_child(mix)
+	_cook_info.add_child(label(d.desc, 14, CREAM, 4))
+	var n = int(Meta.cookbook[d.id])
+	_cook_info.add_child(label("Cooked %d time%s" % [n, "" if n == 1 else "s"], 13, MINT, 4))
+
 ## Veggie Guide (from the Codex): every veggie and boss as a live puppet. Chopped ones show their tricks and count;
 ## the rest are dark shapes.
 var _guide_info: VBoxContainer
@@ -373,6 +426,7 @@ func show_guide() -> void:
 		if first == null: first = b
 	var br = _row(12)
 	var wc = button("Weapon Codex", MINT, 20, INK); br.add_child(wc); wc.pressed.connect(show_codex)
+	var cb = button("Cookbook", TOMATO, 20); br.add_child(cb); cb.pressed.connect(show_cookbook)
 	var back = button("Back", MINT, 20, INK); br.add_child(back); back.pressed.connect(show_title.bind(""))
 	_guide_show(D.GUIDE.keys()[0]); first.grab_focus()
 
@@ -882,7 +936,8 @@ func _stove_refresh() -> void:
 		_stove.name.text = "Add %d more" % (3 - _pot.size()); _stove.desc.text = " "
 	else:
 		var d: Dictionary = D.dish_for(_pot)
-		_stove.name.text = d.name; _stove.desc.text = d.desc
+		if Meta.cookbook.has(d.id): _stove.name.text = d.name; _stove.desc.text = d.desc
+		else: _stove.name.text = "??? A new recipe"; _stove.desc.text = "Cook it to find out!  ★ %d" % Meta.COOK_STARS
 	_stove.cook.disabled = _pot.size() < 3
 
 func _stove_pic(key: String, size: Vector2) -> VBoxContainer:
