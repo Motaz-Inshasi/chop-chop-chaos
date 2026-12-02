@@ -74,6 +74,12 @@ class Player:
 	var swing_last = -9.0
 	var marks = []       # Kitchen Katana: uids of the veggies marked while it's held (-1 = the boss; one can repeat)
 	var mark_t = 0.0
+	var duo_n = 0        # Salt & Pepper Duo: shots fired (every second one is pepper)
+	var held_shots = 0   # Pot Lid: veggie shots caught, thrown back on the next bash
+	var ammo = 0         # Spice Rack Revolver: shots left (0 with no reload running: a full cylinder on the next shot)
+	var reload_t = 0.0
+	var reload_try = false
+	var hot = false      # a perfect reload: the next shot is a sure crit
 	var pet = ""         # D.PETS id of the pet following this chef
 	var wlv = {}         # weapon key -> upgrade level, 0..D.WEAPON_MAX_LV
 	var outfit = ""      # D.OUTFITS id this chef wears (looks only)
@@ -133,6 +139,13 @@ class Enemy:
 	var fling_dmg = 0.0
 	var fling_owner = null
 	var fling_hit = {}
+	var salt = 0         # Salt & Pepper Duo: salt grains waiting for the pepper
+	var chill_n = 0      # Freezer Burn: hits toward freezing solid
+	var spore_t = 0.0    # Spore Puffer: infected
+	var spore_dps = 0.0
+	var spore_tick = 0.0
+	var spore_n = 0
+	var spore_owner = null
 	var target = Vector2()
 
 class Bullet:
@@ -674,7 +687,7 @@ func _process(delta: float) -> void:
 	update_enemies(edt)
 	if boss and boss.get("chill_t", 0.0) > 0: boss.chill_t -= dt
 	if boss: Bosses.update(self, dt * (0.6 if frz else 1.0) * (0.5 if boss.get("chill_t", 0.0) > 0 else 1.0))
-	update_pbullets(dt); _jelly_tick(dt); _fling_tick(dt); update_strikes(dt); Ults.update_turrets(self, dt); update_ebullets(edt)
+	update_pbullets(dt); _jelly_tick(dt); _fling_tick(dt); _spore_tick(dt); update_strikes(dt); Ults.update_turrets(self, dt); update_ebullets(edt)
 	Hazards.update(self, edt)
 	update_pickups(dt); update_interact(dt)
 	for pr in room.props: pr.flash -= dt
@@ -965,7 +978,7 @@ func _steer(p: Player, dt: float) -> void:
 	elif not coast:
 		var k = 1 - exp(-(4.5 if theme.ice else 16.0) * dt)
 		var hw: Dictionary = D.WEAPONS[p.weapons[p.wi]]
-		var spd = p.speed * (1.4 if pw(p, "speed") else 1.0) * (1.5 if p.ult_kind == "sugar" else 1.0) * (0.55 if p.ink_t > 0 else 1.0) * (hw.flail.slow if hw.has("flail") and p.recoil > 0 else 1.0)
+		var spd = p.speed * (1.4 if pw(p, "speed") else 1.0) * (1.5 if p.ult_kind == "sugar" else 1.0) * (0.55 if p.ink_t > 0 else 1.0) * (hw.flail.slow if hw.has("flail") and p.recoil > 0 else 1.0) * (hw.guard.slow if hw.has("guard") and p.inp.fire else 1.0)
 		p.vel += (mv * spd - p.vel) * k
 	p.ink_t = maxf(0.0, p.ink_t - dt)
 	p.pos = World.move_box(room, p.pos, p.vel * dt, p.r)[0]
@@ -1010,7 +1023,7 @@ func update_player(p: Player, dt: float) -> void:
 		use_item(p, p.inp.item); p.inp.item = -1
 	if p.inp.ult:
 		p.inp.ult = false; Ults.activate(self, p)
-	p.fire_cd -= dt; p.beam_t -= dt
+	p.fire_cd -= dt; p.beam_t -= dt; p.reload_t -= dt
 	var hcfg: Dictionary = D.WEAPONS[p.weapons[p.wi]].get("heat", {"cool": 0.5, "jam": 1.8})
 	if p.jam_t > 0:
 		p.jam_t -= dt; p.heat = maxf(0.0, p.jam_t / hcfg.jam)
@@ -1025,6 +1038,7 @@ func update_player(p: Player, dt: float) -> void:
 		var cw: Dictionary = D.WEAPONS[sk]
 		if cw.has("spin") and p.inp.fire and p.dash_t <= 0: p.spin = minf(1.0, p.spin + dt / cw.spin.t)
 		else: p.spin = maxf(0.0, p.spin - dt / 0.6)
+		if cw.has("guard") and p.inp.fire and p.dash_t <= 0: _guard_block(p, cw)   # before the bash, so the lid catches what the bash would cut
 		if cw.has("charge"):
 			if p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0:
 				p.charge = minf(cw.charge, p.charge + dt)
@@ -1034,6 +1048,8 @@ func update_player(p: Player, dt: float) -> void:
 			elif not p.inp.fire:
 				if p.charge > 0.12: fire_weapon(p)
 				p.charge = 0.0; p.marks.clear()
+		elif cw.has("mag") and p.reload_t > 0:   # reloading: one fresh tap of fire may finish it early
+			if p.inp.fire and not p.fire_was: _reload_tap(p, cw)
 		elif cw.has("heat") and p.jam_t > 0:   # jammed: it only steams
 			if rng.randf() < dt * 10: puff(muzzle(p) + Vector2(0, -8), Color.WHITE, 0.7)
 		elif p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0: fire_weapon(p)
@@ -1122,9 +1138,18 @@ func fire_weapon(p: Player) -> void:
 	if w.has("charge"):
 		ck = clampf(p.charge / w.charge, 0.15, 1.0); p.charge = 0.0
 		dmul *= ck; rmul *= 0.5 + 0.7 * ck
+	var hot = false
+	if w.has("mag"):   # Spice Rack Revolver: six in the cylinder, then a reload
+		if p.ammo <= 0: p.ammo = w.mag.n
+		p.ammo -= 1; hot = p.hot; p.hot = false
+		if p.ammo <= 0: p.reload_t = w.mag.reload; p.reload_try = false
+	if w.has("streak"):   # Hot Streak Skillet: the combo heats it up
+		var sk: float = minf(combo, w.streak.max) / float(w.streak.max)
+		dmul *= 1.0 + w.streak.mul * sk; rmul *= 1.0 + 0.5 * sk
 	if w.has("strike"): _call_meteors(p, w, n, dmul, rmul, hand)
 	elif w.has("beam"): _fire_beam(p, w, dmul, rmul, hand)
 	elif w.has("whip"): _crack_whip(p, w, dmul, rmul, hand)
+	elif w.has("guard"): _lid_release(p, w, dmul, rmul)
 	elif w.has("katana"): _katana(p, w, dmul, rmul)
 	elif w.has("swing"): _swing(p, w, dmul, rmul)
 	elif w.has("slam"): _slam(p, w, dmul, rmul)
@@ -1139,6 +1164,11 @@ func fire_weapon(p: Player) -> void:
 			b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.life = w.life * rng.randf_range(0.9, 1.1); b.kind = w.kind; b.key = wk; b.w = w
 			b.col = Color(D.SPRINKLES.pick_random()) if w.kind == "sprinkle" else Color(w.col)
 			b.pierce = w.get("pierce", 0) + p.pierce; b.bounce = w.get("bounce", 0) + (1 if p.ch == "mei" else 0); b.rot = a; b.ang = a; b.owner = p
+			if w.has("duo"):   # salt, pepper, salt, pepper...
+				p.duo_n += 1
+				if p.duo_n % 2 == 0: b.key = "duo_pepper"; b.col = Color("#4a3a40")
+			if hot: b.w = w.merged({"crit": 1.0}, true); b.col = Color("#ffd23d")
+			if w.has("streak") and combo >= w.streak.burn: b.w = w.merged({"burn": {"t": 2.0, "dps": 1.5}}, true)
 			if w.has("lob"):   # thrown in an arc over walls and veggies; lands on the veggie it's aimed at (or a spot ahead)
 				var dir = Vector2.from_angle(a)
 				var tg = nearest_foe(hand + dir * 200, 170)
@@ -2057,11 +2087,33 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 		var n: float = rr[0] if t - rr[1] < 1.0 else 0.0
 		dmg *= 1.0 + n
 		ramp[key] = [minf(w.ramp.max, n + w.ramp.step), t]
+	var shatter = false
+	if w.has("duo"):   # Salt & Pepper Duo: salt piles up on the target; pepper on a full load makes it sneeze
+		if is_boss and not tg.has("salt"): tg.salt = 0
+		if b.key == "duo": tg.salt = mini(w.duo.max, tg.salt + 1)
+		elif tg.salt >= w.duo.max:
+			tg.salt = 0; dmg += w.duo.max * w.duo.pop * b.dmg_mul; crit = true
+			float_text(b.pos + Vector2(0, -40), "ACHOO!", Color("#fff4e0"), 0.8, 20); sfx("pop")
+			if not is_boss: tg.stun_t = maxf(tg.stun_t, w.duo.stun)
+	if w.has("freeze"):   # Freezer Burn: hits chill a veggie until it freezes solid; the next one shatters it. A boss can't freeze: every n+1-th hit shatters
+		if is_boss and not tg.has("chill_n"): tg.chill_n = 0
+		tg.chill_n += 1
+		if (is_boss and tg.chill_n > w.freeze.n) or (not is_boss and tg.frost_t > 0):
+			tg.chill_n = 0; dmg *= w.freeze.shatter; crit = true; shatter = true
+		elif not is_boss:
+			tg.slow_t = maxf(tg.slow_t, 1.0)
+			if tg.chill_n >= w.freeze.n: tg.chill_n = 0; tg.frost_t = w.freeze.t; tg.stun_t = maxf(tg.stun_t, w.freeze.t); sfx("freeze")
 	if dmg > 0:
 		story_src = "bank" if b.banked else b.key
 		if is_boss: Bosses.damage(self, dmg, crit, false, b.owner)
 		else: damage_enemy(tg, dmg, b.vel, crit, b.owner)
 		story_src = ""
+	if shatter:   # the ice bursts (after the hit, so a veggie chopped while frozen counts as frozen): veggies by it take half
+		if not is_boss: tg.frost_t = 0.0; tg.stun_t = 0.0
+		for e in enemies.duplicate():
+			if e != tg and not e.dead and e.state != "spawn" and b.pos.distance_to(e.pos + Vector2(0, -e.r)) < e.r + 60: damage_enemy(e, dmg * 0.5, e.pos - b.pos, false, b.owner)
+		for i in 8: add_part({"pos": b.pos, "vel": Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(90, 220), "type": "chunk", "size": 4.0, "life": 0.4, "col": Color("#cff4ff"), "drag": 2.5})
+		sfx("glass")
 	if w.has("knock") and not is_boss and tg.type != "cone": tg.kb += b.vel.normalized() * 170.0 * (w.knock - 1.0)
 	if w.has("burn"):
 		tg.burn_t = w.burn.t
@@ -2080,6 +2132,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 		if w.has("gum"): explode_at(b.pos, w.gum.r, w.gum.dmg * b.dmg_mul, b.col, b.owner)
 		return
 	if w.has("stun"): tg.stun_t = maxf(tg.stun_t, w.stun)
+	if w.has("spore"): _infect(tg, w.spore.t, w.spore.dps * b.dmg_mul, b.owner)
 	if w.has("charm"): tg.charm_t = w.charm
 	if w.has("gum"):
 		tg.gum_t = w.gum.t; tg.gum_dmg = w.gum.dmg * b.dmg_mul; tg.gum_owner = b.owner; tg.stun_t = maxf(tg.stun_t, w.gum.t)
@@ -2263,6 +2316,78 @@ func _katana(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
 	for i in 16: b = World.move_box(room, b, (land - p.pos) / 16.0, p.r)[0]
 	p.pos = b; p.vel = Vector2.ZERO; p.iframes = maxf(p.iframes, 0.45); p.warp += 1; p.remote_t = 0.0
 	if pts.size() >= 3: float_text(b + Vector2(0, -90), "%d CUTS!" % pts.size(), Color("#ff3045"), 1.0, 22)
+
+## Pot Lid held up: veggie shots reaching the lid (guard.r in front of the chef, guard.arc wide) are caught, up to guard.max.
+func _guard_block(p: Player, w: Dictionary) -> void:
+	var c: Vector2 = p.pos + Vector2(0, -16)
+	for i in range(ebul.size() - 1, -1, -1):
+		var eb: Bullet = ebul[i]
+		var d: Vector2 = eb.pos - c
+		if d.length() > w.guard.r + eb.r or absf(wrapf(d.angle() - p.aim, -PI, PI)) > w.guard.arc / 2: continue
+		ebul.remove_at(i); p.held_shots = mini(w.guard.max, p.held_shots + 1); sfx("tink")
+		add_part({"pos": eb.pos, "type": "star", "size": 5.0, "life": 0.2, "col": Color.WHITE})
+
+## Pot Lid bash: a swing, and every shot the lid caught flies back in a fan along the aim (guard.ret damage each).
+func _lid_release(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
+	_swing(p, w, dmul, rmul)
+	var n: int = p.held_shots
+	p.held_shots = 0
+	if n == 0: return
+	var c: Vector2 = p.pos + Vector2(0, -18)
+	for i in n:
+		var a: float = p.aim + (0.6 * (float(i) / (n - 1) - 0.5) if n > 1 else 0.0)
+		var b = Bullet.new()
+		b.pos = c + Vector2.from_angle(a) * 28; b.vel = Vector2.from_angle(a) * 640; b.r = 7.0; b.r0 = b.r
+		b.dmg = w.guard.ret * dmul; b.dmg_mul = dmul; b.life = 0.9; b.kind = "pea"; b.key = "potlid"; b.w = {"col": w.col}
+		b.col = Color(w.col); b.rot = a; b.owner = p
+		pbul.append(b)
+	if n >= 3: float_text(c + Vector2(0, -62), "RETURN TO SENDER x%d!" % n, Color("#cfe8ff"), 0.9, 16)
+
+## Spice Rack Revolver reloading: one tap per reload. In the gold zone it reloads at once and the next shot is a sure
+## crit; anywhere else it adds 0.4 s.
+func _reload_tap(p: Player, w: Dictionary) -> void:
+	if p.reload_try: return
+	p.reload_try = true
+	var k: float = 1.0 - p.reload_t / w.mag.reload
+	if k >= w.mag.sweet[0] and k <= w.mag.sweet[1]:
+		p.reload_t = 0.0; p.ammo = w.mag.n; p.hot = true; sfx("clang")
+		float_text(p.pos + Vector2(0, -84), "PERFECT RELOAD!", Color("#ffd23d"), 0.9, 16)
+	else:
+		p.reload_t += 0.4; sfx("deny")
+
+## Spore Puffer: spores on a veggie bite spore_dps every 0.5 s; every second bite they jump to the nearest clean veggie
+## close by, and a veggie that falls with spores bursts (_spore_burst).
+func _infect(e: Enemy, t: float, dps: float, owner) -> void:
+	if e.dead: return
+	if e.spore_t <= 0: e.spore_tick = 0.5; e.spore_n = 0
+	e.spore_t = maxf(e.spore_t, t); e.spore_dps = maxf(e.spore_dps, dps); e.spore_owner = owner
+
+func _spore_tick(dt: float) -> void:
+	for e in enemies.duplicate():
+		if e.spore_t <= 0 or e.dead: continue
+		e.spore_t -= dt; e.spore_tick -= dt
+		if rng.randf() < dt * 5: add_part({"pos": e.pos + Vector2(rng.randf_range(-e.r, e.r), -rng.randf_range(0, e.r * 2)), "vel": Vector2(0, -40), "type": "dot", "size": rng.randf_range(2, 3.5), "life": 0.6, "col": Color("#b8e86a"), "drag": 0.5})
+		if e.spore_tick > 0: continue
+		e.spore_tick = 0.5; e.spore_n += 1
+		damage_enemy(e, e.spore_dps * 0.5, Vector2.ZERO, false, e.spore_owner, true)
+		if e.dead or e.spore_n % 2 != 0: continue
+		var best = null
+		var bd = 80.0
+		for o in enemies:
+			if o == e or o.dead or o.state == "spawn" or o.spore_t > 0: continue
+			var d: float = e.pos.distance_to(o.pos) - o.r - e.r
+			if d < bd: bd = d; best = o
+		if best != null:
+			_infect(best, D.WEAPONS.spore.spore.t, e.spore_dps, e.spore_owner)
+			add_part({"pos": best.pos + Vector2(0, -best.r), "type": "ring", "size": best.r * 2.5, "life": 0.3, "col": Color("#9ad04a")})
+
+## A veggie that falls with spores bursts: every veggie within 100 px catches them.
+func _spore_burst(e: Enemy) -> void:
+	var c: Vector2 = e.pos + Vector2(0, -e.r)
+	for o in enemies:
+		if o != e and not o.dead and o.state != "spawn" and c.distance_to(o.pos + Vector2(0, -o.r)) < 100 + o.r: _infect(o, D.WEAPONS.spore.spore.t, e.spore_dps, e.spore_owner)
+	for i in 10: add_part({"pos": c, "vel": Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(60, 180), "type": "dot", "size": rng.randf_range(2.5, 4.5), "life": 0.6, "col": Color("#9ad04a"), "drag": 2.0})
+	add_part({"pos": c, "type": "ring", "size": 100.0, "life": 0.35, "col": Color("#9ad04a")})
 
 ## Pizza Peel: a flung veggie flies on and hits every other veggie (and the boss) it crashes into, once each.
 func _fling_tick(dt: float) -> void:
@@ -2678,6 +2803,7 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	add_part({"pos": c, "type": "ring", "size": e.r * 3, "life": 0.3, "col": Color.WHITE})
 	flash_light(c, Color(d.juice).lightened(0.3), 0.9, 1.0)
 	if quiet: return
+	if e.spore_t > 0: _spore_burst(e)
 	_story_kill(e)
 	var ing: String = D.INGREDIENT_OF.get(e.type, "")
 	if ing != "" and (e.elite or rng.randf() < D.INGREDIENT_DROP): drop_ingredients(e.pos, ing, 2 if e.elite else 1)
@@ -2733,9 +2859,9 @@ func _snapshot() -> Array:
 	var pl = []
 	for p in players:
 		pl.append([p.pid, p.ch, p.pos, p.vel, p.hp, p.max_hp, p.aim, p.facing, p.moving, p.walk_t, p.dash_t, p.iframes, p.recoil, p.muzzle_t, p.dead, p.ko_t, p.revive_t,
-			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir, p.spin, p.heat, p.jam_t, p.marks])
+			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir, p.spin, p.heat, p.jam_t, p.marks, p.held_shots, p.ammo, p.reload_t])
 	var en = []
-	for e in enemies: en.append([e.uid, e.type, e.pos, _q(e.r), e.state, _q(e.st), _q(e.flash), e.look, e.elite, _q(e.hit_t), _q(e.pop_t), _q(e.dir), _q(e.aim_a), e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, _q(e.gum_t), snappedf(e.heat, 1), e.glaze_t > 0, e.frost_t > 0, e.jelly])
+	for e in enemies: en.append([e.uid, e.type, e.pos, _q(e.r), e.state, _q(e.st), _q(e.flash), e.look, e.elite, _q(e.hit_t), _q(e.pop_t), _q(e.dir), _q(e.aim_a), e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, _q(e.gum_t), snappedf(e.heat, 1), e.glaze_t > 0, e.frost_t > 0, e.jelly, e.salt, e.spore_t > 0])
 	var pb = []
 	for b in pbul: pb.append([b.pos, b.vel, b.key, b.kind, b.rot, b.life, b.col.to_html(), b.r, b.age])
 	var eb = []
@@ -2865,6 +2991,7 @@ func apply_snapshot(s: Array) -> void:
 		if a.size() > 40: p.speed = a[37]
 		if a.size() > 43: p.spin = a[41]; p.heat = a[42]; p.jam_t = a[43]
 		if a.size() > 44: p.marks = a[44]
+		if a.size() > 47: p.held_shots = a[45]; p.ammo = a[46]; p.reload_t = a[47]
 		if p.pid == Lan.my_pid(): me = p
 	var by_id = {}
 	for e in enemies: by_id[e.uid] = e
@@ -2877,6 +3004,7 @@ func apply_snapshot(s: Array) -> void:
 		e.hit_t = a[9]; e.pop_t = a[10]; e.dir = a[11]; e.aim_a = a[12]; e.burn_t = 1.0 if a[13] else 0.0; e.slow_t = 1.0 if a[14] else 0.0
 		e.stun_t = 1.0 if a[15] else 0.0; e.charm_t = 1.0 if a[16] else 0.0; e.gum_t = a[17]; e.heat = a[18]; e.glaze_t = 1.0 if a.size() > 19 and a[19] else 0.0; e.frost_t = 1.0 if a.size() > 20 and a[20] else 0.0
 		e.jelly = a[21] if a.size() > 21 else 0
+		e.salt = a[22] if a.size() > 22 else 0; e.spore_t = 1.0 if a.size() > 23 and a[23] else 0.0
 		if e.pos.distance_to(e.target) > 140: e.pos = e.target
 		en.append(e)
 	enemies = en

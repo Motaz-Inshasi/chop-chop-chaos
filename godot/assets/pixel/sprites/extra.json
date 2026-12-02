@@ -766,5 +766,109 @@
   "oy": 20,
   "frames": 1,
   "fps": 6
+ },
+ "weapon_duo": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_potlid": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_freezer": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_revolver": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_spore": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_skillet": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_duo": {
+  "w": 14,
+  "h": 14,
+  "ox": 7,
+  "oy": 7,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_duo_pepper": {
+  "w": 14,
+  "h": 14,
+  "ox": 7,
+  "oy": 7,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_potlid": {
+  "w": 18,
+  "h": 18,
+  "ox": 9,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_freezer": {
+  "w": 24,
+  "h": 14,
+  "ox": 12,
+  "oy": 7,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_revolver": {
+  "w": 22,
+  "h": 10,
+  "ox": 11,
+  "oy": 5,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_spore": {
+  "w": 22,
+  "h": 22,
+  "ox": 11,
+  "oy": 11,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_skillet": {
+  "w": 20,
+  "h": 18,
+  "ox": 10,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
  }
 }

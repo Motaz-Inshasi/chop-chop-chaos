@@ -25,6 +25,15 @@ func _draw() -> void:
 			Px.arc(self, p.pos + Vector2(0, -80), 10, -PI / 2, -PI / 2 + TAU * p.heat, 24, Color.WHITE if p.jam_t > 0 else Color(1, 0.75 - p.heat * 0.55, 0.25), 4)
 		if hw.has("spin") and p.spin > 0.02 and p.spin < 0.99:   # spinning up
 			Px.arc(self, p.pos + Vector2(0, -80), 8, -PI / 2, -PI / 2 + TAU * p.spin, 20, Color("#ffd24a"), 3)
+		if hw.has("mag") and p.reload_t > 0:   # Spice Rack Revolver reloading: tap fire while the needle is in the gold
+			var rk: float = clampf(1.0 - p.reload_t / hw.mag.reload, 0.0, 1.0)
+			var ro: Vector2 = Px.snap(p.pos + Vector2(-24, -86))
+			draw_rect(Rect2(ro - Vector2(2, 2), Vector2(52, 10)), INK)
+			draw_rect(Rect2(ro, Vector2(48, 6)), Color("#5a4a50"))
+			draw_rect(Rect2(ro + Vector2(48 * hw.mag.sweet[0], 0), Vector2(48 * (hw.mag.sweet[1] - hw.mag.sweet[0]), 6)), Color("#ffd23d"))
+			draw_rect(Rect2(ro + Vector2(snappedf(48 * rk, 2) - 1, -2), Vector2(2, 10)), Color.WHITE)
+		if hw.has("guard") and p.held_shots > 0:   # Pot Lid: shots caught, thrown back on the next bash
+			draw_string(Art.font_outlined, p.pos + Vector2(-12, -84), "x%d" % p.held_shots, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#cfe8ff"))
 		var seen = {}
 		for uid in p.marks:   # Kitchen Katana: a red notch over each mark (stacked when a veggie is marked twice)
 			var at = null
@@ -53,6 +62,7 @@ func _draw() -> void:
 		var sc = Vector2.ONE
 		if b.kind == "steam": sc = Vector2.ONE * (b.r / D.WEAPONS.pressure.r)
 		elif b.kind == "snowball": sc = Vector2.ONE * (b.r / D.WEAPONS.ice.r)
+		elif b.key == "skillet": sc = Vector2.ONE * (b.r / D.WEAPONS.skillet.r)   # a hotter streak, a bigger glob
 		Art.draw(self, key, b.pos - Vector2(0, z), 0, up and b.vel.x < 0, rot, sc, Color(1.1, 1.45, 1.7) if b.kind == "snowball" else Color(1.6, 1.6, 1.6))
 	for p in g.parts: _part(p, g.t)
 	for b in g.ebul:   # over the particles, so nothing hides a shot coming at you

@@ -519,6 +519,7 @@ func _draw_enemy(e) -> void:
 		if e.frost_t > 0: mod = Color(0.7, 0.92, 1.4)   # frozen solid
 		elif e.glaze_t > 0: mod = Color(1.25, 0.85, 0.55)   # caramel
 		elif e.charm_t > 0: mod = Color(1.15, 0.8, 1.4)
+		elif e.spore_t > 0: mod = Color(0.85, 1.25, 0.65)   # spores
 		elif e.burn_t > 0: mod = Color(1.35, 0.9, 0.7)
 		elif e.slow_t > 0 or game.any_pw("freeze"): mod = Color(0.75, 0.95, 1.3)
 		elif e.heat > 2: mod = Color(1 + e.heat * 0.025, 1, 1 - e.heat * 0.02)
@@ -544,6 +545,9 @@ func _draw_enemy(e) -> void:
 		var ja = i * 2.4 + e.uid
 		var jq: Vector2 = e.pos + Vector2(cos(ja) * e.r * 0.75, -e.r + sin(ja) * e.r * 0.7)
 		Px.circle(self, jq, 3.4, INK); Px.circle(self, jq, 2.4, Color(D.SPRINKLES[i % D.SPRINKLES.size()]))
+	for i in e.salt:   # Salt & Pepper Duo: salt grains waiting for the pepper
+		var sq: Vector2 = e.pos + Vector2((i - 1) * 7, -e.r * 2 - 8)
+		draw_rect(Rect2(Px.snap(sq) - Vector2(3, 3), Vector2(6, 6)), INK); draw_rect(Rect2(Px.snap(sq) - Vector2(2, 2), Vector2(4, 4)), Color("#fffaf0"))
 	if e.elite and e.state != "spawn": Art.draw(self, "crown", e.pos + Vector2(0, -e.base_r * CROWN_Y.get(e.type, 2.4) * 1.2 - 4 + sin(t * 4) * 1.5 - rg.get("top", 0.0) * 0.05))
 	if game.any_pw("freeze") and e.state != "spawn":
 		_star(e.pos + Vector2(e.r * 0.6, -e.r * 1.8), 4 + sin(t * 6 + e.wob) * 2, Color.WHITE)

@@ -2234,6 +2234,146 @@ func _test_hook(args: Array) -> void:
 		print("LOBBY bad=", bad)
 		get_tree().quit()
 		return
+	if "--gunstest" in args:   # batch 2 weapons; --gunstest <dir> saves gun_<weapon>.png (use --fixed-fps 60)
+		var out: String = args[args.find("--gunstest") + 1]
+		var bad = []
+		Meta.tutorial_done = true
+		_start_run()
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		for i in cr.tiles.size():
+			if cr.tiles[i] == D.T_COUNTER or cr.tiles[i] == D.T_PROP: cr.tiles[i] = D.T_FLOOR
+		cr.props = []
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(2.8)
+		g.pets.clear(); g.demo_zoom = 1.5
+		var p = g.me
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		var veg = func(at: Vector2):
+			var e = _test_veg(at); e.tame = true; e.hp = 1e5; e.max_hp = 1e5
+			return e
+		var arm = func(k: String):
+			g.enemies.clear(); g.ebul.clear(); g.pbul.clear(); g.parts.clear(); g.texts.clear(); g.combo = 0
+			p.weapons = [k]; p.wi = 0; p.fire_cd = 0.0; p.charge = 0.0; p.held_shots = 0; p.ammo = 0; p.reload_t = 0.0; p.hot = false
+		# salt & pepper: both kinds fly, and pepper on three salts makes the veggie sneeze (dizzy)
+		arm.call("duo")
+		var dv = veg.call(c + Vector2(150, 0))
+		var pins = [[dv, c + Vector2(150, 0)]]
+		var keys = {}
+		test_fire = true
+		for f in 150:
+			await _hold(1, c, pins)
+			for b in g.pbul: keys[b.key] = true
+		test_fire = false
+		_grab().save_png(out + "/gun_duo.png")
+		if not (keys.has("duo") and keys.has("duo_pepper")) or dv.stun_t <= 0: bad.append("duo: shots %s, sneezed %s" % [keys.keys(), dv.stun_t > 0])
+		# freezer: three hits freeze, the next shatters for triple damage and chips the veggie next to it
+		arm.call("freezer")
+		var fz = veg.call(c + Vector2(120, 0))
+		var nb = veg.call(c + Vector2(150, 34))
+		pins = [[fz, c + Vector2(120, 0)], [nb, c + Vector2(150, 34)]]
+		var froze = false
+		var big = 0.0
+		var last: float = fz.hp
+		test_fire = true
+		for f in 110:
+			await _hold(1, c, pins)
+			if fz.frost_t > 0 and not froze: froze = true; _grab().save_png(out + "/gun_freezer.png")
+			big = maxf(big, last - fz.hp); last = fz.hp
+		test_fire = false
+		if not froze or big < 2.5 or nb.hp >= 1e5: bad.append("freezer: froze %s, biggest hit %.1f, neighbour %.1f" % [froze, big, 1e5 - nb.hp])
+		# pot lid: held up, it catches the shots coming at it; the next bash throws them back
+		arm.call("potlid")
+		var lv = veg.call(c + Vector2(60, 0))
+		pins = [[lv, c + Vector2(60, 0)]]
+		for y in [-40, -16, 8]:
+			var from = c + Vector2(230, y)
+			g.eshoot(from, (c + Vector2(0, -16) - from).angle(), 200, "tear")
+		var held = 0
+		var back = false
+		var e0: float = p.energy
+		test_fire = true
+		for f in 130:
+			await _hold(1, c, pins, false)
+			if p.held_shots > held: held = p.held_shots; _grab().save_png(out + "/gun_potlid.png")
+			back = back or g.pbul.any(func(b): return b.key == "potlid")
+		test_fire = false
+		if held < 2 or not back or lv.hp >= 1e5: bad.append("pot lid: caught %d, threw back %s, bash dmg %.1f" % [held, back, 1e5 - lv.hp])
+		if absf(p.energy - e0) > 0.01: bad.append("pot lid used energy")
+		# revolver: six shots then a reload; a tap in the gold zone reloads at once and the next shot crits; a miss costs time
+		arm.call("revolver")
+		var rv = veg.call(c + Vector2(150, 0))
+		pins = [[rv, c + Vector2(150, 0)]]
+		var fired = 0
+		var reloading = false
+		test_fire = true
+		for f in 100:
+			var cd0: float = p.fire_cd
+			await _hold(1, c, pins)
+			if p.fire_cd > cd0: fired += 1   # a shot starts the cooldown again
+			if p.reload_t > 0 and not reloading: reloading = true; _grab().save_png(out + "/gun_revolver_reload.png")
+		test_fire = false
+		if fired != 6 or not reloading: bad.append("revolver: %d shots before the reload (%s)" % [fired, reloading])
+		while p.reload_t > 0: await _hold(1, c, pins)
+		p.ammo = 1; test_fire = true
+		await _hold(1, c, pins)
+		test_fire = false
+		await _hold(int(60 * 1.2 * 0.6), c, pins)
+		g.texts.clear()
+		test_fire = true
+		await _hold(2, c, pins)
+		test_fire = false
+		var perfect: bool = p.reload_t <= 0
+		await _hold(30, c, pins)
+		if not perfect or not g.texts.any(func(tx): return tx.txt.begins_with("CRIT")): bad.append("revolver: perfect reload %s, crit %s" % [perfect, g.texts.map(func(tx): return tx.txt)])
+		p.ammo = 1; p.reload_t = 0.0; test_fire = true
+		await _hold(1, c, pins)
+		test_fire = false
+		await _hold(2, c, pins)
+		test_fire = true
+		await _hold(1, c, pins)
+		test_fire = false
+		if p.reload_t < 1.3: bad.append("revolver: an early tap did not cost time (%.2f)" % p.reload_t)
+		# spore: one veggie catches them, they spread to its neighbour, and when it falls they burst onto the next
+		arm.call("spore")
+		var sa = veg.call(c + Vector2(150, 0))
+		var sb = veg.call(c + Vector2(190, 40))
+		pins = [[sa, c + Vector2(150, 0)], [sb, c + Vector2(190, 40)]]
+		test_fire = true
+		await _hold(30, c, pins)
+		test_fire = false
+		var caught: bool = sa.spore_t > 0
+		var spread = false
+		for f in 120:
+			await _hold(1, c, pins)
+			if sb.spore_t > 0: spread = true; break
+		_grab().save_png(out + "/gun_spore.png")
+		var sc = veg.call(c + Vector2(150, -70))
+		pins.append([sc, c + Vector2(150, -70)])
+		sa.hp = 0.2
+		await _hold(40, c, pins)
+		if not caught or not spread or not sa.dead or sc.spore_t <= 0: bad.append("spore: caught %s, spread %s, burst %s %s" % [caught, spread, sa.dead, sc.spore_t > 0])
+		# skillet: a long combo makes it hit much harder and burn
+		arm.call("skillet")
+		var kv = veg.call(c + Vector2(150, 0))
+		pins = [[kv, c + Vector2(150, 0)]]
+		var dmg = []
+		for streak in [0, 30]:
+			g.combo = streak; g.combo_t = 99.0; p.fire_cd = 0.0
+			var h0: float = kv.hp
+			test_fire = true
+			await _hold(1, c, pins)
+			test_fire = false
+			await _hold(30, c, pins)
+			dmg.append(h0 - kv.hp)
+		var cold: float = dmg[0]
+		var hot: float = dmg[1]
+		_grab().save_png(out + "/gun_skillet.png")
+		if hot < cold * 2.0 or kv.burn_t <= 0: bad.append("skillet: %.1f cold, %.1f at x30, burning %s" % [cold, hot, kv.burn_t > 0])
+		g.combo = 0
+		print("GUNS bad=", bad)
+		get_tree().quit()
+		return
 	if "--bladetest" in args:   # melee weapons and the Mythic rarity; --bladetest <dir> saves blade_<weapon>.png (use --fixed-fps 60)
 		var out: String = args[args.find("--bladetest") + 1]
 		var bad = []
