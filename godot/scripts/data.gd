@@ -425,6 +425,7 @@ const INFO = {
 	"styles": {"tag": "NEW INGREDIENT", "name": "Grilled, Frozen, Fresh", "pic": "ing_veg", "desc": "How you chop a veggie changes what it drops: burning, it comes out Grilled; frozen, Frozen; cut with a blade, Fresh. Cook 3 of one style for a better dish."},
 	"altar": {"tag": "NEW ROOM", "name": "Altar", "pic": "altar", "desc": "Each altar offers one pact: a price for a gift that lasts the whole run. Read it before you take it!"},
 	"challenge": {"tag": "NEW ROOM", "name": "Challenge Room", "pic": "bell_stand", "desc": "Ring the bell to start a timed challenge. Win it for a treasure chest. You only get one try."},
+	"gas": {"tag": "NEW", "name": "Gas canister", "pic": "prop_gas", "desc": "Shoot it and it blows up every veggie around it, and the canisters next to it go off too. Lure them close first!"},
 	"order": {"tag": "NEW", "name": "A customer!", "pic": "stove", "desc": "A hungry ghost waits by the stove with an order. Cook that dish before you go down: 10 tips and a heart back for everyone."},
 	"stove": {"tag": "NEW", "name": "The Stove", "pic": "stove", "desc": "Chopped veggies drop ingredients. Cook 3 here into a dish that helps you for the rest of the run."},
 	"secret": {"tag": "SECRET!", "name": "Secret Room", "pic": "chest_boss", "desc": "Cracked walls hide rooms like this. Shoot a crack until the wall breaks: a golden chest waits inside."},
@@ -591,7 +592,9 @@ const SLOT_RIG = 0.1   # chance the reels are set to land three alike
 const MIMIC_CHANCE = 0.15   # a cleared room's chest has teeth (from floor 1-2 on)
 ## A new player's first runs open the extras one at a time (game.opened = runs started before this one):
 ## run 1 is fights, chests, the shop and perks; cooking joins on run 2, altars and challenges on 3, the rest on 4.
-const OPEN_AT = {"cook": 1, "order": 2, "altar": 2, "challenge": 2, "secret": 3, "slot": 3, "mimic": 3}
+const OPEN_AT = {"gas": 1, "cook": 1, "order": 2, "altar": 2, "challenge": 2, "secret": 3, "slot": 3, "mimic": 3}
+const GAS_CHANCE = 0.15   # a fight room's crate or sack is a gas canister instead: shot, it blows up the veggies around it
+const GAS_BLAST = {"r": 95.0, "dmg": 7.0}   # damage x the floor's veggie toughness (game.hp_scale)
 const SECRET_CHANCE = 0.5   # a floor hides a treasure room behind a cracked wall
 const SECRET_HP = 10.0      # damage that wall takes before it crumbles
 const COMBO_TIERS = [   # [kills, name, colour, tips, energy orbs]

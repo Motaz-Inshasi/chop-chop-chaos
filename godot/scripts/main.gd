@@ -2347,6 +2347,50 @@ func _test_hook(args: Array) -> void:
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("RESTO bad=", bad)
 		get_tree().quit()
+	if "--gastest" in args:   # gas canisters: some fight-room props, one shot blows up nearby veggies and the next canister
+		var out: String = args[args.find("--gastest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.tutorial_done = true
+		for runs in [0, 1]:
+			Meta.runs = runs
+			_start_run()
+			var n = 0
+			for f in 5:
+				game.start_floor(f, 0)
+				for r in game.rooms: n += r.props.filter(func(pr): return pr.kind == "gas").size()
+			if (n > 0) != (runs >= D.OPEN_AT.gas): bad.append("run %d: %d canisters" % [runs + 1, n])
+			leave_to_title()
+		Meta.runs = 99
+		_start_run()
+		var g = game
+		await _wait(3.0)
+		var fr = g.rooms.filter(func(r): return r.props.size() >= 2)
+		if fr.is_empty(): bad.append("no room with props")
+		else:
+			var r = fr[0]
+			g.enter_room(r, ""); g.enemies.clear(); g.room.pickups.clear()
+			var a: Dictionary = r.props[0]
+			var b: Dictionary = r.props[1]
+			a.kind = "gas"; a.hp = 1.0; b.kind = "gas"; b.hp = 1.0
+			var pa = Vector2((a.tx + 0.5) * D.TILE, (a.ty + 0.5) * D.TILE)
+			b.tx = a.tx + 1; b.ty = a.ty   # right next to it: the blast sets it off
+			g.me.pos = pa + Vector2(0, 200); g.snap_camera()
+			var vs = []
+			for i in 3:
+				var e = g.spawn_enemy("mouse", pa + Vector2.from_angle(i * TAU / 3) * 60)   # mice drop no ingredient; e.state = "idle"; e.tame = true; e.hp = 3.0; vs.append(e)
+			await _wait(0.5)
+			if out != "": _grab().save_png(out + "/gas_before.png")
+			g.hit_prop(a, 5.0)
+			if vs.any(func(e): return not e.dead): bad.append("veggies by the canister lived")
+			if r.props.has(a) or r.props.has(b): bad.append("the canisters did not both go off")
+			if g.room.pickups.any(func(k): return k.type == "ingredient"): bad.append("a canister dropped an ingredient")
+			await _wait(0.15)
+			if out != "": _grab().save_png(out + "/gas_boom.png")
+		leave_to_title()
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("GAS bad=", bad)
+		get_tree().quit()
 	if "--arenatest" in args:   # the Test Kitchen: the kit (chef, weapons, perks) arrives; 3 waves then the kitchen's boss,
 		# then the next kitchen; a dead boss brings no chest, dish or win; can't-die and endless energy work; nothing counts
 		# (stars, codex, trophies, the saved run); a death goes back to its screen; <dir> gets shots

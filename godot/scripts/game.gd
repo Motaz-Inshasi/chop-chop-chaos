@@ -414,6 +414,8 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 	floor_rng = rng.state
 	rooms = World.make_floor(f, rng, boss_floor(), opened)
 	for r in rooms:
+		for pr in r.props:
+			if opened >= D.OPEN_AT.gas and rng.randf() < D.GAS_CHANCE: pr.kind = "gas"; pr.hp = 1.0
 		if r.type == "treasure": r.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "treasure"}
 		if r.type == "shop":
 			r.shop = make_shop_stock(f)
@@ -713,6 +715,7 @@ func _unseen() -> String:
 		if room.type == "secret": ids.append("secret")
 		if room.altar: ids.append("altar")
 		if room.challenge: ids.append("challenge")
+		if room.props.any(func(pr): return pr.kind == "gas"): ids.append("gas")
 		if room.stove: ids.append("stove")
 		if room.stove and stats.has("order"): ids.append("order")
 	for id in ids:
@@ -2986,13 +2989,15 @@ func hit_prop(pr: Dictionary, dmg: float) -> void:
 		room.props.erase(pr)
 		var p = Vector2((pr.tx + 0.5) * T, (pr.ty + 0.7) * T)
 		sfx("breakit")
-		if pr.kind == "sack":
+		if pr.kind == "gas":   # it blows up: the veggies around it, and the next canister along
+			explode_at(p + Vector2(0, -16), D.GAS_BLAST.r, D.GAS_BLAST.dmg * hp_scale(), Color("#ff7a2a"))
+		elif pr.kind == "sack":
 			for i in 12: puff(p + Vector2(rng.randf_range(-16, 16), -16 + rng.randf_range(-10, 10)), Color.WHITE, 1.5)
 			splat(p, 18, Color(1, 1, 1, 0.8))
 		else:
 			juice(p + Vector2(0, -16), Color("#a86d36"), 10, 1.0); juice(p + Vector2(0, -16), Color("#ef4b3f"), 4, 0.8); splat(p, 14, Color(0.47, 0.27, 0.12, 0.45))
 		if rng.randf() < D.COIN_CRATE: drop_coins(p, 1)
-		if opened >= D.OPEN_AT.cook and rng.randf() < D.CRATE_INGREDIENT: drop_ingredients(p, _crate_ingredient(), 1)
+		if pr.kind != "gas" and opened >= D.OPEN_AT.cook and rng.randf() < D.CRATE_INGREDIENT: drop_ingredients(p, _crate_ingredient(), 1)
 		drop_power(p, 0.03)
 		World.compute_flow(room, me.pos)
 		_build_occluders(); room_view.queue_redraw()

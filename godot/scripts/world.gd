@@ -231,7 +231,7 @@ static func connected(r: Room) -> bool:
 
 ## The solid part of a crate's or sack's tile, in px from its top-left corner: they are drawn smaller than a tile
 ## and seen from above at an angle, so only their base blocks (a chef can tuck in behind one; it is drawn over them).
-const PROP_FOOT = {"crate": Rect2(4, 20, 40, 28), "sack": Rect2(10, 26, 28, 20)}
+const PROP_FOOT = {"crate": Rect2(4, 20, 40, 28), "sack": Rect2(10, 26, 28, 20), "gas": Rect2(14, 24, 20, 24)}
 
 ## The solid rects (world px) a box of half-size rx x ry at p overlaps.
 static func _solids(r: Room, p: Vector2, rx: float, ry: float) -> Array:
