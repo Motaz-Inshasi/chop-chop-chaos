@@ -270,7 +270,7 @@ const STORIES = {
 		{"title": "Three Doctorates", "text": "Dr. Fizz has three doctorates: chemistry, physics and Advanced Snacking, which he printed himself. He believes every dish can be improved with science. So far that includes popcorn that explodes twice, soup that glows and a sandwich that is technically a gas."},
 		{"title": "Cold Hands", "text": "An accident with a tank of liquid nitrogen left Dr. Fizz with hands that never warm up. Handshakes are awkward. Gloves don't help. But everything he touches slows right down, which is very handy when your ingredients keep trying to run away."},
 		{"title": "Snap Freeze", "text": "Le Grand Fromage offered him a deal: join the veggie revolution and get the lab of his dreams. Dr. Fizz thought it over, then flash-froze the cheese's entire welcome committee. \"Fascinating,\" he said, tapping one. \"They shatter at minus 196.\" He wrote that down. Then he did it again. For science."}]},
-	"pip": {"key": "tips", "goal": [30, 50, 75], "text": "Scoop up %d tips", "hud": "TIPS SCOOPED", "chapters": [
+	"pip": {"key": "tips", "goal": [15, 25, 40], "text": "Scoop up %d tips", "hud": "TIPS SCOOPED", "chapters": [
 		{"title": "The Smallest Apron", "text": "Pip showed up at The Greasy Spoon at age eleven, in an apron that dragged on the floor and a chef's hat taller than he was. \"I'm here for the job,\" he said. There was no job. So he swept, scrubbed, peeled and fetched until there was one."},
 		{"title": "Tip Magnet", "text": "Customers adored him. Coins flew into Pip's tip jar from across the room, some say from across the street. Gusto swears he once saw a quarter change direction in mid-air to land in Pip's pocket. Pip saves every cent for culinary school."},
 		{"title": "Food Fight", "text": "The veggies figured the little one would be easy. Pip whistled, and three kids from the dish pit came running with ladles and a bucket of meatballs. It was the biggest food fight the kitchen had ever seen. Afterwards Gusto gave Pip a real title, Apprentice, and an apron that finally fit."}]},
@@ -506,11 +506,15 @@ const WEAPON_MAX_LV = 3
 const LV_DMG = 0.25
 const LV_RATE = 0.10
 const UPGRADE_DROP = 0.08   # was 0.25: copies of a carried weapon came up far too often
-const COIN_KILL = 0.2      # chance a chopped veggie drops a coin (0.6 before fights had 20+ veggies and floors more rooms)
+# Tips: about 20 a floor on average (~16 in kitchen 1, ~25 in kitchen 5), so the vendor stays a real choice.
+const COIN_KILL = 0.02     # chance a chopped veggie drops a coin
+const COIN_ELITE = 0.15    # chance an elite drops one (x2 with Big Game Hunter)
+const COIN_CRATE = 0.05    # chance a broken crate or sack drops one
+const KILLS_PER_STAR = 15  # end-of-run stars for veggies chopped (10 before fights had 20+ veggies)
 const ROOM_VEGGIES = 20    # veggies in a fight room on the first floor of kitchen 1, over 2+ waves (game.lock_room)
 const FOOT_RY = 6.0        # half-height of a chef's footprint against walls and obstacles (its half-width stays p.r)
 const EXIT_DIST = 5        # the exit or boss room is at least this many rooms from the start (World.make_floor)
-const MAXED_TIPS = 15
+const MAXED_TIPS = 6
 # Altars: some floors have an extra room with one pact: a price and a gift, taken once (game.take_pact).
 const ALTAR_CHANCE = 0.35
 const PACTS = {
@@ -529,8 +533,8 @@ const MIMIC_CHANCE = 0.15   # a cleared room's chest has teeth (from floor 1-2 o
 const SECRET_CHANCE = 0.5   # a floor hides a treasure room behind a cracked wall
 const SECRET_HP = 10.0      # damage that wall takes before it crumbles
 const COMBO_TIERS = [   # [kills, name, colour, tips, energy orbs]
-	[5, "NICE!", "#ffdf5a", 1, 0], [10, "GREAT!", "#ff9a2a", 2, 1], [20, "SIZZLING!", "#ff5a3c", 4, 2],
-	[35, "CHAOS!", "#b48cff", 6, 3], [50, "MASTER CHEF!", "#ff5ad8", 10, 4],
+	[5, "NICE!", "#ffdf5a", 0, 0], [10, "GREAT!", "#ff9a2a", 1, 1], [20, "SIZZLING!", "#ff5a3c", 1, 2],
+	[35, "CHAOS!", "#b48cff", 2, 3], [50, "MASTER CHEF!", "#ff5ad8", 3, 4],
 ]
 
 ## The highest tier a combo of n has reached, or [] below the first.
@@ -581,11 +585,11 @@ static func floor_name(n: int) -> String:
 # Missions: 3 daily and 2 weekly are drawn from these (same for everyone, by date). Progress adds up over runs
 # from the run stats; "floor_max" keeps the best floor instead, "by:<veggie>" counts kills of that veggie.
 const MISSIONS_DAILY = [
-	{"id": "kills60", "text": "Chop 60 veggies", "stat": "kills", "goal": 60, "stars": 8},
-	{"id": "tomato25", "text": "Chop 25 tomatoes", "stat": "by:tomato", "goal": 25, "stars": 8},
-	{"id": "onion12", "text": "Make 12 onions cry for the last time", "stat": "by:onion", "goal": 12, "stars": 8},
+	{"id": "kills60", "text": "Chop 250 veggies", "stat": "kills", "goal": 250, "stars": 8},
+	{"id": "tomato25", "text": "Chop 100 tomatoes", "stat": "by:tomato", "goal": 100, "stars": 8},
+	{"id": "onion12", "text": "Make 50 onions cry for the last time", "stat": "by:onion", "goal": 50, "stars": 8},
 	{"id": "boss1", "text": "Defeat a boss", "stat": "bosses", "goal": 1, "stars": 10},
-	{"id": "tips80", "text": "Earn 80 tips", "stat": "tips_earned", "goal": 80, "stars": 8},
+	{"id": "tips80", "text": "Earn 50 tips", "stat": "tips_earned", "goal": 50, "stars": 8},
 	{"id": "ult3", "text": "Use your ultimate 3 times", "stat": "ults", "goal": 3, "stars": 8},
 	{"id": "dash40", "text": "Dash 40 times", "stat": "dashes", "goal": 40, "stars": 6},
 	{"id": "floor2", "text": "Reach the Frozen Pantry (floor 2-1)", "stat": "floor_max", "goal": 4, "stars": 10},
@@ -595,14 +599,14 @@ const MISSIONS_DAILY = [
 	{"id": "daily1", "text": "Play the daily challenge", "stat": "daily", "goal": 1, "stars": 8},
 ]
 const MISSIONS_WEEKLY = [
-	{"id": "kills600", "text": "Chop 600 veggies", "stat": "kills", "goal": 600, "stars": 30},
+	{"id": "kills600", "text": "Chop 2,400 veggies", "stat": "kills", "goal": 2400, "stars": 30},
 	{"id": "boss6", "text": "Defeat 6 bosses", "stat": "bosses", "goal": 6, "stars": 35},
 	{"id": "win1", "text": "Win a run", "stat": "wins", "goal": 1, "stars": 40},
 	{"id": "combo35", "text": "Chain a x35 combo", "stat": "combo:35", "goal": 1, "stars": 30},
 	{"id": "daily3", "text": "Play 3 daily challenges", "stat": "daily", "goal": 3, "stars": 30},
-	{"id": "tips800", "text": "Earn 800 tips", "stat": "tips_earned", "goal": 800, "stars": 30},
+	{"id": "tips800", "text": "Earn 400 tips", "stat": "tips_earned", "goal": 400, "stars": 30},
 	{"id": "floor4", "text": "Reach the Grand Banquet (floor 5-1)", "stat": "floor_max", "goal": 13, "stars": 35},
-	{"id": "mice40", "text": "Chop 40 kitchen mice", "stat": "by:mouse", "goal": 40, "stars": 30},
+	{"id": "mice40", "text": "Chop 150 kitchen mice", "stat": "by:mouse", "goal": 150, "stars": 30},
 ]
 # The daily challenge: everyone gets the same floors that day, plus one twist.
 const DAILY_MODS = [
@@ -636,7 +640,7 @@ const ACHIEVEMENTS = [
 	{"id": "rush", "name": "Rush Hour", "desc": "Win a run in under 25 minutes", "stat": "fast_win", "goal": 1, "stars": 60},
 	{"id": "combo20", "name": "On a Roll", "desc": "Reach a x20 combo", "stat": "combo", "goal": 20, "stars": 20},
 	{"id": "combo50", "name": "Chop Frenzy", "desc": "Reach a x50 combo", "stat": "combo", "goal": 50, "stars": 50},
-	{"id": "tips300", "name": "Big Tipper", "desc": "Earn 300 tips in one run", "stat": "tips_earned", "goal": 300, "stars": 25},
+	{"id": "tips300", "name": "Big Tipper", "desc": "Earn 150 tips in one run", "stat": "tips_earned", "goal": 150, "stars": 25},
 	{"id": "maxed", "name": "Fully Seasoned", "desc": "Level a weapon up to +3", "stat": "maxed", "goal": 1, "stars": 25},
 	{"id": "pact", "name": "Sealed the Deal", "desc": "Accept an altar's pact", "stat": "pacts", "goal": 1, "stars": 15},
 	{"id": "jackpot", "name": "Jackpot!", "desc": "Three alike on the Lucky Spoon", "stat": "jackpots", "goal": 1, "stars": 25},
@@ -644,7 +648,7 @@ const ACHIEVEMENTS = [
 	{"id": "mimic", "name": "Not My Lunch", "desc": "Chop a mimic chest", "stat": "by:mimic", "goal": 1, "stars": 20},
 	{"id": "clean", "name": "Clean Plate", "desc": "Clear a floor without a scratch", "stat": "clean", "goal": 1, "stars": 30},
 	{"id": "coop", "name": "Kitchen Crew", "desc": "Play a run in co-op", "stat": "coop", "goal": 1, "stars": 20},
-	{"id": "kills1000", "name": "Veggie Slayer", "desc": "Chop 1,000 veggies in all", "stat": "total_kills", "goal": 1000, "stars": 40},
+	{"id": "kills1000", "name": "Veggie Slayer", "desc": "Chop 4,000 veggies in all", "stat": "total_kills", "goal": 4000, "stars": 40},
 	{"id": "codex30", "name": "Collector", "desc": "Find 30 different weapons", "stat": "codex", "goal": 30, "stars": 30},
 	{"id": "codex60", "name": "Armory Master", "desc": "Find 60 different weapons", "stat": "codex", "goal": 60, "stars": 80},
 	{"id": "pets", "name": "Petting Zoo", "desc": "Own every pet", "stat": "pets", "goal": 4, "stars": 30},

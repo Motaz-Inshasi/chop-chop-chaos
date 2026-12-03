@@ -220,7 +220,7 @@ func set_vibration(on: bool) -> void:
 
 ## End-of-run reward: stars for tips, bosses, veggies and winning.
 func settle(stats: Dictionary, win: bool) -> Dictionary:
-	var parts = [["Tips earned", int(stats.get("tips_earned", 0) / 4)], ["Bosses", stats.bosses * 8], ["Veggies", int(stats.kills / 10)], ["Victory", 40 if win else 0]]
+	var parts = [["Tips earned", int(stats.get("tips_earned", 0) / 4)], ["Bosses", stats.bosses * 8], ["Veggies", int(stats.kills / D.KILLS_PER_STAR)], ["Victory", 40 if win else 0]]
 	var fresh = 0
 	for k in stats.get("by", {}):
 		if not guide.has(k): fresh += GUIDE_STARS * (3 if k.begins_with("boss:") else 1)

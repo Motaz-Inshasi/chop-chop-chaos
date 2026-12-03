@@ -605,7 +605,6 @@ func room_cleared() -> void:
 	sfx("open"); World.compute_flow(room, me.pos)
 	revive_all()
 	float_text(me.pos + Vector2(0, -84), D.QUIPS_CLEAR.pick_random(), Color("#ffdf5a"), 1.2, 24)
-	drop_coins(Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T), rng.randi_range(1, 2))
 	if rng.randf() < D.HEART_DROP_ROOM * (1 + perk("garden")): room.pickups.append(_pickup("heart", "", Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T), 200.0))
 	later(0.5, _room_chest.bind(room))
 
@@ -1709,17 +1708,17 @@ func open_chest(ch: Dictionary) -> void:
 	flash_light(cp + Vector2(0, -20), col, 1.2, 1.6)
 	var wp = cp + Vector2(0, 48)
 	if ch.tier == "boss":
-		room.pickups.append(_pickup("weapon", roll_weapon(3, 0.5 + _luck(), [], true), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 6); drop_energy(cp + Vector2(0, 30), 8)
+		room.pickups.append(_pickup("weapon", roll_weapon(3, 0.5 + _luck(), [], true), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 2); drop_energy(cp + Vector2(0, 30), 8)
 	elif ch.tier == "treasure":
-		room.pickups.append(_pickup("weapon", roll_weapon(2, _luck()), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 3); drop_energy(cp + Vector2(0, 30), 5)
+		room.pickups.append(_pickup("weapon", roll_weapon(2, _luck()), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 2); drop_energy(cp + Vector2(0, 30), 5)
 	else:
 		var r = rng.randf()
 		if r < 0.5: room.pickups.append(_pickup("weapon", roll_weapon(0, _luck()), wp, 260.0, Vector2.ZERO, 30.0))
 		elif r < 0.8:
-			drop_coins(cp + Vector2(0, 30), rng.randi_range(3, 5))
+			drop_coins(cp + Vector2(0, 30), 2)
 			if rng.randf() < 0.25: drop_power(cp + Vector2(0, 40), 1.0)
 		else:
-			room.pickups.append(_pickup("item", "heal", cp + Vector2(0, 44), 240.0, Vector2(rng.randf_range(-40, 40), 30), 20.0)); drop_coins(cp + Vector2(0, 30), 3)
+			room.pickups.append(_pickup("item", "heal", cp + Vector2(0, 44), 240.0, Vector2(rng.randf_range(-40, 40), 30), 20.0))
 
 func update_pickups(dt: float) -> void:
 	for i in range(room.pickups.size() - 1, -1, -1):
@@ -2681,7 +2680,7 @@ func hit_prop(pr: Dictionary, dmg: float) -> void:
 			splat(p, 18, Color(1, 1, 1, 0.8))
 		else:
 			juice(p + Vector2(0, -16), Color("#a86d36"), 10, 1.0); juice(p + Vector2(0, -16), Color("#ef4b3f"), 4, 0.8); splat(p, 14, Color(0.47, 0.27, 0.12, 0.45))
-		if rng.randf() < 0.25: drop_coins(p, 1)
+		if rng.randf() < D.COIN_CRATE: drop_coins(p, 1)
 		if rng.randf() < D.CRATE_INGREDIENT: drop_ingredients(p, _crate_ingredient(), 1)
 		drop_power(p, 0.03)
 		World.compute_flow(room, me.pos)
@@ -2914,10 +2913,11 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 		"mouse": sfx("squeak")
 		"mimic":   # its belly was full of loot
 			room.pickups.append(_pickup("weapon", roll_weapon(2, 0.3 + _luck()), e.pos, 260.0, Vector2.ZERO, 30.0))
-			drop_coins(e.pos, 5); drop_energy(e.pos, 3)
+			drop_coins(e.pos, 3); drop_energy(e.pos, 3)
 			float_text(e.pos + Vector2(0, -70), "TREASURE!", Color("#ffdf5a"), 1.3, 22)
 	if e.elite:
-		drop_coins(e.pos, 2 * (1 + perk("hunter"))); drop_power(e.pos, 1.0 if perk("hunter") > 0 else 0.35); drop_energy(e.pos, 3)
+		if rng.randf() < D.COIN_ELITE * (1 + perk("hunter")): drop_coins(e.pos, 1)
+		drop_power(e.pos, 1.0 if perk("hunter") > 0 else 0.35); drop_energy(e.pos, 3)
 		float_text(e.pos + Vector2(0, -e.r * 2.6), "ELITE DOWN!", Color("#ffdf5a"), 1.1, 20)
 	sfx("splat"); add_shake(2)
 	if e.elite: float_text(e.pos + Vector2(0, -e.r * 2 - 14), D.QUIPS_KILL.pick_random(), Color("#ffdf5a"), 0.7, 18)   # only elites earn a quip
