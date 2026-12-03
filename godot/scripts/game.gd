@@ -253,7 +253,7 @@ func _ready() -> void:
 	ent_view = preload("res://scripts/entity_view.gd").new(); ent_view.game = self; add_child(ent_view)
 	fx_view = preload("res://scripts/fx_view.gd").new(); fx_view.game = self; add_child(fx_view)
 	cam = Camera2D.new(); add_child(cam); cam.make_current()
-	me_light = _light(Color(1.0, 0.93, 0.82), 0.3, 3.2, true)
+	me_light = _light(Color(1.0, 0.93, 0.82), 0.3, 2.4, true)
 	boss_light = _light(Color(0.6, 1.0, 0.5), 0.0, 3.0, false)
 	for i in 6: flash_lights.append(_light(Color(1, 0.85, 0.5), 0.0, 1.4, false))
 	for i in 10: grate_lights.append(_light(Color(1.0, 0.5, 0.2), 0.0, 0.9, false))
@@ -262,7 +262,7 @@ func _light(col: Color, energy: float, scl: float, shadows: bool) -> PointLight2
 	var l = PointLight2D.new()
 	l.texture = Art.light_tex; l.texture_scale = scl; l.color = col; l.energy = energy
 	l.shadow_enabled = shadows
-	if shadows: l.shadow_filter = PointLight2D.SHADOW_FILTER_PCF5; l.shadow_color = Color(0.05, 0.02, 0.08, 0.55); l.shadow_filter_smooth = 3.0
+	if shadows: l.shadow_filter = PointLight2D.SHADOW_FILTER_PCF5; l.shadow_color = Color(0.05, 0.02, 0.08, 0.3); l.shadow_filter_smooth = 1.5
 	add_child(l)
 	return l
 
@@ -565,7 +565,7 @@ func lock_room() -> void:
 			p.pos = me.pos + Vector2(rng.randf_range(-20, 20), 0); p.warp += 1; p.remote_t = 0.0
 	sfx("slam"); add_shake(4); World.compute_flow(room, me.pos)
 	if room.type == "combat":
-		room.wave = 0; room.waves = [rng.randi_range(1, 2), 2, rng.randi_range(2, 3), rng.randi_range(2, 3)][fi]; room.wave_t = 0.35
+		room.wave = 0; room.waves = [rng.randi_range(1, 2), 2, rng.randi_range(2, 3), rng.randi_range(2, 3), rng.randi_range(2, 3)][fi]; room.wave_t = 0.35
 	elif room.type == "boss":
 		Snd.play(D.BOSS_DEF[fi].kind); pbul.clear(); Bosses.spawn(self)
 
@@ -797,6 +797,7 @@ func _update_lights(dt: float) -> void:
 		if i < lights.size():
 			l.position = lights[i]; l.energy = 0.5 + 0.15 * sin(t * 3 + lights[i].x)
 		else: l.energy = 0.0
+	for l in [boss_light] + flash_lights + grate_lights: l.visible = l.energy > 0.01
 
 func flash_light(p: Vector2, col: Color, energy = 1.4, scl = 1.4) -> void:
 	var best: PointLight2D = flash_lights[0]
@@ -851,7 +852,7 @@ func float_text(p: Vector2, txt: String, col: Color, life = 0.8, size = 16.0) ->
 func splat(p: Vector2, r: float, col: Color) -> void:
 	var d = {"x": p.x, "y": p.y, "r": r, "col": col, "seed": rng.randi()}
 	room.decals.append(d)
-	if room.decals.size() > 300: room.decals.pop_front()
+	if room.decals.size() > 40: room.decals.pop_front()
 	room_view.queue_redraw()
 	if Lan.role == "host" and Lan.is_live(): _net_fx.append([2, p, r, col.to_html(), d.seed])
 
@@ -1434,6 +1435,9 @@ func _find_interact(p: Player) -> void:
 	var sv = room.stove
 	if sv and not sv.used and p.pos.distance_squared_to(Vector2(sv.x, sv.y + 20)) < 64 * 64:
 		bd = p.pos.distance_squared_to(Vector2(sv.x, sv.y + 20)); p.act = {"kind": "stove", "x": sv.x, "y": sv.y - 70, "verb": "COOK"}
+	var hh = room.hatch   # the exit hatch: the use button goes down, so nobody falls in by mistake
+	if hh and room.type != "lobby" and not hh.used and hh.t > 0.8 and p.pos.distance_squared_to(Vector2(hh.x, hh.y)) < 60 * 60 and p.pos.distance_squared_to(Vector2(hh.x, hh.y)) < bd:
+		bd = p.pos.distance_squared_to(Vector2(hh.x, hh.y)); p.act = {"kind": "hatch", "x": hh.x, "y": hh.y - 60, "verb": "GO DOWN"}
 	for s in room.stations:
 		var d = p.pos.distance_squared_to(Vector2(s.x, s.y + 24))
 		if d < 70 * 70 and d < bd:
@@ -1457,6 +1461,8 @@ func _do_interact(p: Player, a: Dictionary) -> void:
 	elif a.kind == "challenge": start_challenge()
 	elif a.kind == "slot": spin_slot()
 	elif a.kind == "stove": open_stove(p)
+	elif a.kind == "hatch" and room.hatch and not room.hatch.used:
+		room.hatch.used = true; open_perks()   # a perk on the way out of every normal floor
 	elif a.kind == "station": station_opened.emit(a.id)
 
 ## Altar: pay the pact's price, get its gift. Heart prices need a heart to spare; greed needs 30 tips.
@@ -1718,10 +1724,8 @@ func update_interact(dt: float) -> void:
 	var h = room.hatch
 	if h:
 		h.t += dt
-		if h.t > 0.8 and not h.used and _near_any(h.x, h.y, 34):
-			h.used = true
-			if room.type == "lobby": lobby_left.emit()
-			else: open_perks()   # a perk on the way out of every normal floor: 2 a kitchen
+		if h.t > 0.8 and not h.used and room.type == "lobby" and _near_any(h.x, h.y, 34):
+			h.used = true; lobby_left.emit()
 
 func make_shop_stock(f: int) -> Array:
 	var mul = (1.0 + 0.15 * f + 0.03 * floor_n) * (0.5 if mod == "sale" else 1.0) * (1.25 if spice >= 3 else 1.0) * pow(0.75, perk("coupon"))
@@ -1900,13 +1904,13 @@ func cook(pot: Array) -> void:
 	if room.stove: room.stove.used = true
 	stats.dishes = int(stats.get("dishes", 0)) + 1
 	var stew = rng.randi_range(0, 3)   # Mystery Stew: the same surprise for the whole team
-	if Meta.cooked(dish.id):   # a new page in the Cookbook
-		float_text(me.pos + Vector2(0, -116), "NEW RECIPE!  +%d ★" % Meta.COOK_STARS, Color("#8fdcc8"), 2.0, 20); sfx("ready")
+	var fresh: bool = Meta.cooked(dish.id)   # a new page in the Cookbook
+	if fresh: sfx("ready")
+	var said: String = dish.desc if dish.id != "stew" else ["Surprise: +4% damage.", "Surprise: +4% fire rate.", "Surprise: +3% move speed.", "Surprise: 1 heart healed."][stew]
 	for p in players:
 		_eat(p, dish.id, stew)
 		p.buffs.append(dish.id)
-		float_text(p.pos + Vector2(0, -86), dish.name.to_upper() + "!", Color("#ffdf5a"), 1.6, 22)
-		if p != me: toast_for(p, dish.name.to_upper() + "!", dish.desc, Color("#ffdf5a"), 2.6)
+		toast_for(p, dish.name.to_upper() + "!", said + ("   New recipe! +%d ★" % Meta.COOK_STARS if fresh and p == me else ""), Color("#ffdf5a"), 3.2)
 	if room.stove:
 		for i in 10: puff(Vector2(room.stove.x + rng.randf_range(-16, 16), room.stove.y - 40), Color.WHITE, 1.2)
 	sfx("buff"); save_run()
@@ -2036,7 +2040,6 @@ func update_pbullets(dt: float) -> void:
 				dead = true
 				if b.kind != "flame":
 					juice(o, b.col if b.kind == "blob" else Color("#dddddd"), 3, 0.4)
-					if b.kind == "blob": splat(o + Vector2(0, 16), 5, b.col)
 		var mine = w.get("mine")
 		var hr: float = b.r if mine == null else mine.r   # mines go off when a veggie comes near
 		if mine != null and b.age < mine.arm: hr = -999.0
@@ -2411,7 +2414,7 @@ func _lob_land(b: Bullet) -> void:
 			b.hits[e] = true; damage_enemy(e, b.dmg, Vector2.ZERO, false, b.owner)
 	if boss_hittable() and b.pos.distance_to(Vector2(boss.pos.x, boss.pos.y - boss.r)) < b.w.lob.r + boss.r * 0.9:
 		b.hits["boss"] = true; Bosses.damage(self, b.dmg, false, false, b.owner)
-	juice(b.pos, b.col, 6, 0.8); splat(b.pos + Vector2(0, 16), 7, b.col)
+	juice(b.pos, b.col, 6, 0.8)
 
 ## Jelly Bean Blaster: a bean sticks to what it hit; at w.stick.max beans they all pop.
 func _stick_bean(tg, is_boss: bool, b: Bullet) -> void:

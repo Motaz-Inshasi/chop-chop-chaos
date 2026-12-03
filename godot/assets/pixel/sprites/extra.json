@@ -870,5 +870,101 @@
   "oy": 9,
   "frames": 1,
   "fps": 6
+ },
+ "perk_battery": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_orbs": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_coupon": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_savings": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_slotclub": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_tipjar": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_garden": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_feet": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_glass": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_greedy": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_combo": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_strike": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
  }
 }

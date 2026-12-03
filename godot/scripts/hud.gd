@@ -11,7 +11,7 @@ const TUT_TEXT = {
 	"dash": ["DASH", "Tap the arrows button to zip through danger", "SPACE or right click to zip through danger"],
 	"weapon": ["NEW WEAPON", "Walk to the weapon and tap the hand button", "Walk to the weapon and press E", "Fancy weapons spend ENERGY (the blue bar). Your starter gun is always free."],
 	"ult": ["ULTIMATE", "It's charged! Tap the glowing button", "It's charged! Press R"],
-	"go": ["GO COOK!", "Clear rooms, grab loot, find the exit hatch. Floor 5 has a boss!", "Clear rooms, grab loot, find the exit hatch. Floor 5 has a boss!"],
+	"go": ["GO COOK!", "Clear rooms, grab loot, find the exit hatch. Each kitchen ends with a boss!", "Clear rooms, grab loot, find the exit hatch. Each kitchen ends with a boss!"],
 }
 const TUT_BTN = {"shoot": "fire", "dash": "dash", "weapon": "use", "ult": "ult"}
 var game
@@ -143,13 +143,18 @@ func otext(p: Vector2, s: String, size: int, col: Color, align = 0, outline = 4)
 	var at = Vector2(x, p.y + size * 0.35)
 	draw_string(Art.font_outlined if outline > 0 else font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
-func _heart(c: Vector2, fill: float, s = 1.0) -> void:
+## cap < 1: the last container of an odd max is half a heart, so full health never shows an empty half.
+func _heart(c: Vector2, fill: float, s = 1.0, cap = 1.0) -> void:
 	var info = Art.info.heart
 	var tex: Texture2D = Art.px.get("heart", info.tex)
 	var k = 0.5 if Art.px.has("heart") else 2.0   # texture pixels per game unit (pixel art or the baked sprite)
 	var w: float = info.w * s
 	var h: float = info.h * s
-	Art.draw(self, "heart_empty", c, 0, false, 0, Vector2(s, s))
+	if cap >= 1.0: Art.draw(self, "heart_empty", c, 0, false, 0, Vector2(s, s))
+	else:
+		var e = Art.info.heart_empty
+		var ek = 0.5 if Art.px.has("heart_empty") else 2.0
+		draw_texture_rect_region(Art.px.get("heart_empty", e.tex), Rect2(c.x - w / 2, c.y - h / 2, w * cap, h), Rect2(0, 0, e.w * ek * cap, e.h * ek))
 	if fill > 0:
 		draw_texture_rect_region(tex, Rect2(c.x - w / 2, c.y - h / 2, w * fill, h), Rect2(0, 0, info.w * k * fill, info.h * k))
 
@@ -166,7 +171,7 @@ func _draw() -> void:
 	for i in hearts:
 		var jolt = Vector2(sin(t * 70.0 + i) * 4.0, cos(t * 55.0 + i * 2.0) * 2.0) * _hurt_k
 		var hop = -absf(sin(_heal_k * PI * 2.0 + i * 0.6)) * 6.0 * _heal_k
-		_heart(Vector2(L + 14 + i * 30, Tp + 16 + hop) + jolt, clampf((me.hp - i * 2) / 2.0, 0, 1), 1.5 * (1.0 + 0.2 * _heal_k))
+		_heart(Vector2(L + 14 + i * 30, Tp + 16 + hop) + jolt, clampf((me.hp - i * 2) / 2.0, 0, 1), 1.5 * (1.0 + 0.2 * _heal_k), clampf((me.max_hp - i * 2) / 2.0, 0, 1))
 	var cp = 1.0 + 0.45 * sin(_coin_k * PI)
 	Art.draw(self, "coin", Vector2(L + 12, Tp + 48), 0, false, 0, Vector2(1.3, 1.3) * cp)
 	draw_set_transform(Vector2(L + 28, Tp + 48), 0, Vector2(cp, cp))
@@ -364,7 +369,7 @@ func _partner(x0: float, Tp: float) -> void:
 		otext(Vector2(x0 + 2, Tp + 16), D.short_name(p.ch).to_upper(), 11, col, -1, 3)
 		if p.dead: otext(Vector2(x0 + 50, Tp + 16), "DOWN!", 12, Color("#ff6a5e") if int(g.t * 4) % 2 else CREAM, -1, 3)
 		else:
-			for i in int(ceil(p.max_hp / 2.0)): _heart(Vector2(x0 + 56 + i * 17, Tp + 16), clampf((p.hp - i * 2) / 2.0, 0, 1), 0.85)
+			for i in int(ceil(p.max_hp / 2.0)): _heart(Vector2(x0 + 56 + i * 17, Tp + 16), clampf((p.hp - i * 2) / 2.0, 0, 1), 0.85, clampf((p.max_hp - i * 2) / 2.0, 0, 1))
 
 ## A running challenge: its name, the count toward the goal and the seconds left, under the floor name.
 func _challenge_bar(s: Vector2, Tp: float) -> void:
@@ -550,6 +555,10 @@ func _tooltip_box(s: Vector2, a: Dictionary, key: String) -> void:
 		body = ["Put 3 ingredients from your pantry in the pot.", "Chopped veggies drop them."]
 		foot = key + "COOK" + ("" if have >= 3 else "  (you have %d)" % have)
 		if have < 3: foot_col = Color("#ff6a5e")
+	elif a.kind == "hatch":
+		title = "The Exit Hatch"; tcol = Color("#8fdcc8"); tag = "NEXT FLOOR"
+		body = ["Down to the next floor. Grab the loot first!"]
+		foot = key + "GO DOWN"
 	elif a.kind == "altar":
 		var pact: Dictionary = D.PACTS[g.room.altar.pact]
 		title = pact.name; tcol = Color(pact.col); tag = "ALTAR  ·  ONE PACT ONLY"
@@ -585,21 +594,25 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 	var foot_col = Color("#ffdf5a")
 	var key = "TAP " if touch else "[E] "
 	var wid = ""
-	if a.kind == "altar" or a.kind == "slot" or a.kind == "challenge" or a.kind == "stove" or a.kind == "station":
+	if a.kind in ["altar", "slot", "challenge", "stove", "station", "hatch"]:
 		_tooltip_box(s, a, key)
 		return
 	if a.kind == "weapon": wid = a.id
 	elif a.get("item_kind", "") == "weapon": wid = a.id
+	var stats = []   # a weapon's stat row: [label, value, colour]; the last cell pictures melee or ranged
 	if wid != "":
 		var d: Dictionary = D.WEAPONS[wid]
-		title = d.name; tcol = D.RARITY[d.tier].col; tag = D.RARITY[d.tier].name.to_upper() + ("  ·  MELEE" if d.has("melee") else "")
-		body.append("DMG %s%s   ·   RATE %s/s" % [g.fmt(d.dmg), (" x%d" % d.count) if d.count > 1 else "", g.fmt(d.rate)])
+		title = d.name; tcol = D.RARITY[d.tier].col; tag = D.RARITY[d.tier].name.to_upper()
+		var cost = D.shot_cost(wid)
+		stats = [["DMG", g.fmt(d.dmg) + ("x%d" % d.count if d.count > 1 else ""), Color("#ff8a6a")],
+			["ENERGY", "FREE" if cost == 0 else g.fmt(cost), Color("#4fc3ff")],
+			["RATE", g.fmt(d.rate) + "/s", Color("#ffdf5a")],
+			["CRIT", "%d%%" % roundi(100 * (d.get("crit", 0.0) + 0.1 * g.perk("strike"))), Color("#ffb03a")],
+			["MELEE" if d.has("melee") else "RANGED", "", CREAM]]
+		body.append(d.trait)
 		if me.weapons.has(wid):
 			var lv = int(me.wlv.get(wid, 0))
 			body.append("MAXED - trade it for %d tips" % D.MAXED_TIPS if lv >= D.WEAPON_MAX_LV else "UPGRADE yours +%d -> +%d: +25%% damage, +10%% fire rate" % [lv, lv + 1])
-		var cost = D.shot_cost(wid)
-		body.append("ENERGY  FREE" if cost == 0 else "ENERGY  %s per shot" % g.fmt(cost))
-		body.append(d.trait)
 	else:
 		var inf = D.item_info(a.id)
 		title = inf.name; tcol = Color(inf.col); tag = "INSTANT" if a.id == "heart" else "BELT ITEM"
@@ -610,10 +623,11 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		var afford: bool = g.stats.coins >= a.price
 		foot = key + "BUY  ·  %d tips" % a.price + ("" if afford else "  (you have %d)" % g.stats.coins)
 		if not afford: foot_col = Color("#ff6a5e")
-	var w = 264.0
+	var w = 284.0 if stats else 264.0
 	var lines = []
 	for b in body: lines.append_array(_wrap(b, 12, w - 24))
-	var h = 46 + lines.size() * 16 + 26
+	var top = 94 if stats else 48   # where the text starts: under the header band, and under the stat row
+	var h = top - 2 + lines.size() * 16 + 26
 	var sp: Vector2 = g.get_viewport().get_canvas_transform() * Vector2(a.x, a.y)
 	var x = clampf(sp.x - w / 2, 8, s.x - w - 8)
 	var y = clampf(sp.y - h - 8, 8, s.y - h - 8)
@@ -621,7 +635,20 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 	else: _shape(Rect2(x, y, w, h), Color(0.09, 0.06, 0.11, 0.92), tcol, 3, 14)
 	otext(Vector2(x + 12, y + 18), title, 17, tcol, -1, 3)
 	draw_string(font, Vector2(x + 12, y + 41), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, tcol)
-	for i in lines.size(): draw_string(font, Vector2(x + 12, y + 60 + i * 16), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CREAM)
+	var cw = (w - 24 - 4 * 5) / 5.0
+	for i in stats.size():
+		var cr = Rect2(x + 12 + i * (cw + 5), y + 54, cw, 36)
+		draw_rect(cr, Color(0, 0, 0, 0.35))
+		draw_rect(Rect2(cr.position.x, cr.end.y - 2, cw, 2), Color(stats[i][2], 0.6))
+		draw_string(font, cr.position + Vector2(0, 12), stats[i][0], HORIZONTAL_ALIGNMENT_CENTER, cw, 10, Color(CREAM, 0.6))
+		if stats[i][1] != "": draw_string(font, cr.position + Vector2(0, 29), stats[i][1], HORIZONTAL_ALIGNMENT_CENTER, cw, 13, stats[i][2])
+		elif stats[i][0] == "MELEE":   # a little blade
+			draw_line(cr.get_center() + Vector2(-6, 10), cr.get_center() + Vector2(6, -2), CREAM, 3.0)
+			draw_line(cr.get_center() + Vector2(-8, 5), cr.get_center() + Vector2(-2, 11), Color("#c8a050"), 3.0)
+		else:   # a shot with its trail
+			draw_circle(cr.get_center() + Vector2(5, 5), 4.0, CREAM)
+			for dy in [2, 8]: draw_line(cr.get_center() + Vector2(-9, dy), cr.get_center() + Vector2(-1, dy), Color(CREAM, 0.5), 2.0)
+	for i in lines.size(): draw_string(font, Vector2(x + 12, y + top + 12 + i * 16), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CREAM)
 	draw_string(font, Vector2(x + 12, y + h - 11), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, foot_col)
 
 ## A weapon's info box: the rarer, the richer the frame - Common plain, Uncommon a header band, Rare corner studs,

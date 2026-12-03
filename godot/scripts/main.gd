@@ -450,7 +450,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if not in_play(): return
 		if k == KEY_SPACE or k == KEY_SHIFT: _act("dash")
 		elif k == KEY_Q: _act("swap")
-		elif k == KEY_E or k == KEY_F: _act("use")
+		elif k == KEY_E or k == KEY_F or k == KEY_ENTER or k == KEY_KP_ENTER: _act("use")
 		elif k == KEY_R or k == KEY_X: _act("ult")
 		elif k >= KEY_1 and k <= KEY_4: _act("item%d" % (k - KEY_1))
 	elif ev is InputEventMouseButton and ev.pressed and in_play():
@@ -759,7 +759,10 @@ func _test_hook(args: Array) -> void:
 		g.start_floor(0, 1)
 		await _wait(0.4)
 		g.room.hatch = {"x": g.me.pos.x, "y": g.me.pos.y, "t": 1.0, "used": false}
-		await _wait(0.4)
+		await _wait(0.1)
+		if g.state != "play": bad.append("the hatch opened the perks before the use button")
+		g.me.inp.use = true   # the exit hatch waits for the use button
+		await _wait(0.3)
 		if g.state != "perk" or menu.screen != "perks": bad.append("no perk screen after floor 2: %s %s" % [g.state, menu.screen])
 		await _wait(1.2)
 		_grab().save_png(out + "/perks.png")
@@ -2833,6 +2836,8 @@ func _test_hook(args: Array) -> void:
 				if r.type == "exit": game.enter_room(r, ""); break
 			await get_tree().create_timer(1.0).timeout
 			game.me.pos = Vector2(game.room.hatch.x, game.room.hatch.y) if game.room.hatch else game.me.pos
+			await get_tree().create_timer(0.2).timeout
+			game.me.inp.use = true
 			await get_tree().create_timer(2.0).timeout
 			print("EXIT rooms=", types, " now floor ", D.floor_name(game.abs_floor() + 1), " boss_floor=", game.boss_floor(), " banner=", game.banner.title if game.banner else "-")
 		if "--shop" in args:
