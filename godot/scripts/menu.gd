@@ -1005,6 +1005,11 @@ func show_coop() -> void:
 	_clear(); screen = "coop"; _scrim()
 	var v = _column(10)
 	v.add_child(label("Co-op", 40, TOMATO, 10))
+	if OS.has_feature("web"):   # browsers can't open the local Wi-Fi link co-op uses
+		v.add_child(label("Co-op needs the Android app: two phones on the same Wi-Fi or hotspot.\nThe browser version is solo only.", 16, CREAM, 5))
+		v.get_child(v.get_child_count() - 1).custom_minimum_size = Vector2(600, 0)
+		var b = button("Back", CREAM, 20, INK); v.add_child(b); b.pressed.connect(main.leave_to_title)
+		b.grab_focus(); return
 	v.add_child(label("Two phones, one kitchen. Put both on the same Wi-Fi, or turn on a hotspot on one phone and connect the other to it. No internet needed.", 16, CREAM, 5))
 	v.get_child(v.get_child_count() - 1).custom_minimum_size = Vector2(600, 0)
 	var r = _row(14)

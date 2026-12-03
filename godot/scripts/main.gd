@@ -52,7 +52,7 @@ func _ready() -> void:
 	hud = preload("res://scripts/hud.gd").new(); hud.game = game; hud.main = self; hl.add_child(hud)
 	var ml = CanvasLayer.new(); ml.layer = 20; add_child(ml)
 	menu = preload("res://scripts/menu.gd").new(); menu.main = self; ml.add_child(menu)
-	hud.touch = DisplayServer.is_touchscreen_available() and OS.has_feature("mobile")
+	hud.touch = DisplayServer.is_touchscreen_available() and (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"))
 	apply_gfx()
 	Lan.connected.connect(_on_lan_connected)
 	Lan.disconnected.connect(_on_lan_lost)
