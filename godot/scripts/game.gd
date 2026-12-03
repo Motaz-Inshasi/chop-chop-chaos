@@ -513,9 +513,10 @@ func enter_room(r: World.Room, moved: String, who: Player = null) -> void:
 	enemies.clear(); pbul.clear(); ebul.clear(); mortars.clear(); hazards.clear(); turrets.clear(); strikes.clear(); icicles.clear(); vents.clear(); hazard_t = 2.0; ramp.clear()
 	var shift = Vector2(World.DIRS[moved]) * World.stride() if moved != "" else Vector2.ZERO
 	var w: Player = who if who else me
-	if moved != "" and World.box_free(r, w.pos - shift, w.r):
+	if moved != "" and World.box_free(r, w.pos - shift, w.r, D.FOOT_RY):
 		_carry_team(w, shift)
 	elif moved != "":
+		cam.position -= shift   # same coordinates as the room, so the screen glides to the door instead of leaping a room over
 		var ent: String = World.OPP[moved]
 		var p = me
 		if ent == "E": p.pos = Vector2(D.RW * T - 26, (D.CY + 0.5) * T + 8); p.vel = Vector2(-260, 0)

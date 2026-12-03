@@ -65,19 +65,21 @@ func _ready() -> void:
 	var args = OS.get_cmdline_user_args()
 	if args.size() > 0: _test_hook(args)
 
-## Android: on some phones a volume press brings the status and navigation bars back for good, and the game
-## squeezes in between them like a web page. Hide them again when the window shrinks or comes back into focus.
+## Android: on some phones a volume press brings the status and navigation bars back for good. Godot can't see it
+## (its mode still says full screen and the window keeps its size), so ask Android itself every second, and when
+## the bars show, hide them the way the engine does when the app resumes.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_IN: _hide_bars(true)
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN: _hide_bars()
 
-func _hide_bars(force := false) -> void:
-	if OS.get_name() != "Android": return
-	var sz: Vector2i = DisplayServer.window_get_size()
-	var full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN and sz.x >= _full_size.x and sz.y >= _full_size.y
-	_full_size = _full_size.max(sz)
-	if full and not force: return
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)   # off and on: asking for the mode it thinks it's in does nothing
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+func _hide_bars() -> void:
+	if not Engine.has_singleton("AndroidRuntime"): return
+	if JavaClassWrapper.wrap("android.os.Build$VERSION").SDK_INT < 30: return   # shortcut: isVisible needs Android 11+, older phones keep the bug
+	var rt = Engine.get_singleton("AndroidRuntime")
+	var act = rt.getActivity()
+	act.runOnUiThread(rt.createRunnableFromGodotCallable(func():
+		var ins = act.getWindow().getDecorView().getRootWindowInsets()
+		if ins != null and ins.isVisible(7): act.getGodot().enableImmersiveMode(true, true)   # 7 = WindowInsets.Type.systemBars()
+	))
 
 func in_play() -> bool:
 	return playing and not paused
@@ -523,7 +525,6 @@ func _process(dt: float) -> void:
 var test_move = Vector2.ZERO
 var test_fire = false
 var _bars_t = 0.0
-var _full_size = Vector2i.ZERO
 
 ## Test screenshots: the game renders in linear HDR (hdr_2d), so the viewport image is linear; encode it to sRGB
 ## like the screen does, or dark kitchens come out nearly black. shortcut: 8-bit linear bands the darkest shades.
@@ -2052,12 +2053,16 @@ func _test_hook(args: Array) -> void:
 		var wcam = func() -> Vector2: return Vector2(g.room.gx, g.room.gy) * World.stride() + g.cam.position
 		var step = 0.0
 		var cstep = 0.0
-		for d in a.doors:   # out of every door of the first room and back
+		for run in a.doors.size() * 2:   # out of every door of the first room and back: down the middle, then hugging a corridor wall
+			var d: String = a.doors.keys()[run / 2]
+			var hug = run % 2 == 1   # a chef along the wall of an east/west corridor used to be thrown back to the door, the screen with it
 			var b: World.Room = a.doors[d]
 			b.cleared = true   # no lock-in: the walk back needs the door open
 			g.me.pos = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+			if hug and (d == "E" or d == "W"): g.me.pos.y = (D.CY - 1) * D.TILE + D.FOOT_RY + 1
+			elif hug: g.me.pos.x = (D.CX - 1) * D.TILE + g.me.r + 1
 			g.snap_camera()
-			var shot = false
+			var shot = hug
 			for leg in [[d, b], [World.OPP[d], a]]:
 				test_move = Vector2(World.DIRS[leg[0]])
 				var p0 = world.call()
