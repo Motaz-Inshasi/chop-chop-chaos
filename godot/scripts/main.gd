@@ -258,8 +258,8 @@ func _on_ended(win: bool) -> void:
 	reward.missions = Meta.track_run(game.stats, win, solo_daily)
 	reward.achs = Meta.check_achievements(game.stats, win, true)
 	if not st.is_empty():
-		reward.story = st.merged(Meta.finish_story(st.ch, st.lv) if done else {})
-		if reward.story.get("freed", false): reward.newly.append(st.ch)
+		if done: Meta.finish_story(st.ch, st.lv)
+		reward.story = st
 	if done: menu.show_chapter(st.ch, st.lv, menu.show_end.bind(win, game.stats, true, reward))
 	else: menu.show_end(win, game.stats, coop != "guest", reward)
 
@@ -651,7 +651,31 @@ func _test_hook(args: Array) -> void:
 			game.next_floor()
 			await get_tree().create_timer(1.3).timeout
 		var want = ["1-1:exit", "1-2:exit", "1-3:boss", "2-1:exit", "2-2:exit", "2-3:boss", "3-1:exit"]
-		print("PROGRESS ", seen, " theme=", game.theme.key, " bad=", [] if seen == want else ["floors go %s" % [seen]])
+		var bad = [] if seen == want else ["floors go %s" % [seen]]
+		var mr = RandomNumberGenerator.new(); mr.seed = 7
+		for f in 5:
+			for k in 80:   # the exit/boss at least D.EXIT_DIST rooms in, only fights next to the start, a shop and a treasure room
+				var rs: Array = World.make_floor(f, mr, k % 2 == 0)
+				var st0: World.Room = rs[0]
+				var dist = {st0: 0}
+				var q = [st0]
+				while q.size():
+					var r0: World.Room = q.pop_front()
+					for dd in r0.doors:
+						if not dist.has(r0.doors[dd]): dist[r0.doors[dd]] = dist[r0] + 1; q.append(r0.doors[dd])
+				var goal = rs.filter(func(r): return r.type in ["exit", "boss"])
+				if goal.size() != 1 or dist[goal[0]] < D.EXIT_DIST: bad.append("kitchen %d: exit %s rooms in" % [f + 1, goal.map(func(r): return dist[r])])
+				for dd in st0.doors:
+					if st0.doors[dd].type != "combat": bad.append("kitchen %d: a %s next to the start" % [f + 1, st0.doors[dd].type])
+				for ty in ["shop", "treasure"]:
+					if not rs.any(func(r): return r.type == ty): bad.append("kitchen %d: no %s" % [f + 1, ty])
+		var fight = game.rooms.filter(func(r): return r.type == "combat")[0]
+		game.enter_room(fight, ""); game.lock_room()
+		var total = 0
+		while game.room.wave < game.room.waves:
+			game.spawn_wave(); total += game.enemies.size(); game.enemies.clear()
+		if total < D.ROOM_VEGGIES or game.room.waves < 2: bad.append("a fight had %d veggies in %d waves" % [total, game.room.waves])
+		print("PROGRESS ", seen, " theme=", game.theme.key, " fight=", total, "/", game.room.waves, " bad=", bad.slice(0, 6))
 		get_tree().quit()
 		return
 	if "--dailytest" in args:   # daily challenge: same floors, every twist applied, rewards and missions settle
@@ -948,13 +972,12 @@ func _test_hook(args: Array) -> void:
 			if menu.screen != "story": bad.append("level %d: no chapter screen (%s)" % [lv, menu.screen])
 			if lv == 0: await _wait(3.0); _grab().save_png(out + "/chapter.png")
 			if int(Meta.story.get("coco", 0)) != lv + 1: bad.append("level %d: story progress %s" % [lv, Meta.story])
-			if lv < 2 and Meta.is_unlocked("coco"): bad.append("coco unlocked after %d chapters" % (lv + 1))
+			if Meta.is_unlocked("coco"): bad.append("coco unlocked for free after %d chapters" % (lv + 1))
 			for c in menu._box.get_children():
 				if c is HBoxContainer: c.get_child(0).pressed.emit()   # Continue
 			await _wait(0.8)
 			if menu.screen != "end": bad.append("level %d: Continue did not reach the end screen" % lv)
 		_grab().save_png(out + "/end.png")
-		if not Meta.is_unlocked("coco"): bad.append("three chapters did not unlock Coco")
 		if Meta.spice_max != 0 or int(Meta.best.wins) != wins0: bad.append("a mission counted as a won run (spice_max %d wins %d)" % [Meta.spice_max, Meta.best.wins])
 		# a lost mission: the end screen says so and Try again keeps the level
 		start_story("tex", 1)
@@ -979,8 +1002,6 @@ func _test_hook(args: Array) -> void:
 		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
 		Meta.tutorial_done = true
 		Meta.unlocked.erase("pip")
-		Meta.pets_owned = {"peep": true, "whisk": true}
-		if not Meta.check_unlocks({"bosses": 0, "kills": 0}, false).has("pip"): bad.append("two pets did not unlock Pip")
 		my_char = "pip"
 		_start_run()
 		await _wait(0.4)
@@ -1022,10 +1043,6 @@ func _test_hook(args: Array) -> void:
 		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
 		Meta.tutorial_done = true
 		Meta.unlocked.erase("fizz")
-		var ten = {}
-		for a10 in D.ACHIEVEMENTS.slice(0, 10): ten[a10.id] = true
-		Meta.achs = ten
-		if not Meta.check_unlocks({"bosses": 0, "kills": 0}, false).has("fizz"): bad.append("10 trophies did not unlock Dr. Fizz")
 		my_char = "fizz"
 		_start_run()
 		await _wait(0.4)
@@ -1075,7 +1092,6 @@ func _test_hook(args: Array) -> void:
 		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
 		Meta.tutorial_done = true
 		Meta.unlocked.erase("tex")
-		if not Meta.check_unlocks({"bosses": 0, "kills": 0}, true).has("tex"): bad.append("a win did not unlock Tex")
 		my_char = "tex"
 		_start_run()
 		await _wait(0.4)
@@ -1129,7 +1145,6 @@ func _test_hook(args: Array) -> void:
 		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
 		Meta.tutorial_done = true
 		Meta.unlocked.erase("mei")
-		if not Meta.check_unlocks({"bosses": 0, "kills": 0, "challenges": 1}, false).has("mei"): bad.append("a won challenge did not unlock Mei")
 		my_char = "mei"
 		_start_run()
 		await _wait(0.4)
@@ -1176,7 +1191,6 @@ func _test_hook(args: Array) -> void:
 		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
 		Meta.tutorial_done = true
 		Meta.unlocked.erase("coco")
-		if not Meta.check_unlocks({"bosses": 0, "kills": 0, "coop": 1}, false).has("coco"): bad.append("co-op run did not unlock Coco")
 		my_char = "coco"
 		_start_run()
 		await _wait(0.4)
@@ -1467,7 +1481,7 @@ func _test_hook(args: Array) -> void:
 		menu.show_trophies()
 		await _wait(0.8)
 		_grab().save_png(out + "/trophies.png")
-		menu.show_end(true, st, true, {"earned": 100, "parts": [["Victory", 40]], "newly": [], "achs": end.slice(0, 3)})
+		menu.show_end(true, st, true, {"earned": 100, "parts": [["Victory", 40]], "achs": end.slice(0, 3)})
 		await _wait(1.2)
 		_grab().save_png(out + "/trophy_end.png")
 		menu.show_title()
@@ -1521,7 +1535,7 @@ func _test_hook(args: Array) -> void:
 		menu.sel = "gusto"; menu.show_chars("")
 		await _wait(0.8)
 		_grab().save_png(out + "/spice_chars.png")
-		menu.show_end(true, st.merged({"spice": 4}), true, {"earned": 120, "parts": [["Victory", 40], ["Spice 4", 80]], "newly": [], "spice_up": 5})
+		menu.show_end(true, st.merged({"spice": 4}), true, {"earned": 120, "parts": [["Victory", 40], ["Spice 4", 80]], "spice_up": 5})
 		await _wait(1.2)
 		_grab().save_png(out + "/spice_end.png")
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()

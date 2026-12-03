@@ -219,18 +219,18 @@ const CRAFT_STARS = [10, 20, 35, 55, 80, 120]   # the workbench, by rarity
 
 const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna", "coco", "mei", "tex", "fizz", "pip"]
 const UNLOCKS = {
-	"rosa": {"cost": 40, "goal": "boss1", "text": "Beat King Cabbage"},
-	"brutus": {"cost": 60, "goal": "boss2", "text": "Beat Sundae Supreme"},
-	"yuki": {"cost": 80, "goal": "kills", "text": "Chop 250 veggies in total"},
-	"nonna": {"cost": 100, "goal": "boss3", "text": "Beat Chili Con Carnage"},
-	"coco": {"cost": 150, "goal": "coop", "text": "Play a run in co-op"},
-	"mei": {"cost": 130, "goal": "challenge", "text": "Win a challenge room"},
-	"tex": {"cost": 160, "goal": "win", "text": "Win a run"},
-	"fizz": {"cost": 180, "goal": "trophies", "text": "Earn 10 trophies"},
-	"pip": {"cost": 140, "goal": "pets", "text": "Adopt a second pet"},
+	"rosa": {"cost": 40},
+	"brutus": {"cost": 60},
+	"yuki": {"cost": 80},
+	"nonna": {"cost": 100},
+	"coco": {"cost": 150},
+	"mei": {"cost": 130},
+	"tex": {"cost": 160},
+	"fizz": {"cost": 180},
+	"pip": {"cost": 140},
 }
 # Chef stories: one mission per chef, beaten at the 3 STORY_LV levels in order. Each win opens the next
-# chapter of the chef's past; all 3 give a locked chef for free. Story runs are solo, played as that chef
+# chapter of the chef's past (a locked chef is still bought with stars). Story runs are solo, played as that chef
 # (even a locked one). "key" = what the mission counts (game.story_add / game._story_kill).
 const STORY_LV = [{"name": "Apprentice", "spice": 0}, {"name": "Sous Chef", "spice": 2}, {"name": "Head Chef", "spice": 4}]
 const STORIES = {
@@ -317,6 +317,7 @@ const INGREDIENT_OF = {"tomato": "veg", "onion": "veg", "carrot": "veg", "brocco
 	"cone": "sweet", "bubbly": "sweet",
 	"boss:cabbage": "greens", "boss:sundae": "sweet", "boss:chili": "spice", "boss:kraken": "protein", "boss:fromage": "sweet"}
 const INGREDIENT_DROP = 0.35   # chance a chopped veggie drops one; elites always drop two, bosses three
+const CRATE_INGREDIENT = 0.4   # chance a broken crate or sack drops one, mostly of a kind this kitchen's veggies don't drop
 const PANTRY_MAX = 9           # of each kind
 # What 3 ingredients cook into at a stove (the order in the pot doesn't matter). Every dish is a small bonus for the rest
 # of the run: there is a stove on every normal floor, so they add up. Any other mix is Mystery Stew (the last entry).
@@ -505,7 +506,9 @@ const WEAPON_MAX_LV = 3
 const LV_DMG = 0.25
 const LV_RATE = 0.10
 const UPGRADE_DROP = 0.08   # was 0.25: copies of a carried weapon came up far too often
-const COIN_KILL = 0.6      # chance a chopped veggie drops a coin (was 1-2 every time: far too many tips)
+const COIN_KILL = 0.2      # chance a chopped veggie drops a coin (0.6 before fights had 20+ veggies and floors more rooms)
+const ROOM_VEGGIES = 20    # veggies in a fight room on the first floor of kitchen 1, over 2+ waves (game.lock_room)
+const EXIT_DIST = 5        # the exit or boss room is at least this many rooms from the start (World.make_floor)
 const MAXED_TIPS = 15
 # Altars: some floors have an extra room with one pact: a price and a gift, taken once (game.take_pact).
 const ALTAR_CHANCE = 0.35

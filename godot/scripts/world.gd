@@ -31,6 +31,7 @@ class Room:
 	var hatch = null
 	var wave = 0
 	var waves = 0
+	var left = 0              # veggies still to come in this fight (game.lock_room, spawn_wave)
 	var wave_t = 0.0
 	var flow = PackedInt32Array()
 	var idx = 0
@@ -76,7 +77,7 @@ static func floor_variant(theme_key: String, x: int, y: int, idx: int) -> int:
 ## A floor of kitchen `fi`. Boss floors are bigger and end in the boss room; normal floors are small and end
 ## in an exit room with the hatch down. Every floor has a shop and a treasure room with a free chest.
 static func make_floor(fi: int, rng: RandomNumberGenerator, boss_floor = true) -> Array:
-	var want: int = [7, 9, 10, 10, 11][min(fi, 4)] if boss_floor else (6 if fi < 2 else 7)
+	var want: int = [9, 9, 10, 10, 11][min(fi, 4)] if boss_floor else (8 if fi < 2 else 9)
 	var map = {}
 	var rooms: Array = []
 	var add = func(gx: int, gy: int) -> Room:
@@ -84,6 +85,15 @@ static func make_floor(fi: int, rng: RandomNumberGenerator, boss_floor = true) -
 		map[Vector2i(gx, gy)] = r; rooms.append(r); return r
 	var start: Room = add.call(0, 0); start.type = "start"; start.cleared = true
 	var guard = 0
+	# first a corridor of D.EXIT_DIST rooms, so the exit (or the boss) is never closer than that to the start
+	var tip: Room = start
+	while rooms.size() <= D.EXIT_DIST and guard < 400:
+		guard += 1
+		var dk: String = DIRS.keys()[rng.randi_range(0, 3)]
+		var n: Vector2i = Vector2i(tip.gx, tip.gy) + DIRS[dk]
+		if map.has(n): continue
+		var nr: Room = add.call(n.x, n.y)
+		tip.doors[dk] = nr; nr.doors[OPP[dk]] = tip; tip = nr
 	while rooms.size() < want and guard < 4000:
 		guard += 1
 		var base: Room = rooms[rng.randi_range(0, rooms.size() - 1)]
@@ -107,17 +117,19 @@ static func make_floor(fi: int, rng: RandomNumberGenerator, boss_floor = true) -
 	leaves.sort_custom(func(a, b): return dist[a] > dist[b])
 	var boss_room: Room = leaves[0] if leaves.size() > 0 else rooms[rooms.size() - 1]
 	boss_room.type = "boss" if boss_floor else "exit"
-	var tr = leaves[1] if leaves.size() > 1 else null
+	# the first room a chef walks into is always a fight: no shop or treasure right next to the start
+	var side = leaves.slice(1).filter(func(r): return dist[r] >= 2)
+	var tr = side[0] if side.size() > 0 else null
 	if tr == null:
-		for r in rooms: if r.type == "combat": tr = r; break
+		for r in rooms: if r.type == "combat" and dist[r] >= 2: tr = r; break
 	if tr: tr.type = "treasure"
-	var sh = leaves[2] if leaves.size() > 2 else null
+	var sh = side[1] if side.size() > 1 else null
 	if sh == null:
 		for r in rooms:
-			if r.type == "combat" and r.doors.size() <= 2: sh = r; break
+			if r.type == "combat" and dist[r] >= 2 and r.doors.size() <= 2: sh = r; break
 	if sh == null:
 		for r in rooms:
-			if r.type == "combat": sh = r; break
+			if r.type == "combat" and dist[r] >= 2: sh = r; break
 	if sh: sh.type = "shop"
 	# some floors hide a treasure room behind a cracked wall of an ordinary fight room
 	if rng.randf() < D.SECRET_CHANCE:

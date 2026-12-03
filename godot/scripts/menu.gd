@@ -786,8 +786,7 @@ func show_unlock(id: String, coop_role: String) -> void:
 	var v = _column(10)
 	v.add_child(_chef_pic(id, "classic", Vector2(120, 120), 1.4))
 	v.add_child(label("%s - %s" % [c.name, c.title], 28, Color(c.col), 8))
-	var by_story = "\nor finish %s's story (%d/3 chapters)" % [D.short_name(id), int(Meta.story.get(id, 0))] if coop_role == "" else ""
-	v.add_child(label("Unlock: %s\nor spend ★ %d stars%s" % [u.text, u.cost, by_story], 17, CREAM, 5))
+	v.add_child(label("Unlock for ★ %d stars" % u.cost, 17, CREAM, 5))
 	v.add_child(_stars_label())
 	var r = _row(14)
 	var sto: Button = null
@@ -824,7 +823,6 @@ func show_story(id: String) -> void:
 		if i == mini(done, D.STORY_LV.size() - 1): first = b
 	var foot = "Each mission you beat opens the next chapter."
 	if done >= D.STORY_LV.size(): foot = "Story complete!"
-	elif not Meta.is_unlocked(id): foot = "Finish all 3 chapters to unlock %s for free!" % D.short_name(id)
 	v.add_child(label(foot, 16, MUSTARD, 5))
 	var br = _row(14)
 	var back = button("Back", MINT, 22, INK); br.add_child(back)
@@ -1137,8 +1135,6 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 		if reward.get("spice_up", 0) > 0:
 			var su: int = reward.spice_up
 			v.add_child(label("SPICE %d UNLOCKED: %s!  Pick it on the chef screen." % [su, D.SPICE[su - 1].name.to_upper()], 20, Color(D.SPICE_COL), 7))
-		for id in reward.newly:
-			v.add_child(label("NEW CHEF UNLOCKED: %s!" % D.CHARS[id].name.to_upper(), 20, Color(D.CHARS[id].col), 7))
 	if reward.has("daily"):
 		var dr: Dictionary = reward.daily
 		var dl = label("Daily score 0", 20, MUSTARD, 6)

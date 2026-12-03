@@ -469,7 +469,7 @@ func save_run() -> void:
 	if not autosave or guest or Lan.role != "" or players.size() != 1 or state != "play": return
 	var rs = []
 	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type, r.secret, r.altar, r.challenge, r.stove])
-	var d = {"v": 2, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
+	var d = {"v": 3, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
 		"rng": floor_rng, "room": room.idx, "pos": me.pos, "stats": stats, "rooms": rs, "ch": me.ch}
 	for k in RUN_FIELDS: d[k] = me.get(k)
 	Meta.save_run(d)
@@ -569,7 +569,9 @@ func lock_room() -> void:
 			p.pos = me.pos + Vector2(rng.randf_range(-20, 20), 0); p.warp += 1; p.remote_t = 0.0
 	sfx("slam"); add_shake(4); World.compute_flow(room, me.pos)
 	if room.type == "combat":
-		room.wave = 0; room.waves = [rng.randi_range(1, 2), 2, rng.randi_range(2, 3), rng.randi_range(2, 3), rng.randi_range(2, 3)][fi]; room.wave_t = 0.35
+		room.wave = 0; room.waves = 2 if fi < 2 else rng.randi_range(2, 3); room.wave_t = 0.35
+		room.left = D.ROOM_VEGGIES + 2 * fi + floor_n + (4 if players.size() > 1 else 0)
+		if mod == "horde": room.left = int(room.left * 1.5)
 	elif room.type == "boss":
 		Snd.play(D.BOSS_DEF[fi].kind); pbul.clear(); Bosses.spawn(self)
 
@@ -577,8 +579,8 @@ func _inside(p: Vector2, r: float) -> bool:
 	return p.x - r >= T and p.x + r <= (D.RW - 1) * T and p.y - r >= T and p.y + r <= (D.RH - 1) * T
 
 func spawn_wave() -> void:
-	var n = 3 + fi + floor_n / 2 + rng.randi_range(0, 1) + room.wave + (1 if players.size() > 1 else 0)
-	if mod == "horde": n = int(n * 1.5)
+	var n = ceili(float(room.left) / maxi(room.waves - room.wave, 1))   # the fight's veggies split evenly over its waves
+	room.left -= n
 	var pool: Array = D.FLOOR_POOL[fi]
 	var cones = 0
 	var i = 0
@@ -1946,6 +1948,14 @@ func take_perk(id: String) -> void:
 		float_text(p.pos + Vector2(0, -86), D.PERKS[id].name.to_upper() + "!", Color(D.PERK_TIERS[D.PERKS[id].tier].col).lightened(0.3), 1.6, 22)
 	sfx("buff")
 
+## A crate's ingredient: 3 in 4 are a kind this kitchen's veggies never drop, so every dish can be cooked from kitchen 1.
+func _crate_ingredient() -> String:
+	var have = D.FLOOR_POOL[fi].map(func(ty): return D.INGREDIENT_OF.get(ty, ""))
+	var kinds: Array = D.INGREDIENTS.keys()
+	var miss = kinds.filter(func(k): return not have.has(k))
+	if not miss.is_empty() and rng.randf() < 0.75: kinds = miss
+	return kinds[rng.randi_range(0, kinds.size() - 1)]
+
 ## The exit-room stove: pick 3 ingredients from the pantry (menu.show_stove), cook() them into a dish for the team.
 ## In co-op the host cooks, like the boss dish.
 func open_stove(p: Player) -> void:
@@ -2672,6 +2682,7 @@ func hit_prop(pr: Dictionary, dmg: float) -> void:
 		else:
 			juice(p + Vector2(0, -16), Color("#a86d36"), 10, 1.0); juice(p + Vector2(0, -16), Color("#ef4b3f"), 4, 0.8); splat(p, 14, Color(0.47, 0.27, 0.12, 0.45))
 		if rng.randf() < 0.25: drop_coins(p, 1)
+		if rng.randf() < D.CRATE_INGREDIENT: drop_ingredients(p, _crate_ingredient(), 1)
 		drop_power(p, 0.03)
 		World.compute_flow(room, me.pos)
 		_build_occluders(); room_view.queue_redraw()

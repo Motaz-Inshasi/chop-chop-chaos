@@ -74,9 +74,8 @@ func load_run() -> Dictionary:
 	if not FileAccess.file_exists(RUN_PATH): return {}
 	var f = FileAccess.open(RUN_PATH, FileAccess.READ)
 	var d = f.get_var() if f else null   # objects stay off: the file is plain data
-	if not (d is Dictionary) or not d.get("v", 0) in [1, 2] or not D.CHARS.has(d.get("ch", "")): return {}
+	if not (d is Dictionary) or d.get("v", 0) != 3 or not D.CHARS.has(d.get("ch", "")): return {}   # v2 floors were laid out another way
 	if d.daily and d.day != today(): return {}
-	if d.v == 1 and int(d.fi) >= 3: d.fi = int(d.fi) + 1   # v1 runs had no Sushi Bar: their kitchen 4 is now the banquet (5)
 	if int(d.floor_n) >= D.FLOORS_PER_KITCHEN: d.floor_n = D.FLOORS_PER_KITCHEN - 1   # kitchens were 5 floors long: go on at the boss
 	return d
 
@@ -205,13 +204,10 @@ func finish_daily(stats: Dictionary, win: bool) -> Dictionary:
 func daily_played_today() -> bool:
 	return int(daily.day) == today() and int(daily.runs) > 0
 
-## A story mission won at level lv opens the next chapter; the last one gives a locked chef for free.
-func finish_story(ch: String, lv: int) -> Dictionary:
+## A story mission won at level lv opens the next chapter.
+func finish_story(ch: String, lv: int) -> void:
 	story[ch] = maxi(int(story.get(ch, 0)), lv + 1)
-	var freed = story[ch] >= D.STORY_LV.size() and not unlocked.get(ch, false)
-	if freed: unlocked[ch] = true
 	save()
-	return {"freed": freed}
 
 func is_unlocked(id: String) -> bool:
 	return unlocked.get(id, false)
@@ -221,17 +217,6 @@ func lv(id: String) -> int:
 
 func set_vibration(on: bool) -> void:
 	vibration = on; Haptic.on = on; save()
-
-## Chefs earned during or after a run (returns the ids newly unlocked).
-func check_unlocks(stats: Dictionary, win: bool, counted_kills := false) -> Array:
-	var goals = {"boss1": stats.bosses >= 1, "boss2": stats.bosses >= 2, "boss3": stats.bosses >= 3,
-		"kills": total_kills + (0 if counted_kills else stats.kills) >= 250, "win": win, "coop": int(stats.get("coop", 0)) > 0, "challenge": int(stats.get("challenges", 0)) > 0, "trophies": achs.size() >= 10, "pets": pets_owned.size() >= 2}
-	var newly = []
-	for id in D.UNLOCKS:
-		if not unlocked.get(id, false) and goals[D.UNLOCKS[id].goal]:
-			unlocked[id] = true; newly.append(id)
-	if newly.size(): save()
-	return newly
 
 ## End-of-run reward: stars for tips, bosses, veggies and winning.
 func settle(stats: Dictionary, win: bool) -> Dictionary:
@@ -250,7 +235,6 @@ func settle(stats: Dictionary, win: bool) -> Dictionary:
 	if win and mini(sp + 1, D.SPICE.size()) > spice_max:   # a win at your top level opens the next one
 		spice_max = mini(sp + 1, D.SPICE.size()); spice_up = spice_max
 	stars += earned
-	var newly = check_unlocks(stats, win)
 	total_kills += stats.kills
 	best.floor = max(best.floor, stats.get("floor", 1))
 	best["combo"] = max(int(best.get("combo", 0)), int(stats.get("combo", 0)))
@@ -258,7 +242,7 @@ func settle(stats: Dictionary, win: bool) -> Dictionary:
 		best.wins += 1
 		best.fastest = stats.time if best.fastest == 0 else min(best.fastest, stats.time)
 	save()
-	return {"earned": earned, "parts": parts, "newly": newly, "spice_up": spice_up}
+	return {"earned": earned, "parts": parts, "spice_up": spice_up}
 
 ## Trophies newly earned by this run's stats (paid and saved at once), at most `limit` of them.
 ## counted: the run's kills are already in total_kills (after settle).
