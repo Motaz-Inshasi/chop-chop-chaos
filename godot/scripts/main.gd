@@ -2271,6 +2271,42 @@ func _test_hook(args: Array) -> void:
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("STYLE bad=", bad)
 		get_tree().quit()
+	if "--ordertest" in args:   # each floor with a stove brings a ghost's order; cooking it there pays tips and a heart
+		var out: String = args[args.find("--ordertest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.tutorial_done = true
+		_start_run()
+		var g = game
+		await _wait(3.0)
+		var od: Dictionary = g.stats.get("order", {})
+		if od.is_empty() or od.dish == "stew" or od.done: bad.append("floor 1-1 order %s" % [od])
+		if not od.is_empty():
+			var d: Dictionary = D.DISHES.filter(func(x): return x.id == od.dish)[0]
+			var ex = g.rooms.filter(func(r): return r.stove != null)[0]
+			g.enter_room(ex, ""); g.me.pos = Vector2(ex.stove.x + 10, ex.stove.y + 60); g.snap_camera()
+			await _wait(0.5)
+			if out != "": _grab().save_png(out + "/order.png")
+			var wrong = D.DISHES.filter(func(x): return x.id != od.dish and x.id != "stew")[0]
+			g.stats.pantry = {}
+			for k in wrong.combo + d.combo: g.pantry()[k] = int(g.pantry().get(k, 0)) + 1
+			var coins = int(g.stats.coins)
+			g.state = "cook"; cook(wrong.combo.duplicate())
+			if int(g.stats.coins) != coins or g.stats.order.done: bad.append("the wrong dish was served")
+			g.room.stove.used = false; g.me.hp = 2
+			g.state = "cook"; cook(d.combo.duplicate())
+			if int(g.stats.coins) != coins + D.ORDER_TIPS or not g.stats.order.done or g.me.hp < 4: bad.append("served: coins %d->%d done %s hp %d" % [coins, g.stats.coins, g.stats.order.done, g.me.hp])
+		g.start_floor(0, 1)
+		if not g.stats.has("order") or g.stats.order.done: bad.append("floor 1-2 has no fresh order")
+		g.start_floor(0, 2)
+		if g.stats.has("order"): bad.append("the boss floor has an order")
+		leave_to_title()
+		Meta.runs = 1; _start_run()
+		if game.stats.has("order"): bad.append("a second run already has orders")
+		leave_to_title()
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("ORDER bad=", bad)
+		get_tree().quit()
 	if "--arenatest" in args:   # the Test Kitchen: the kit (chef, weapons, perks) arrives; 3 waves then the kitchen's boss,
 		# then the next kitchen; a dead boss brings no chest, dish or win; can't-die and endless energy work; nothing counts
 		# (stars, codex, trophies, the saved run); a death goes back to its screen; <dir> gets shots

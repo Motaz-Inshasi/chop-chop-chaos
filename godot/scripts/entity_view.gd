@@ -392,10 +392,28 @@ func _draw_stove(sv: Dictionary) -> void:
 	var p = Vector2(sv.x, sv.y)
 	shadow(p, 30, 8, 0.3)
 	Art.draw(self, "stove", p, 0 if sv.used else int(t * 6.0) % 2)
+	var od: Dictionary = game.stats.get("order", {})
+	if not od.is_empty() and not od.done: _draw_customer(p + Vector2(70, -8), od.dish)
 	if sv.used: return
 	var k = fmod(t * 0.9, 1.0)
 	Px.circle(self, p + Vector2(sin(t * 2.5) * 4, -50 - k * 26), 4 + k * 5, Color(1, 1, 1, 0.45 * (1.0 - k)))
 	if game.pantry().values().reduce(func(a, b): return a + b, 0) >= 3: text(p + Vector2(0, -92 + sin(t * 2.0) * 2), "STOVE", 13, Color("#ffdf5a"))
+
+## A ghost customer floating by the stove (game.stats.order), the 3 ingredients of its dish in a speech bubble.
+func _draw_customer(p: Vector2, dish: String) -> void:
+	var t: float = game.t
+	var c = p + Vector2(0, -34 + sin(t * 2.2) * 4)
+	shadow(p, 14, 4, 0.18)
+	Px.ellipse(self, c, 16, 20, Color(0.95, 0.97, 1.0, 0.85))
+	for i in 3: Px.circle(self, c + Vector2(-10 + i * 10, 18 + sin(t * 6 + i) * 2), 5, Color(0.95, 0.97, 1.0, 0.85))   # the wavy hem
+	Px.circle(self, c + Vector2(-6, -4), 2.5, INK); Px.circle(self, c + Vector2(6, -4), 2.5, INK)
+	Px.ellipse(self, c + Vector2(0, 5), 3, 2 + absf(sin(t * 3)) * 2, INK)   # it smacks its lips
+	var combo: Array = D.DISHES.filter(func(d): return d.id == dish)[0].combo
+	var b = c + Vector2(0, -50)
+	draw_rect(Rect2(b - Vector2(38, 14), Vector2(76, 28)), Color("#fff4e0"))
+	draw_rect(Rect2(b - Vector2(38, 14), Vector2(76, 28)), INK, false, 2.0)
+	draw_colored_polygon(PackedVector2Array([b + Vector2(-6, 13), b + Vector2(6, 13), b + Vector2(0, 22)]), Color("#fff4e0"))
+	for i in 3: Art.draw(self, "ing_" + combo[i], b + Vector2(-23 + i * 23, 6), 0, false, 0, Vector2(0.85, 0.85))
 
 func _draw_altar(al: Dictionary) -> void:
 	var t: float = game.t

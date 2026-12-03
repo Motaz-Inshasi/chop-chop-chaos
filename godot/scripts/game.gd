@@ -430,6 +430,11 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 			r.hatch = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T, "t": 0.0, "used": false}
 			if opened >= D.OPEN_AT.cook: r.stove = {"x": (D.CX - 2.5) * T, "y": (D.CY - 0.5) * T, "used": false}
 		if r.type == "secret": r.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "boss"}   # the golden chest
+	if not saved.has("rooms"):
+		stats.erase("order")
+		if opened >= D.OPEN_AT.order and rooms.any(func(r): return r.stove != null):
+			var ds = D.DISHES.filter(func(d): return d.id != "stew")
+			stats.order = {"dish": ds[rng.randi_range(0, ds.size() - 1)].id, "done": false}
 	var back = _restore_rooms(saved.get("rooms", []))
 	room = rooms[0]
 	me.pos = Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T + 86); me.vel = Vector2.ZERO; me.enter_t = 0.0; me.enter_dir = Vector2.ZERO
@@ -709,6 +714,7 @@ func _unseen() -> String:
 		if room.altar: ids.append("altar")
 		if room.challenge: ids.append("challenge")
 		if room.stove: ids.append("stove")
+		if room.stove and stats.has("order"): ids.append("order")
 	for id in ids:
 		if not Meta.seen.has(id) and (D.INFO.has(id) or D.GUIDE.has(id)): return id
 	return ""
@@ -2132,6 +2138,9 @@ func cook(pot: Array) -> void:
 			if take > 0: styles()[k + ":" + s] = int(styles()[k + ":" + s]) - take; over -= take
 	state = "play"
 	var dish: Dictionary = D.dish_for(pot)
+	var od: Dictionary = stats.get("order", {})
+	var served = not od.is_empty() and not od.done and od.dish == dish.id
+	if served: od.done = true; stats.coins += D.ORDER_TIPS
 	if room.stove: room.stove.used = true
 	stats.dishes = int(stats.get("dishes", 0)) + 1
 	var stew = rng.randi_range(0, 3)   # Mystery Stew: the same surprise for the whole team
@@ -2142,10 +2151,12 @@ func cook(pot: Array) -> void:
 	for p in players:
 		_eat(p, dish.id, stew)
 		if style != "": _eat_style(p, style)
+		if served: p.hp = mini(p.max_hp, p.hp + 2)
 		p.buffs.append(dish.id)
 		toast_for(p, ((D.STYLES[style].name + " ") if style != "" else "").to_upper() + dish.name.to_upper() + "!", said + ("   New recipe! +%d ★" % Meta.COOK_STARS if fresh and p == me else ""), Color("#ffdf5a"), 3.2)
 	if room.stove:
 		for i in 10: puff(Vector2(room.stove.x + rng.randf_range(-16, 16), room.stove.y - 40), Color.WHITE, 1.2)
+		if served: float_text(Vector2(room.stove.x + 60, room.stove.y - 110), "ORDER UP!  +%d" % D.ORDER_TIPS, Color("#ffdf5a"), 1.8, 22); sfx("coin")
 	sfx("buff"); save_run()
 
 func _eat_style(p: Player, style: String) -> void:

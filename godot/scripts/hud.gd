@@ -234,6 +234,7 @@ func _draw() -> void:
 	if g.room.type == "lobby": otext(Vector2(s.x / 2, Tp + 18), "THE BACK KITCHEN  ·  ★ %d" % Meta.stars, 16, CREAM)
 	elif g.room.type == "arena" and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "TEST KITCHEN  ·  WAVE %d  ·  %s" % [g.arena.wave, D.THEMES[g.fi].name.to_upper()], 16, CREAM)
 	elif s.x >= 700 and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "FLOOR %s  ·  %s%s" % [D.floor_name(g.abs_floor() + 1), g.theme.name.to_upper(), "  ·  SPICE %d" % g.spice if g.spice > 0 else ""], 16, CREAM)
+	_order(Vector2(s.x - 14, Tp + 112))
 	_boss_bar(s, Tp)
 	if g.room.type != "lobby": _minimap(Vector2(s.x - 76, Tp + 8))
 	if g.tut_step >= 0: _tutorial(s)
@@ -497,6 +498,16 @@ func _boss_bar(s: Vector2, Tp: float) -> void:
 	if k > 0: _shape(Rect2(bx + 3, by + 15, (bw - 6) * k, 14), Color("#ff4a2a") if b.phase2 else Color(b.color), Color(1, 1, 1, 0.25), 1, 7)
 	draw_rect(Rect2(bx + bw / 2 - 1.5, by + 13, 3, 18), INK)
 	if b.get("resist_t", 0.0) > 0: otext(Vector2(bx + bw - 30, by + 44), "ARMOR UP", 12, Color("#cfe0ee"), 0, 3)
+
+## This floor's ghost customer's order (game.stats.order) under the minimap: the dish's 3 ingredients and its name; SERVED once cooked.
+func _order(at: Vector2) -> void:
+	var od: Dictionary = game.stats.get("order", {})
+	if od.is_empty() or game.boss != null or game.room.type == "lobby": return
+	var d: Dictionary = D.DISHES.filter(func(x): return x.id == od.dish)[0]
+	var txt = ("SERVED!  " if od.done else "ORDER:  ") + d.name
+	otext(at, txt, 14, Color("#8be36a") if od.done else Color("#ffdf5a"), 1)   # right-aligned under the minimap
+	var x0 = at.x - font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x - 64
+	for i in 3: Art.draw(self, "ing_" + d.combo[i], Vector2(x0 + i * 20, at.y), 0, false, 0, Vector2(0.8, 0.8), Color(1, 1, 1, 0.5 if od.done else 1.0))
 
 ## The pantry next to the tips: each ingredient kind you hold, with its count. Returns the width used.
 func _pantry(at: Vector2) -> float:
