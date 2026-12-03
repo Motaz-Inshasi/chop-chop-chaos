@@ -145,6 +145,7 @@ func _on_station(id: String) -> void:
 		"codex": menu.show_codex()
 		"trophies": menu.show_trophies()
 		"bench": menu.show_workbench()
+		"resto": menu.show_resto()
 
 func _on_lobby_left() -> void:
 	_start_run()
@@ -2307,6 +2308,45 @@ func _test_hook(args: Array) -> void:
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("ORDER bad=", bad)
 		get_tree().quit()
+	if "--restotest" in args:   # the restaurant: tables follow the menu, the jar fills with time, decor costs stars and adds tips
+		var out: String = args[args.find("--restotest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.cookbook = {}; Meta.resto = {"t": 0.0, "decor": {}}; Meta.stars = 1000
+		if Meta.resto_waiting() != 0 or Meta.resto_rate() != 0: bad.append("a closed restaurant made stars")
+		Meta.cooked("tomato_soup")
+		if float(Meta.resto.t) <= 0: bad.append("the first dish did not open the restaurant")
+		for id in ["salsa", "taco", "ramen", "bbq", "kimchi", "pudding"]: Meta.cookbook[id] = 1
+		var now = Time.get_unix_time_from_system()
+		Meta.resto.t = now - 2 * 3600
+		var w = Meta.resto_waiting()
+		if w != int(2 * 7 * D.RESTO_RATE): bad.append("2 hours with 7 dishes paid %d" % w)
+		Meta.resto.t = now - 50 * 3600
+		if Meta.resto_waiting() != int(D.RESTO_CAP * 7 * D.RESTO_RATE): bad.append("the jar went over its cap: %d" % Meta.resto_waiting())
+		var sb = Meta.stars
+		if not Meta.buy_decor("cloths") or Meta.buy_decor("cloths") or Meta.stars != sb - D.DECOR.cloths.cost: bad.append("decor buy: stars %d" % Meta.stars)
+		for id in ["plants", "lights", "sign"]: Meta.buy_decor(id)
+		if absf(Meta.resto_rate() - 7 * D.RESTO_RATE * (1 + 4 * D.DECOR_BONUS)) > 0.001: bad.append("rate with decor %.2f" % Meta.resto_rate())
+		var s0 = Meta.stars
+		var got = Meta.resto_collect()
+		if got <= 0 or Meta.stars != s0 + got or Meta.resto_waiting() != 0: bad.append("collect %d: stars %d->%d" % [got, s0, Meta.stars])
+		Meta.resto.t = now - 3 * 3600
+		open_lobby()
+		await _wait(0.6)
+		var jar = game.room.stations.filter(func(s): return s.id == "resto")
+		if jar.is_empty(): bad.append("no tip jar in the lobby")
+		else:
+			game.me.pos = Vector2(jar[0].x, jar[0].y + 40); game.snap_camera()
+			await _wait(0.4)
+			if out != "": _grab().save_png(out + "/resto_lobby.png")
+			game.station_opened.emit("resto")
+			await _wait(0.4)
+			if menu.screen != "resto": bad.append("the tip jar did not open its screen (%s)" % menu.screen)
+			if out != "": _grab().save_png(out + "/resto_screen.png")
+		leave_to_title()
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("RESTO bad=", bad)
+		get_tree().quit()
 	if "--arenatest" in args:   # the Test Kitchen: the kit (chef, weapons, perks) arrives; 3 waves then the kitchen's boss,
 		# then the next kitchen; a dead boss brings no chest, dish or win; can't-die and endless energy work; nothing counts
 		# (stars, codex, trophies, the saved run); a death goes back to its screen; <dir> gets shots
@@ -2628,7 +2668,7 @@ func _test_hook(args: Array) -> void:
 		if g.room.type != "lobby" or g.room.stations.size() != D.STATIONS.size(): bad.append("no lobby with %d stations" % D.STATIONS.size())
 		if not World.box_free(g.room, g.me.pos, g.me.r): bad.append("the chef starts inside something")
 		_grab().save_png(out + "/lobby.png")
-		var screens = {"chefs": "chars", "wardrobe": "wardrobe", "pets": "pets", "kitchen": "kitchen", "codex": "codex", "trophies": "trophies", "bench": "bench"}
+		var screens = {"chefs": "chars", "wardrobe": "wardrobe", "pets": "pets", "kitchen": "kitchen", "codex": "codex", "trophies": "trophies", "bench": "bench", "resto": "resto"}
 		for s in g.room.stations:
 			g.me.pos = Vector2(s.x, s.y + 40); g.me.vel = Vector2.ZERO
 			await get_tree().create_timer(0.15).timeout

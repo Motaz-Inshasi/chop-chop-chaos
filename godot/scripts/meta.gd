@@ -27,6 +27,7 @@ const CODEX_STARS = 5   # paid for each weapon found for the first time
 const GUIDE_STARS = 5   # paid for each new Veggie Guide entry (a boss pays 3x)
 var cookbook = {}   # Cookbook: dish id -> times cooked at a stove
 var runs = 0        # runs started from the menu (main._start_run); an old profile without it counts as 99 (all open)
+var resto = {"t": 0.0, "decor": {}}   # the restaurant: when the tip jar was last emptied (unix s, 0 = not open yet), decor bought
 var seen = {}       # first-time cards already shown (game._new_thing): kitchen, veggie, boss or room-thing id -> true
 var craft = ""      # the weapon built at the lobby's workbench, waiting for the next run ("" if none)
 const COOK_STARS = 10   # paid for each dish cooked for the first time
@@ -47,9 +48,10 @@ func _ready() -> void:
 			gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
 			codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
 			spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
-			achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); runs = int(d.get("runs", 99)); craft = str(d.get("craft", ""))
+			achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", ""))
 			outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
 			skins_owned = d.get("skins_owned", {}); skin = d.get("skin", {})
+			if float(resto.t) <= 0 and not cookbook.is_empty(): resto.t = Time.get_unix_time_from_system()
 			var fpk = int(d.get("fpk", 5))   # floors per kitchen when the best floor was set (kitchens went from 5 floors to 3)
 			if fpk != D.FLOORS_PER_KITCHEN and int(best.get("floor", 0)) > 1:
 				var f0 = int(best.floor) - 1
@@ -60,7 +62,7 @@ func _ready() -> void:
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "seen": seen, "runs": runs, "fpk": D.FLOORS_PER_KITCHEN}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "seen": seen, "resto": resto, "runs": runs, "fpk": D.FLOORS_PER_KITCHEN}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
@@ -92,8 +94,29 @@ func discover(k: String) -> bool:
 	return paid
 
 ## A dish cooked at a stove: counts in the Cookbook. The first time pays COOK_STARS; true then, so the game can cheer.
+## Stars an hour the restaurant makes: per dish on the menu, more with decor.
+func resto_rate() -> float:
+	return cookbook.size() * D.RESTO_RATE * (1.0 + D.DECOR_BONUS * resto.decor.size())
+
+## Stars waiting in the tip jar (shortcut: trusts the phone's clock; a clock moved forward fills it early, capped at RESTO_CAP hours).
+func resto_waiting() -> int:
+	if float(resto.t) <= 0: return 0
+	var h = clampf((Time.get_unix_time_from_system() - float(resto.t)) / 3600.0, 0.0, D.RESTO_CAP)
+	return int(h * resto_rate())
+
+func resto_collect() -> int:
+	var n = resto_waiting()
+	stars += n; resto.t = Time.get_unix_time_from_system(); save()
+	return n
+
+func buy_decor(id: String) -> bool:
+	if resto.decor.has(id) or stars < D.DECOR[id].cost: return false
+	stars -= D.DECOR[id].cost; resto.decor[id] = true; save()
+	return true
+
 func cooked(id: String) -> bool:
 	var first = not cookbook.has(id)
+	if float(resto.t) <= 0: resto.t = Time.get_unix_time_from_system()   # the first dish opens the restaurant
 	cookbook[id] = int(cookbook.get(id, 0)) + 1
 	if first: stars += COOK_STARS
 	save()

@@ -69,6 +69,7 @@ func _draw_all() -> void:
 		ellipse(st.pos, st.r * k, st.r * 0.4 * k, Color(1, 0.35, 0.1, 0.25))
 	if r.hatch: _draw_hatch(r.hatch)
 	_draw_doors(r)
+	if r.type == "lobby": _draw_decor()
 	var list = []
 	for pr in r.props: list.append([(pr.ty + 1) * T - 4, 0, pr])
 	for k in r.pickups: list.append([k.pos.y, 1, k])
@@ -85,6 +86,12 @@ func _draw_all() -> void:
 	if r.challenge: list.append([r.challenge.y, 16, r.challenge])
 	if r.stove: list.append([r.stove.y, 17, r.stove])
 	for s in r.stations: list.append([s.y, 19, s])
+	if r.type == "lobby":
+		var menu_ids: Array = Meta.cookbook.keys()
+		var nt = 0 if menu_ids.is_empty() else clampi(ceili(menu_ids.size() / 3.0), 1, D.RESTO_TABLES.size())
+		for i in nt: list.append([(D.RESTO_TABLES[i][1] + 0.3) * T, 20, {"i": i, "dish": menu_ids[i * 3 % menu_ids.size()]}])
+		if Meta.resto.decor.has("plants"):
+			for x in [4.6, 14.4]: list.append([10.2 * T, 21, {"x": x * T, "y": 10.2 * T}])
 	for p in g.players:
 		list.append([p.pos.y, 4, p])
 		if p.ult_kind == "cleavers": list.append([p.pos.y + 0.6, 10, p])
@@ -121,6 +128,8 @@ func _draw_all() -> void:
 			16: _draw_challenge(it[2])
 			17: _draw_stove(it[2])
 			19: _draw_station(it[2])
+			20: _draw_table(it[2])
+			21: _draw_plant(it[2])
 	_draw_telegraphs()
 	_draw_falling()
 	for st in g.strikes:
@@ -377,11 +386,61 @@ func _draw_challenge(ch: Dictionary) -> void:
 
 ## A stone altar; its pact burns as a bobbing flame in the bowl until it's taken, then only smoke is left.
 ## The exit-room stove: the pot rattles and steams until you cook on it.
+## The restaurant's tip jar on its stand, as full as the stars waiting in it (Meta.resto_waiting).
+func _draw_jar(p: Vector2) -> void:
+	var w = Meta.resto_waiting()
+	var full = clampf(w / maxf(1.0, Meta.resto_rate() * D.RESTO_CAP), 0.0, 1.0)
+	draw_rect(Rect2(p + Vector2(-22, -26), Vector2(44, 26)), Color("#8a5a3a")); draw_rect(Rect2(p + Vector2(-22, -26), Vector2(44, 26)), INK, false, 2.0)
+	var jr = Rect2(p + Vector2(-16, -66), Vector2(32, 40))
+	draw_rect(jr, Color(0.8, 0.93, 1.0, 0.45))
+	if full > 0: draw_rect(Rect2(jr.position + Vector2(2, jr.size.y * (1.0 - full)), Vector2(jr.size.x - 4, jr.size.y * full - 2)), Color("#ffc23d"))
+	draw_rect(jr, INK, false, 2.0)
+	draw_rect(Rect2(p + Vector2(-19, -70), Vector2(38, 6)), Color("#cfd8e3")); draw_rect(Rect2(p + Vector2(-19, -70), Vector2(38, 6)), INK, false, 2.0)
+	if w > 0: text(p + Vector2(0, -98 + sin(game.t * 3.0) * 2), "+%d ★" % w, 14, Color("#ffdf5a"))
+
+## A dining table with a ghost customer eating a dish off the menu.
+func _draw_table(tb: Dictionary) -> void:
+	var t: float = game.t
+	var p = Vector2(D.RESTO_TABLES[tb.i][0] * T, D.RESTO_TABLES[tb.i][1] * T)
+	var g = p + Vector2(-30, -30 + sin(t * 2.0 + tb.i) * 3)   # the ghost sits on the table's left
+	Px.ellipse(self, g, 13, 17, Color(0.95, 0.97, 1.0, 0.8))
+	Px.circle(self, g + Vector2(-4, -4), 2.0, INK); Px.circle(self, g + Vector2(5, -4), 2.0, INK)
+	Px.ellipse(self, g + Vector2(1, 5), 2.5, 1.5 + absf(sin(t * 5.0 + tb.i)) * 2, INK)   # chewing
+	shadow(p + Vector2(0, 16), 26, 7, 0.25)
+	draw_rect(Rect2(p + Vector2(-4, 0), Vector2(8, 16)), Color("#6b4a32"))
+	var cloth = Meta.resto.decor.has("cloths")
+	ellipse(p, 28, 12, INK)
+	ellipse(p, 26, 10, Color("#e8463c") if cloth else Color("#c9a27a"))
+	if cloth:
+		for i in 3: ellipse(p + Vector2(-14 + i * 14, 0), 4, 4, Color("#fff4e0"))   # the checks
+	Art.draw(self, "dish_" + tb.dish, p + Vector2(2, -6), 0, false, 0, Vector2(0.55, 0.55))
+
+func _draw_plant(pl: Dictionary) -> void:
+	var p = Vector2(pl.x, pl.y)
+	shadow(p, 14, 4)
+	draw_rect(Rect2(p + Vector2(-11, -18), Vector2(22, 18)), Color("#c0623a")); draw_rect(Rect2(p + Vector2(-11, -18), Vector2(22, 18)), INK, false, 2.0)
+	for i in 5: Px.circle(self, p + Vector2(-10 + i * 5, -34 + absf(i - 2) * 4 + sin(game.t * 1.5 + i) * 1.5), 7, Color("#4caf50").lightened(0.1 * (i % 2)))
+
+## Decor on the back wall: string lights and the neon OPEN sign.
+func _draw_decor() -> void:
+	var t: float = game.t
+	if Meta.resto.decor.has("lights"):
+		var cols = [Color("#ff5a5a"), Color("#ffd23d"), Color("#5ad1ff"), Color("#8be36a")]
+		for i in 26:
+			var x = (1.2 + i * 0.65) * T
+			if absf(x - (D.CX + 0.5) * T) < 1.6 * T: continue   # not over the hatch
+			var y = 1.15 * T + absf(sin(i * 0.9)) * 10
+			Px.circle(self, Vector2(x, y), 4, cols[i % 4] if int(t * 2.0 + i) % 3 != 0 else cols[i % 4].lightened(0.5))
+	if Meta.resto.decor.has("sign"):
+		var on = 0.85 + 0.15 * sin(t * 9.0)
+		text(Vector2(13.5 * T, 1.6 * T), "OPEN", 22, Color(1.0, 0.35, 0.6, on))
+
 ## A lobby station with its name over it; the workbench shows the weapon waiting on it.
 func _draw_station(s: Dictionary) -> void:
 	var p = Vector2(s.x, s.y)
 	shadow(p + Vector2(0, -3), 46 if s.id == "bench" else 26, 7)
-	Art.draw(self, "station_" + s.id, p)
+	if s.id == "resto": _draw_jar(p)
+	else: Art.draw(self, "station_" + s.id, p)
 	var info: Dictionary = D.STATION_INFO[s.id]
 	text(p + Vector2(0, -84 if s.id == "wardrobe" else -76), info.name.to_upper(), 12, Color(info.col), 3)
 	if s.id == "bench" and Meta.craft != "":

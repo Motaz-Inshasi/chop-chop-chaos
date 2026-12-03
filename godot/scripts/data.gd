@@ -223,7 +223,7 @@ const MELEE_ENERGY = 4.0
 ## The Back Kitchen, the lobby before a run: [id, tile x, tile y, tiles wide] of each station (all solid). The hatch
 ## down to floor 1 is top centre; the workbench stands in the middle.
 const STATIONS = [["chefs", 3, 3, 1], ["wardrobe", 3, 6, 1], ["pets", 3, 9, 1], ["kitchen", 15, 3, 1], ["codex", 15, 6, 1],
-	["trophies", 15, 9, 1], ["bench", 9, 6, 3]]
+	["trophies", 15, 9, 1], ["bench", 9, 6, 3], ["resto", 9, 10, 1]]
 const STATION_INFO = {
 	"chefs": {"name": "Chef Board", "col": "#8fdcc8", "tag": "PICK YOUR CHEF", "desc": "Swap chefs, set the Spice, read their stories."},
 	"wardrobe": {"name": "Wardrobe", "col": "#ff8ad8", "tag": "OUTFITS", "desc": "Buy an outfit once, wear it on any chef."},
@@ -231,8 +231,21 @@ const STATION_INFO = {
 	"kitchen": {"name": "Upgrades", "col": "#4fb3ff", "tag": "KITCHEN UPGRADES", "desc": "Spend stars on bonuses for every run."},
 	"codex": {"name": "Codex", "col": "#ef4b3f", "tag": "WEAPONS, VEGGIES, DISHES", "desc": "Everything you've found so far."},
 	"trophies": {"name": "Trophies", "col": "#ffcf4a", "tag": "TROPHY SHELF", "desc": "Goals that pay stars."},
+	"resto": {"name": "Tip Jar", "col": "#ffd23d", "tag": "YOUR RESTAURANT", "desc": "Every dish you've cooked is on the menu. Ghosts eat here while you're away and leave stars."},
 	"bench": {"name": "Workbench", "col": "#ffc23d", "tag": "BUILD A WEAPON  ·  ONE RUN", "desc": "Build a weapon you've found for stars. Your next run starts with it."},
 }
+## The restaurant (the lobby's dining room): every dish in the Cookbook is on the menu; ghost customers eat while
+## you're away and fill the tip jar with stars (Meta.resto_waiting), up to RESTO_CAP hours' worth. Decor adds to it.
+const RESTO_RATE = 0.3     # stars an hour for each dish on the menu
+const RESTO_CAP = 8.0      # hours of tips the jar holds
+const DECOR_BONUS = 0.15   # each piece of decor: +15% tips
+const DECOR = {
+	"cloths": {"name": "Checkered Tablecloths", "cost": 60},
+	"plants": {"name": "Potted Plants", "cost": 80},
+	"lights": {"name": "String Lights", "cost": 120},
+	"sign": {"name": "Neon OPEN Sign", "cost": 200},
+}
+const RESTO_TABLES = [[6.5, 8.7], [12.5, 8.7], [6.5, 11.0], [12.5, 11.0], [9.5, 8.4]]   # tile centres, filled as the menu grows (a table per 3 dishes)
 const CRAFT_STARS = [10, 20, 35, 55, 80, 120]   # the workbench, by rarity
 
 const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna", "coco", "mei", "tex", "fizz", "pip"]

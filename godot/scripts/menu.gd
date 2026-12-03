@@ -402,6 +402,32 @@ func _home() -> void:
 	if main.in_lobby: main.back_to_lobby()
 	else: show_title()
 
+## The lobby's tip jar: the restaurant's menu and take, the stars waiting, and decor to buy (each adds to the tips).
+func show_resto() -> void:
+	_clear(); screen = "resto"; _scrim()
+	var v = _column(7)
+	v.add_child(label("Your Restaurant", 32, MUSTARD, 8))
+	var n = Meta.cookbook.size()
+	var about = "%d dish%s on the menu  ·  %.1f ★ an hour  ·  the jar holds %d hours" % [n, "" if n == 1 else "es", Meta.resto_rate(), int(D.RESTO_CAP)]
+	v.add_child(label(about if n > 0 else "Cook a dish at a stove in a run to put it on the menu. Then ghosts come to eat here, even while you're away.", 14, CREAM, 4))
+	v.add_child(_stars_label())
+	var w = Meta.resto_waiting()
+	var take = button("Collect %d ★" % w if w > 0 else "The tip jar is empty", TOMATO, 22); v.add_child(take)
+	take.disabled = w <= 0
+	var collect = func():
+		Meta.resto_collect(); Snd.sfx("coin"); show_resto()
+	take.pressed.connect(collect)
+	v.add_child(label("Decor  (each +%d%% tips)" % int(D.DECOR_BONUS * 100), 17, MINT, 5))
+	for id in D.DECOR:
+		var own = Meta.resto.decor.has(id)
+		var b = button("%s  ·  %s" % [D.DECOR[id].name, "OWNED" if own else "%d ★" % D.DECOR[id].cost], MINT if own else CREAM, 16, INK); v.add_child(b)
+		b.disabled = own or Meta.stars < D.DECOR[id].cost
+		var buy = func():
+			if Meta.buy_decor(id): Snd.sfx("buff"); show_resto()
+		b.pressed.connect(buy)
+	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(_home)
+	(take if not take.disabled else back).grab_focus()
+
 ## The lobby's workbench: build a weapon you've found for stars (D.CRAFT_STARS by rarity); the next run starts with
 ## it in hand. One waits on the bench at a time.
 func show_workbench() -> void:
