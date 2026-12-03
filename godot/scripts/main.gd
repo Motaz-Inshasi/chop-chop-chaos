@@ -91,7 +91,7 @@ func apply_gfx() -> void:
 	game.apply_gfx()
 
 func _title_scene() -> void:
-	game.autosave = false
+	game.autosave = false; game.opened = 99
 	game.spice = 0
 	game.new_run(["gusto"], 0)
 	game.state = "title"
@@ -126,7 +126,7 @@ var in_lobby = false
 func open_lobby(at = null) -> void:
 	daily_run = false; story_ch = ""; in_lobby = true
 	menu.hide_all()
-	game.autosave = false; game.spice = Meta.spice
+	game.autosave = false; game.spice = Meta.spice; game.opened = 99
 	game.start_lobby(my_char, _my_ups(), at)
 	playing = true; paused = false
 
@@ -220,6 +220,8 @@ func _start_run() -> void:
 		_run_msg = ["start", chars, ups, game.spice]; Lan.send(_run_msg)
 	menu.hide_all()
 	game.autosave = coop == "" and story_ch == ""
+	game.opened = Meta.runs if coop == "" and story_ch == "" and not daily_run else 99   # the daily's floors are the same for everyone
+	if game.opened < 99: Meta.runs += 1; Meta.save()
 	game.new_run(chars, 0, false, ups, Meta.daily_info() if daily_run and coop == "" else {})
 	game.cards = coop == "" and not testing
 	if story_ch != "": game.start_story(story_ch, story_lv)
@@ -301,7 +303,7 @@ func open_test() -> void:
 func start_test() -> void:
 	coop = ""; daily_run = false; story_ch = ""
 	menu.hide_all()
-	game.autosave = false; game.spice = 0
+	game.autosave = false; game.spice = 0; game.opened = 99
 	game.start_arena(test_kit.ch, test_kit.weapons, test_kit.perks, test_kit.god, test_kit.energy)
 	playing = true; paused = false
 
@@ -2155,6 +2157,70 @@ func _test_hook(args: Array) -> void:
 		leave_to_title()
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("INFO bad=", bad)
+		get_tree().quit()
+	if "--opentest" in args:   # a new player's runs open the extras one at a time (D.OPEN_AT); old profiles and dailies get it all
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.tutorial_done = true
+		for runs in 5:
+			Meta.runs = runs
+			_start_run()
+			var g = game
+			if g.opened != runs or Meta.runs != runs + 1: bad.append("run %d: opened %d, Meta.runs %d" % [runs + 1, g.opened, Meta.runs])
+			var has = {}
+			for f in D.THEMES.size():
+				for n in D.FLOORS_PER_KITCHEN:
+					g.start_floor(f, n)
+					for r in g.rooms:
+						has[r.type] = true
+						if r.stove: has.stove = true
+						if r.slot: has.slot = true
+			g.start_floor(0, 1)
+			for i in 60:
+				g._room_chest(g.room)
+				if g.room.chest.mimic: has.mimic = true
+			var e = g.spawn_enemy("tomato", g.me.pos + Vector2(200, 0), true)
+			g.kill_enemy(e)
+			if g.room.pickups.any(func(p): return p.type == "ingredient"): has.ingredient = true
+			var want = {"stove": runs >= 1, "ingredient": runs >= 1, "altar": runs >= 2, "challenge": runs >= 2, "secret": runs >= 3, "slot": runs >= 3, "mimic": runs >= 3}
+			for k in want:
+				if has.get(k, false) != want[k]: bad.append("run %d: %s %s" % [runs + 1, k, "missing" if want[k] else "too early"])
+			leave_to_title()
+		daily_run = true; Meta.runs = 0
+		_start_run()
+		if game.opened != 99 or Meta.runs != 0: bad.append("the daily was gated (opened %d, runs %d)" % [game.opened, Meta.runs])
+		daily_run = false; leave_to_title()
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("OPEN bad=", bad)
+		get_tree().quit()
+	if "--slicetest" in args:   # a chopped veggie splits in two along the blow; the halves fly apart and fade; <dir> gets a shot
+		var out: String = args[args.find("--slicetest") + 1]
+		var bad = []
+		Meta.tutorial_done = true
+		_start_run()
+		var g = game
+		await _wait(3.0)   # past the floor banner
+		g.enemies.clear(); g.parts.clear()
+		var c: Vector2 = g.me.pos + Vector2(0, 90)
+		var dirs = [Vector2.RIGHT, Vector2.DOWN, Vector2(1, -1), Vector2.LEFT]
+		var kinds = ["tomato", "onion", "broccoli", "sausage"]
+		for i in 4:
+			var e = g.spawn_enemy(kinds[i], c + Vector2((i - 1.5) * 110, 0)); e.state = "idle"; e.tame = true; e.hp = 1.0
+			g.damage_enemy(e, 5.0, dirs[i] * 300, false, g.me)
+		var halves = g.parts.filter(func(p): return p.type == "half")
+		if halves.size() != 8: bad.append("%d halves for 4 veggies" % halves.size())
+		for i in mini(4, halves.size() / 2):
+			var h1 = halves[i * 2]
+			var h2 = halves[i * 2 + 1]
+			if absf(angle_difference(h1.p2.x, dirs[i].angle())) > 0.01 or signf(h1.p2.y) == signf(h2.p2.y): bad.append("%s: cut %.2f, sides %.1f %.1f" % [kinds[i], h1.p2.x, h1.p2.y, h2.p2.y])
+		for s in 3:
+			await _wait(0.1)
+			var im = _grab()
+			if out != "" and im.get_width() > 600: im.get_region(Rect2i(Vector2i(get_viewport().get_canvas_transform() * c) - Vector2i(280, 110), Vector2i(560, 160))).save_png(out + "/slice_%d.png" % s)
+		if halves.size() >= 2 and halves[0].pos.distance_to(halves[1].pos) < 40: bad.append("halves only %.0f apart" % halves[0].pos.distance_to(halves[1].pos))
+		await _wait(0.6)
+		if g.parts.any(func(p): return p.type == "half"): bad.append("halves still there after 0.9 s")
+		print("SLICE bad=", bad)
 		get_tree().quit()
 	if "--arenatest" in args:   # the Test Kitchen: the kit (chef, weapons, perks) arrives; 3 waves then the kitchen's boss,
 		# then the next kitchen; a dead boss brings no chest, dish or win; can't-die and endless energy work; nothing counts

@@ -102,6 +102,35 @@ func _part(p: Dictionary, t: float) -> void:
 			draw_rect(Rect2(Px.snap(pos), Vector2(l, Px.PX) if flat else Vector2(Px.PX, l)), Color(p.col, minf(1, k * 3)))
 		"ghost": Px.ellipse(self, p.pos + Vector2(0, -26), 14, 24, Color(p.col, k * 0.35))
 		"ember": Px.circle(self, pos, p.size * 0.6, Color(p.col, k))
+		"half": _half(p, pos, k)
+
+## One half of a chopped veggie (game._halves): its idle picture clipped by the cut through its middle, a line of
+## its juice along the cut, turning about the cut's middle and fading at the end.
+func _half(p: Dictionary, pos: Vector2, k: float) -> void:
+	var type: String = D.ENEMY.keys()[int(p.size)]
+	var px = Veggies._px_frames(type)
+	if px.is_empty(): return
+	var sz: Vector2 = px.idle.size
+	var r = Rect2(Vector2(-floor(sz.x / 2), -sz.y), sz)
+	var mid = Vector2(0, -sz.y / 2)
+	var d = Vector2.from_angle(p.p2.x)
+	var nrm = d.orthogonal() * signf(p.p2.y)
+	var big = sz.length() * 2
+	var side = PackedVector2Array([mid - d * big, mid + d * big, mid + d * big + nrm * big, mid - d * big + nrm * big])
+	var cut = Geometry2D.intersect_polygons(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), side)
+	if cut.is_empty(): return
+	var poly: PackedVector2Array = cut[0]
+	var uv = PackedVector2Array()
+	for q in poly: uv.append((q - r.position) / sz)
+	var sc: float = absf(p.p2.y) * Puppet.PX
+	draw_set_transform_matrix(Transform2D(0.0, Puppet._snap(pos + mid * sc)) * Transform2D(p.rot, Vector2(sc, sc), 0.0, Vector2.ZERO) * Transform2D(0.0, -mid))
+	var a = minf(1.0, k * 3.0)
+	draw_colored_polygon(poly, Color(1, 1, 1, a), uv, px.idle.tex)
+	for i in poly.size():   # the cut face: juice along the edge that lies on the cut line
+		var q1: Vector2 = poly[i]
+		var q2: Vector2 = poly[(i + 1) % poly.size()]
+		if absf(nrm.dot(q1 - mid)) < 0.05 and absf(nrm.dot(q2 - mid)) < 0.05: draw_line(q1, q2, Color(D.ENEMY[type].juice, a), 1.0)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 ## Microwave ray: a flickering beam with signal rings running out along it.
 func _beam(from: Vector2, a: float, l: float, t: float) -> void:

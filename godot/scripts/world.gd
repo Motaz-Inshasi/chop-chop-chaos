@@ -76,7 +76,7 @@ static func floor_variant(theme_key: String, x: int, y: int, idx: int) -> int:
 
 ## A floor of kitchen `fi`. Boss floors are bigger and end in the boss room; normal floors are small and end
 ## in an exit room with the hatch down. Every floor has a shop and a treasure room with a free chest.
-static func make_floor(fi: int, rng: RandomNumberGenerator, boss_floor = true) -> Array:
+static func make_floor(fi: int, rng: RandomNumberGenerator, boss_floor = true, opened = 99) -> Array:
 	var want: int = [9, 9, 10, 10, 11][min(fi, 4)] if boss_floor else (8 if fi < 2 else 9)
 	var map = {}
 	var rooms: Array = []
@@ -132,14 +132,14 @@ static func make_floor(fi: int, rng: RandomNumberGenerator, boss_floor = true) -
 			if r.type == "combat" and dist[r] >= 2: sh = r; break
 	if sh: sh.type = "shop"
 	# some floors hide a treasure room behind a cracked wall of an ordinary fight room
-	if rng.randf() < D.SECRET_CHANCE:
+	if opened >= D.OPEN_AT.secret and rng.randf() < D.SECRET_CHANCE:
 		var sr = _attach(rooms, map, rng, "secret")
 		if sr != null:
 			var back: String = sr.doors.keys()[0]
 			var h: Room = sr.doors[back]
 			h.secret = OPP[back]; h.secret_hp = D.SECRET_HP
-	if rng.randf() < D.ALTAR_CHANCE: _attach(rooms, map, rng, "altar")
-	if rng.randf() < D.CHALLENGE_CHANCE: _attach(rooms, map, rng, "challenge")
+	if opened >= D.OPEN_AT.altar and rng.randf() < D.ALTAR_CHANCE: _attach(rooms, map, rng, "altar")
+	if opened >= D.OPEN_AT.challenge and rng.randf() < D.CHALLENGE_CHANCE: _attach(rooms, map, rng, "challenge")
 	for r in rooms: build_room(r, rng)
 	return rooms
 

@@ -135,6 +135,7 @@ class Enemy:
 	var gum_owner = null
 	var heat = 0.0       # microwave ray ramp
 	var tame = false     # tutorial dummy: never moves or attacks
+	var cut = Vector2.ZERO   # the last blow's direction: it's chopped in two along it (game._halves)
 	var jelly = 0        # jelly beans stuck on, waiting to pop
 	var jelly_dmg = 0.0
 	var jelly_t = 0.0
@@ -245,6 +246,7 @@ var cine = null
 var state = "play"           # play | pause | recipe | perk | cook | info | over | win
 var cards = false            # first-time cards on (main: solo runs only, never the title, lobby or tests)
 var arena = {}               # the Test Kitchen's endless waves (start_arena); empty in every other run
+var opened = 99              # runs a new player started before this one (D.OPEN_AT); main sets it before new_run, 99 = all open
 var flow_t = 0.0
 var _uid = 0
 var timers: Array = []
@@ -326,6 +328,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	_last_snap = 0; got_snap = false; _last_room = -1; tut_step = -1; combo = 0; combo_t = 0.0
 	state = "play"
 	if not saved.is_empty():
+		opened = int(saved.get("opened", 99))
 		stats = saved.stats
 		spice = int(stats.get("spice", 0))
 		for k in RUN_FIELDS: me.set(k, saved.get(k, me.get(k)))
@@ -408,11 +411,12 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 	if daily_seed != 0: rng.seed = hash([daily_seed, f, n])
 	elif saved.has("rng"): rng.state = saved.rng
 	floor_rng = rng.state
-	rooms = World.make_floor(f, rng, boss_floor())
+	rooms = World.make_floor(f, rng, boss_floor(), opened)
 	for r in rooms:
 		if r.type == "treasure": r.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "treasure"}
 		if r.type == "shop":
 			r.shop = make_shop_stock(f)
+			if opened < D.OPEN_AT.slot: continue
 			r.slot = {"x": (D.RW - 4.5) * T, "y": 4.7 * T, "spin": 0.0, "reels": ["star", "star", "star"]}   # between the vendor and the stalls, in view
 			r.tiles[4 * D.RW + D.RW - 5] = D.T_BLOCK   # the cabinet is solid
 		if r.type == "challenge":
@@ -423,7 +427,7 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 			r.altar = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 10, "pact": pk[rng.randi_range(0, pk.size() - 1)], "used": false}
 		if r.type == "exit":
 			r.hatch = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T, "t": 0.0, "used": false}
-			r.stove = {"x": (D.CX - 2.5) * T, "y": (D.CY - 0.5) * T, "used": false}
+			if opened >= D.OPEN_AT.cook: r.stove = {"x": (D.CX - 2.5) * T, "y": (D.CY - 0.5) * T, "used": false}
 		if r.type == "secret": r.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "boss"}   # the golden chest
 	var back = _restore_rooms(saved.get("rooms", []))
 	room = rooms[0]
@@ -522,7 +526,7 @@ func save_run() -> void:
 	var rs = []
 	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type, r.secret, r.altar, r.challenge, r.stove])
 	var d = {"v": 3, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
-		"rng": floor_rng, "room": room.idx, "pos": me.pos, "stats": stats, "rooms": rs, "ch": me.ch}
+		"rng": floor_rng, "opened": opened, "room": room.idx, "pos": me.pos, "stats": stats, "rooms": rs, "ch": me.ch}
 	for k in RUN_FIELDS: d[k] = me.get(k)
 	Meta.save_run(d)
 
@@ -663,7 +667,7 @@ func room_cleared() -> void:
 
 func _room_chest(rr: World.Room) -> void:
 	rr.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "room",
-		"mimic": abs_floor() >= 1 and rng.randf() < D.MIMIC_CHANCE}   # never on the very first floor
+		"mimic": abs_floor() >= 1 and opened >= D.OPEN_AT.mimic and rng.randf() < D.MIMIC_CHANCE}   # never on the very first floor
 	if room == rr: save_run()   # saved once the chest is out, so a restore keeps it
 	if room == rr:
 		sfx("pop")
@@ -2937,7 +2941,7 @@ func hit_prop(pr: Dictionary, dmg: float) -> void:
 		else:
 			juice(p + Vector2(0, -16), Color("#a86d36"), 10, 1.0); juice(p + Vector2(0, -16), Color("#ef4b3f"), 4, 0.8); splat(p, 14, Color(0.47, 0.27, 0.12, 0.45))
 		if rng.randf() < D.COIN_CRATE: drop_coins(p, 1)
-		if rng.randf() < D.CRATE_INGREDIENT: drop_ingredients(p, _crate_ingredient(), 1)
+		if opened >= D.OPEN_AT.cook and rng.randf() < D.CRATE_INGREDIENT: drop_ingredients(p, _crate_ingredient(), 1)
 		drop_power(p, 0.03)
 		World.compute_flow(room, me.pos)
 		_build_occluders(); room_view.queue_redraw()
@@ -3118,6 +3122,7 @@ func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null,
 	if not dot:
 		e.hit_t = 0.12
 		if push.length() > 0:
+			e.cut = push
 			var kb = 0.0 if e.type == "cone" else (90.0 if (e.type == "broccoli" or e.type == "burger" or e.elite) else 170.0)
 			e.kb += push.normalized() * kb
 		sfx("hit"); juice(e.pos + Vector2(0, -e.r), Color(D.ENEMY[e.type].juice), 3, 0.6)
@@ -3168,6 +3173,15 @@ func _story_kill(e: Enemy) -> void:
 		"bank": story_src == "bank", "pot": story_src == "meatball"}
 	if ok.get(story.key, false): story_add(story.key)
 
+## Chopped in two: the veggie's picture splits along the last blow (fx_view._half draws each "half" part) and the
+## halves fly apart, tumble and fade. size = the veggie's index in D.ENEMY, p2 = (cut angle, side * draw scale).
+func _halves(e: Enemy) -> void:
+	var d: Vector2 = e.cut.normalized() if e.cut.length() > 0.01 else Vector2.from_angle(rng.randf() * TAU)
+	var k: float = e.r / e.base_r
+	for s in [-1.0, 1.0]:
+		add_part({"pos": e.pos, "vel": d.orthogonal() * s * rng.randf_range(110, 160) + d * 60, "vz": rng.randf_range(120, 200), "g": 900.0,
+			"type": "half", "size": float(D.ENEMY.keys().find(e.type)), "life": 0.75, "drag": 2.2, "spin": s * rng.randf_range(4, 7), "rot": 0.0, "p2": Vector2(d.angle(), s * k)})
+
 func kill_enemy(e: Enemy, quiet = false) -> void:
 	if e.dead: return
 	if room.challenge and room.challenge.state == "running": room.challenge.n += 1
@@ -3177,6 +3191,7 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	splat(e.pos + Vector2(0, -4), e.r * 1.2, Color(d.juice))
 	juice(c, Color(d.juice), 14, 1.1); chunks(c, Color(d.body), 6); chunks(e.pos + Vector2(0, -e.r * 1.6), Color(d.bit), 3, 0.8)
 	glow_burst(c)
+	_halves(e)
 	for i in 5: puff(c, Color.WHITE, 0.8)
 	add_part({"pos": c, "type": "ring", "size": e.r * 3, "life": 0.3, "col": Color.WHITE})
 	flash_light(c, Color(d.juice).lightened(0.3), 0.9, 1.0)
@@ -3188,7 +3203,7 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 		if td > 0: explode_at(c, D.WEAPONS.timer.timer.r, td, Color("#ff6a5e"), e.timer_owner, 0.0, false)
 	_story_kill(e)
 	var ing: String = D.INGREDIENT_OF.get(e.type, "")
-	if ing != "" and (e.elite or rng.randf() < D.INGREDIENT_DROP): drop_ingredients(e.pos, ing, 2 if e.elite else 1)
+	if ing != "" and opened >= D.OPEN_AT.cook and (e.elite or rng.randf() < D.INGREDIENT_DROP): drop_ingredients(e.pos, ing, 2 if e.elite else 1)
 	combo += 1; combo_t = D.COMBO_TIME + perk("combo"); stats.combo = maxi(int(stats.get("combo", 0)), combo)
 	_combo_payout()
 	match e.type:

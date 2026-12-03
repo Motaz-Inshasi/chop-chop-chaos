@@ -565,6 +565,9 @@ const SLOT_COST = 10
 const SLOT_SYMBOLS = ["cherry", "coin", "heart", "bolt", "star"]
 const SLOT_RIG = 0.1   # chance the reels are set to land three alike
 const MIMIC_CHANCE = 0.15   # a cleared room's chest has teeth (from floor 1-2 on)
+## A new player's first runs open the extras one at a time (game.opened = runs started before this one):
+## run 1 is fights, chests, the shop and perks; cooking joins on run 2, altars and challenges on 3, the rest on 4.
+const OPEN_AT = {"cook": 1, "altar": 2, "challenge": 2, "secret": 3, "slot": 3, "mimic": 3}
 const SECRET_CHANCE = 0.5   # a floor hides a treasure room behind a cracked wall
 const SECRET_HP = 10.0      # damage that wall takes before it crumbles
 const COMBO_TIERS = [   # [kills, name, colour, tips, energy orbs]
