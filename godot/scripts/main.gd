@@ -1317,7 +1317,7 @@ func _test_hook(args: Array) -> void:
 		if not Meta.pick_skin("gusto", "gusto_knight") or Meta.stars != 100: bad.append("paid twice: stars %d" % Meta.stars)
 		for id in D.SKINS:
 			if Puppet.px_rig(id).is_empty(): bad.append("no rig for " + id)
-			for k in D.SKINS[id].art: if not Art.has(D.SKINS[id].art[k]): bad.append("no sprite " + D.SKINS[id].art[k])
+			for k in D.SKINS[id].get("art", {}): if not Art.has(D.SKINS[id].art[k]): bad.append("no sprite " + D.SKINS[id].art[k])
 		my_char = "gusto"
 		_start_run()
 		await _wait(2.8)
@@ -1344,7 +1344,7 @@ func _test_hook(args: Array) -> void:
 		if game.me.skin != "gusto_knight": bad.append("continue lost the skin: %s" % game.me.skin)
 		Meta.clear_run()
 		leave_to_title()
-		for sid in ["brutus_viking", "nonna_witch", "rosa_fairy"]:   # each other skin: its chef in a run, ult going
+		for sid in D.SKINS.keys().filter(func(k): return k != "gusto_knight"):   # each other skin: its chef in a run, ult going
 			var chef: String = D.SKINS[sid].chef
 			Meta.stars = D.SKINS[sid].cost
 			if not Meta.pick_skin(chef, sid) or Meta.stars != 0: bad.append("buy " + sid)
@@ -1353,9 +1353,12 @@ func _test_hook(args: Array) -> void:
 			await _wait(3.5)
 			test_move = Vector2(1, 0.25); await _wait(0.8); test_move = Vector2.ZERO
 			if game.me.skin != sid: bad.append("%s run wears %s" % [sid, game.me.skin])
+			for k in 3:   # tame veggies to slice, glaze and freeze
+				var e = game.spawn_enemy("tomato", game.me.pos + Vector2(140 + k * 40, -60 + k * 60))
+				e.tame = true; e.state = "idle"; e.hp = 1e5; e.max_hp = 1e5
 			game.me.ult = 1.0; Ults.activate(game, game.me)
-			await _wait(0.9)
-			if sid == "nonna_witch" and not game.turrets.any(func(tt): return tt.get("art", "") == "skin_cauldron"): bad.append("no cauldron")
+			await _wait({"yuki_kitsune": 0.18, "coco_pirate": 0.35, "fizz_cosmo": 0.3}.get(sid, 0.9))   # mid-blink / the wave still out
+			if sid == "nonna_witch" and not game.turrets.any(func(tt): return tt.get("skin", "") == "nonna_witch"): bad.append("no cauldron")
 			_grab().save_png(out + "/skin_ult_%s.png" % chef)
 			Meta.clear_run()
 			leave_to_title()

@@ -1102,5 +1102,21 @@
   "oy": 11,
   "frames": 2,
   "fps": 6
+ },
+ "skin_robot": {
+  "w": 24,
+  "h": 34,
+  "ox": 13,
+  "oy": 33,
+  "frames": 2,
+  "fps": 6
+ },
+ "skin_ghost": {
+  "w": 24,
+  "h": 28,
+  "ox": 13,
+  "oy": 15,
+  "frames": 2,
+  "fps": 6
  }
 }

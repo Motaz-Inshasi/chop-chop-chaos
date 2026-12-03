@@ -50,7 +50,7 @@ static func activate(g, p) -> void:
 			p.ult_kind = "helpers"; p.ult_t = 8.0; p.ult_dur = 8.0
 			for i in 3:
 				var hpos: Vector2 = World.move_box(g.room, p.pos, Vector2.from_angle(i * TAU / 3) * 40, 8.0)[0]
-				g.turrets.append({"kind": "helper", "pos": hpos, "t": 8.0, "max": 8.0, "cd": 0.3 + i * 0.15, "recoil": 0.0, "owner": p, "ang": i * TAU / 3})
+				g.turrets.append({"kind": "helper", "pos": hpos, "t": 8.0, "max": 8.0, "cd": 0.3 + i * 0.15, "recoil": 0.0, "owner": p, "ang": i * TAU / 3, "skin": p.skin})
 				for j in 4: g.puff(hpos + Vector2(g.rng.randf_range(-10, 10), -g.rng.randf_range(0, 20)), Color.WHITE, 1.0)
 			g.sfx("pop")
 		"fizz":
@@ -58,12 +58,12 @@ static func activate(g, p) -> void:
 			freeze_all(g, p)
 		"tex":
 			p.ult_kind = "smoke"; p.ult_t = 6.0; p.ult_dur = 6.0
-			g.turrets.append({"kind": "smoke", "pos": p.pos, "t": 6.0, "max": 6.0, "cd": 0.0, "recoil": 0.0, "owner": p, "ang": 0.0})
+			g.turrets.append({"kind": "smoke", "pos": p.pos, "t": 6.0, "max": 6.0, "cd": 0.0, "recoil": 0.0, "owner": p, "ang": 0.0, "skin": p.skin})
 			g.sfx("fizz")
 		"mei":
 			p.ult_kind = "tornado"; p.ult_t = 6.0; p.ult_dur = 6.0   # active while it spins, so it can't charge the next one
 			var wp = Vector2(clampf(p.pos.x + cos(p.aim) * 90, D.TILE * 2, (D.RW - 2) * D.TILE), clampf(p.pos.y + sin(p.aim) * 70, D.TILE * 2, (D.RH - 1.5) * D.TILE))
-			g.turrets.append({"kind": "tornado", "pos": wp, "t": 6.0, "max": 6.0, "cd": 0.0, "recoil": 0.0, "owner": p, "ang": 0.0})
+			g.turrets.append({"kind": "tornado", "pos": wp, "t": 6.0, "max": 6.0, "cd": 0.0, "recoil": 0.0, "owner": p, "ang": 0.0, "skin": p.skin})
 			g.sfx("whoosh")
 		"coco":
 			p.ult_kind = "glaze"; p.ult_t = 0.6; p.ult_dur = 0.6
@@ -72,18 +72,19 @@ static func activate(g, p) -> void:
 			p.ult_kind = "pot"; p.ult_t = 9.0; p.ult_dur = 9.0   # counts as active, so the pot can't charge her next ult
 			p.hp = mini(p.max_hp, p.hp + 2); g.sfx("heal")
 			var tp = Vector2(clampf(p.pos.x + p.facing * 46, D.TILE * 1.6, (D.RW - 1.6) * D.TILE), clampf(p.pos.y, D.TILE * 1.8, (D.RH - 1.3) * D.TILE))
-			g.turrets.append({"pos": tp, "t": 9.0, "max": 9.0, "cd": 0.4, "recoil": 0.0, "owner": p, "art": D.skin_art(p, "pot")})
+			g.turrets.append({"pos": tp, "t": 9.0, "max": 9.0, "cd": 0.4, "recoil": 0.0, "owner": p, "skin": p.skin})
 			for i in 12: g.puff(tp + Vector2(g.rng.randf_range(-24, 24), g.rng.randf_range(-10, 10)), Color.WHITE, 1.2)
 
 ## Coco's Caramel Glaze: every veggie in the room sticks in place (D.GLAZE_T) and takes D.GLAZE_DMG x damage;
 ## a boss can't be held, but takes the extra damage too.
 static func glaze_all(g, p) -> void:
 	g.sfx("slam"); g.add_shake(6)
-	g.add_part({"pos": p.pos, "type": "wave", "size": 900.0, "life": 0.7, "col": Color("#c0703a")})
+	var gc: Color = D.skin_col(p, Color("#c0703a"))   # Captain Coco's glaze is cursed gold
+	g.add_part({"pos": p.pos, "type": "wave", "size": 900.0, "life": 0.7, "col": gc})
 	for e in g.enemies:
 		if e.dead or e.state == "spawn": continue
 		e.stun_t = maxf(e.stun_t, D.GLAZE_T); e.glaze_t = D.GLAZE_T
-		for i in 4: g.puff(e.pos + Vector2(g.rng.randf_range(-e.r, e.r), -g.rng.randf_range(0, e.r * 2)), Color("#c0703a"), 1.0)
+		for i in 4: g.puff(e.pos + Vector2(g.rng.randf_range(-e.r, e.r), -g.rng.randf_range(0, e.r * 2)), gc, 1.0)
 	if g.boss != null and not g.boss.dead: g.boss.glaze_t = D.GLAZE_T
 
 ## Runs every frame for each chef: the active ultimate, or slow passive charging.
@@ -153,7 +154,8 @@ static func omakase_tick(g, p, dt: float) -> void:
 	var s: Dictionary = p.ult_seq
 	s.t += dt
 	p.iframes = maxf(p.iframes, 0.3); p.moving = true; p.walk_t += dt
-	g.add_part({"pos": p.pos, "type": "ghost", "life": 0.3, "size": 1.0, "col": Color("#9fc0ff")})
+	var fc: Color = D.skin_col(p, Color("#9fc0ff"))   # Kitsune Yuki dances in blue foxfire
+	g.add_part({"pos": p.pos, "type": "ghost", "life": 0.3, "size": 1.0, "col": fc})
 	if not s.back:
 		var tg = s.targets[s.i] if s.i < s.targets.size() else null
 		while tg != null and not _target_ok(g, tg):
@@ -173,7 +175,9 @@ static func omakase_tick(g, p, dt: float) -> void:
 		if k >= 1:
 			if is_boss: Bosses.damage(g, 14 * p.dmg_mul, false, false, p)
 			else: g.damage_enemy(tg, 9 * p.dmg_mul, dest - s.from, false, p)
-			g.add_part({"pos": tpos + Vector2(0, -tr), "type": "slash", "size": tr * 3.4, "life": 0.25, "rot": g.rng.randf_range(-0.8, 0.8), "col": Color.WHITE})
+			g.add_part({"pos": tpos + Vector2(0, -tr), "type": "slash", "size": tr * 3.4, "life": 0.25, "rot": g.rng.randf_range(-0.8, 0.8), "col": Color.WHITE if p.skin == "" else fc})
+			if p.skin != "":
+				for j in 5: g.add_part({"pos": tpos + Vector2(g.rng.randf_range(-tr, tr), -g.rng.randf_range(0, tr * 2)), "vel": Vector2(0, -g.rng.randf_range(30, 90)), "type": "star", "size": g.rng.randf_range(4, 7), "life": 0.5, "col": fc, "drag": 2.0})
 			g.sfx("slice"); g.add_shake(4); g.hitstop = maxf(g.hitstop, 0.03)
 			s.i += 1; s.t = 0.0; s.from = p.pos
 			if s.i >= s.targets.size(): s.back = true
@@ -182,19 +186,20 @@ static func omakase_tick(g, p, dt: float) -> void:
 		p.pos = s.from.lerp(s.start, _ease(k))
 		if k >= 1:
 			p.ult_seq = null; p.moving = false; p.iframes = maxf(p.iframes, 0.5); p.warp += 1; p.remote_t = 0.0   # a guest picks up from here
-			g.add_part({"pos": p.pos, "type": "wave", "size": 120.0, "life": 0.35, "col": Color("#3a6ad6")})
+			g.add_part({"pos": p.pos, "type": "wave", "size": 120.0, "life": 0.35, "col": D.skin_col(p, Color("#3a6ad6"))})
 
 ## Nonna's pot: fires homing meatballs at the nearest veggie.
 ## Dr. Fizz's Liquid Nitrogen: every veggie in the room freezes solid (D.NITRO_T), enemy shots shatter, and a
 ## boss slows to half speed for as long.
 static func freeze_all(g, p) -> void:
 	g.sfx("freeze"); g.add_shake(5)
-	g.add_part({"pos": p.pos, "type": "wave", "size": 900.0, "life": 0.7, "col": Color("#9fe6ff")})
+	var ic: Color = D.skin_col(p, Color("#dff6ff"))   # Cosmo Fizz freezes in violet space cold
+	g.add_part({"pos": p.pos, "type": "wave", "size": 900.0, "life": 0.7, "col": D.skin_col(p, Color("#9fe6ff"))})
 	for e in g.enemies:
 		if e.dead or e.state == "spawn": continue
 		e.stun_t = maxf(e.stun_t, D.NITRO_T); e.frost_t = D.NITRO_T
-		for i in 3: g.puff(e.pos + Vector2(g.rng.randf_range(-e.r, e.r), -g.rng.randf_range(0, e.r * 2)), Color("#dff6ff"), 1.0)
-	for b in g.ebul: g.puff(b.pos, Color("#dff6ff"), 0.7)
+		for i in 3: g.puff(e.pos + Vector2(g.rng.randf_range(-e.r, e.r), -g.rng.randf_range(0, e.r * 2)), ic, 1.0)
+	for b in g.ebul: g.puff(b.pos, ic, 0.7)
 	g.ebul.clear()
 	if g.boss != null and not g.boss.dead: g.boss["chill_t"] = D.NITRO_T
 

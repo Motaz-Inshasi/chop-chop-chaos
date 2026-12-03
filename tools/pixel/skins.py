@@ -55,8 +55,28 @@ def pixie(f):   # Fairy Rosa's ult: a tiny glowing pixie, wings up then down
     p.dot(5, 5, "#ffffff").dot(6, 6, "#ffd23d")
     return p.im
 
+def robot(f):   # Robo Pip's ult: a mini robot helper, stepping
+    p = Px(12, 17)
+    p.line([(6, 1), (6, 2)], "#8a94a6").rect(2, 3, 9, 8, "#c8d0dc").rect(3, 9, 8, 13, "#c8d0dc")
+    p.rect(1, 10, 2, 12, "#8a94a6").rect(9, 10, 10, 12, "#8a94a6")
+    for x in ((3, 7) if f == 0 else (4, 6)): p.rect(x, 14, x + 1, 15, "#6e7888")
+    p.outline()
+    p.dot(6, 1, "#ff4a5a").rect(3, 5, 8, 6, "#2a3a5a").dot(4, 5, "#7af0ff").dot(7, 5, "#7af0ff")
+    p.line([(3, 4), (8, 4)], "#eef2f8").dot(5, 11, "#ffc23d").dot(6, 11, "#5cf07a").line([(3, 13), (8, 13)], "#8a94a6")
+    return p.im
+
+def ghost(f):   # Phantom Tex's ult: a little ghost drifting in the smoke, tail waving
+    p = Px(12, 14)
+    p.ell(1, 1, 10, 10, "#e8fff8").rect(1, 6, 10, 11, "#e8fff8")
+    for x in ((1, 5, 9) if f == 0 else (3, 7)): p.rect(x, 12, x + 1, 12, "#e8fff8")
+    p.outline()
+    p.rect(4, 5, 4, 6, O).rect(7, 5, 7, 6, O).dot(3, 8, "#9affd8").dot(8, 8, "#9affd8").line([(2, 3), (3, 2)], "#ffffff")
+    p.line([(2, 10), (9, 10)], "#b8f0e0")
+    return p.im
+
 # name: (draw, frames, anchor x, anchor y): the blade turns about its grip, the cauldron stands on its feet
-PROPS = {"excalibur": (excalibur, 1, 7, 8), "cauldron": (cauldron, 3, 17, 35), "axe": (axe, 1, 15, 15), "pixie": (pixie, 2, 6, 5)}
+PROPS = {"excalibur": (excalibur, 1, 7, 8), "cauldron": (cauldron, 3, 17, 35), "axe": (axe, 1, 15, 15), "pixie": (pixie, 2, 6, 5),
+         "robot": (robot, 2, 6, 16), "ghost": (ghost, 2, 6, 7)}
 
 if __name__ == "__main__":
     path = os.path.join(OUT, "extra.json")

@@ -978,7 +978,7 @@ func _steer(p: Player, dt: float) -> void:
 	if p.dash_t > 0:
 		p.dash_t -= dt
 		if not coast: p.vel = p.dash_dir * 720
-		add_part({"pos": p.pos, "type": "ghost", "life": 0.25, "size": 1.0, "col": Color("#9fc0ff") if p.ch == "yuki" else Color("#bfe9ff"), "local": coast})
+		add_part({"pos": p.pos, "type": "ghost", "life": 0.25, "size": 1.0, "col": D.skin_col(p, Color("#9fc0ff") if p.ch == "yuki" else Color("#bfe9ff")), "local": coast})
 		if p.ch == "yuki" and not guest: _yuki_dash_cut(p)
 	elif not coast:
 		var k = 1 - exp(-(4.5 if theme.ice else 16.0) * dt)
@@ -2956,7 +2956,7 @@ func _snapshot() -> Array:
 	var flags = ""
 	for r in rooms: flags += str(int(r.seen) | (int(r.visited) << 1) | (int(r.cleared) << 2))
 	var tu = []
-	for tt in turrets: tu.append([tt.pos, tt.t, tt.max, tt.recoil, tt.get("kind", ""), tt.get("art", "pot")])
+	for tt in turrets: tu.append([tt.pos, tt.t, tt.max, tt.recoil, tt.get("kind", ""), tt.get("skin", "")])
 	var mo = []
 	for m in mortars: mo.append([m.s, m.e, m.t, m.dur, m.col.to_html()])
 	var hz = []
@@ -3139,7 +3139,7 @@ func apply_snapshot(s: Array) -> void:
 	for n in s[17]: Snd.sfx(n)
 	if s[18] > 0: shake = maxf(shake, s[18])
 	turrets = []
-	for a in s[19]: turrets.append({"pos": a[0], "t": a[1], "max": a[2], "recoil": a[3], "kind": a[4], "art": a[5]})
+	for a in s[19]: turrets.append({"pos": a[0], "t": a[1], "max": a[2], "recoil": a[3], "kind": a[4], "skin": a[5]})
 	strikes = []
 	for a in s[26]: strikes.append({"pos": a[0], "t": a[1], "dur": a[2], "r": a[3]})
 	combo = s[28][0]; combo_t = s[28][1]

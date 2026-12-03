@@ -677,10 +677,31 @@ const SKINS = {
 	"rosa_fairy": {"chef": "rosa", "name": "Fairy Rosa", "title": "The Sugarplum Sprite", "cost": 900, "col": "#8ad8f0",
 		"ult": "Fairy Dust", "art": {"sugar": "skin_pixie"}, "dust": ["#c8f4ff", "#fff6b0", "#ffc8f0", "#b8ffd8"],
 		"ult_desc": "6 seconds of triple fire rate and extra speed with pixies at her side, and nothing can hurt her."},
+	"yuki_kitsune": {"chef": "yuki", "name": "Kitsune Yuki", "title": "Fox Spirit of the Night Market", "cost": 1000, "col": "#7ad8ff",
+		"ult": "Foxfire Dance", "ult_desc": "Blinks between up to 8 enemies in blue foxfire, slicing each one, then reappears where she started."},
+	"coco_pirate": {"chef": "coco", "name": "Captain Coco", "title": "Queen of the Seven Sweets", "cost": 1100, "col": "#ffc23d",
+		"ult": "Cursed Gold", "tint": {"glaze": [1.2, 1.0, 0.5]}, "coat": {"glaze": "#ffc23da0"},
+		"ult_desc": "Turns every veggie in the room to cursed gold: stuck for 3.5 seconds and taking 50% more damage."},
+	"mei_storm": {"chef": "mei", "name": "Storm Mei", "title": "Caller of the Thunder Wok", "cost": 1000, "col": "#5a8aff",
+		"ult": "Thunder Twister", "funnel": ["#3a6aff", "#c8f0ff"], "bolts": true,
+		"ult_desc": "A crackling storm spins for 6 seconds, pulling veggies in and zapping them."},
+	"pip_robot": {"chef": "pip", "name": "Robo Pip", "title": "Model P1-P, Apprentice Unit", "cost": 900, "col": "#7af0ff",
+		"ult": "Robo Rally", "art": {"helper": "skin_robot"},
+		"ult_desc": "Three mini robots join in for 8 seconds, chasing veggies and pelting them with meatballs."},
+	"tex_phantom": {"chef": "tex", "name": "Phantom Tex", "title": "The Ghost of the Old Grill", "cost": 1100, "col": "#5cffb0",
+		"ult": "Haunted Smoke", "art": {"smoke": "skin_ghost"}, "smoke": [0.55, 0.95, 0.8],
+		"ult_desc": "Ghostly smoke follows him for 6 seconds: veggies inside turn on each other and smolder, and their shots fizzle out."},
+	"fizz_cosmo": {"chef": "fizz", "name": "Cosmo Fizz", "title": "The Scientist from Orbit", "cost": 1200, "col": "#b48aff",
+		"ult": "Deep Space Freeze", "tint": {"frost": [0.9, 0.72, 1.5]},
+		"ult_desc": "Freezes every veggie in the room in the cold of space for 4 seconds, shatters their shots, and slows a boss to half speed."},
 }
 
 static func skin_art(p, key: String) -> String:
-	return SKINS.get(p.skin, {}).get("art", {}).get(key, key)
+	return skin_key(p.skin, key)
+
+## The sprite a skin draws for `key` (an ult turret keeps its owner's skin id, so co-op guests draw it too).
+static func skin_key(skin: String, key: String) -> String:
+	return SKINS.get(skin, {}).get("art", {}).get(key, key)
 
 static func skin_col(p, def: Color) -> Color:
 	return Color(SKINS[p.skin].col) if SKINS.has(p.skin) else def

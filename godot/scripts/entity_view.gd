@@ -266,7 +266,7 @@ func _draw_pot(tt: Dictionary) -> void:
 	shadow(p, 26, 8)
 	var s = 1.0 + tt.recoil * 0.12
 	var fade = clampf(tt.t / 0.5, 0, 1)
-	var key: String = tt.get("art", "pot")   # Witch Nonna's skin sets down a cauldron instead
+	var key: String = D.skin_key(tt.get("skin", ""), "pot")   # Witch Nonna's skin sets down a cauldron instead
 	Art.draw(self, key, p, Art.frame_at(key, game.t), false, 0, Vector2(s, 2.0 - s), Color(1, 1, 1, fade))
 	var k: float = tt.t / tt.max
 	Px.arc(self, p + Vector2(0, -78), 9, -PI / 2, -PI / 2 + TAU * k, 20, Color("#9b7fd1"), 3)
@@ -278,6 +278,10 @@ func _draw_helper(tt: Dictionary) -> void:
 	var a = clampf(tt.t / 0.3, 0, 1)
 	shadow(p, 10, 3.5, 0.25 * a)
 	var c = p + Vector2(-tt.recoil * 2.0, -absf(sin(t * 14.0 + p.x * 0.05)) * 3.0)
+	var key: String = D.skin_key(tt.get("skin", ""), "helper")
+	if key != "helper":   # Robo Pip's mini robots
+		Art.draw(self, key, c, Art.frame_at(key, t * 1.5 + p.x * 0.01), false, 0, Vector2(1.4, 1.4), Color(1, 1, 1, a))
+		return
 	Px.circle(self, c + Vector2(0, -8), 8.5, Color(INK, a)); Px.circle(self, c + Vector2(0, -8), 7, Color(1, 1, 1, a))
 	draw_rect(Rect2(c.x - 5, c.y - 11, 10, 7), Color("#ffb020", a))
 	Px.circle(self, c + Vector2(0, -20), 7, Color(INK, a)); Px.circle(self, c + Vector2(0, -20), 5.6, Color(0.97, 0.82, 0.71, a))
@@ -289,22 +293,33 @@ func _draw_smoke(tt: Dictionary) -> void:
 	var t: float = game.t
 	var p: Vector2 = tt.pos
 	var fade = clampf(tt.t / 0.5, 0, 1) * clampf((tt.max - tt.t) / 0.4, 0, 1)
+	var sk: Dictionary = D.SKINS.get(tt.get("skin", ""), {})   # Phantom Tex's smoke is ghostly green, with ghosts in it
+	var sc: Array = sk.get("smoke", [0.74, 0.72, 0.78])
+	var smoke = Color(sc[0], sc[1], sc[2])
 	draw_set_transform(p, 0, Vector2(1, 0.4))
-	Px.arc(self, Vector2.ZERO, D.SMOKE_R, 0, TAU, 48, Color(0.82, 0.8, 0.86, 0.22 * fade), 3)
+	Px.arc(self, Vector2.ZERO, D.SMOKE_R, 0, TAU, 48, Color(smoke.lightened(0.3), 0.22 * fade), 3)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	for i in 14:
 		var a = i * TAU / 14.0 + t * 0.5 * (1.0 if i % 2 == 0 else -1.0)
 		var d = D.SMOKE_R * (0.3 + 0.6 * fmod(i * 0.37, 1.0))
-		Px.circle(self, p + Vector2(cos(a) * d, sin(a) * d * 0.42 - 26), 32.0 + 9.0 * sin(t * 2.0 + i), Color(0.74, 0.72, 0.78, 0.15 * fade))
+		Px.circle(self, p + Vector2(cos(a) * d, sin(a) * d * 0.42 - 26), 32.0 + 9.0 * sin(t * 2.0 + i), Color(smoke, 0.15 * fade))
+	var key: String = D.skin_key(tt.get("skin", ""), "smoke")
+	if key != "smoke":
+		for i in 4:
+			var a = t * 0.9 + i * TAU / 4
+			Art.draw(self, key, p + Vector2(cos(a) * D.SMOKE_R * 0.55, sin(a) * D.SMOKE_R * 0.24 - 40 + sin(t * 3.0 + i) * 6), Art.frame_at(key, t + i * 0.2), cos(a) > 0, 0, Vector2(1.5, 1.5), Color(1, 1, 1, 0.85 * fade))
 
 ## Mei's Wok Tornado: a ring of heat on the floor, a black wok at its foot and a funnel of fire spinning above it.
 func _draw_tornado(tt: Dictionary) -> void:
 	var t: float = game.t
 	var p: Vector2 = tt.pos
 	var fade = clampf(tt.t / 0.4, 0, 1) * clampf((tt.max - tt.t) / 0.3, 0, 1)
+	var sk: Dictionary = D.SKINS.get(tt.get("skin", ""), {})   # Storm Mei's twister is blue and crackles with lightning
+	var fn: Array = sk.get("funnel", ["#ff6a2a", "#ffd25a"])
+	var c0 = Color(fn[0]); var c1 = Color(fn[1])
 	draw_set_transform(p, 0, Vector2(1, 0.34))
-	Px.arc(self, Vector2.ZERO, D.TORNADO_R, 0, TAU, 56, Color(1, 0.55, 0.2, 0.22 * fade), 3)
-	Px.circle(self, Vector2.ZERO, 74, Color(1, 0.5, 0.15, 0.12 * fade))
+	Px.arc(self, Vector2.ZERO, D.TORNADO_R, 0, TAU, 56, Color(c0, 0.22 * fade), 3)
+	Px.circle(self, Vector2.ZERO, 74, Color(c0, 0.12 * fade))
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	ellipse(p + Vector2(0, -4), 32, 9, Color("#2a2a33", fade)); ellipse_ring(p + Vector2(0, -4), 32, 9, Color(INK, fade), 3)
 	for i in 8:
@@ -312,10 +327,18 @@ func _draw_tornado(tt: Dictionary) -> void:
 		var rx = 14.0 + k * 50.0
 		var a0 = t * (8.0 + i * 0.7) + i * 1.3
 		draw_set_transform(p + Vector2(sin(t * 3.0 + i) * 7.0 * k, -12.0 - k * 118.0), 0, Vector2(1, 0.3))
-		var col = Color("#ff6a2a").lerp(Color("#ffd25a"), k)
+		var col = c0.lerp(c1, k)
 		Px.arc(self, Vector2.ZERO, rx, a0, a0 + PI * 1.25, 18, Color(col, 0.85 * fade), 7.0)
 		Px.arc(self, Vector2.ZERO, rx, a0 + PI * 1.1, a0 + PI * 1.75, 10, Color(1, 0.95, 0.8, 0.6 * fade), 3.0)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	if sk.get("bolts", false):   # two jagged bolts flicker down the funnel
+		for j in 2:
+			if int(t * 14.0 + j * 5) % 3 == 0: continue
+			var pts = PackedVector2Array()
+			for s in 6:
+				pts.append(p + Vector2(sin(t * 37.0 + j * 2.1 + s * 1.7) * (10 + s * 6), -128 + s * 23))
+			draw_polyline(pts, Color(1, 0.95, 0.5, fade), 3.0)
+			draw_polyline(pts, Color(1, 1, 1, fade), 1.0)
 
 ## A challenge room's service bell on a pedestal: it hops while ready, shakes during the try, then goes gold or grey.
 func _draw_challenge(ch: Dictionary) -> void:
@@ -525,8 +548,8 @@ func _draw_enemy(e) -> void:
 		sc *= 0.4 + 0.6 * ob
 	var mod = FLASH if e.flash > 0 else Color.WHITE
 	if e.flash <= 0:
-		if e.frost_t > 0: mod = Color(0.7, 0.92, 1.4)   # frozen solid
-		elif e.glaze_t > 0: mod = Color(1.25, 0.85, 0.55)   # caramel
+		if e.frost_t > 0: mod = _tint("frost", Color(0.7, 0.92, 1.4))   # frozen solid
+		elif e.glaze_t > 0: mod = _tint("glaze", Color(1.25, 0.85, 0.55))   # caramel
 		elif e.charm_t > 0: mod = Color(1.15, 0.8, 1.4)
 		elif e.spore_t > 0: mod = Color(0.85, 1.25, 0.65)   # spores
 		elif e.burn_t > 0: mod = Color(1.35, 0.9, 0.7)
@@ -540,7 +563,9 @@ func _draw_enemy(e) -> void:
 		mod.a = clampf(k, 0, 1)
 	var rg = _rig("e%d" % e.uid)
 	Veggies.update(rg, e, get_process_delta_time())
-	Veggies.draw(self, rg, e, t, sc, mod)
+	var coat = Color(0, 0, 0, 0)
+	if e.flash <= 0 and e.frost_t <= 0 and e.glaze_t > 0: coat = _coat("glaze")
+	Veggies.draw(self, rg, e, t, sc, mod, coat)
 	if e.gum_t > 0:   # bubble gum: swells until it pops
 		var c: Vector2 = e.pos + Vector2(0, -e.r)
 		var br: float = e.r * (1.4 + (D.WEAPONS.gum.gum.t - e.gum_t) * 0.15)
@@ -591,6 +616,21 @@ func _draw_chef(p) -> void:
 	if pixies: _draw_pixies(p, false)
 	if g.players.size() > 1: _draw_tag(p)
 
+## A skin in the party can recolour what its ult leaves on veggies (Captain Coco's gold, Cosmo Fizz's space frost).
+## shortcut: any frost or glaze takes the tint while that skin is in the room (also a freezer weapon's), fine while one chef wears it.
+func _tint(kind: String, def: Color) -> Color:
+	for p in game.players:
+		var tn: Array = D.SKINS.get(p.skin, {}).get("tint", {}).get(kind, [])
+		if not tn.is_empty(): return Color(tn[0], tn[1], tn[2])
+	return def
+
+## A skin's coat over veggies its ult left something on (clear when no skin in the room has one).
+func _coat(kind: String) -> Color:
+	for p in game.players:
+		var c: String = D.SKINS.get(p.skin, {}).get("coat", {}).get(kind, "")
+		if c != "": return Color(c)
+	return Color(0, 0, 0, 0)
+
 ## Fairy Rosa's Fairy Dust: three pixies circle her, the far ones drawn behind her.
 func _draw_pixies(p, behind: bool) -> void:
 	var key: String = D.skin_art(p, "sugar")
@@ -633,7 +673,7 @@ func _draw_boss(b: Dictionary) -> void:
 	if b.roar_t > 0: p += Vector2(sin(t * 70) * 3, cos(t * 55) * 2)
 	var land: float = b.land_t / 0.25 if b.land_t > 0 else 0.0
 	var roar: float = sin(minf(1, b.roar_t) * PI) * 0.12 if b.roar_t > 0 else 0.0
-	var mod = FLASH if b.flash > 0 else (Color(1.35, 0.9, 0.7) if b.get("burn_t", 0.0) > 0 else (Color(1.25, 0.85, 0.55) if b.get("glaze_t", 0.0) > 0 else (Color(0.7, 0.92, 1.4) if b.get("chill_t", 0.0) > 0 else Color.WHITE)))
+	var mod = FLASH if b.flash > 0 else (Color(1.35, 0.9, 0.7) if b.get("burn_t", 0.0) > 0 else (_tint("glaze", Color(1.25, 0.85, 0.55)) if b.get("glaze_t", 0.0) > 0 else (_tint("frost", Color(0.7, 0.92, 1.4)) if b.get("chill_t", 0.0) > 0 else Color.WHITE)))
 	var sc = Vector2(1 + land * 0.2 + roar, 1 - land * 0.2 + roar * 0.6)
 	var rg = _rig("boss")
 	BossPuppets.update(rg, b, get_process_delta_time())

@@ -132,6 +132,33 @@ CHEFS = {
     },
 }
 
+def stack(W, H, *layers):
+    """W x H rows from text layers (rows, x, y), later layers on top; '.' is see-through."""
+    g = [["."] * W for _ in range(H)]
+    for rows, x0, y0 in layers:
+        for y, r in enumerate(rows):
+            for x, ch in enumerate(r):
+                if ch != ".": g[y0 + y][x0 + x] = ch
+    return ["".join(r) for r in g]
+
+def bubble(head, W, H, at, r):
+    """A glass bubble helmet: the head pasted at `at` inside a ring of radius r (W x H, centred); outside is cut away,
+    the empty glass is 'i' with an 'I' shine at the upper left."""
+    cx, cy = (W - 1) / 2, (H - 1) / 2
+    g = stack(W, H, (head, at[0], at[1]))
+    out = []
+    for y in range(H):
+        row = ""
+        for x in range(W):
+            d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
+            ch = g[y][x]
+            if d > r + 0.5: ch = "."
+            elif d > r - 0.5: ch = "O"
+            elif ch == ".": ch = "I" if d > r - 2.2 and x < cx - 2 and y < cy - 2 else "i"
+            row += ch
+        out.append(row)
+    return out
+
 def wings_behind(wing, body):
     """A body with a left wing and its mirror rising behind it: the body sits 5 columns in and 6 rows down."""
     W, H = len(body[0]) + 10, len(body) + 6
@@ -200,6 +227,67 @@ SKINS = {
                               "..ODDAAAAAAADDO.", ".ODDDAAAAAAADDDO", ".ODDAaAAAAAaADDO", "ODDDDaaaaaaaDDDO", "OdDdDdDdDdDdDdDO", ".OOOOOOOOOOOOOO."]),
         "leg": [".OPO.", ".OpO.", ".OPO.", "OKKKO", ".OOO."],
         "layout": {"head_y": 8, "arm_back": [-11, -13], "arm_front": [6, -13]},
+    },
+    "yuki_kitsune": {   # Kitsune Yuki: fox ears in silver hair, red marks, a shrine robe and a fox tail tipped with blue fire
+        "pal": {"H": "#dcdcec", "F": "#ffffff", "f": "#ff9ac8", "R": "#d8343a", "Y": "#ffc23d", "S": "#f2d2b6", "s": "#d4ae90",
+                "T": "#f4f4fa", "t": "#c8c8dc", "U": "#7ad8ff", "C": "#fafaff", "c": "#d8d8e8", "M": "#d8343a", "m": "#a8242a",
+                "K": "#f4f4f4", "k": "#c8c8d0"},
+        "head": ["....OO......OO....", "...OFFO....OFFO...", "...OFfFO..OFfFO...", "..OOHHHHHHHHHHHHO.", ".OHHRRRRRRRWRRRRO.",
+                 "OHHOHHHSSSSSSHHO..", "OHHOHSSSSSSSSSSO..", "OHHOSSOOSSSSOOSO..", "OHHOSSSSSSSSSSSO..", "OHHORSSSSSSSSRSO..",
+                 ".OHHOSSSSOOSSSO...", ".OHHOOSSSSSSSOO...", "..OHH.OOOOOOO.....", "..OHHO............", "...OHO............", "....O............."],
+        "body": stack(20, 13, (["..OO...", ".OUUO..", "OUUTTO.", "OTTTTO.", "OTTTtO.", ".OTTtTO", ".OTTTtO", "..OTTTO", "...OTTO", "....OTO"], 0, 0),
+                      (["...OOOOOOOO...", "..OCCRCCRCCO..", ".OCCCCRRCCCCO.", ".OCCCCCRCCCCO.", ".OYYYYYYYYYYO.", ".OMMMMMMMMMMO.",
+                        "OMMMMMmMMMMMMO", "OMMMMMmMMMMMMO", "OMMMMmOmMMMMMO", "OOOOOO.OOOOOOO"], 6, 3)),
+        "leg": ["OKKKO", ".OOO."],
+        "layout": {"body": [-13, -13], "head_y": 3, "arm_back": [-10, -9], "arm_front": [5, -9]},
+    },
+    "coco_pirate": {   # Captain Coco: a tricorn with a little skull, an eye patch, a red coat with gold buttons and a buckled belt
+        "pal": {"H": "#3b2418", "J": "#5a3a24", "Q": "#2a2230", "W": "#f4eedc", "Y": "#ffc23d", "S": "#d39a72", "s": "#b07a56", "n": "#e8706a",
+                "N": "#b8805c", "C": "#b8282e", "c": "#88181e", "A": "#fff1e2", "a": "#e6d4c0", "P": "#3a2a3a", "p": "#2a1d2a", "K": "#2a1d22", "k": "#1a1018"},
+        "head": ["........OOOO........", "......OOQQQQOO......", "..OO.OQQQWWQQQO.OO..", ".OQQOQQQWOOWQQQOQQO.", ".OQQQQQQQWWQQQQQQQO.",
+                 "OYQQQQQQQQQQQQQQQQYO", ".OOYYYYYYYYYYYYYYOO.", "OHHHOSSSSSSSSOSOHHHO", "OHJHOSSOSSSOOOSOHJHO", "OHHHOSSOSSSOOOSOHHHO",
+                 ".OHHOnSSSSSSSSnOHHO.", "..OHOSSSSLLSSSSOHO..", "...OYOSSSSSSSSOO....", "...OYO.OOOOOOO......", "....O..............."],
+        "body": ["...OOOOOOOO...", "..OCCAAAACCO..", ".OCCCAaaACCCO.", ".OCCCAAAACCCO.", ".OCYCAaaACYCO.", "OCCCCAAAACCCCO",
+                 "OCCQQQYYQQQCCO", "OCYCCAAAACCYCO", ".OCcCAaaACcCO.", "..OOOOOOOOOOO."],
+        "layout": {"head_y": 2},
+    },
+    "mei_storm": {   # Storm Mei: cloud buns with lightning pins, midnight hair, a storm-blue robe with a gold bolt
+        "pal": {"H": "#2a2f5a", "J": "#363c6a", "W": "#b8c4e0", "w": "#7a84a8", "Y": "#ffe14a", "Z": "#ffe14a", "S": "#f2d0b0", "s": "#d0a888",
+                "C": "#2a4ab0", "c": "#1a2f80", "P": "#1e1a22", "K": "#1e1a22", "k": "#f4f4f4"},
+        "head": ["......OOO.OOO.....", ".....OWWWOWWWO....", "....OWwWWWWWwWO...", "...OwwwwwwwwwwwO..", "....OwwOOwwwOOO...",
+                 ".....OO..OYO......", ".........Y........", "........Y........."] + CHEFS["mei"]["head"],   # a little storm cloud rides above the buns
+        "body": ["....OYYYYO....", "..OOCYYYYCOO..", ".OCCCCCCYCCCO.", ".OCCCCCYYCCCO.", ".OCCCCYYYYCCO.", ".OCCCCCCYYCCO.",
+                 ".OCCCCCYYCCCO.", ".OcCCCCYCCCcO.", ".OccccccccccO.", "..OOOOOOOOOO.."],
+    },
+    "pip_robot": {   # Robo Pip: a tin helmet with an antenna and blinking lights, a robot suit with a chest panel
+        "pal": {"M": "#c8d0dc", "m": "#8a94a6", "A": "#eef2f8", "R": "#ff4a5a", "G": "#5cf07a", "U": "#7af0ff", "Y": "#ffc23d", "g": "#6e7888",
+                "H": "#e8742a", "S": "#f7d2b5", "s": "#d8aa88", "n": "#c8743a", "W": "#ffffff", "P": "#8a94a6", "K": "#5a6270"},
+        "head": ["......OOO.......", ".....ORRRO......", "......OMO.......", "...OOOOOOOOOO...", "..OAMMMMMMMMmO..", "..OMGMMMMMMRmO..",
+                 "..OMMMMMMMMMmO..", ".OOOOOOOOOOOOOO.", "OMOHHHHHHHHHHOMO", ".OMHSSSSSSSSSHMO", ".OMSSOOSSSOOSSMO", "..OSSOWSSSOWSSO.",
+                 "..OnSnSSSSnSnSO.", "..OSSSSOOSSSSO..", "...OOOOOOOOOO..."],
+        "body": ["...OOOOOO...", "..OAMMMMmO..", ".OAMMMMMMmO.", ".OMOOOOOOMO.", ".OMOURGUOMO.", ".OMOOOOOOMO.", "OMMMMMMMMMMO",
+                 "OMmMMYYMMmMO", "OOMMMMMMMMOO", "..OOOOOOOO.."],
+        "arm": [".OOO.", "OAMMO", "OMMmO", "OOOOO", "OMMmO", "OMmmO", "OOOOO", "OgggO", ".OOO."],
+        "leg": [".OPO.", "OKKKO", ".OOO."],
+    },
+    "tex_phantom": {   # Phantom Tex: a ghost of a cowboy, pale and glowing green-eyed, a spectral bandana
+        "pal": {"H": "#3a4058", "h": "#5a6480", "J": "#5cffb0", "D": "#9ae0d0", "S": "#d8fff4", "s": "#9ae0d0", "E": "#5cffb0", "N": "#b8f0e4",
+                "R": "#5cffb0", "V": "#3a4058", "v": "#2a3044", "C": "#8ab8c8", "c": "#6a98a8", "P": "#4a5a70", "p": "#3a4a60",
+                "K": "#3a4058", "k": "#2a3044", "Z": "#e8f0e8", "Y": "#c8d0dc"},
+        "head": [r if i != 9 else "...ODSESSSSSESDO...." for i, r in enumerate(CHEFS["tex"]["head"])],
+        "body": CHEFS["tex"]["body"],
+        "leg": CHEFS["tex"]["leg"],
+        "layout": {"head_y": 2},
+    },
+    "fizz_cosmo": {   # Cosmo Fizz: the wild hair and goggles inside a glass bubble helmet, a white space suit with a control panel
+        "pal": {"W": "#eceaf2", "w": "#bcb8c8", "U": "#7fd8ff", "S": "#f0c8a8", "s": "#d0a080", "N": "#e89a80", "I": "#ffffff", "i": "#a8dcff",
+                "C": "#f4f8fb", "c": "#c8d0da", "R": "#ef4b3f", "G": "#8fe06a", "Y": "#ffc23d", "X": "#ff9a2e", "P": "#f4f8fb", "K": "#8a94a6"},
+        "head": bubble(CHEFS["fizz"]["head"], 22, 21, (2, 4), 10),
+        "body": ["....OOOOOOOO....", "...OCCCCCCCCO...", "..OCCCCCCCCCCO..", ".OCCCOOOOOOCCCO.", ".OCCCORGUYOCCCO.", ".OCCCOOOOOOCCCO.",
+                 ".OCUCCCCCCCCCCO.", ".OCCCCCCCCCCCCO.", "OXXXXXXXXXXXXXXO", "OcCCCCCCCCCCCCcO", "OccCCCCCCCCCCccO", "OOOOOOOOOOOOOOOO"],
+        "arm": [".OOO.", "OCCCO", "OCCcO", "OCCcO", "OXXXO", "OOOOO", "OcccO", "OcccO", ".OOO."],
+        "leg": [".OPO.", ".OPO.", "OKKKO", ".OOO."],
+        "layout": {"hx": 1, "head_y": 2},
     },
 }
 

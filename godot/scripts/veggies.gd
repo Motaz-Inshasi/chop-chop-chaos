@@ -35,9 +35,10 @@ static func update(r: Dictionary, e, dt: float) -> void:
 	r["blink"] = bt
 
 ## Draw one veggie. `scale` already holds the elite size, hit squash and spawn pop.
-static func draw(ci: CanvasItem, r: Dictionary, e, t: float, scale: Vector2, mod: Color) -> void:
+## `coat` lays the veggie's silhouette over it in that colour (Captain Coco's cursed gold).
+static func draw(ci: CanvasItem, r: Dictionary, e, t: float, scale: Vector2, mod: Color, coat = Color(0, 0, 0, 0)) -> void:
 	var px = _px_frames(e.type)
-	if not px.is_empty(): _px_draw(ci, px, r, e, t, scale, mod)
+	if not px.is_empty(): _px_draw(ci, px, r, e, t, scale, mod, coat)
 
 # ------------------------------------------------------------------ pixel veggies
 # Hand-drawn pixel frames (tools/pixel/veggies.py exports assets/pixel/veggies/<type>_<frame>.png): "idle", an
@@ -74,7 +75,7 @@ static func _px_set(img: Image) -> Dictionary:
 			if white.get_pixel(x, y).a > 0: white.set_pixel(x, y, Color.WHITE)
 	return {"tex": Puppet._nearest(ImageTexture.create_from_image(img)), "white": Puppet._nearest(ImageTexture.create_from_image(white)), "size": Vector2(img.get_width(), img.get_height())}
 
-static func _px_draw(ci: CanvasItem, a: Dictionary, r: Dictionary, e, t: float, scale: Vector2, mod: Color) -> void:
+static func _px_draw(ci: CanvasItem, a: Dictionary, r: Dictionary, e, t: float, scale: Vector2, mod: Color, coat: Color) -> void:
 	var phase: float = r.get("phase", 0.0)
 	var act = e.state in ACT.get(e.type, []) and a.has("act")
 	var fr = "act" if act else ("idle2" if a.has("idle2") and int(phase / PI) % 2 == 1 else "idle")
@@ -101,6 +102,7 @@ static func _px_draw(ci: CanvasItem, a: Dictionary, r: Dictionary, e, t: float, 
 	var sz: Vector2 = f.size
 	ci.draw_set_transform_matrix(Transform2D(0.0, Puppet._snap(e.pos) + Vector2(ox, -hop) * k) * Transform2D(0.0, Vector2(face * k, k), 0.0, Vector2.ZERO))
 	ci.draw_texture_rect(f.white if e.flash > 0 else f.tex, Rect2(Vector2(-floor(sz.x / 2), -sz.y), sz), false, mod)
+	if coat.a > 0: ci.draw_texture_rect(f.white, Rect2(Vector2(-floor(sz.x / 2), -sz.y), sz), false, coat)
 	ci.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	if e.type == "tomato" and e.state == "charge":   # speed lines trailing behind
 		var back = -Vector2.from_angle(e.dir)
