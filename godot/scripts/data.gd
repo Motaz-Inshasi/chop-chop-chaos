@@ -508,6 +508,7 @@ const LV_RATE = 0.10
 const UPGRADE_DROP = 0.08   # was 0.25: copies of a carried weapon came up far too often
 const COIN_KILL = 0.2      # chance a chopped veggie drops a coin (0.6 before fights had 20+ veggies and floors more rooms)
 const ROOM_VEGGIES = 20    # veggies in a fight room on the first floor of kitchen 1, over 2+ waves (game.lock_room)
+const FOOT_RY = 6.0        # half-height of a chef's footprint against walls and obstacles (its half-width stays p.r)
 const EXIT_DIST = 5        # the exit or boss room is at least this many rooms from the start (World.make_floor)
 const MAXED_TIPS = 15
 # Altars: some floors have an extra room with one pact: a price and a gift, taken once (game.take_pact).

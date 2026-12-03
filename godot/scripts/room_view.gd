@@ -91,11 +91,16 @@ func _room(r: World.Room, thd: Dictionary, halls: bool) -> void:
 		for x in D.RW:
 			if r.at(x, y) == D.T_WALL: _wall(r, x, y, th, _vh(x, y, r.idx, 4))
 	if r.secret != "" and r.tiles[World.door_tiles(r.secret)[0]] == D.T_WALL: _draw_cracks(r)   # over the wall tiles
-	for y in D.RH:
-		for x in D.RW:
-			if r.at(x, y) != D.T_COUNTER: continue
-			_shadow(Vector2(x * T + T / 2, y * T + T - 2), 26, 6, 0.25)
-			Art.draw(self, "tile_%s_counter_%d" % [th, _vh(x, y, r.idx, 4)], Vector2(x * T, y * T))
+	for pass_n in 2:   # counters: first a cast shadow down-right and a dark edge 1 art px out, then the counters over them
+		for y in D.RH:
+			for x in D.RW:
+				if r.at(x, y) != D.T_COUNTER: continue
+				var key = "tile_%s_counter_%d" % [th, _vh(x, y, r.idx, 4)]
+				if pass_n == 1:
+					Art.draw(self, key, Vector2(x * T, y * T), 0, false, 0, Vector2.ONE, Color(1.45, 1.45, 1.45) if th == "grill" else Color.WHITE)   # the grill's dark steel lost in its dark floor
+					continue
+				draw_rect(Rect2(x * T + 6, y * T + 10, T, T), Color(0.1, 0.04, 0.12, 0.4))
+				for o in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]: Art.draw(self, key, Vector2(x * T, y * T) + o, 0, false, 0, Vector2.ONE, Color(0.17, 0.11, 0.18))
 	if halls:
 		for d in r.doors:
 			if d != r.secret: _hall(r, d, th)

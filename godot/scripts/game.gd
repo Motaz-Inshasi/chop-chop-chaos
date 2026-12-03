@@ -487,7 +487,7 @@ func _spread_team(side: Vector2) -> void:
 		n += 1
 		var off: Vector2 = side * 36.0 * ceil(n / 2.0) * (1 if n % 2 else -1)
 		var np: Vector2 = me.pos + off
-		p.pos = np if World.box_free(room, np, p.r) else me.pos
+		p.pos = np if World.box_free(room, np, p.r, D.FOOT_RY) else me.pos
 		p.vel = me.vel; p.enter_t = me.enter_t; p.enter_dir = me.enter_dir; p.warp += 1; p.remote_t = 0.0
 
 ## `moved`: the door `who` (default me) left the last room by. Down a corridor everyone carries on in the new room's
@@ -527,9 +527,9 @@ func enter_room(r: World.Room, moved: String, who: Player = null) -> void:
 func _carry_team(w: Player, shift: Vector2) -> void:
 	for q in players:
 		q.pos -= shift; q.warp += 1; q.remote_t = 0.0
-		if q != w and (q.pos.distance_to(w.pos) > 3 * T or not World.box_free(room, q.pos, q.r)):
+		if q != w and (q.pos.distance_to(w.pos) > 3 * T or not World.box_free(room, q.pos, q.r, D.FOOT_RY)):
 			var np = w.pos + Vector2(rng.randf_range(-24, 24), rng.randf_range(-12, 12))
-			q.pos = np if World.box_free(room, np, q.r) else w.pos
+			q.pos = np if World.box_free(room, np, q.r, D.FOOT_RY) else w.pos
 	for pt in parts: pt.pos -= shift
 	for tx in texts: tx.pos -= shift
 	if w == me: cam.position -= shift
@@ -988,7 +988,7 @@ func _steer(p: Player, dt: float) -> void:
 		var spd = p.speed * (1.4 if pw(p, "speed") else 1.0) * (1.5 if p.ult_kind == "sugar" else 1.0) * (0.55 if p.ink_t > 0 else 1.0) * (hw.flail.slow if hw.has("flail") and p.recoil > 0 else 1.0) * (hw.guard.slow if hw.has("guard") and p.inp.fire else 1.0)
 		p.vel += (mv * spd - p.vel) * k
 	p.ink_t = maxf(0.0, p.ink_t - dt)
-	p.pos = World.move_box(room, p.pos, p.vel * dt, p.r)[0]
+	p.pos = World.move_box(room, p.pos, p.vel * dt, p.r, D.FOOT_RY)[0]
 	if p.moving:
 		p.walk_t += dt
 		if rng.randf() < dt * 7: puff(p.pos + Vector2(rng.randf_range(-6, 6), 0), Color(theme.dust), 0.5, coast)
@@ -1319,7 +1319,7 @@ func _toast_hop(b: Bullet) -> void:
 	explode_at(b.pos, b.w.hop.r, b.w.hop.dmg * b.dmg_mul, b.col, p, 0.0, false)
 	if p == null or p.dead or p.ult_seq != null: return
 	var to: Vector2 = b.pos + Vector2(0, 14)   # the toast flies at shot height; the chef stands on the floor under it
-	if not World.box_free(room, to, p.r): return
+	if not World.box_free(room, to, p.r, D.FOOT_RY): return
 	for i in 3: puff(p.pos + Vector2(rng.randf_range(-12, 12), -10), Color.WHITE, 0.8)   # a puff where the chef left
 	p.pos = to; p.vel = Vector2.ZERO; p.iframes = maxf(p.iframes, 0.3); p.warp += 1; p.remote_t = 0.0
 
@@ -2320,7 +2320,7 @@ func _rush(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
 	var dir = Vector2.from_angle(p.aim)
 	var a: Vector2 = p.pos
 	var b: Vector2 = a
-	for i in 14: b = World.move_box(room, b, dir * w.rush.dist / 14.0, p.r)[0]   # short steps: no slipping through a wall
+	for i in 14: b = World.move_box(room, b, dir * w.rush.dist / 14.0, p.r, D.FOOT_RY)[0]   # short steps: no slipping through a wall
 	var hw: float = w.rush.w * rmul
 	for e in enemies.duplicate():
 		if e.dead or e.state == "spawn": continue
@@ -2397,7 +2397,7 @@ func _katana(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
 		from = at
 	var land: Vector2 = from + Vector2(0, 16) - (from - p.pos).normalized() * 26.0
 	var b: Vector2 = p.pos
-	for i in 16: b = World.move_box(room, b, (land - p.pos) / 16.0, p.r)[0]
+	for i in 16: b = World.move_box(room, b, (land - p.pos) / 16.0, p.r, D.FOOT_RY)[0]
 	p.pos = b; p.vel = Vector2.ZERO; p.iframes = maxf(p.iframes, 0.45); p.warp += 1; p.remote_t = 0.0
 	if pts.size() >= 3: float_text(b + Vector2(0, -90), "%d CUTS!" % pts.size(), Color("#ff3045"), 1.0, 22)
 
@@ -3003,7 +3003,7 @@ func host_input(pid: int, m: Array) -> void:
 		p.inp.move = m[1]; p.inp.aim = m[2]; p.inp.auto = m[3]; p.inp.fire = m[4]
 		if m.size() < 8 or int(m[7]) != p.warp or p.dead or p.ult_seq != null or state != "play" or cine != null or trans != null: continue
 		var np: Vector2 = m[5]
-		if np.distance_to(p.pos) > 320 or not World.box_free(room, np, p.r):
+		if np.distance_to(p.pos) > 320 or not World.box_free(room, np, p.r, D.FOOT_RY):
 			p.warp += 1; p.remote_t = 0.0   # out of step (a wall moved, a lost burst of packets): the guest takes the host's spot
 			continue
 		p.pos = np; p.vel = m[6]; p.remote_t = 0.3

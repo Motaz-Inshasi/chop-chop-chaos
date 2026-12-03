@@ -2503,7 +2503,7 @@ func _test_hook(args: Array) -> void:
 		for f in 45:
 			p.hp = 99
 			await get_tree().process_frame
-		if not World.box_free(g.room, p.pos, p.r): bad.append("toaster: the chef landed in a wall at %s" % p.pos)
+		if not World.box_free(g.room, p.pos, p.r, D.FOOT_RY): bad.append("toaster: the chef landed in a wall at %s" % p.pos)
 		# Sourdough Starter: five kills make the next shot 20% stronger
 		arm.call("sourdough")
 		g.fire_weapon(p)

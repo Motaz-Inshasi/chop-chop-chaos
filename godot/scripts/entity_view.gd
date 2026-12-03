@@ -6,6 +6,7 @@ const T = D.TILE
 const INK = Color("#2b1d2e")
 const CREAM = Color("#fff4e0")
 const FLASH = Color(1.4, 1.4, 1.4)   # a hit: the white silhouette a little brighter (3.2 made bosses under fire a glowing blob)
+const EDGE = Color(0.17, 0.11, 0.18)   # obstacles' outer dark edge (a silhouette drawn 1 art px out)
 const CROWN_Y = {"tomato": 2.3, "onion": 3.3, "broccoli": 2.9, "carrot": 3.4, "egg": 2.5, "sausage": 1.9, "cone": 3.2, "pea": 1.9, "peaMini": 2.3,
 	"jalapeno": 3.3, "burger": 2.6, "mouse": 2.3, "bubbly": 3.9}
 var game
@@ -134,9 +135,12 @@ func _draw_hints() -> void:
 
 func _draw_prop(pr: Dictionary) -> void:
 	var p = Vector2((pr.tx + 0.5) * T, (pr.ty + 1) * T)
-	shadow(p + Vector2(0, -3), 22, 6)
+	shadow(p + Vector2(5, -1), 25, 9, 0.42)   # a cast shadow down-right, so it stands off the floor
 	var sh = randf_range(-1.5, 1.5) if pr.flash > 0 else 0.0
-	Art.draw(self, "prop_" + pr.kind, p + Vector2(sh, 0), 0, false, 0, Vector2.ONE, FLASH if pr.flash > 0 else Color.WHITE)
+	var key = "prop_" + pr.kind
+	var at = p + Vector2(sh, 0) + (Vector2(4, 9) if pr.kind == "sack" else Vector2.ZERO)   # the sack's art sits left and high in its frame
+	for o in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]: Art.draw(self, key, at + o, 0, false, 0, Vector2.ONE, EDGE)
+	Art.draw(self, key, at, 0, false, 0, Vector2.ONE, FLASH if pr.flash > 0 else Color.WHITE)
 
 ## Belt item icon: potions and pies have sprites; bottled power-ups are a flask in the power's colour.
 func draw_item_icon(ci: CanvasItem, id: String, p: Vector2, s = 1.0) -> void:

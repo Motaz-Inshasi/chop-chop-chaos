@@ -229,42 +229,45 @@ static func connected(r: Room) -> bool:
 	for v in r.tiles: if v == D.T_FLOOR or v == D.T_DOOR: open += 1
 	return count == open
 
-## Axis-separated circle-vs-tile movement. Returns true if a wall was hit.
-static func move_box(r: Room, pos: Vector2, d: Vector2, rad: float) -> Array:
-	var hit = false
+## The solid part of a crate's or sack's tile, in px from its top-left corner: they are drawn smaller than a tile
+## and seen from above at an angle, so only their base blocks (a chef can tuck in behind one; it is drawn over them).
+const PROP_FOOT = {"crate": Rect2(4, 20, 40, 28), "sack": Rect2(10, 26, 28, 20)}
+
+## The solid rects (world px) a box of half-size rx x ry at p overlaps.
+static func _solids(r: Room, p: Vector2, rx: float, ry: float) -> Array:
 	var T = D.TILE
+	var out = []
+	for ty in range(int(floor((p.y - ry) / T)), int(floor((p.y + ry) / T)) + 1):
+		for tx in range(int(floor((p.x - rx) / T)), int(floor((p.x + rx) / T)) + 1):
+			if not r.solid(tx, ty): continue
+			var s = Rect2(tx * T, ty * T, T, T)
+			if r.at(tx, ty) == D.T_PROP:
+				for pr in r.props:
+					if pr.tx == tx and pr.ty == ty: s = Rect2(s.position + PROP_FOOT[pr.kind].position, PROP_FOOT[pr.kind].size); break
+			if p.x + rx > s.position.x and p.x - rx < s.end.x and p.y + ry > s.position.y and p.y - ry < s.end.y: out.append(s)
+	return out
+
+## Axis-separated box-vs-obstacle movement. ry: the box's half-height when it differs from rad (a chef's feet are
+## flatter than they are wide: D.FOOT_RY). Returns [new pos, whether something was hit].
+static func move_box(r: Room, pos: Vector2, d: Vector2, rad: float, ry := -1.0) -> Array:
+	if ry < 0: ry = rad
+	var hit = false
 	if d.x != 0.0:
+		var x0 = pos.x
 		pos.x += d.x
-		var y0 = int(floor((pos.y - rad) / T))
-		var y1 = int(floor((pos.y + rad - 0.01) / T))
-		if d.x > 0:
-			var tx = int(floor((pos.x + rad) / T))
-			for ty in range(y0, y1 + 1):
-				if r.solid(tx, ty): pos.x = tx * T - rad - 0.01; hit = true; break
-		else:
-			var tx = int(floor((pos.x - rad) / T))
-			for ty in range(y0, y1 + 1):
-				if r.solid(tx, ty): pos.x = (tx + 1) * T + rad + 0.01; hit = true; break
+		for s in _solids(r, pos, rad, ry):   # anything reaching past the box's old leading edge stops it (or pushes it back out)
+			if d.x > 0 and s.end.x > x0 + rad: pos.x = minf(pos.x, s.position.x - rad - 0.01); hit = true
+			elif d.x < 0 and s.position.x < x0 - rad: pos.x = maxf(pos.x, s.end.x + rad + 0.01); hit = true
 	if d.y != 0.0:
+		var y0 = pos.y
 		pos.y += d.y
-		var x0 = int(floor((pos.x - rad) / T))
-		var x1 = int(floor((pos.x + rad - 0.01) / T))
-		if d.y > 0:
-			var ty = int(floor((pos.y + rad) / T))
-			for tx in range(x0, x1 + 1):
-				if r.solid(tx, ty): pos.y = ty * T - rad - 0.01; hit = true; break
-		else:
-			var ty = int(floor((pos.y - rad) / T))
-			for tx in range(x0, x1 + 1):
-				if r.solid(tx, ty): pos.y = (ty + 1) * T + rad + 0.01; hit = true; break
+		for s in _solids(r, pos, rad, ry):
+			if d.y > 0 and s.end.y > y0 + ry: pos.y = minf(pos.y, s.position.y - ry - 0.01); hit = true
+			elif d.y < 0 and s.position.y < y0 - ry: pos.y = maxf(pos.y, s.end.y + ry + 0.01); hit = true
 	return [pos, hit]
 
-static func box_free(r: Room, p: Vector2, rad: float) -> bool:
-	var T = D.TILE
-	for ty in range(int(floor((p.y - rad) / T)), int(floor((p.y + rad) / T)) + 1):
-		for tx in range(int(floor((p.x - rad) / T)), int(floor((p.x + rad) / T)) + 1):
-			if r.solid(tx, ty): return false
-	return true
+static func box_free(r: Room, p: Vector2, rad: float, ry := -1.0) -> bool:
+	return _solids(r, p, rad, rad if ry < 0 else ry).is_empty()
 
 static func los(r: Room, a: Vector2, b: Vector2) -> bool:
 	var n = int(ceil(a.distance_to(b) / 16.0))
