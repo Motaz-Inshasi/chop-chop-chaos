@@ -772,15 +772,21 @@ func _update_camera(dt: float) -> void:
 	var target: Vector2 = me.pos + Vector2(0, -24)
 	if cine and boss: target = target.lerp(Vector2(boss.pos.x, boss.pos.y - boss.r - minf(boss.z, 160)), 0.85)
 	var vs = get_viewport_rect().size / cam.zoom
-	# the camera keeps to the room, but down a corridor it lets go, catching up with the chef by the middle
+	# the camera keeps to the room, but near an open door, in line with it, it lets go that way: walking through a
+	# corridor moves the screen at walking speed (it used to race ahead ~3.5x faster, which was hard on the eyes)
 	var lo = Vector2(0, -T)   # a tile above the room: the top of the back wall stands up there
 	var hi = Vector2(D.RW, D.RH) * T
-	var k = Vector2.ONE + vs / (World.CORR * T)
 	var mp: Vector2 = me.pos
-	if mp.x < lo.x: lo.x = mp.x * k.x
-	elif mp.x > hi.x: hi.x += (mp.x - hi.x) * k.x
-	if mp.y < 0: lo.y = minf(lo.y, mp.y * k.y)
-	elif mp.y > hi.y: hi.y += (mp.y - hi.y) * k.y
+	if not room.locked:
+		for d in room.doors:
+			if d == room.secret: continue   # still a wall
+			var across: float = absf(mp.y - (D.CY + 0.5) * T) if d == "E" or d == "W" else absf(mp.x - (D.CX + 0.5) * T)
+			var wk = clampf((6.0 * T - across) / (4.5 * T), 0.0, 1.0)   # 1 in line with the door, 0 from 6 tiles off it
+			match d:
+				"E": hi.x += wk * maxf(0.0, target.x + vs.x / 2 - hi.x)
+				"W": lo.x -= wk * maxf(0.0, lo.x - (target.x - vs.x / 2))
+				"S": hi.y += wk * maxf(0.0, target.y + vs.y / 2 - hi.y)
+				"N": lo.y -= wk * maxf(0.0, lo.y - (target.y - vs.y / 2))
 	target.x = (lo.x + hi.x) / 2 if vs.x >= hi.x - lo.x else clampf(target.x, lo.x + vs.x / 2, hi.x - vs.x / 2)
 	target.y = (lo.y + hi.y) / 2 if vs.y >= hi.y - lo.y else clampf(target.y, lo.y + vs.y / 2, hi.y - vs.y / 2)
 	cam.position = cam.position.lerp(target, 1 - exp(-8 * dt))

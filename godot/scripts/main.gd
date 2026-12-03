@@ -2036,6 +2036,7 @@ func _test_hook(args: Array) -> void:
 		test_move = Vector2.ZERO
 		if step > 30: bad.append("chef jumped %.0f px" % step)
 		if cstep > 60: bad.append("camera jumped %.0f px" % cstep)
+		if cstep > step * 1.5: bad.append("the screen moved %.1f px a frame while the chef walked %.1f" % [cstep, step])
 		print("HALL bad=", bad, " step=%.1f cam=%.1f" % [step, cstep])
 		get_tree().quit()
 	if "--settingstest" in args:   # flip every setting, check it took effect and was saved, put them back; --settingstest <dir> saves High/Low shots
