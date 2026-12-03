@@ -1118,5 +1118,125 @@
   "oy": 15,
   "frames": 2,
   "fps": 6
+ },
+ "weapon_grater": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_timer": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_bolas": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_vacuum": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_flipper": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_cooker": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_gingerbread": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_tipflip": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_grater": {
+  "w": 18,
+  "h": 12,
+  "ox": 9,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_timer": {
+  "w": 22,
+  "h": 24,
+  "ox": 11,
+  "oy": 12,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_bolas": {
+  "w": 18,
+  "h": 18,
+  "ox": 9,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_vacuum": {
+  "w": 14,
+  "h": 12,
+  "ox": 7,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_cooker": {
+  "w": 36,
+  "h": 30,
+  "ox": 18,
+  "oy": 15,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_gingerbread": {
+  "w": 22,
+  "h": 26,
+  "ox": 11,
+  "oy": 13,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_tipflip": {
+  "w": 18,
+  "h": 18,
+  "ox": 9,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
  }
 }

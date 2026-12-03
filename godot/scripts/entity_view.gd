@@ -99,6 +99,7 @@ func _draw_all() -> void:
 				elif it[2].get("kind", "") == "smoke": _draw_smoke(it[2])
 				elif it[2].get("kind", "") == "helper": _draw_helper(it[2])
 				elif it[2].get("kind", "") == "shaker": _draw_shaker(it[2])
+				elif it[2].get("kind", "") == "cooker": _draw_cooker(it[2])
 				else: _draw_pot(it[2])
 			10: _draw_cleavers(it[2])
 			11: _draw_pan(it[2])
@@ -440,6 +441,26 @@ func _draw_shaker(tt: Dictionary) -> void:
 	for x in [-4, 0, 4]: draw_rect(Rect2(c + Vector2(x - 1, -31), Vector2(2, 2)), ink)
 	Px.arc(self, p + Vector2(0, -46), 6, -PI / 2, -PI / 2 + TAU * tt.t / tt.max, 16, Color(Color("#cfd8e0"), a), 2)
 
+## Slow Cooker: a crock pot in a ring of steam (where veggies and their shots slow down).
+func _draw_cooker(tt: Dictionary) -> void:
+	var t: float = game.t
+	var p: Vector2 = tt.pos
+	var fade = clampf(tt.t / 0.5, 0, 1)
+	var r: float = D.WEAPONS.cooker.cooker.r
+	draw_set_transform(p, 0, Vector2(1, 0.45))
+	Px.circle(self, Vector2.ZERO, r, Color(1, 0.6, 0.35, 0.1 * fade))
+	Px.arc(self, Vector2.ZERO, r, 0, TAU, 48, Color(1, 0.78, 0.55, 0.5 * fade), 3)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	shadow(p, 17, 5, 0.3 * fade)
+	Art.draw(self, "pb_cooker", p + Vector2(0, -10 + sin(t * 9) * 1.0), 0, false, 0, Vector2.ONE * 1.3, Color(1, 1, 1, fade))
+	Px.arc(self, p + Vector2(0, -38), 6, -PI / 2, -PI / 2 + TAU * tt.t / tt.max, 16, Color(Color("#ffb070"), fade), 2)
+
+## Kitchen Timer on a veggie or boss: the timer and its dial running out (k: share of the time left); it shakes near the end.
+func _draw_timer(at: Vector2, k: float) -> void:
+	if k < 0.25: at.x += sin(game.t * 60) * 1.5
+	Art.draw(self, "pb_timer", at, 0, false, 0, Vector2.ONE * 1.4)
+	Px.arc(self, at, 13, -PI / 2, -PI / 2 + TAU * k, 20, Color("#ffdf5a"), 2.5)
+
 func _draw_drone(tt: Dictionary) -> void:
 	var t: float = game.t
 	var p: Vector2 = tt.pos
@@ -569,6 +590,11 @@ func _draw_enemy(e) -> void:
 	Veggies.update(rg, e, get_process_delta_time())
 	var coat = Color(0, 0, 0, 0)
 	if e.flash <= 0 and e.frost_t <= 0 and e.glaze_t > 0: coat = _coat("glaze")
+	var lift = 0.0
+	if e.air_t > 0:   # Pancake Flipper: up in the air, turning over (drawn lifted; put back at the end)
+		var ak: float = 1.0 - e.air_t / D.WEAPONS.flipper.flip.t
+		lift = sin(ak * PI) * 50.0; sc.x *= cos(ak * TAU)
+		e.pos.y -= lift
 	Veggies.draw(self, rg, e, t, sc, mod, coat)
 	if e.gum_t > 0:   # bubble gum: swells until it pops
 		var c: Vector2 = e.pos + Vector2(0, -e.r)
@@ -586,11 +612,17 @@ func _draw_enemy(e) -> void:
 	for i in e.salt:   # Salt & Pepper Duo: salt grains waiting for the pepper
 		var sq: Vector2 = e.pos + Vector2((i - 1) * 7, -e.r * 2 - 8)
 		draw_rect(Rect2(Px.snap(sq) - Vector2(3, 3), Vector2(6, 6)), INK); draw_rect(Rect2(Px.snap(sq) - Vector2(2, 2), Vector2(4, 4)), Color("#fffaf0"))
+	if e.shred_t > 0:   # Cheese Grater: a cheese shred stuck on for every 8% extra it takes
+		for i in roundi(e.shred / D.WEAPONS.grater.shred.step):
+			var hq: Vector2 = Px.snap(e.pos + Vector2(-e.r * 0.7 + i * e.r * 0.35, -e.r * (1.2 + 0.3 * (i % 2))))
+			draw_rect(Rect2(hq - Vector2(2, 2), Vector2(6, 10)), INK); draw_rect(Rect2(hq, Vector2(2, 6)), Color("#ffd34d"))
+	if e.timer_t > 0: _draw_timer(e.pos + Vector2(0, -e.r * 2 - 30), e.timer_t / D.WEAPONS.timer.timer.t)
 	if e.elite and e.state != "spawn": Art.draw(self, "crown", e.pos + Vector2(0, -e.base_r * CROWN_Y.get(e.type, 2.4) * 1.2 - 4 + sin(t * 4) * 1.5 - rg.get("top", 0.0) * 0.05))
 	if game.any_pw("freeze") and e.state != "spawn":
 		_star(e.pos + Vector2(e.r * 0.6, -e.r * 1.8), 4 + sin(t * 6 + e.wob) * 2, Color.WHITE)
 	if (e.type == "tomato" and e.state == "wind") or (e.type == "egg" and e.state == "fuse"):
 		text(e.pos + Vector2(0, -e.r * 3.0), "!", 22, Color("#ffdf5a") if e.type == "tomato" else Color("#ff5a3c"), 5)
+	e.pos.y += lift
 
 func _rig(key: String) -> Dictionary:
 	if not rigs.has(key):
@@ -684,6 +716,7 @@ func _draw_boss(b: Dictionary) -> void:
 	var look = (game.me.pos + Vector2(0, -30) - (p - Vector2(0, b.r * 1.3))).normalized() if game.me else Vector2(0, 1)
 	BossPuppets.draw(self, rg, b, t, Transform2D(0.0, sc, 0.0, p), look, mod)
 	if b.get("resist_t", 0.0) > 0: text(p + Vector2(0, -b.r * 2.6), "RESISTING", 12, Color("#b9c4d0"), 3)
+	if b.get("timer_t", 0.0) > 0: _draw_timer(p + Vector2(b.r * 0.8, -b.r * 2.4), b.timer_t / D.WEAPONS.timer.timer.t)
 
 func _draw_doors(r: World.Room) -> void:
 	if not r.locked: return

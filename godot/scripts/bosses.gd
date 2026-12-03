@@ -111,6 +111,8 @@ static func damage(g, dmg: float, crit: bool, dot = false, owner = null) -> void
 	if b == null or b.dead or b.dying: return
 	if b.get("glaze_t", 0.0) > 0: dmg *= D.GLAZE_DMG
 	if g.tex_team and b.burn_t > 0: dmg *= 1.25
+	if b.get("shred_t", 0.0) > 0: dmg *= 1.0 + b.shred   # Cheese Grater
+	if b.get("timer_t", 0.0) > 0: b.timer_dmg += dmg   # Kitchen Timer
 	var cap: float = b.max_hp * D.BOSS_DPS_CAP
 	b.recent += dmg
 	var mult: float = cap / b.recent if b.recent > cap else 1.0
@@ -163,6 +165,12 @@ static func update(g, dt: float) -> void:
 		b.roll_spin += (up - b.roll_spin) * minf(1, dt * 7)
 		if absf(up - b.roll_spin) < 0.01: b.roll_spin = 0.0
 	b.glaze_t -= dt
+	if b.has("shred_t"): b.shred_t -= dt
+	if b.get("timer_t", 0.0) > 0:
+		b.timer_t -= dt
+		if b.timer_t <= 0:
+			g.timer_ring(b, true)
+			if b.dying: return
 	if b.burn_t > 0:
 		b.burn_t -= dt; b.burn_tick -= dt
 		if g.rng.randf() < dt * 14: g.add_part({"pos": b.pos + Vector2(g.rng.randf_range(-b.r, b.r), -b.z - g.rng.randf_range(0, b.r * 2)), "vel": Vector2(0, g.rng.randf_range(-90, -40)), "type": "ember", "size": g.rng.randf_range(2, 4), "life": 0.5, "col": Color("#ff8a2a"), "drag": 0.5})

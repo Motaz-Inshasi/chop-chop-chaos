@@ -279,6 +279,17 @@ static func _shaker_tick(g, tt: Dictionary) -> void:
 		g.pbul.append(b)
 	g.sfx(w.sfx)
 
+## Slow Cooker: every cooker.tick s it simmers each veggie in its steam (the slowing is game._stew_k).
+static func _cooker_tick(g, tt: Dictionary, dt: float) -> void:
+	var w: Dictionary = D.WEAPONS.cooker
+	if g.rng.randf() < dt * 6: g.puff(tt.pos + Vector2.from_angle(g.rng.randf() * TAU) * g.rng.randf_range(10, w.cooker.r * 0.8) + Vector2(0, -10), Color(1, 0.95, 0.9), 1.2)
+	if tt.cd > 0: return
+	tt.cd = w.cooker.tick
+	var o = tt.owner
+	var dm: float = o.dmg_mul * (1.0 + D.LV_DMG * int(o.wlv.get("cooker", 0)))
+	for e in g.enemies.duplicate():
+		if not e.dead and e.state != "spawn" and e.pos.distance_to(tt.pos) < w.cooker.r: g.damage_enemy(e, w.dmg * dm, Vector2.ZERO, false, o, true)
+
 static func update_turrets(g, dt: float) -> void:
 	for i in range(g.turrets.size() - 1, -1, -1):
 		var tt: Dictionary = g.turrets[i]
@@ -298,6 +309,9 @@ static func update_turrets(g, dt: float) -> void:
 			continue
 		if tt.get("kind", "") == "shaker":
 			_shaker_tick(g, tt)
+			continue
+		if tt.get("kind", "") == "cooker":
+			_cooker_tick(g, tt, dt)
 			continue
 		var drone = tt.get("kind", "") == "drone"
 		if drone:   # pizza drone: circles its chef

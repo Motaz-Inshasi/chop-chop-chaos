@@ -148,6 +148,12 @@ class Enemy:
 	var spore_tick = 0.0
 	var spore_n = 0
 	var spore_owner = null
+	var shred = 0.0      # Cheese Grater: extra damage taken while shred_t runs
+	var shred_t = 0.0
+	var timer_t = 0.0    # Kitchen Timer: rings when this runs out, dealing timer_dmg (every hit since it went on) again
+	var timer_dmg = 0.0
+	var timer_owner = null
+	var air_t = 0.0      # Pancake Flipper: up in the air (stunned, takes more damage)
 	var target = Vector2()
 
 class Bullet:
@@ -174,6 +180,8 @@ class Bullet:
 	var owner = null
 	var ang = 0.0   # orbiting shots: current angle around the chef
 	var banked = false   # bounced off a wall at least once (Mei's story mission)
+	var mate = null   # String Cheese Bolas: the other ball on the string
+	var cut = null    # ...and, on the lead ball only, the veggies the string already cut
 
 var rng = RandomNumberGenerator.new()
 var guest = false
@@ -1045,6 +1053,9 @@ func update_player(p: Player, dt: float) -> void:
 		if cw.has("spin") and p.inp.fire and p.dash_t <= 0: p.spin = minf(1.0, p.spin + dt / cw.spin.t)
 		else: p.spin = maxf(0.0, p.spin - dt / 0.6)
 		if cw.has("guard") and p.inp.fire and p.dash_t <= 0: _guard_block(p, cw)   # before the bash, so the lid catches what the bash would cut
+		if cw.has("vac") and p.dash_t <= 0:   # Crumb Vacuum: held, it sucks shots in; let go, they all fly back
+			if p.inp.fire: _vac_catch(p, cw)
+			elif p.fire_was and p.held_shots > 0: p.fire_cd = 0.0; fire_weapon(p)
 		if cw.has("charge"):
 			if p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0:
 				p.charge = minf(cw.charge, p.charge + dt)
@@ -1082,7 +1093,7 @@ func max_weapons(p: Player) -> int:
 ## still carries it), or "" when nothing can fire (then only the melee swing is left).
 func shot_weapon(p: Player) -> String:
 	var k: String = p.weapons[p.wi]
-	if p.energy >= shot_cost(k): return k
+	if p.energy >= shot_cost(k) and (not D.WEAPONS[k].has("tip") or stats.coins >= 1): return k
 	var st: String = D.CHARS[p.ch].weapon
 	return st if p.weapons.has(st) else ""
 
@@ -1125,6 +1136,7 @@ func fire_weapon(p: Player) -> void:
 	p.energy -= cost
 	if cost > 0 and p.energy < cost:
 		float_text(p.pos + Vector2(0, -84), "OUT OF ENERGY!", Color("#4fc3ff"), 1.2, 17); sfx("deny")
+	if w.has("tip"): stats.coins -= 1   # Tip Flipper: the shot is a tip (it lands where it stops, to pick back up)
 	var spin_k: float = lerpf(w.spin.min, 1.0, p.spin) if w.has("spin") else 1.0
 	p.fire_cd = 1.0 / (w.rate * spin_k * p.rate_mul * (1.0 + D.LV_RATE * lv) * (2.0 if pw(p, "rapid") else 1.0) * (3.0 if p.ult_kind == "sugar" else 1.0))
 	var extra = 2 if pw(p, "spread") else 0
@@ -1166,7 +1178,8 @@ func fire_weapon(p: Player) -> void:
 	elif w.has("slam"): _slam(p, w, dmul, rmul)
 	elif w.has("rush"): _rush(p, w, dmul, rmul)
 	elif w.has("flail"): _flail(p, w, dmul, rmul)
-	elif w.has("drone") or w.has("turret"): _deploy_drone(p, w)
+	elif w.has("drone") or w.has("turret") or w.has("cooker"): _deploy_drone(p, w)
+	elif w.has("vac"): _vac(p, w, dmul, rmul, hand)
 	else:
 		for i in n:
 			var a = p.aim + (fan * (float(i) / (n - 1) - 0.5) if n > 1 else 0.0) + rng.randf_range(-w.spread, w.spread)
@@ -1198,6 +1211,13 @@ func fire_weapon(p: Player) -> void:
 				b.w = w.merged(f, true); b.col = Color(f.col)
 			if w.has("charge") and w.has("explode"):
 				b.w = w.duplicate(true); b.w.explode.r *= 0.4 + 0.6 * ck
+			if w.has("bola"):   # String Cheese Bolas: a second ball, flying apart from the first (fully apart after 0.25 s)
+				var side: Vector2 = Vector2.from_angle(a + PI / 2) * w.bola.w / 0.5
+				var m = Bullet.new()
+				m.pos = b.pos; m.vel = b.vel - side; m.r = b.r; m.r0 = b.r; m.dmg = b.dmg; m.dmg_mul = dmul; m.life = b.life; m.kind = b.kind; m.key = wk; m.w = w
+				m.col = b.col; m.pierce = b.pierce; m.rot = a; m.owner = p
+				b.vel += side; b.mate = m; m.mate = b; b.cut = {}
+				pbul.append(m)
 			pbul.append(b)
 	p.recoil = w.kick; p.muzzle_t = 0.0 if w.has("melee") else 0.06   # a melee weapon's swing reads p.recoil
 	if w.has("shake") and p == me: add_shake(w.shake * ck)
@@ -1325,8 +1345,10 @@ func _toast_hop(b: Bullet) -> void:
 ## Pizza drones are turrets that follow their chef; salt shakers stay where they're planted. At the cap, firing
 ## refreshes the oldest one instead (a shaker also moves to the chef's feet).
 func _deploy_drone(p: Player, w: Dictionary) -> void:
-	var kind = "drone" if w.has("drone") else "shaker"
-	var cfg: Dictionary = w.drone if w.has("drone") else w.turret
+	var kind = "drone" if w.has("drone") else ("cooker" if w.has("cooker") else "shaker")
+	var cfg: Dictionary = w.drone if w.has("drone") else (w.cooker if w.has("cooker") else w.turret)
+	var spot: Vector2 = p.pos
+	if kind == "cooker": spot += Vector2.from_angle(p.aim) * maxf(0.0, ray_len(p.pos, p.aim, cfg.dist + 30.0) - 30.0)   # set down ahead, short of a wall
 	var mine = []
 	for tt in turrets:
 		if tt.get("kind", "") == kind and tt.owner == p: mine.append(tt)
@@ -1335,9 +1357,9 @@ func _deploy_drone(p: Player, w: Dictionary) -> void:
 		for tt in mine:
 			if tt.t < old.t: old = tt
 		old.t = old.max
-		if kind == "shaker": old.pos = p.pos
+		if kind != "drone": old.pos = spot
 		return
-	turrets.append({"kind": kind, "pos": p.pos, "t": cfg.life, "max": cfg.life, "cd": 0.3, "recoil": 0.0, "owner": p, "ang": rng.randf() * TAU})
+	turrets.append({"kind": kind, "pos": spot, "t": cfg.life, "max": cfg.life, "cd": 0.3, "recoil": 0.0, "owner": p, "ang": rng.randf() * TAU})
 	for i in 6: puff(p.pos + Vector2(rng.randf_range(-16, 16), -50 if kind == "drone" else -16), Color.WHITE, 0.8)
 
 func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
@@ -1745,7 +1767,8 @@ func update_pickups(dt: float) -> void:
 				if k.t > 0.45 and d < 20:
 					room.pickups.remove_at(i)
 					var v = (2 if mag else 1) * (2 if rng.randf() < 0.4 * perk("tipjar") else 1)
-					stats.coins += v; stats.tips_earned += v; sfx("coin"); story_add("tips")
+					if k.id == "back": stats.coins += 1; sfx("coin")   # a Tip Flipper coin coming home: not a new tip
+					else: stats.coins += v; stats.tips_earned += v; sfx("coin"); story_add("tips")
 					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color("#ffdf5a")})
 			"ingredient":   # pulled in like tips while that pantry shelf has room
 				var room_for = int(pantry().get(k.id, 0)) < D.PANTRY_MAX
@@ -2094,6 +2117,9 @@ func update_pbullets(dt: float) -> void:
 		var o = b.pos
 		b.pos += b.vel * dt; b.rot += dt * (14.0 if b.kind == "wheel" else 10.0)
 		if w.has("wave"): b.pos += b.vel.orthogonal().normalized() * cos(b.age * w.wave.f) * w.wave.a * w.wave.f * dt
+		if b.mate != null:   # String Cheese Bolas: once far enough apart the balls fly on side by side; the string cuts what it crosses
+			if b.pos.distance_to(b.mate.pos) >= w.bola.w: b.vel = (b.vel + b.mate.vel) / 2; b.mate.vel = b.vel
+			if b.cut != null: _bola_cut(b)
 		if not b.ret: b.life -= dt
 		var dead = b.life <= 0
 		var tx = int(floor(b.pos.x / T))
@@ -2137,7 +2163,76 @@ func update_pbullets(dt: float) -> void:
 		if dead:
 			var j = pbul.find(b)
 			if j >= 0: pbul.remove_at(j)
+			if b.mate != null: b.mate.mate = null; b.mate = null   # one ball down: the string is gone
 			_bullet_end(b)
+
+## String Cheese Bolas: the string between the two balls cuts (and slows) each veggie it crosses, once.
+func _bola_cut(b: Bullet) -> void:
+	var w: Dictionary = b.w
+	for e in enemies.duplicate():
+		if e.dead or e.state == "spawn" or b.cut.has(e): continue
+		var c: Vector2 = e.pos + Vector2(0, -e.r)
+		if c.distance_to(Geometry2D.get_closest_point_to_segment(c, b.pos, b.mate.pos)) > e.r + 4: continue
+		b.cut[e] = true
+		damage_enemy(e, w.bola.cut * b.dmg_mul, b.vel, false, b.owner)
+		if not e.dead: e.slow_t = maxf(e.slow_t, w.bola.slow)
+	if boss_hittable() and not b.cut.has("boss"):
+		var bc = Vector2(boss.pos.x, boss.pos.y - boss.r)
+		if bc.distance_to(Geometry2D.get_closest_point_to_segment(bc, b.pos, b.mate.pos)) < boss.r * 0.9:
+			b.cut["boss"] = true; Bosses.damage(self, w.bola.cut * b.dmg_mul, false, false, b.owner)
+
+## Crumb Vacuum held: veggie shots in the cone ahead are sucked in, up to vac.max (kept in p.held_shots).
+func _vac_catch(p: Player, w: Dictionary) -> void:
+	var c: Vector2 = p.pos + Vector2(0, -16)
+	for i in range(ebul.size() - 1, -1, -1):
+		var eb: Bullet = ebul[i]
+		var d: Vector2 = eb.pos - c
+		if p.held_shots >= w.vac.max or d.length() > w.vac.r or absf(wrapf(d.angle() - p.aim, -PI, PI)) > w.vac.arc / 2: continue
+		ebul.remove_at(i); p.held_shots += 1
+		add_part({"pos": eb.pos, "vel": -d.normalized() * 300, "type": "dot", "size": 3.0, "life": 0.25, "col": eb.col})
+	if rng.randf() < 0.5:   # crumbs streaming into the nozzle
+		var a = p.aim + rng.randf_range(-w.vac.arc / 2, w.vac.arc / 2)
+		add_part({"pos": c + Vector2.from_angle(a) * w.vac.r * 0.9, "vel": -Vector2.from_angle(a) * 420, "type": "dot", "size": 2.0, "life": 0.35, "col": Color("#e8dcc8")})
+
+## Crumb Vacuum shot: while held, a nibble on everything in the cone; let go, every caught shot blows back out in a fan.
+func _vac(p: Player, w: Dictionary, dmul: float, rmul: float, hand: Vector2) -> void:
+	if p.inp.fire:
+		var c: Vector2 = p.pos + Vector2(0, -16)
+		for e in enemies.duplicate():
+			if e.dead or e.state == "spawn": continue
+			var d: Vector2 = e.pos + Vector2(0, -e.r) - c
+			if d.length() < w.vac.r + e.r and absf(wrapf(d.angle() - p.aim, -PI, PI)) < w.vac.arc / 2: damage_enemy(e, w.dmg * dmul, Vector2.ZERO, false, p, true)
+		if boss_hittable():
+			var bd: Vector2 = Vector2(boss.pos.x, boss.pos.y - boss.r) - c
+			if bd.length() < w.vac.r + boss.r * 0.9 and absf(wrapf(bd.angle() - p.aim, -PI, PI)) < w.vac.arc / 2: Bosses.damage(self, w.dmg * dmul, false, true, p)
+		return
+	var n: int = p.held_shots
+	p.held_shots = 0
+	for i in n:
+		var a: float = p.aim + (w.fan * (float(i) / (n - 1) - 0.5) if n > 1 else 0.0)
+		var b = Bullet.new()
+		b.pos = hand; b.vel = Vector2.from_angle(a) * w.speed * rng.randf_range(0.9, 1.1); b.r = w.r * rmul; b.r0 = b.r
+		b.dmg = w.vac.ret * dmul; b.dmg_mul = dmul; b.life = w.life; b.kind = w.kind; b.key = "vacuum"; b.w = w; b.col = Color(w.col); b.rot = a; b.owner = p
+		pbul.append(b)
+	sfx("cork"); add_shake(2)
+	if n >= 5: float_text(p.pos + Vector2(0, -84), "RETURN TO SENDER x%d!" % n, Color("#cfe8ff"), 0.9, 16)
+
+## Slow Cooker: inside a cooker's steam veggies and their shots move at cooker.slow of their speed.
+func _stew_k(p: Vector2) -> float:
+	for tt in turrets:
+		if tt.get("kind", "") == "cooker" and p.distance_to(tt.pos) < D.WEAPONS.cooker.cooker.r: return D.WEAPONS.cooker.cooker.slow
+	return 1.0
+
+## Kitchen Timer rings: the veggie (or boss) takes again every hit it took since the timer went on.
+func timer_ring(tg, is_boss: bool) -> void:
+	var d: float = tg.timer_dmg
+	tg.timer_t = 0.0; tg.timer_dmg = 0.0
+	var c: Vector2 = tg.pos + Vector2(0, -tg.r * (2.4 if is_boss else 2.0) - 26)
+	float_text(c, "DING!", Color("#ffdf5a"), 0.8, 20); sfx("ready")
+	add_part({"pos": c, "type": "ring", "size": 40.0, "life": 0.3, "col": Color("#ffdf5a")})
+	if d <= 0: return
+	if is_boss: Bosses.damage(self, d, false, false, tg.timer_owner)
+	else: damage_enemy(tg, d, Vector2.ZERO, false, tg.timer_owner)
 
 func nearest_foe(p: Vector2, max_d: float):
 	var best = null
@@ -2183,6 +2278,9 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 		elif not is_boss:
 			tg.slow_t = maxf(tg.slow_t, 1.0)
 			if tg.chill_n >= w.freeze.n: tg.chill_n = 0; tg.frost_t = w.freeze.t; tg.stun_t = maxf(tg.stun_t, w.freeze.t); sfx("freeze")
+	if w.has("timer"):
+		if is_boss and not tg.has("timer_t"): tg.timer_t = 0.0; tg.timer_dmg = 0.0; tg.timer_owner = null
+		if tg.timer_t <= 0: tg.timer_t = w.timer.t; tg.timer_dmg = 0.0; tg.timer_owner = b.owner; sfx("tink")
 	if dmg > 0:
 		story_src = "bank" if b.banked else b.key
 		if is_boss: Bosses.damage(self, dmg, crit, false, b.owner)
@@ -2211,6 +2309,9 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	if w.has("stick"): _stick_bean(tg, is_boss, b)
 	if w.has("coin") and not is_boss:
 		drop_coins(tg.pos, 1); float_text(tg.pos + Vector2(0, -tg.r * 2 - 24), "LUCKY!", Color("#ffd23d"), 0.8, 16)
+	if w.has("shred"):
+		if is_boss and not tg.has("shred"): tg.shred = 0.0; tg.shred_t = 0.0
+		tg.shred = minf(w.shred.max, (tg.shred if tg.shred_t > 0 else 0.0) + w.shred.step); tg.shred_t = w.shred.t
 	if is_boss:
 		if w.has("gum"): explode_at(b.pos, w.gum.r, w.gum.dmg * b.dmg_mul, b.col, b.owner)
 		return
@@ -2277,6 +2378,8 @@ func _swing(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
 		if chop: float_text(ep + Vector2(0, -34), "CHOP!", Color("#ff6a5e"), 0.8, 20)
 		if e.dead or e.type == "cone": continue
 		e.kb += dir * 170.0 * (w.get("knock", 1.0) - 1.0)
+		if w.has("flip") and e.air_t <= 0:   # Pancake Flipper: up in the air, helpless, till it lands
+			e.air_t = w.flip.t; e.stun_t = maxf(e.stun_t, w.flip.t); e.kb = Vector2.ZERO
 		if w.has("fling"):
 			e.fling_t = w.fling.t; e.fling_v = dir * w.fling.speed; e.fling_dmg = w.dmg * dmul * w.fling.mul; e.fling_owner = p; e.fling_hit = {}
 			e.stun_t = maxf(e.stun_t, w.fling.t)
@@ -2566,7 +2669,9 @@ func _bullet_end(b: Bullet) -> void:
 		nb.dmg = pd.dps * pd.repeat * b.dmg_mul; nb.dmg_mul = b.dmg_mul; nb.life = pd.t; nb.kind = "puddle"; nb.key = b.key + "_puddle"
 		nb.col = Color(w.col); nb.pierce = 999; nb.owner = b.owner; nb.w = {"col": w.col, "slow": pd.slow, "repeat": pd.repeat}
 		pbul.append(nb)
-	if w.has("explode"): explode_at(b.pos, w.explode.r, w.explode.dmg * b.dmg_mul, b.col, b.owner, w.explode.get("stun", 0.0))
+	if w.has("explode"): explode_at(b.pos, w.explode.r, w.explode.dmg * b.dmg_mul, b.col, b.owner, w.explode.get("stun", 0.0), w.explode.get("big", true))
+	if w.has("tip"):   # Tip Flipper: the coin lands where the shot stopped (backed off a wall), to pick back up
+		room.pickups.append(_pickup("coin", "back", b.pos - b.vel.normalized() * 20.0, 180.0, Vector2.ZERO, 6.0))
 	if w.has("split"):
 		var s: Dictionary = w.split
 		for k in s.n:
@@ -2699,10 +2804,11 @@ func eshoot(p: Vector2, a: float, sp: float, kind: String, life = 6.0, split = 0
 
 func update_ebullets(dt: float) -> void:
 	var walls = pbul.filter(func(q): return q.w.has("wall"))   # Nori Wall sheets
+	var stew = turrets.any(func(q): return q.get("kind", "") == "cooker")
 	for i in range(ebul.size() - 1, -1, -1):
 		if i >= ebul.size(): continue
 		var b: Bullet = ebul[i]
-		b.pos += b.vel * dt; b.life -= dt; b.rot += dt * b.spin
+		b.pos += b.vel * dt * (_stew_k(b.pos) if stew else 1.0); b.life -= dt; b.rot += dt * b.spin
 		var dead = b.life <= 0
 		if not dead and room.solid(int(floor(b.pos.x / T)), int(floor(b.pos.y / T))):
 			dead = true; puff(b.pos, Color.WHITE, 0.5)
@@ -2747,7 +2853,7 @@ func move_e(e, d: Vector2) -> bool:
 func update_enemies(dt: float) -> void:
 	for e in enemies:
 		var tg = nearest_player(e.pos)
-		e.t += dt; e.flash -= dt; e.hit_t -= dt; e.pop_t -= dt; e.cleave_cd -= dt
+		e.t += dt; e.flash -= dt; e.hit_t -= dt; e.pop_t -= dt; e.cleave_cd -= dt; e.shred_t -= dt; e.air_t -= dt
 		if e.kb.length() > 0:
 			move_e(e, e.kb * dt); e.kb *= exp(-10 * dt)
 			if e.kb.length() < 5: e.kb = Vector2.ZERO
@@ -2766,6 +2872,11 @@ func update_enemies(dt: float) -> void:
 			if e.burn_tick <= 0:
 				e.burn_tick = 0.4; damage_enemy(e, e.burn_dps * 0.4, Vector2.ZERO, false, null, true)
 				if e.dead: continue
+		if e.timer_t > 0:
+			e.timer_t -= dt
+			if e.timer_t <= 0:
+				timer_ring(e, false)
+				if e.dead: continue
 		if e.tame: continue
 		e.heat = maxf(0.0, e.heat - dt * 4)
 		if e.gum_t > 0:
@@ -2781,7 +2892,7 @@ func update_enemies(dt: float) -> void:
 			e.charm_t -= dt; _charmed(e, dt)
 			continue
 		e.slow_t -= dt
-		EnemyAI.run(self, e, dt * 0.5 if e.slow_t > 0 else dt, tg, dv, d)
+		EnemyAI.run(self, e, dt * minf(0.5 if e.slow_t > 0 else 1.0, _stew_k(e.pos)), tg, dv, d)
 		if e.dead: continue
 		hurt_near(e.pos + Vector2(0, -e.r), e.r * 0.8 + 9, 1, 14)
 		if e.type == "onion" and rng.randf() < dt * 4: add_part({"pos": e.pos + Vector2(rng.randf_range(-6, 6), -12), "vel": Vector2(0, 20), "type": "dot", "size": 2.0, "life": 0.4, "col": Color("#7fd0ff")})
@@ -2824,6 +2935,9 @@ func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null,
 	if e.dead: return
 	if e.glaze_t > 0: dmg *= D.GLAZE_DMG
 	if tex_team and e.burn_t > 0: dmg *= 1.25
+	if e.shred_t > 0: dmg *= 1.0 + e.shred   # Cheese Grater
+	if e.air_t > 0: dmg *= D.WEAPONS.flipper.flip.mul   # flipped by the Pancake Flipper
+	if e.timer_t > 0: e.timer_dmg += dmg   # Kitchen Timer: it all rings again
 	add_ult(owner if owner else nearest_player(e.pos), minf(dmg, e.hp) / hp_scale())   # floor-1 health, no overkill: every weapon and floor charges alike
 	e.hp -= dmg
 	if e.flash < -0.2: e.flash = 0.04 if dot else 0.09   # flash counts down past 0: at most one flash every ~0.3 s
@@ -2894,6 +3008,10 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	flash_light(c, Color(d.juice).lightened(0.3), 0.9, 1.0)
 	if quiet: return
 	if e.spore_t > 0: _spore_burst(e)
+	if e.timer_t > 0:   # Kitchen Timer: chopped before it rang, it goes off early in a small blast
+		var td: float = e.timer_dmg * D.WEAPONS.timer.timer.die
+		e.timer_t = 0.0
+		if td > 0: explode_at(c, D.WEAPONS.timer.timer.r, td, Color("#ff6a5e"), e.timer_owner, 0.0, false)
 	_story_kill(e)
 	var ing: String = D.INGREDIENT_OF.get(e.type, "")
 	if ing != "" and (e.elite or rng.randf() < D.INGREDIENT_DROP): drop_ingredients(e.pos, ing, 2 if e.elite else 1)
@@ -2952,9 +3070,10 @@ func _snapshot() -> Array:
 		pl.append([p.pid, p.ch, p.pos, p.vel, p.hp, p.max_hp, p.aim, p.facing, p.moving, p.walk_t, p.dash_t, p.iframes, p.recoil, p.muzzle_t, p.dead, p.ko_t, p.revive_t,
 			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir, p.spin, p.heat, p.jam_t, p.marks, p.held_shots, p.ammo, p.reload_t, p.dough])
 	var en = []
-	for e in enemies: en.append([e.uid, e.type, e.pos, _q(e.r), e.state, _q(e.st), _q(e.flash), e.look, e.elite, _q(e.hit_t), _q(e.pop_t), _q(e.dir), _q(e.aim_a), e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, _q(e.gum_t), snappedf(e.heat, 1), e.glaze_t > 0, e.frost_t > 0, e.jelly, e.salt, e.spore_t > 0])
+	for e in enemies: en.append([e.uid, e.type, e.pos, _q(e.r), e.state, _q(e.st), _q(e.flash), e.look, e.elite, _q(e.hit_t), _q(e.pop_t), _q(e.dir), _q(e.aim_a), e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, _q(e.gum_t), snappedf(e.heat, 1), e.glaze_t > 0, e.frost_t > 0, e.jelly, e.salt, e.spore_t > 0,
+		_q(e.air_t), roundi(e.shred / D.WEAPONS.grater.shred.step) if e.shred_t > 0 else 0, _q(e.timer_t)])
 	var pb = []
-	for b in pbul: pb.append([b.pos, b.vel, b.key, b.kind, b.rot, b.life, b.col.to_html(), b.r, b.age])
+	for b in pbul: pb.append([b.pos, b.vel, b.key, b.kind, b.rot, b.life, b.col.to_html(), b.r, b.age, pbul.find(b.mate) if b.cut != null and b.mate != null else -1])
 	var eb = []
 	for b in ebul: eb.append([b.pos, b.vel, b.kind, b.rot, b.spin, b.col.to_html()])
 	var bo = null
@@ -3097,6 +3216,7 @@ func apply_snapshot(s: Array) -> void:
 		e.stun_t = 1.0 if a[15] else 0.0; e.charm_t = 1.0 if a[16] else 0.0; e.gum_t = a[17]; e.heat = a[18]; e.glaze_t = 1.0 if a.size() > 19 and a[19] else 0.0; e.frost_t = 1.0 if a.size() > 20 and a[20] else 0.0
 		e.jelly = a[21] if a.size() > 21 else 0
 		e.salt = a[22] if a.size() > 22 else 0; e.spore_t = 1.0 if a.size() > 23 and a[23] else 0.0
+		if a.size() > 26: e.air_t = a[24]; e.shred = a[25] * D.WEAPONS.grater.shred.step; e.shred_t = 1.0 if a[25] > 0 else 0.0; e.timer_t = a[26]
 		if e.pos.distance_to(e.target) > 140: e.pos = e.target
 		en.append(e)
 	enemies = en
@@ -3105,6 +3225,9 @@ func apply_snapshot(s: Array) -> void:
 		var b = Bullet.new()
 		b.pos = a[0]; b.vel = a[1]; b.key = a[2]; b.kind = a[3]; b.rot = a[4]; b.life = a[5]; b.col = Color(a[6]); b.r = a[7]; b.r0 = a[7]; b.age = a[8]
 		pbul.append(b)
+	for i in s[5].size():   # String Cheese Bolas: tie the balls back together, for the string
+		var mi: int = s[5][i][9] if s[5][i].size() > 9 else -1
+		if mi >= 0 and mi < pbul.size(): pbul[i].mate = pbul[mi]; pbul[i].cut = {}
 	ebul = []
 	for a in s[6]:
 		var b = Bullet.new()

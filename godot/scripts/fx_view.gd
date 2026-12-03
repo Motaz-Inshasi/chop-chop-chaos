@@ -2,8 +2,8 @@ extends Node2D
 ## Shots, particles and floating text (drawn above the characters).
 
 const INK = Color("#2b1d2e")
-const SPIN_KINDS = ["wheel", "egg", "kernel", "cleaver", "chicken", "cookie", "snowball"]
-const UPRIGHT = ["ghost", "gum", "steam"]   # never tilt; face the way they drift
+const SPIN_KINDS = ["wheel", "egg", "kernel", "cleaver", "chicken", "cookie", "snowball", "coin", "bola"]
+const UPRIGHT = ["ghost", "gum", "steam", "gingerman"]   # never tilt; face the way they drift
 var game
 var font: Font
 
@@ -34,7 +34,7 @@ func _draw() -> void:
 			draw_rect(Rect2(ro, Vector2(48, 6)), Color("#5a4a50"))
 			draw_rect(Rect2(ro + Vector2(48 * hw.mag.sweet[0], 0), Vector2(48 * (hw.mag.sweet[1] - hw.mag.sweet[0]), 6)), Color("#ffd23d"))
 			draw_rect(Rect2(ro + Vector2(snappedf(48 * rk, 2) - 1, -2), Vector2(2, 10)), Color.WHITE)
-		if hw.has("guard") and p.held_shots > 0:   # Pot Lid: shots caught, thrown back on the next bash
+		if (hw.has("guard") or hw.has("vac")) and p.held_shots > 0:   # Pot Lid, Crumb Vacuum: shots caught, to throw back
 			draw_string(Art.font_outlined, p.pos + Vector2(-12, -84), "x%d" % p.held_shots, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#cfe8ff"))
 		var seen = {}
 		for uid in p.marks:   # Kitchen Katana: a red notch over each mark (stacked when a veggie is marked twice)
@@ -49,6 +49,8 @@ func _draw() -> void:
 	for b in g.pbul:
 		if b.kind == "puddle": continue   # drawn on the floor by EntityView
 		if b.kind == "lasso" and b.owner != null: _noodle(g.muzzle(b.owner), b.pos)
+		if b.cut != null and b.mate != null:   # String Cheese Bolas
+			draw_line(b.pos, b.mate.pos, INK, 5); draw_line(b.pos, b.mate.pos, Color("#fff0b0"), 3)
 		if b.kind == "whip" or b.kind == "thrust":
 			_whip(b)
 			continue
@@ -59,6 +61,7 @@ func _draw() -> void:
 		if lw.has("lob"):   # high in the air, with its shadow on the floor
 			z = sin(PI * clampf(b.age / lw.lob.t, 0, 1)) * lw.lob.h
 			Px.ellipse(self, b.pos + Vector2(0, 16), 8, 3, Color(0, 0, 0, 0.22))
+		if b.kind == "gingerman": z = absf(sin(b.age * 16.0)) * 4.0   # running
 		var up = UPRIGHT.has(b.kind)
 		var rot: float = b.rot if SPIN_KINDS.has(b.kind) else (0.0 if up else b.vel.angle())
 		var sc = Vector2.ONE

@@ -366,7 +366,7 @@ func _codex_show(k: String) -> void:
 	if known:
 		var cost = D.shot_cost(k)
 		lines.append(["DMG %s%s   ·   RATE %s/s" % [main.game.fmt(d.dmg), (" x%d" % d.count) if d.count > 1 else "", main.game.fmt(d.rate)], 14, CREAM])
-		lines.append(["ENERGY  free (a chef's starter)" if cost == 0 else "ENERGY  %s per shot" % main.game.fmt(cost), 14, Color("#9fe0ff")])
+		lines.append(["COST  1 tip per shot" if d.has("tip") else ("ENERGY  free (a chef's starter)" if cost == 0 else "ENERGY  %s per shot" % main.game.fmt(cost)), 14, Color("#9fe0ff")])
 		lines.append([d.trait, 14, CREAM])
 		lines.append(["Picked up %d time%s" % [Meta.codex[k], "" if int(Meta.codex[k]) == 1 else "s"], 12, MUSTARD])
 	else:

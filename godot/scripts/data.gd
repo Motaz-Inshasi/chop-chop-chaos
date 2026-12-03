@@ -145,6 +145,15 @@ const WEAPONS = {
 	"sourdough": {"name": "Sourdough Starter", "tier": 3, "rate": 3.0, "dmg": 1.8, "speed": 520.0, "spread": 0.05, "count": 1, "life": 0.9, "kind": "blob", "col": "#f0e0b8", "r": 7.0, "feed": {"per": 0.04, "max": 1.5}, "sfx": "pop", "kick": 3.0, "trait": "Every veggie it finishes feeds the starter: +4% damage a kill, up to +150%, until the floor ends."},
 	"mirror": {"name": "Mirror Glaze Beam", "tier": 5, "rate": 8.0, "dmg": 1.7, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.1, "kind": "ray", "col": "#ff9ad8", "r": 8.0, "beam": {"len": 900.0, "w": 10.0, "bounce": 3, "step": 0.25}, "sfx": "", "kick": 1.0, "trait": "A glossy beam that bounces off walls 3 times, 25% harder after each bounce."},
 	"pantry": {"name": "Pantry Cannon", "tier": 5, "rate": 5.0, "dmg": 3.0, "speed": 600.0, "spread": 0.05, "count": 1, "life": 0.9, "kind": "cookie", "col": "#e8c890", "r": 7.0, "pantry": {"veg": {"bounce": 2}, "greens": {"pierce": 2}, "protein": {"knock": 2.5, "mul": 1.4}, "sweet": {"slow": 1.5}, "spice": {"burn": {"t": 2.5, "dps": 2.0}}}, "sfx": "pop", "kick": 3.0, "trait": "Fires what's in your pantry without using it up: veggies bounce, greens pierce, protein knocks back, sweets slow, spice burns."},
+	# batch 4: kitchen gadgets
+	"grater": {"name": "Cheese Grater", "tier": 1, "rate": 7.0, "dmg": 0.45, "speed": 620.0, "spread": 0.1, "count": 1, "life": 0.55, "kind": "shred", "col": "#ffd34d", "r": 4.0, "shred": {"step": 0.08, "max": 0.4, "t": 4.0}, "sfx": "pip", "kick": 2.0, "trait": "Every hit shreds a veggie: it takes 8% more damage from everything, up to 40%."},
+	"timer": {"name": "Kitchen Timer", "tier": 2, "rate": 2.0, "dmg": 1.4, "speed": 560.0, "spread": 0.04, "count": 1, "life": 0.9, "kind": "timer", "col": "#ff6a5e", "r": 6.0, "timer": {"t": 3.0, "die": 0.5, "r": 80.0}, "sfx": "pip", "kick": 3.0, "trait": "Sets a 3-second timer on a veggie. DING: it takes every hit it took meanwhile all over again."},
+	"bolas": {"name": "String Cheese Bolas", "tier": 2, "rate": 1.6, "dmg": 1.5, "speed": 480.0, "spread": 0.02, "count": 1, "life": 0.9, "kind": "bola", "col": "#f4d070", "r": 6.0, "pierce": 1, "bola": {"w": 110.0, "cut": 2.4, "slow": 1.5}, "sfx": "whir", "kick": 4.0, "trait": "Two cheese balls on a string fly apart. The string cuts and slows every veggie it sweeps through."},
+	"vacuum": {"name": "Crumb Vacuum", "tier": 3, "rate": 5.0, "dmg": 0.7, "speed": 640.0, "spread": 0.0, "count": 1, "fan": 0.7, "life": 0.9, "kind": "crumb", "col": "#d8b890", "r": 5.0, "vac": {"r": 170.0, "arc": 1.3, "max": 20, "ret": 2.5}, "sfx": "", "kick": 1.0, "trait": "Hold to suck up veggie shots (and nibble veggies) in front. Let go to blow them all back."},
+	"flipper": {"name": "Pancake Flipper", "tier": 2, "rate": 1.4, "dmg": 2.6, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "swing", "col": "#e8c070", "r": 9.0, "melee": true, "swing": {"r": 90.0, "arc": 1.9}, "flip": {"t": 0.9, "mul": 1.5}, "sfx": "whir", "kick": 7.0, "trait": "Flips veggies into the air: they can't move or fight, and take 50% more damage till they land."},
+	"cooker": {"name": "Slow Cooker", "tier": 3, "rate": 0.3, "dmg": 1.7, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "pot", "col": "#c8643a", "r": 8.0, "cooker": {"r": 130.0, "life": 6.0, "max": 1, "slow": 0.35, "tick": 0.5, "dist": 150.0}, "sfx": "clang", "kick": 4.0, "trait": "Sets down a slow cooker. Veggies and their shots crawl through its steam, and simmer in it."},
+	"gingerbread": {"name": "Gingerbread Squad", "tier": 4, "rate": 1.0, "dmg": 2.0, "speed": 230.0, "spread": 0.1, "count": 2, "fan": 0.6, "life": 3.0, "kind": "gingerman", "col": "#c87a3a", "r": 8.0, "homing": 5.0, "explode": {"r": 80.0, "dmg": 3.5, "big": false}, "sfx": "pop", "kick": 3.0, "trait": "Two gingerbread men run at the nearest veggies and blow up in a crumbly blast."},
+	"tipflip": {"name": "Tip Flipper", "tier": 2, "rate": 2.0, "dmg": 3.4, "speed": 760.0, "spread": 0.02, "count": 1, "life": 0.8, "kind": "coin", "col": "#ffd23d", "r": 6.0, "tip": true, "sfx": "coin", "kick": 4.0, "trait": "Flips a tip instead of using energy. Hits hard, and the coin lands where it stops: go get it back."},
 }
 
 ## What a fortune cookie can hide; each shot merges one of these into its weapon.
@@ -574,7 +583,7 @@ static func shot_cost(k: String) -> float:
 	for c in CHARS.values():
 		if c.weapon == k: return 0.0
 	var w: Dictionary = WEAPONS[k]
-	if w.has("heat") or w.has("melee"): return 0.0   # it overheats instead; melee never needs energy
+	if w.has("heat") or w.has("melee") or w.has("tip"): return 0.0   # it overheats instead; melee never needs energy; the Tip Flipper costs a tip
 	return ENERGY_PER_SEC[w.tier] * (1.0 / w.rate + w.get("charge", 0.0))
 
 ## "2-3" for the 8th floor of a run (kitchen 2, floor 3); n counts from 1.

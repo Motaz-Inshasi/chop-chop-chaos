@@ -1736,8 +1736,8 @@ func _test_hook(args: Array) -> void:
 		if pf.dead or pf.state != "idle": bad.append("the pufferfish puffed from afar")
 		var spines0 = g.ebul.filter(func(b): return b.kind == "spine").size()
 		g.damage_enemy(pf, 999.0, Vector2.ZERO, false, g.me)
+		if g.ebul.filter(func(b): return b.kind == "spine").size() < spines0 + 10: bad.append("the pufferfish burst without spines")   # counted at once: by a wall some die within frames
 		await _wait(0.05)
-		if g.ebul.filter(func(b): return b.kind == "spine").size() < spines0 + 10: bad.append("the pufferfish burst without spines")
 		g.start_floor(3, D.FLOORS_PER_KITCHEN - 1)
 		for r in g.rooms:
 			if r.type == "boss": g.enter_room(r, ""); g.lock_room(); break
@@ -2465,6 +2465,166 @@ func _test_hook(args: Array) -> void:
 		print("GUNS bad=", bad)
 		get_tree().quit()
 		return
+	if "--gadgettest" in args:   # batch 4 weapons; --gadgettest <dir> saves gadget_<weapon>.png (use --fixed-fps 60)
+		var out: String = args[args.find("--gadgettest") + 1]
+		var bad = []
+		Meta.tutorial_done = true
+		_start_run()
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		for i in cr.tiles.size():
+			if cr.tiles[i] == D.T_COUNTER or cr.tiles[i] == D.T_PROP: cr.tiles[i] = D.T_FLOOR
+		cr.props = []
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(2.8)
+		g.pets.clear(); g.demo_zoom = 1.5
+		var p = g.me
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		var veg = func(at: Vector2):
+			var e = _test_veg(at); e.tame = true; e.hp = 1e5; e.max_hp = 1e5
+			return e
+		var arm = func(k: String):
+			g.enemies.clear(); g.ebul.clear(); g.pbul.clear(); g.parts.clear(); g.texts.clear(); g.turrets.clear(); g.room.pickups.clear()
+			p.weapons = [k]; p.wi = 0; p.fire_cd = 0.0; p.energy = p.max_energy; p.pos = c; p.vel = Vector2.ZERO; p.aim = 0.0; p.hp = 99; p.held_shots = 0; p.melee_cd = 1e9
+		# Cheese Grater: shreds pile up to +40%, and then everything hits that much harder
+		arm.call("grater")
+		var gv = veg.call(c + Vector2(140, 0))
+		for f in 90:
+			if f % 4 == 0:
+				p.fire_cd = 0.0; p.aim = 0.0; g.fire_weapon(p)
+			p.pos = c; p.hp = 99; p.melee_cd = 1e9; gv.pos = c + Vector2(140, 0)
+			await get_tree().process_frame
+			if f == 50: _grab().save_png(out + "/gadget_grater.png")
+		var h0: float = gv.hp
+		g.damage_enemy(gv, 1.0, Vector2.ZERO, false)
+		if absf(gv.shred - 0.4) > 0.001 or gv.shred_t <= 0 or absf(h0 - gv.hp - 1.4) > 0.01: bad.append("grater: shred %.2f, a 1-damage hit did %.2f" % [gv.shred, h0 - gv.hp])
+		# Kitchen Timer: it rings after 3 s, and the veggie takes again all it took meanwhile
+		arm.call("timer")
+		var tv = veg.call(c + Vector2(140, 0))
+		g.fire_weapon(p)
+		for f in 30:
+			tv.pos = c + Vector2(140, 0)
+			await get_tree().process_frame
+			if tv.timer_t > 0: break
+		if tv.timer_t <= 0: bad.append("timer: no timer went on")
+		g.damage_enemy(tv, 10.0, Vector2.ZERO, false)
+		var stored: float = tv.timer_dmg
+		var th: float = tv.hp
+		for f in 60:
+			tv.pos = c + Vector2(140, 0); p.pos = c
+			await get_tree().process_frame
+		_grab().save_png(out + "/gadget_timer.png")
+		for f in 150:
+			if tv.timer_t <= 0: break
+			tv.pos = c + Vector2(140, 0); p.pos = c
+			await get_tree().process_frame
+		if stored < 10.0 or tv.timer_t > 0 or absf(th - tv.hp - stored) > 0.01: bad.append("timer: stored %.1f, the ring did %.1f" % [stored, th - tv.hp])
+		# ...and a veggie chopped before it rings goes off in a small blast at half of it
+		arm.call("timer")
+		var t1 = veg.call(c + Vector2(140, 0))
+		var t2 = veg.call(c + Vector2(170, 30))
+		t1.timer_t = 3.0; t1.timer_owner = p
+		g.damage_enemy(t1, 20.0, Vector2.ZERO, false)
+		t1.hp = 1.0
+		g.damage_enemy(t1, 2.0, Vector2.ZERO, false)
+		if not t1.dead or absf(1e5 - t2.hp - 11.0) > 0.01: bad.append("timer: the early blast did %.1f (want 11)" % (1e5 - t2.hp))
+		# String Cheese Bolas: two balls fly apart; the string between them cuts and slows a row of veggies
+		arm.call("bolas")
+		var row = []
+		for k in 3: row.append(veg.call(c + Vector2(230, -40 + k * 40)))
+		g.fire_weapon(p)
+		if g.pbul.size() != 2: bad.append("bolas: %d balls" % g.pbul.size())
+		for f in 40:
+			for k in 3: row[k].pos = c + Vector2(230, -40 + k * 40)
+			p.pos = c
+			await get_tree().process_frame
+			if f == 15: _grab().save_png(out + "/gadget_bolas.png")
+		for k in 3:
+			if row[k].hp >= 1e5 or row[k].slow_t <= 0: bad.append("bolas: veggie %d was not cut (dmg %.1f, slow %.1f)" % [k, 1e5 - row[k].hp, row[k].slow_t])
+		# Crumb Vacuum: held, it sucks up veggie shots and nibbles the veggie; let go, they all fly back at it
+		arm.call("vacuum")
+		var vv = veg.call(c + Vector2(160, 0))
+		for k in 6: g.eshoot(c + Vector2(120, -68 + k * 20), PI, 200, "dart")
+		test_fire = true
+		for f in 30:
+			p.pos = c; p.energy = p.max_energy; p.melee_cd = 1e9; vv.pos = c + Vector2(160, 0)
+			await get_tree().process_frame
+			if f == 8: _grab().save_png(out + "/gadget_vacuum.png")
+		var caught: int = p.held_shots
+		test_fire = false; test_move = Vector2(0, 0.01)   # let go, still auto-aiming (as on a phone)
+		var vh: float = vv.hp
+		for f in 40:
+			p.pos = c; vv.pos = c + Vector2(160, 0)
+			await get_tree().process_frame
+		test_move = Vector2.ZERO
+		if caught != 6 or p.held_shots != 0 or 1e5 - vh < 0.1 or vh - vv.hp < 2.4: bad.append("vacuum: caught %d, nibbled %.1f, blown back %.1f" % [caught, 1e5 - vh, vh - vv.hp])
+		# Pancake Flipper: the veggie goes up, can't act, takes +50%, and comes down again
+		arm.call("flipper")
+		var fv = veg.call(c + Vector2(60, 0))
+		g.fire_weapon(p)
+		var air: float = fv.air_t
+		var stunned: bool = fv.stun_t > 0
+		var fh: float = fv.hp
+		g.damage_enemy(fv, 2.0, Vector2.ZERO, false)
+		var fd: float = fh - fv.hp
+		for f in 20:
+			fv.pos = c + Vector2(60, 0); p.pos = c
+			await get_tree().process_frame
+		_grab().save_png(out + "/gadget_flipper.png")
+		for f in 50:
+			fv.pos = c + Vector2(60, 0); p.pos = c
+			await get_tree().process_frame
+		if air <= 0 or not stunned or absf(fd - 3.0) > 0.01 or fv.air_t > 0: bad.append("flipper: air %.2f, stunned %s, a 2-damage hit did %.2f, still up %.2f" % [air, stunned, fd, fv.air_t])
+		# Slow Cooker: set down ahead; a veggie shot in its steam crawls, one outside does not; a veggie in it simmers
+		arm.call("cooker")
+		g.fire_weapon(p)
+		var pot = g.turrets.filter(func(q): return q.get("kind", "") == "cooker")
+		if pot.size() != 1 or pot[0].pos.distance_to(c) < 100: bad.append("cooker: %d pots" % pot.size())
+		else:
+			var cv = veg.call(pot[0].pos + Vector2(30, 0))
+			g.eshoot(pot[0].pos + Vector2(-60, -30), 0.0, 200, "dart")
+			g.eshoot(c + Vector2(-100, 220), 0.0, 200, "dart")
+			var in0: Vector2 = g.ebul[0].pos
+			var out0: Vector2 = g.ebul[1].pos
+			for f in 30:
+				p.pos = c; cv.pos = pot[0].pos + Vector2(30, 0)
+				await get_tree().process_frame
+				if f == 20: _grab().save_png(out + "/gadget_cooker.png")
+			var sk: float = g.ebul[0].pos.distance_to(in0) / maxf(g.ebul[1].pos.distance_to(out0), 1.0)
+			if absf(sk - D.WEAPONS.cooker.cooker.slow) > 0.05 or cv.hp >= 1e5: bad.append("cooker: shots in the steam move at %.2f, simmered %.1f" % [sk, 1e5 - cv.hp])
+		# Gingerbread Squad: two men run at a veggie off to the side and blow up on it
+		arm.call("gingerbread")
+		var gb = veg.call(c + Vector2(180, 90))
+		g.fire_weapon(p)
+		var men: int = g.pbul.size()
+		for f in 120:
+			p.pos = c; gb.pos = c + Vector2(180, 90)
+			await get_tree().process_frame
+			if f == 25: _grab().save_png(out + "/gadget_gingerbread.png")
+		if men != 2 or 1e5 - gb.hp < 5.0: bad.append("gingerbread: %d men, dmg %.1f" % [men, 1e5 - gb.hp])
+		# Tip Flipper: a shot costs a tip; the coin lands where it stopped, and picking it back up is not a new tip
+		arm.call("tipflip")
+		g.stats.coins = 2
+		var earned: int = g.stats.tips_earned
+		var tf = veg.call(c + Vector2(160, 0))
+		g.fire_weapon(p)
+		var after_shot: int = g.stats.coins
+		for f in 20:
+			p.pos = c; tf.pos = c + Vector2(160, 0)
+			await get_tree().process_frame
+			if f == 3: _grab().save_png(out + "/gadget_tipflip.png")
+		var back = g.room.pickups.filter(func(q): return q.type == "coin" and q.id == "back")
+		if after_shot != 1 or tf.hp >= 1e5 or back.size() != 1: bad.append("tipflip: tips %d after a shot, dmg %.1f, %d coins back" % [after_shot, 1e5 - tf.hp, back.size()])
+		else:
+			for f in 60:
+				if g.room.pickups.has(back[0]): p.pos = back[0].pos
+				await get_tree().process_frame
+			if g.stats.coins != 2 or g.stats.tips_earned != earned: bad.append("tipflip: the coin came back: tips %d, earned %d -> %d" % [g.stats.coins, earned, g.stats.tips_earned])
+		g.stats.coins = 0
+		if g.shot_weapon(p) != "": bad.append("tipflip: fires with no tips")
+		print("GADGET bad=", bad)
+		get_tree().quit()
+		return
 	if "--bakertest" in args:   # batch 3 weapons; --bakertest <dir> saves bake_<weapon>.png (use --fixed-fps 60)
 		var out: String = args[args.find("--bakertest") + 1]
 		var bad = []
@@ -2967,7 +3127,7 @@ func _test_hook(args: Array) -> void:
 				p.weapons = [k]; p.wi = 0; p.fire_cd = 0.0; p.charge = 0.0
 				test_fire = true
 				for f in 360:
-					p.pos = home; p.melee_cd = 1e9; p.energy = 1e9; p.hp = 99
+					p.pos = home; p.melee_cd = 1e9; p.energy = 1e9; p.hp = 99; game.stats.coins = 999
 					for j in dum.size(): dum[j].pos = spots[j]   # knockback and lassos don't carry them out of reach
 					await get_tree().process_frame
 				test_fire = false

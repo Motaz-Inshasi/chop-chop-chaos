@@ -291,6 +291,75 @@ def pantry_cannon():
     p.line([(5, 6), (25, 6)], "#a8744a").dot(28, 7, "#ef4b3f").dot(29, 9, "#6cc456").dot(28, 11, "#ffdf5a")
     return p.im
 
+# ---------------------------------------------------------------- batch 4 guns (kitchen gadgets)
+def grater():
+    p = Px(38, 20)
+    grip(p, 7, "#5a5a66")
+    p.rect(5, 3, 25, 13, "#c8ccd4").rect(25, 7, 28, 10, "#8a929e")
+    p.outline()
+    p.line([(6, 4), (24, 4)], "#eef2f6").line([(6, 12), (24, 12)], "#9aa0aa")
+    for x in range(8, 24, 3): p.dot(x, 7, "#5a5a66").dot(x + 1, 10, "#5a5a66")
+    p.dot(27, 6, "#ffd34d").dot(28, 11, "#ffd34d")
+    return p.im
+
+def kitchen_timer():
+    p = Px(38, 20)
+    grip(p, 7, "#5a3a24")
+    p.ell(5, 2, 20, 16, "#ef4b3f").rect(19, 7, 27, 10, "#c8ccd4").rect(11, 0, 14, 2, "#6cc456")
+    p.outline()
+    p.ell(8, 5, 17, 13, "#fff4e0").line([(12, 9), (12, 6)], O).line([(12, 9), (15, 9)], O).dot(7, 4, "#ff9a8a").line([(20, 8), (26, 8)], "#eef2f6")
+    return p.im
+
+def bolas():
+    p = Px(38, 20)
+    grip(p)
+    p.rect(4, 8, 18, 11, WOOD).ell(18, 1, 25, 8, "#f4d070").ell(18, 11, 25, 18, "#f4d070")
+    p.outline()
+    p.line([(21, 7), (21, 12)], "#fff0b0").dot(20, 3, "#fff8d8").dot(20, 13, "#fff8d8").line([(5, 9), (17, 9)], "#a8744a")
+    return p.im
+
+def vacuum():
+    p = Px(38, 20)
+    grip(p, 7, "#3a3440")
+    p.rect(4, 5, 20, 13, "#6a8ac8").rect(20, 7, 26, 11, "#5a5a66").rect(26, 4, 29, 14, "#3a3440")
+    p.outline()
+    p.line([(5, 6), (19, 6)], "#a8c0f0").rect(9, 8, 13, 11, "#d8b890").dot(10, 9, "#f0e0c8").line([(27, 5), (27, 13)], "#6a6070")
+    return p.im
+
+def flipper():
+    p = Px(38, 20)
+    grip(p, 7, "#5a3a24")
+    p.rect(5, 9, 20, 10, "#8a929e").rect(20, 3, 32, 16, "#c8ccd4")
+    p.outline()
+    for x in (23, 26, 29): p.line([(x, 5), (x, 14)], "#6a7280")
+    p.line([(21, 4), (31, 4)], "#eef2f6").line([(6, 9), (19, 9)], "#c8ccd4")
+    return p.im
+
+def cooker():
+    p = Px(38, 20)
+    grip(p, 7, "#3a3440")
+    p.rect(5, 6, 24, 15, "#c8643a").rect(4, 4, 25, 6, "#8a3a24").rect(12, 2, 17, 3, "#3a3440").rect(24, 8, 28, 11, "#5a5a66")
+    p.outline()
+    p.line([(6, 8), (23, 8)], "#e89060").rect(9, 10, 12, 12, "#fff4e0").dot(20, 12, "#6cc456").dot(21, 12, "#ef4b3f")
+    return p.im
+
+def gingerbread():
+    p = Px(38, 20)
+    grip(p)
+    p.rect(4, 7, 24, 14, "#c87a3a").poly([(4, 7), (14, 1), (24, 7)], "#c87a3a").rect(24, 8, 28, 12, "#8a4a20")
+    p.outline()
+    p.line([(5, 7), (23, 7)], "#ffffff").dot(9, 10, "#ef4b3f").dot(14, 11, "#6cc456").dot(19, 10, "#ffffff").rect(13, 4, 15, 5, "#ffffff")
+    return p.im
+
+def tipflip():
+    p = Px(38, 20)
+    grip(p, 7, "#5a3a24")
+    p.rect(5, 3, 20, 15, "#d8eef4").rect(4, 1, 21, 3, "#c8a050").rect(20, 7, 27, 10, "#c8a050")
+    p.outline()
+    for x, y in ((8, 12), (11, 13), (14, 12), (10, 10), (17, 13), (13, 9), (16, 10)): p.dot(x, y, "#ffd23d")
+    p.line([(7, 5), (7, 8)], "#ffffff").line([(21, 8), (26, 8)], "#ffe8a0")
+    return p.im
+
 # ---------------------------------------------------------------- shots (centred, pointing right)
 def shot(w, h, build):
     p = Px(w, h); build(p); return p.im
@@ -326,13 +395,24 @@ SHOTS = {
                                              p.dot(5, 3, "#d8f8a0"), p.dot(3, 5, "#d8f8a0"), p.dot(7, 7, "#6a9a3a"))),
     "skillet": lambda: shot(10, 9, lambda p: (p.ell(1, 1, 8, 7, "#ff8a3a"), p.outline(), p.ell(3, 2, 6, 5, "#ffd24a"), p.dot(4, 3, "#ffffff"))),
     "harpoon": lambda: shot(20, 7, lambda p: (p.rect(1, 3, 14, 3, "#c8d4e0"), p.poly([(14, 1), (18, 3), (14, 5)], "#c8d4e0"), p.outline(), p.dot(15, 3, "#ffffff"))),
+    "grater": lambda: shot(9, 6, lambda p: (p.rect(1, 2, 7, 3, "#ffd34d"), p.outline(), p.line([(2, 2), (6, 2)], "#fff0a0"))),
+    "timer": lambda: shot(11, 12, lambda p: (p.ell(1, 2, 9, 10, "#ef4b3f"), p.rect(4, 1, 6, 1, "#6cc456"), p.outline(), p.ell(3, 4, 7, 8, "#fff4e0"), p.dot(5, 5, O), p.dot(5, 6, O), p.dot(6, 6, O), p.dot(2, 3, "#ff9a8a"))),
+    "bolas": lambda: shot(9, 9, lambda p: (p.ell(1, 1, 7, 7, "#f4d070"), p.outline(), p.dot(3, 3, "#fff8d8"), p.dot(5, 5, "#d8a840"))),
+    "vacuum": lambda: shot(7, 6, lambda p: (p.poly([(1, 2), (3, 1), (5, 2), (4, 4), (2, 4)], "#d8b890"), p.outline(), p.dot(3, 2, "#f0e0c8"))),
+    "cooker": lambda: shot(18, 15, lambda p: (p.rect(3, 6, 14, 13, "#c8643a"), p.rect(2, 4, 15, 6, "#8a3a24"), p.rect(7, 2, 10, 3, "#3a3440"), p.rect(1, 8, 2, 9, "#8a3a24"), p.rect(15, 8, 16, 9, "#8a3a24"),
+                                              p.outline(), p.line([(4, 7), (13, 7)], "#e89060"), p.rect(6, 9, 8, 11, "#fff4e0"), p.dot(12, 11, "#6cc456"))),
+    "gingerbread": lambda: shot(11, 13, lambda p: (p.ell(3, 1, 7, 5, "#c87a3a"), p.rect(3, 5, 7, 9, "#c87a3a"), p.rect(1, 5, 9, 6, "#c87a3a"), p.rect(3, 9, 4, 11, "#c87a3a"), p.rect(6, 9, 7, 11, "#c87a3a"),
+                                                   p.outline(), p.dot(4, 3, "#ffffff"), p.dot(6, 3, "#ffffff"), p.dot(5, 6, "#ef4b3f"), p.dot(5, 8, "#6cc456"), p.dot(1, 5, "#ffffff"), p.dot(9, 5, "#ffffff"))),
+    "tipflip": lambda: shot(9, 9, lambda p: (p.ell(1, 1, 7, 7, "#ffd23d"), p.outline(), p.line([(3, 3), (3, 5)], "#fff4b0"), p.dot(5, 4, "#c89a20"), p.dot(5, 5, "#c89a20"))),
 }
 GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, "onigiri": onigiri, "takoyaki": takoyaki,
         "nori": nori, "eel": eel, "sashimi": sashimi, "fugu": fugu, "dragonroll": dragonroll, "harpoon": harpoon,
         "santoku": santoku, "tenderizer": tenderizer, "rollingpin": rollingpin, "chopper": chopper, "rapier": rapier,
         "pizzapeel": pizzapeel, "flail": flail, "katana": katana,
         "duo": duo, "potlid": potlid, "freezer": freezer, "revolver": revolver, "spore": spore, "skillet": skillet,
-        "toaster": toaster, "sourdough": sourdough, "mirror": mirror, "pantry": pantry_cannon}
+        "toaster": toaster, "sourdough": sourdough, "mirror": mirror, "pantry": pantry_cannon,
+        "grater": grater, "timer": kitchen_timer, "bolas": bolas, "vacuum": vacuum, "flipper": flipper, "cooker": cooker,
+        "gingerbread": gingerbread, "tipflip": tipflip}
 
 if __name__ == "__main__":
     path = os.path.join(OUT, "extra.json")

@@ -211,8 +211,9 @@ func _draw() -> void:
 	if g.shot_weapon(me) == "": etxt = "MELEE ONLY"
 	elif me.jam_t > 0 and D.WEAPONS[wk].has("heat"): etxt = "TOO HOT!"
 	elif D.WEAPONS[wk].has("feed") and me.dough > 0: etxt += "  DOUGH x%s" % g.fmt(1.0 + minf(D.WEAPONS[wk].feed.max, me.dough * D.WEAPONS[wk].feed.per))
+	elif D.WEAPONS[wk].has("tip"): etxt = "1 TIP A SHOT" if g.stats.coins >= 1 else "NO TIPS!"
 	elif D.WEAPONS[wk].has("mag"): etxt = "RELOAD" if me.reload_t > 0 else "%d/%d" % [me.ammo if me.ammo > 0 else D.WEAPONS[wk].mag.n, D.WEAPONS[wk].mag.n]
-	otext(Vector2(L + 140, ey + 6), etxt, 12, Color("#ff9a8a") if etxt in ["MELEE ONLY", "TOO HOT!", "RELOAD"] else Color("#9fe0ff"), -1, 3)
+	otext(Vector2(L + 140, ey + 6), etxt, 12, Color("#ff9a8a") if etxt in ["MELEE ONLY", "TOO HOT!", "RELOAD", "NO TIPS!"] else Color("#9fe0ff"), -1, 3)
 	_belt(Vector2(L, wy + 70))
 	if not touch: _ult_gauge(Vector2(L + 30, s.y - 44), 26.0, true)
 	_partner(L + hearts * 30 + 34, Tp)
@@ -606,7 +607,7 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		title = d.name; tcol = D.RARITY[d.tier].col; tag = D.RARITY[d.tier].name.to_upper()
 		var cost = D.shot_cost(wid)
 		stats = [["DMG", g.fmt(d.dmg) + ("x%d" % d.count if d.count > 1 else ""), Color("#ff8a6a")],
-			["ENERGY", "FREE" if cost == 0 else g.fmt(cost), Color("#4fc3ff")],
+			["TIPS" if d.has("tip") else "ENERGY", "1" if d.has("tip") else ("FREE" if cost == 0 else g.fmt(cost)), Color("#ffd23d") if d.has("tip") else Color("#4fc3ff")],
 			["RATE", g.fmt(d.rate) + "/s", Color("#ffdf5a")],
 			["CRIT", "%d%%" % roundi(100 * (d.get("crit", 0.0) + 0.1 * g.perk("strike"))), Color("#ffb03a")],
 			["MELEE" if d.has("melee") else "RANGED", "", CREAM]]
