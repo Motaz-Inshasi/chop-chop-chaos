@@ -232,6 +232,7 @@ func _draw() -> void:
 	_partner_arrow(s)
 	# floor title, boss bar
 	if g.room.type == "lobby": otext(Vector2(s.x / 2, Tp + 18), "THE BACK KITCHEN  ·  ★ %d" % Meta.stars, 16, CREAM)
+	elif g.room.type == "arena" and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "TEST KITCHEN  ·  WAVE %d  ·  %s" % [g.arena.wave, D.THEMES[g.fi].name.to_upper()], 16, CREAM)
 	elif s.x >= 700 and g.boss == null: otext(Vector2(s.x / 2, Tp + 18), "FLOOR %s  ·  %s%s" % [D.floor_name(g.abs_floor() + 1), g.theme.name.to_upper(), "  ·  SPICE %d" % g.spice if g.spice > 0 else ""], 16, CREAM)
 	_boss_bar(s, Tp)
 	if g.room.type != "lobby": _minimap(Vector2(s.x - 76, Tp + 8))

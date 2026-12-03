@@ -91,6 +91,7 @@ static func _after(g) -> void:
 	g.room.cleared = true; g.room.locked = false
 	g.revive_all()
 	g.boss = null
+	if not g.arena.is_empty(): return   # the Test Kitchen: no chest, no dish, no win; the next wave just comes
 	if g.fi >= D.THEMES.size() - 1:
 		g.later(0.6, g.victory)
 		return

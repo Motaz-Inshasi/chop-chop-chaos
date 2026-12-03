@@ -10,6 +10,7 @@ signal stove_opened
 signal perks_offered(ids: Array)
 signal station_opened(id: String)   # the lobby: a station's screen
 signal lobby_left                   # the lobby: stepped into the hatch
+signal info_card(id: String)        # something met for the first time: its card (main._on_info)
 
 const T = D.TILE
 
@@ -241,7 +242,9 @@ var _ach_t = 0.0
 var trans = null
 var banner = null
 var cine = null
-var state = "play"           # play | pause | recipe | over | win
+var state = "play"           # play | pause | recipe | perk | cook | info | over | win
+var cards = false            # first-time cards on (main: solo runs only, never the title, lobby or tests)
+var arena = {}               # the Test Kitchen's endless waves (start_arena); empty in every other run
 var flow_t = 0.0
 var _uid = 0
 var timers: Array = []
@@ -290,6 +293,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	players.clear()
 	mod = daily.mod.id if daily.has("mod") else ""
 	daily_seed = int(daily.get("seed", 0))
+	cards = false; arena = {}
 	fi = 0; floor_n = 0; story = {}
 	if daily_seed != 0: rng.seed = daily_seed
 	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}, "combo": 0, "spice": spice, "perks": {},
@@ -349,6 +353,40 @@ func start_lobby(ch: String, ups: Dictionary, at = null) -> void:
 	me.pos = at if at != null else Vector2((D.CX + 0.5) * T, 4.3 * T)   # under the hatch, so it and the workbench are in view
 	Pets.regroup(self)
 	Snd.play("menu"); snap_camera()
+
+## The Test Kitchen (menu.show_test): one closed room, the chosen chef, weapons and perks, and veggies that keep coming:
+## 3 waves from a kitchen's crowd (elites among them), then that kitchen's boss, kitchen after kitchen, round and round.
+## Nothing here counts: no stars, trophies, codex or Veggie Guide pages, and the saved run is left alone.
+func start_arena(ch: String, kit: Array, perks: Dictionary, god: bool, energy: bool) -> void:
+	new_run([ch], 0, false, [{"pet": Meta.pet, "outfit": Meta.outfit_for(ch), "skin": Meta.skin_for(ch)}])
+	arena = {"wave": 0, "t": 1.0, "god": god, "energy": energy}
+	var r = World.Room.new(); r.type = "arena"; r.cleared = true; r.locked = true   # no doors: nobody leaves
+	World.build_room(r, rng)
+	rooms = [r]; theme = D.THEMES[0]; banner = null
+	if not kit.is_empty(): me.weapons = kit.duplicate(); me.wi = 0
+	for id in perks:
+		for i in int(perks[id]): take_perk(id)
+	enter_room(r, "")
+	me.pos = Vector2((D.CX + 0.5) * T, (D.CY + 2.5) * T)
+	Pets.regroup(self); snap_camera()
+
+func _arena_tick(dt: float) -> void:
+	if arena.energy:
+		for p in players: p.energy = p.max_energy
+	if boss or not enemies.is_empty(): return
+	arena.t -= dt
+	if arena.t > 0: return
+	arena.wave += 1; arena.t = 1.2
+	var n: int = arena.wave
+	fi = (n - 1) / 4 % D.THEMES.size(); theme = D.THEMES[fi]   # waves 1-3 kitchen 1's veggies, wave 4 its boss, waves 5-7 kitchen 2's...
+	banner = {"title": "WAVE %d" % n, "sub": D.THEMES[fi].name + ("  ·  BOSS" if n % 4 == 0 else ""), "t": 0.0, "dur": 1.4}
+	if n % 4 == 0:
+		Snd.play(D.BOSS_DEF[fi].kind); Bosses.spawn(self)
+		return
+	if n % 4 == 1: Snd.play(theme.song)   # back from the boss music
+	var pool: Array = D.FLOOR_POOL[fi]
+	for i in 10:
+		spawn_enemy(pool[rng.randi_range(0, pool.size() - 1)], World.random_floor_spot(room, me.pos, 220, rng), rng.randf() < 0.2)
 
 func _new_player(cid: String) -> Player:
 	var c: Dictionary = D.CHARS.get(cid, D.CHARS.gusto)
@@ -642,6 +680,33 @@ func check_exit(p: Player) -> void:
 	elif p.pos.y > D.RH * T + h: dir = "S"
 	if dir != "" and room.doors.has(dir): enter_room(room.doors[dir], dir, p)
 
+## The first time a player meets something (a kitchen, a veggie, an elite, a boss, a room's special thing) the game
+## stops for a card about it (main._on_info -> menu.show_info). One card at a time; the next waits for the next check.
+func _new_thing() -> void:
+	var id = _unseen()
+	if id == "": return
+	Meta.seen[id] = true; Meta.save()
+	state = "info"
+	for p in players: p.inp.fire = false
+	info_card.emit(id)
+
+func _unseen() -> String:
+	var ids = ["kitchen:" + theme.key]
+	if boss: ids.append("boss:" + boss.kind)
+	for e in enemies:
+		if e.state == "spawn": continue
+		ids.append(e.type)
+		if e.elite: ids.append("elite")
+	if _inside(me.pos, me.r):   # in the room proper, where its things are in view
+		if room.type == "shop": ids += ["shop", "slot"]
+		if room.type == "secret": ids.append("secret")
+		if room.altar: ids.append("altar")
+		if room.challenge: ids.append("challenge")
+		if room.stove: ids.append("stove")
+	for id in ids:
+		if not Meta.seen.has(id) and (D.INFO.has(id) or D.GUIDE.has(id)): return id
+	return ""
+
 func later(s: float, fn: Callable) -> void:
 	timers.append({"t": s, "fn": fn})
 
@@ -691,6 +756,8 @@ func _process(delta: float) -> void:
 	flow_t -= dt
 	if flow_t <= 0:
 		World.compute_flow(room, _flow_target()); flow_t = 0.25
+		if cards and banner == null and tut_step < 0: _new_thing()
+		if state != "play": return
 	if room.pending_lock and _inside(me.pos, me.r): lock_room()
 	if room.locked: room.lock_t += dt
 	if room.ambush and enemies.is_empty():
@@ -702,6 +769,7 @@ func _process(delta: float) -> void:
 				spawn_wave(); room.wave_t = 0.7
 			else: room_cleared()
 	if room.challenge and room.challenge.state == "running": _challenge_tick(dt)
+	if not arena.is_empty(): _arena_tick(dt)
 	var frz = any_pw("freeze")
 	var edt = dt * 0.4 if frz else dt
 	update_enemies(edt)
@@ -888,7 +956,7 @@ func glow_burst(p: Vector2) -> void:
 ## Trophies earned mid-run pop up one at a time on this phone (Meta pays them at once); win-only ones wait for the end screen.
 func _ach_tick(dt: float) -> void:
 	_ach_t -= dt
-	if _ach_t > 0 or toast != null or state != "play" or tut_step >= 0: return
+	if _ach_t > 0 or toast != null or state != "play" or tut_step >= 0 or not arena.is_empty(): return
 	_ach_t = 0.5
 	for a in Meta.check_achievements(stats, false, false, 1):
 		toast_for(me, "TROPHY!", "%s   ★ +%d" % [a.name, a.stars], Color("#ffdf5a"), 2.6); sfx("ready")
@@ -1390,7 +1458,7 @@ func _deploy_drone(p: Player, w: Dictionary, dmul = 1.0) -> void:
 	for i in 6: puff(p.pos + Vector2(rng.randf_range(-16, 16), -50 if kind == "drone" else -16), Color.WHITE, 0.8)
 
 func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
-	if p.iframes > 0 or p.dash_t > 0 or state != "play" or p.dead: return false
+	if p.iframes > 0 or p.dash_t > 0 or state != "play" or p.dead or arena.get("god", false): return false
 	if p.ult_kind == "sugar" or p.ult_seq != null: return false
 	if pw(p, "shield") and p.shield_hits > 0:
 		p.shield_hits -= 1; p.iframes = 0.7; sfx("clang"); buzz_for(p, 25)
@@ -1467,7 +1535,7 @@ func _update_revive(dt: float) -> void:
 func game_over() -> void:
 	if state != "play": return
 	state = "over"; Snd.stop(); Snd.jingle("lose"); add_shake(12); buzz_all(260)
-	if not guest and Lan.role == "": Meta.clear_run()
+	if not guest and Lan.role == "" and arena.is_empty(): Meta.clear_run()   # a Test Kitchen death leaves the saved run alone
 	if Lan.role == "host": Lan.send(["end", false, stats])
 	get_tree().create_timer(1.2).timeout.connect(_emit_end.bind(false))
 
@@ -3302,7 +3370,7 @@ func apply_snapshot(s: Array) -> void:
 		p.ult = a[25]; p.ult_t = a[26]; p.ult_dur = a[27]; p.ult_kind = a[28]; p.ult_seq = {} if a[29] else null; p.buffs = a[30]
 		if p.pid == Lan.my_pid():   # the guest's own codex: a weapon it hasn't met yet just showed up in its hands
 			for k in p.weapons:
-				if not Meta.codex.has(k) and Meta.discover(k): float_text(p.pos + Vector2(0, -108), "NEW IN CODEX!  +%d ★" % Meta.CODEX_STARS, Color("#ffc23d"), 1.6, 18)
+				if arena.is_empty() and not Meta.codex.has(k) and Meta.discover(k): float_text(p.pos + Vector2(0, -108), "NEW IN CODEX!  +%d ★" % Meta.CODEX_STARS, Color("#ffc23d"), 1.6, 18)
 		p.beam_t = a[31]; p.beam_len = a[32]; p.charge = a[33]; p.energy = a[34]; p.max_energy = a[35]; p.wlv = a[36]
 		if a.size() > 40: p.speed = a[37]
 		if a.size() > 43: p.spin = a[41]; p.heat = a[42]; p.jam_t = a[43]

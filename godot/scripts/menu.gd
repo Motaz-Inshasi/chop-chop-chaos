@@ -136,6 +136,7 @@ func show_title(msg = "") -> void:
 	var v = _column(10)
 	var l1 = label("Chop Chop", 46, CREAM, 12); v.add_child(l1)
 	var l2 = label("CHAOS!", 92, MUSTARD, 18); l2.rotation = -0.06; l2.pivot_offset = Vector2(160, 50); v.add_child(l2)
+	l2.mouse_filter = Control.MOUSE_FILTER_STOP; l2.gui_input.connect(_logo_tap)
 	v.add_child(label("The dinner rush has gone rogue. Grab your ketchup!", 18, CREAM, 6))
 	var saved = Meta.load_run()
 	var cont = null
@@ -157,6 +158,102 @@ func show_title(msg = "") -> void:
 	var hint = label(msg if msg != "" else best, 14, CREAM if msg == "" else Color("#ff8a6a"), 5)
 	v.add_child(hint)
 	(cont if cont else play).grab_focus()
+
+var _taps = 0
+## Five taps on the logo open the Test Kitchen (hidden: a place to try any weapon on every veggie and boss).
+func _logo_tap(ev: InputEvent) -> void:
+	if not (ev is InputEventMouseButton and ev.pressed): return
+	_taps += 1
+	if _taps >= 5: _taps = 0; main.open_test()
+
+## The Test Kitchen's setup: chef, weapons (any, found or not), perks and two switches; START goes to game.start_arena.
+var _test_lbl: Label   # the weapons taken
+var _test_info: Label  # what the weapon or perk under the finger does
+var _test_cells = {}
+func show_test() -> void:
+	_clear(); screen = "test"; _scrim()
+	var kit: Dictionary = main.test_kit
+	var v = _column(5)
+	v.add_child(label("Test Kitchen", 30, MINT, 8))
+	v.add_child(label("Endless waves: 3 of a kitchen's veggies, then its boss, kitchen after kitchen. Nothing here counts.", 13, CREAM, 4))
+	var r = _row(8)
+	var cb = button("Chef: " + D.CHARS[kit.ch].name, MUSTARD, 16, INK); r.add_child(cb)
+	var next_chef = func():
+		kit.ch = D.CHAR_ORDER[(D.CHAR_ORDER.find(kit.ch) + 1) % D.CHAR_ORDER.size()]
+		cb.text = "Chef: " + D.CHARS[kit.ch].name
+	cb.pressed.connect(next_chef)
+	for sw in [["god", "Can't die"], ["energy", "Endless energy"]]:
+		var b = button("%s: %s" % [sw[1], "ON" if kit[sw[0]] else "OFF"], MINT, 16, INK); r.add_child(b)
+		var flip = func():
+			kit[sw[0]] = not kit[sw[0]]
+			b.text = "%s: %s" % [sw[1], "ON" if kit[sw[0]] else "OFF"]
+		b.pressed.connect(flip)
+	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 12); v.add_child(h)
+	var grid = _weapon_grid(h)
+	grid.get_parent().custom_minimum_size.y = get_viewport_rect().size.y - 250
+	_test_cells.clear()
+	for k in _weapon_order():
+		var c = _codex_cell(k, func(w): _test_info.text = "%s  ·  %s  ·  %s" % [D.WEAPONS[w].name, D.RARITY[D.WEAPONS[w].tier].name, D.WEAPONS[w].trait], false, true)
+		c.pressed.connect(_test_weapon.bind(k)); grid.add_child(c); _test_cells[k] = c
+	var ps = ScrollContainer.new(); ps.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; ps.follow_focus = true
+	ps.custom_minimum_size = Vector2(230, grid.get_parent().custom_minimum_size.y); h.add_child(ps)
+	var pv = VBoxContainer.new(); pv.add_theme_constant_override("separation", 3); ps.add_child(pv)
+	for id in D.PERKS:
+		var pb = button("%s  %d/%d" % [D.PERKS[id].name, int(kit.perks.get(id, 0)), D.PERKS[id].max], Color(D.PERK_TIERS[D.PERKS[id].tier].col), 13); pv.add_child(pb)
+		var bump = func():   # 0, 1 .. max, then back to 0
+			kit.perks[id] = (int(kit.perks.get(id, 0)) + 1) % (D.PERKS[id].max + 1)
+			pb.text = "%s  %d/%d" % [D.PERKS[id].name, int(kit.perks[id]), D.PERKS[id].max]
+		pb.pressed.connect(bump)
+		pb.focus_entered.connect(func(): _test_info.text = D.PERKS[id].desc)
+	_test_info = label("Tap weapons to take them, perks to stack them.", 13, CREAM, 4); _test_info.custom_minimum_size.x = 820; v.add_child(_test_info)
+	_test_lbl = label("", 13, MUSTARD, 4); _test_lbl.custom_minimum_size.x = 820; v.add_child(_test_lbl)
+	_test_weapon("")
+	var br = _row(12)
+	var go = button("START", TOMATO, 24); br.add_child(go); go.pressed.connect(main.start_test)
+	var back = button("Back", MINT, 20, INK); br.add_child(back); back.pressed.connect(main.leave_to_title)
+	go.grab_focus()
+
+## Tap a weapon to take it (up to 4) or put it back; the ones taken stay lit.
+func _test_weapon(k: String) -> void:
+	var ws: Array = main.test_kit.weapons
+	if ws.has(k): ws.erase(k)
+	elif k != "" and ws.size() < 4: ws.append(k)
+	for w in _test_cells: _test_cells[w].modulate = Color.WHITE if ws.has(w) else Color(0.5, 0.5, 0.5)
+	_test_lbl.text = "Weapons: " + (", ".join(ws.map(func(w): return D.WEAPONS[w].name)) if ws.size() else "the chef's own (tap up to 4)")
+
+## The first time something shows up in a run (game._new_thing): a picture, what it is and what it does.
+func show_info(id: String) -> void:
+	_clear(); screen = "info"; _scrim()
+	var v = _column(8)
+	var d: Dictionary = D.INFO.get(id, {})
+	var boss = id.begins_with("boss:")
+	var tag: String = d.get("tag", "NEW BOSS" if boss else "NEW VEGGIE")
+	var title: String = d.get("name", "")
+	var desc: String = d.get("desc", "")
+	var col = MUSTARD
+	var pic: Control
+	if D.GUIDE.has(id):
+		desc = D.GUIDE[id].desc
+		if boss:
+			for bd in D.BOSS_DEF:
+				if bd.kind == id.substr(5): title = "%s, %s" % [bd.name, bd.title]; col = Color(bd.color)
+		else: title = D.GUIDE[id].name; col = Color(D.ENEMY[id].body).lightened(0.15)
+		pic = _guide_pic(id, Vector2(300, 140), 1.0 if boss else minf(3.4, 46.0 / D.ENEMY[id].r))
+	elif id.begins_with("kitchen:"):
+		var i = D.THEMES.map(func(th): return th.key).find(id.substr(8))
+		title = D.THEMES[i].name; col = Color(D.THEMES[i].accent)
+		var row = HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; pic = row
+		var each = []
+		for k in D.FLOOR_POOL[i]:   # the kitchen's crowd, each once
+			if not each.has(k): each.append(k); row.add_child(_guide_pic(k, Vector2(72, 72), minf(1.35, 21.0 / D.ENEMY[k].r)))
+	else: pic = _pic(d.pic, Vector2(200, 110))
+	v.add_child(label(tag, 16, MUSTARD, 5))
+	v.add_child(pic)
+	v.add_child(label(title, 30, col, 8))
+	var ds = label(desc, 16, CREAM, 5); ds.custom_minimum_size.x = 520; v.add_child(ds)
+	var ok = button("Got it!", TOMATO, 24); v.add_child(ok); ok.pressed.connect(main.close_info)
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ok.grab_focus()
 
 ## Today's challenge (same floors for everyone, one twist) and the daily and weekly missions.
 func show_daily() -> void:
@@ -343,8 +440,8 @@ func _build(k: String) -> void:
 	if Meta.craft_weapon(k): Snd.sfx("buy"); show_workbench()
 	else: Snd.sfx("deny")
 
-func _codex_cell(k: String, show := Callable(), hover := true) -> Button:
-	var known = Meta.codex.has(k)
+func _codex_cell(k: String, show := Callable(), hover := true, all := false) -> Button:
+	var known = all or Meta.codex.has(k)
 	var rc: Color = D.RARITY[D.WEAPONS[k].tier].col
 	var b = Button.new(); b.focus_mode = Control.FOCUS_ALL; b.custom_minimum_size = Vector2(52, 40)
 	for st in ["normal", "hover", "pressed", "focus"]:
@@ -1114,8 +1211,10 @@ func show_pause() -> void:
 	var res = button("Resume", TOMATO, 28); v.add_child(res); res.pressed.connect(main.toggle_pause)
 	if main.game.tut_step >= 0:
 		var sk = button("Skip tutorial", MUSTARD, 20, INK); v.add_child(sk); sk.pressed.connect(main.skip_tutorial)
+	if not main.game.arena.is_empty():
+		var tk = button("Change weapons", MUSTARD, 20, INK); v.add_child(tk); tk.pressed.connect(main.open_test)
 	var st = button("Settings", CREAM, 20, INK); v.add_child(st); st.pressed.connect(show_settings.bind(true))
-	var quit = button("Save & quit" if main.coop == "" and main.story_ch == "" else "Quit run", MINT, 20, INK); v.add_child(quit); quit.pressed.connect(main.leave_to_title)
+	var quit = button("Save & quit" if main.coop == "" and main.story_ch == "" and main.game.arena.is_empty() else "Quit run", MINT, 20, INK); v.add_child(quit); quit.pressed.connect(main.leave_to_title)
 	res.grab_focus()
 
 func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> void:

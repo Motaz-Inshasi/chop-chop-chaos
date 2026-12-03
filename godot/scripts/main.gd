@@ -44,6 +44,7 @@ func _ready() -> void:
 	game.perks_offered.connect(_on_perks)
 	game.station_opened.connect(_on_station)
 	game.lobby_left.connect(_on_lobby_left)
+	game.info_card.connect(_on_info)
 	var pl = CanvasLayer.new(); pl.layer = 5; add_child(pl)
 	var rect = ColorRect.new(); rect.set_anchors_preset(Control.PRESET_FULL_RECT); rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	post = ShaderMaterial.new(); post.shader = load("res://scripts/post.gdshader"); rect.material = post
@@ -63,7 +64,7 @@ func _ready() -> void:
 	menu.show_title()
 	Snd.play("menu")
 	var args = OS.get_cmdline_user_args()
-	if args.size() > 0: _test_hook(args)
+	if args.size() > 0: testing = true; _test_hook(args)
 
 ## Android: on some phones a volume press brings the status and navigation bars back for good. Godot can't see it
 ## (its mode still says full screen and the window keeps its size), so ask Android itself every second, and when
@@ -220,6 +221,7 @@ func _start_run() -> void:
 	menu.hide_all()
 	game.autosave = coop == "" and story_ch == ""
 	game.new_run(chars, 0, false, ups, Meta.daily_info() if daily_run and coop == "" else {})
+	game.cards = coop == "" and not testing
 	if story_ch != "": game.start_story(story_ch, story_lv)
 	elif not Meta.tutorial_done and coop == "" and not daily_run: game.start_tutorial()
 	for k in game.me.weapons: Meta.discover(k)   # the kit you start with counts as found
@@ -234,6 +236,7 @@ func continue_run() -> void:
 	menu.hide_all()
 	game.autosave = true
 	game.new_run([s.ch], 0, false, [], {"seed": s.seed, "mod": {"id": s.mod}} if s.daily else {}, s)
+	game.cards = not testing
 	playing = true; paused = false
 
 func skip_tutorial() -> void:
@@ -252,7 +255,7 @@ func leave_to_title() -> void:
 
 func toggle_pause() -> void:
 	if in_lobby and paused and menu.screen != "pause": back_to_lobby(); return   # Esc closes a station's screen
-	if not playing or game.state == "recipe" or game.state == "perk" or game.state == "cook" or waiting or rejoin_t > 0: return
+	if not playing or game.state == "recipe" or game.state == "perk" or game.state == "cook" or game.state == "info" or waiting or rejoin_t > 0: return
 	if coop == "guest": Lan.send(["pause", not paused]); return
 	_set_paused(not paused)
 
@@ -265,6 +268,7 @@ func _set_paused(on: bool) -> void:
 
 func _on_ended(win: bool) -> void:
 	playing = false
+	if not game.arena.is_empty(): open_test(); return   # nothing to settle: back to the Test Kitchen's screen
 	var st: Dictionary = game.story
 	var done = not st.is_empty() and st.n >= st.need
 	win = win and not done   # a won mission is not a won run (no spice level, no "win a run" goals)
@@ -278,6 +282,28 @@ func _on_ended(win: bool) -> void:
 		reward.story = st
 	if done: menu.show_chapter(st.ch, st.lv, menu.show_end.bind(win, game.stats, true, reward))
 	else: menu.show_end(win, game.stats, coop != "guest", reward)
+
+## A first-time card (game._new_thing): the game waits until it's closed.
+func _on_info(id: String) -> void:
+	menu.show_info(id)
+
+func close_info() -> void:
+	menu.hide_all()
+	if game.state == "info": game.state = "play"
+
+# ------------------------------------------------------------------ the Test Kitchen (hidden: tap the title's logo 5 times)
+var test_kit = {"ch": "gusto", "weapons": [], "perks": {}, "god": true, "energy": true}
+
+func open_test() -> void:
+	playing = false; paused = false; in_lobby = false
+	_title_scene(); menu.show_test()
+
+func start_test() -> void:
+	coop = ""; daily_run = false; story_ch = ""
+	menu.hide_all()
+	game.autosave = false; game.spice = 0
+	game.start_arena(test_kit.ch, test_kit.weapons, test_kit.perks, test_kit.god, test_kit.energy)
+	playing = true; paused = false
 
 func _on_perks(ids: Array) -> void:
 	menu.show_perks(ids, coop != "guest")
@@ -525,6 +551,7 @@ func _process(dt: float) -> void:
 var test_move = Vector2.ZERO
 var test_fire = false
 var _bars_t = 0.0
+var testing = false   # started with test arguments: no first-time cards in the way
 
 ## Test screenshots: the game renders in linear HDR (hdr_2d), so the viewport image is linear; encode it to sRGB
 ## like the screen does, or dark kitchens come out nearly black. shortcut: 8-bit linear bands the darkest shades.
@@ -2082,6 +2109,117 @@ func _test_hook(args: Array) -> void:
 		if cstep > 60: bad.append("camera jumped %.0f px" % cstep)
 		if cstep > step * 1.5: bad.append("the screen moved %.1f px a frame while the chef walked %.1f" % [cstep, step])
 		print("HALL bad=", bad, " step=%.1f cam=%.1f" % [step, cstep])
+		get_tree().quit()
+	if "--infotest" in args:   # first-time cards: the kitchen, a veggie, an elite, a boss and an altar each stop the game once
+		# for a card, never twice; every card (all INFO and GUIDE ids) builds; test launches keep them off; <dir> gets shots
+		var out: String = args[args.find("--infotest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.tutorial_done = true; Meta.seen = {}
+		_start_run()
+		var g = game
+		if g.cards: bad.append("cards were on in a test launch")
+		g.cards = true
+		var card = func(id: String, secs: float) -> bool:   # waits for that card, shoots it, closes it
+			for f in int(secs * 60):
+				await get_tree().process_frame
+				if g.state == "info": break
+			var ok = g.state == "info" and menu.screen == "info" and Meta.seen.has(id)
+			if not ok: bad.append("no card for %s (state %s, seen %s)" % [id, g.state, Meta.seen.keys()])
+			await _wait(0.4)
+			if out != "": _grab().save_png(out + "/info_%s.png" % id.replace(":", "_"))
+			close_info()
+			if g.state != "play": bad.append("closing the %s card left state %s" % [id, g.state])
+			return ok
+		await card.call("kitchen:diner", 4.0)   # after the floor banner
+		await _wait(0.6)
+		if g.state != "play": bad.append("a card came with nothing new around")
+		var e = g.spawn_enemy("tomato", g.me.pos + Vector2(160, 0)); e.state = "idle"; e.tame = true
+		await card.call("tomato", 1.0)
+		var e2 = g.spawn_enemy("tomato", g.me.pos + Vector2(-160, 0), true); e2.state = "idle"; e2.tame = true
+		await card.call("elite", 1.0)
+		await _wait(0.6)
+		if g.state != "play": bad.append("the same veggie got a second card")
+		g.enemies.clear()
+		Bosses.spawn(g)
+		await card.call("boss:cabbage", 6.0)   # after the drop-in show
+		g.boss = null; g.cine = null
+		g.room.altar = {"x": (D.CX + 0.5) * D.TILE, "y": (D.CY + 0.5) * D.TILE, "pact": "kind", "used": false}
+		await card.call("altar", 1.0)
+		g.room.altar = null
+		for id in D.INFO.keys() + D.GUIDE.keys():   # every card builds (pictures, names)
+			menu.show_info(id)
+			await get_tree().process_frame
+			if menu.screen != "info": bad.append("card %s did not build" % id)
+		close_info()
+		leave_to_title()
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("INFO bad=", bad)
+		get_tree().quit()
+	if "--arenatest" in args:   # the Test Kitchen: the kit (chef, weapons, perks) arrives; 3 waves then the kitchen's boss,
+		# then the next kitchen; a dead boss brings no chest, dish or win; can't-die and endless energy work; nothing counts
+		# (stars, codex, trophies, the saved run); a death goes back to its screen; <dir> gets shots
+		var out: String = args[args.find("--arenatest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		var had_save = FileAccess.file_exists(Meta.RUN_PATH)
+		if not had_save: FileAccess.open(Meta.RUN_PATH, FileAccess.WRITE).store_var({"v": 0})   # a stand-in saved run
+		var stars0 = Meta.stars
+		var codex0 = Meta.codex.size()
+		var achs0 = Meta.achs.size()
+		open_test()
+		await _wait(0.5)
+		if menu.screen != "test": bad.append("the Test Kitchen screen did not open")
+		for i in 5: menu._logo_tap(InputEventMouseButton.new())   # not pressed: no taps counted
+		test_kit = {"ch": "rosa", "weapons": ["salt", "katana", "pizza"], "perks": {"knives": 2, "sharpen": 1}, "god": true, "energy": true}
+		if out != "": menu.show_test(); await _wait(0.5); _grab().save_png(out + "/test_screen.png")
+		start_test()
+		var g = game
+		var p = g.me
+		if p.ch != "rosa" or p.weapons != ["salt", "katana", "pizza"]: bad.append("kit: %s %s" % [p.ch, p.weapons])
+		if g.perk("knives") != 2 or int(p.wlv.get("katana", 0)) != 1: bad.append("perks: knives %d, katana level %d" % [g.perk("knives"), int(p.wlv.get("katana", 0))])
+		p.energy = 0.0
+		var kinds = []
+		for wave in range(1, 9):
+			for f in 400:
+				await get_tree().process_frame
+				for q in g.enemies.duplicate() if g.arena.wave < wave else []: g.kill_enemy(q)   # some veggies split when chopped
+				if g.arena.wave == wave and (g.boss != null or not g.enemies.is_empty()): break
+			if g.arena.wave != wave: bad.append("wave %d never came (at %d)" % [wave, g.arena.wave]); break
+			var k = (wave - 1) / 4 % D.THEMES.size()
+			if g.fi != k: bad.append("wave %d is kitchen %d, wanted %d" % [wave, g.fi, k])
+			if wave % 4 == 0:
+				if g.boss == null or g.boss.kind != D.BOSS_DEF[k].kind: bad.append("wave %d: no %s" % [wave, D.BOSS_DEF[k].kind]); continue
+				kinds.append(g.boss.kind)
+				if out != "" and wave == 4: await _wait(4.5); _grab().save_png(out + "/arena_boss.png")
+				while g.cine != null: await get_tree().process_frame
+				Bosses._kill(g)
+				while g.boss != null: await get_tree().process_frame
+				await _wait(0.6)
+				if g.room.cloche != null or g.room.chest != null or g.state != "play": bad.append("a beaten boss left a cloche/chest or ended the run (%s)" % g.state)
+			else:
+				for q in g.enemies: kinds.append(q.type)
+				if (wave == 2 or wave == 6) and out != "": await _wait(1.0); _grab().save_png(out + "/arena_wave%d.png" % wave)
+				for q in g.enemies.duplicate(): g.kill_enemy(q)
+		if p.energy < p.max_energy: bad.append("energy %.0f of %.0f" % [p.energy, p.max_energy])
+		var hp0 = p.hp
+		if g.hurt_player(p, 1, p.pos) or p.hp != hp0: bad.append("can't-die let a hit through")
+		if not kinds.has("cabbage") or not kinds.has("sundae") or not kinds.has("tomato") or not kinds.has("broccoli"): bad.append("met only %s" % [kinds])
+		_set_paused(true)
+		await get_tree().process_frame
+		if not menu._box.get_children().any(func(c): return c is Button and c.text == "Change weapons"): bad.append("pause has no Change weapons")
+		_set_paused(false)
+		g.arena.god = false; p.iframes = 0.0; p.dash_t = 0.0; p.hp = 1
+		g.hurt_player(p, 1, p.pos)
+		for f in 600:
+			await get_tree().process_frame
+			if menu.screen == "test": break
+		if menu.screen != "test" or playing: bad.append("a death did not go back to the Test Kitchen (screen %s)" % menu.screen)
+		if Meta.stars != stars0 or Meta.codex.size() != codex0 or Meta.achs.size() != achs0: bad.append("it counted: stars %d->%d codex %d->%d trophies %d->%d" % [stars0, Meta.stars, codex0, Meta.codex.size(), achs0, Meta.achs.size()])
+		if not FileAccess.file_exists(Meta.RUN_PATH): bad.append("a Test Kitchen death deleted the saved run")
+		if not had_save: DirAccess.remove_absolute(Meta.RUN_PATH)
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("ARENA bad=", bad, " met=", kinds.size())
 		get_tree().quit()
 	if "--settingstest" in args:   # flip every setting, check it took effect and was saved, put them back; --settingstest <dir> saves High/Low shots
 		var out: String = args[args.find("--settingstest") + 1]

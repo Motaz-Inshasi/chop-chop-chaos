@@ -389,6 +389,23 @@ const GUIDE = {
 	"boss:kraken": {"name": "", "desc": "Sprays ink that slows you, whips tentacles across the room and calls in maki rolls."},
 	"boss:fromage": {"name": "", "desc": "Rolls like a wheel of cheese, sends his mice and fires holey Swiss shots."},
 }
+# First-time cards (game._new_thing): what a new kitchen or room thing is, the first time a player meets it.
+# Veggies and bosses use their GUIDE page; a kitchen takes its name from THEMES; "pic" is a sprite key.
+const INFO = {
+	"kitchen:diner": {"tag": "NEW KITCHEN", "desc": "Where it all began. Tomatoes, onions, eggs and sausages took over the diner. Every kitchen is 3 floors: two to clear, then its boss."},
+	"kitchen:pantry": {"tag": "NEW KITCHEN", "desc": "Everything is frozen, the floor too: you slide on the ice. Watch the ceiling, icicles drop where you stand."},
+	"kitchen:grill": {"tag": "NEW KITCHEN", "desc": "Hot! Flames burst out of the glowing grates in the floor. Step off a grate when it starts to smoke."},
+	"kitchen:sushi": {"tag": "NEW KITCHEN", "desc": "Rolls bounce off the walls, shrimp leap and octopus ink slows you down. Pop pufferfish from far away."},
+	"kitchen:banquet": {"tag": "NEW KITCHEN", "desc": "The last kitchen and the toughest crowd. Chandelier crystals fall from above. Beat its boss to win the run!"},
+	"elite": {"tag": "ELITE VEGGIE", "name": "Elite veggies", "pic": "crown", "desc": "Bigger, wearing a crown, and twice as tough. Chop them for extra energy, ingredients and a shot at a power-up."},
+	"shop": {"tag": "NEW ROOM", "name": "The Shop", "pic": "vendor", "desc": "Spend your tips on weapons, potions and power-ups. Walk up to a stand to see what's on it."},
+	"slot": {"tag": "NEW ROOM", "name": "Slot Machine", "pic": "slot", "desc": "Pay %d tips and spin. Three alike wins big, a pair gives a little back." % SLOT_COST},
+	"altar": {"tag": "NEW ROOM", "name": "Altar", "pic": "altar", "desc": "Each altar offers one pact: a price for a gift that lasts the whole run. Read it before you take it!"},
+	"challenge": {"tag": "NEW ROOM", "name": "Challenge Room", "pic": "bell_stand", "desc": "Ring the bell to start a timed challenge. Win it for a treasure chest. You only get one try."},
+	"stove": {"tag": "NEW", "name": "The Stove", "pic": "stove", "desc": "Chopped veggies drop ingredients. Cook 3 here into a dish that helps you for the rest of the run."},
+	"secret": {"tag": "SECRET!", "name": "Secret Room", "pic": "chest_boss", "desc": "Cracked walls hide rooms like this. Shoot a crack until the wall breaks: a golden chest waits inside."},
+}
+
 const FLOOR_POOL = [
 	["tomato", "tomato", "onion", "egg", "sausage"],
 	["tomato", "onion", "broccoli", "cone", "pea", "pea"],
