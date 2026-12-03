@@ -1806,8 +1806,8 @@ func update_pickups(dt: float) -> void:
 					room.pickups.remove_at(i); pantry()[k.id] = int(pantry().get(k.id, 0)) + 1; sfx("pip")
 					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color(D.INGREDIENTS[k.id].col)})
 			"energy":
-				if k.t > 0.45 and d < (260 if p.ch == "pip" else 110) and p.energy < p.max_energy: k.pos = k.pos.lerp(p.pos, minf(1, dt * 9.0))
-				if k.t > 0.45 and d < 20 and p.energy < p.max_energy:
+				if k.t > 0.45 and d < (260 if p.ch == "pip" else 110): k.pos = k.pos.lerp(p.pos, minf(1, dt * 9.0))
+				if k.t > 0.45 and d < 20:
 					room.pickups.remove_at(i); p.energy = minf(p.max_energy, p.energy + D.ENERGY_ORB * (1.0 + 0.5 * perk("orbs"))); sfx("pip")
 					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color("#4fc3ff")})
 			"heart":

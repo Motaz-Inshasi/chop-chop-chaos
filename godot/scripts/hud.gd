@@ -13,7 +13,7 @@ const TUT_TEXT = {
 	"ult": ["ULTIMATE", "It's charged! Tap the glowing button", "It's charged! Press R"],
 	"go": ["GO COOK!", "Clear rooms, grab loot, find the exit hatch. Each kitchen ends with a boss!", "Clear rooms, grab loot, find the exit hatch. Each kitchen ends with a boss!"],
 }
-const TUT_BTN = {"shoot": "fire", "dash": "dash", "weapon": "use", "ult": "ult"}
+const TUT_BTN = {"shoot": "fire", "dash": "dash", "weapon": "fire", "ult": "ult"}
 var game
 var main
 var font: Font
@@ -78,7 +78,6 @@ func _buttons() -> Dictionary:
 		"dash": [s - Vector2(184, 58) * k, 36.0 * k, "DASH", Color("#8fdcc8")],
 		"ult": [s - Vector2(190, 160) * k, 32.0 * k, "ULT", Color("#ffc23d")],
 		"swap": [s - Vector2(74, 188) * k, 28.0 * k, "SWAP", Color("#ffc23d")],
-		"use": [s - Vector2(292, 70) * k, 32.0 * k, "USE", CREAM],
 		"pause": [Vector2(s.x - 34 * k, 34 * k), 24.0 * k, "II", CREAM],
 	}
 
@@ -98,9 +97,9 @@ func _input(ev: InputEvent) -> void:
 					return
 			var b = _buttons()
 			for k in b:
-				if k == "use" and (game.me == null or game.me.act == null): continue
 				if p.distance_to(b[k][0]) < b[k][1] + 10:
-					if k == "fire": fire_id = ev.index
+					if k == "fire" and game.me != null and game.me.act != null: taps.append("use")   # something in reach: the fire button picks it up, buys it, goes down...
+					elif k == "fire": fire_id = ev.index
 					else: taps.append(k)
 					return
 			if p.x < get_viewport_rect().size.x * 0.6 and joy_id < 0:
@@ -748,7 +747,6 @@ func _touch_controls(s: Vector2) -> void:
 	var b = _buttons()
 	var hint = TUT_BTN.get(game.TUT[game.tut_step], "") if game.tut_step >= 0 else ""
 	for k in b:
-		if k == "use" and (game.me.act == null): continue
 		var c: Vector2 = b[k][0]
 		var r: float = b[k][1]
 		if k == hint: Px.arc(self, c, r + 9 + 4 * sin(Time.get_ticks_msec() / 150.0), 0, TAU, 40, Color("#ffdf5a"), 4)   # the tutorial points at it
@@ -756,6 +754,7 @@ func _touch_controls(s: Vector2) -> void:
 			_ult_gauge(c, r, false)
 			continue
 		var pressed: bool = (k == "fire" and fire_id >= 0)
+		var use: bool = k == "fire" and game.me.act != null   # the fire button turns into a grabbing hand
 		if k == "dash":
 			Px.circle(self, c + Vector2(0, 4), r, INK)
 			Px.circle(self, c, r, Color("#6d6470"))
@@ -764,8 +763,9 @@ func _touch_controls(s: Vector2) -> void:
 			Px.arc(self, c, r, 0, TAU, 40, INK, 4)
 		else:
 			Px.circle(self, c + Vector2(0, 0 if pressed else 4), r, INK)
-			Px.circle(self, c + Vector2(0, 3 if pressed else 0), r - 2, Color(b[k][3], 0.92))
-		_btn_icon(k, c + Vector2(0, 3 if pressed else 0), r)
+			Px.circle(self, c + Vector2(0, 3 if pressed else 0), r - 2, Color(CREAM if use else b[k][3], 0.92))
+			if use: Px.arc(self, c, r + 5 + 2 * sin(game.t * 6), 0, TAU, 40, Color(CREAM, 0.7), 3)
+		_btn_icon("use" if use else k, c + Vector2(0, 3 if pressed else 0), r)
 	if joy_id >= 0:
 		Px.circle(self, joy_o, 56, Color(1, 0.96, 0.88, 0.16)); Px.arc(self, joy_o, 56, 0, TAU, 40, Color(1, 0.96, 0.88, 0.55), 3)
 		Px.circle(self, joy_p, 26, Color(CREAM, 0.9)); Px.arc(self, joy_p, 26, 0, TAU, 32, INK, 3)

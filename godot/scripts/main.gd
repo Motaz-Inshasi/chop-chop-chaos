@@ -65,6 +65,20 @@ func _ready() -> void:
 	var args = OS.get_cmdline_user_args()
 	if args.size() > 0: _test_hook(args)
 
+## Android: on some phones a volume press brings the status and navigation bars back for good, and the game
+## squeezes in between them like a web page. Hide them again when the window shrinks or comes back into focus.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN: _hide_bars(true)
+
+func _hide_bars(force := false) -> void:
+	if OS.get_name() != "Android": return
+	var sz: Vector2i = DisplayServer.window_get_size()
+	var full: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN and sz.x >= _full_size.x and sz.y >= _full_size.y
+	_full_size = _full_size.max(sz)
+	if full and not force: return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)   # off and on: asking for the mode it thinks it's in does nothing
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
 func in_play() -> bool:
 	return playing and not paused
 
@@ -473,6 +487,8 @@ func _act(a: String) -> void:
 
 func _process(dt: float) -> void:
 	_net_watch(dt)
+	_bars_t -= dt
+	if _bars_t <= 0: _bars_t = 1.0; _hide_bars()
 	if playing and coop == "host" and Lan.is_live(): game.host_tick(dt)
 	post.set_shader_parameter("hurt", game.hurt_flash * 2.0)
 	post.set_shader_parameter("aberration", clampf(game.shake / 6.0, 0, 3) if Meta.shake_on else 0.0)
@@ -506,6 +522,8 @@ func _process(dt: float) -> void:
 # ------------------------------------------------------------------ automated checks (godot -- --test ...)
 var test_move = Vector2.ZERO
 var test_fire = false
+var _bars_t = 0.0
+var _full_size = Vector2i.ZERO
 
 ## Test screenshots: the game renders in linear HDR (hdr_2d), so the viewport image is linear; encode it to sRGB
 ## like the screen does, or dark kitchens come out nearly black. shortcut: 8-bit linear bands the darkest shades.
@@ -2464,6 +2482,51 @@ func _test_hook(args: Array) -> void:
 		if hot < cold * 2.0 or kv.burn_t <= 0: bad.append("skillet: %.1f cold, %.1f at x30, burning %s" % [cold, hot, kv.burn_t > 0])
 		g.combo = 0
 		print("GUNS bad=", bad)
+		get_tree().quit()
+		return
+	if "--usebtntest" in args:   # the fire button picks things up when something is in reach; energy orbs on a full bar; --usebtntest <dir> saves pictures
+		var out: String = args[args.find("--usebtntest") + 1]
+		var bad = []
+		Meta.tutorial_done = true
+		_start_run()
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(2.8)
+		g.pets.clear(); g.enemies.clear(); g.room.pickups.clear()
+		var p = g.me
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		hud.touch = true
+		# energy orbs come to the chef even with a full bar
+		p.energy = p.max_energy
+		g.drop_energy(c + Vector2(40, 0), 3)
+		await _hold(90, c, [], false)
+		var left = g.room.pickups.filter(func(k): return k.type == "energy").size()
+		if left > 0 or p.energy > p.max_energy: bad.append("energy: %d orbs left on a full bar, energy %.1f/%.1f" % [left, p.energy, p.max_energy])
+		# nothing in reach: the fire button fires
+		var fire_at: Vector2 = hud._buttons().fire[0]
+		var tap = func(down: bool):
+			var ev = InputEventScreenTouch.new(); ev.index = 0; ev.pressed = down; ev.position = fire_at
+			hud._input(ev)
+		await _hold(10, c, [])
+		_grab().save_png(out + "/usebtn_fire.png")
+		tap.call(true)
+		if hud.fire_id != 0 or hud.taps.has("use"): bad.append("fire: with nothing in reach the button didn't fire (fire_id %d, taps %s)" % [hud.fire_id, hud.taps])
+		tap.call(false)
+		hud.taps.clear()
+		# a weapon on the floor: the button turns into a hand, and a tap takes the weapon (no shot)
+		var had: Array = p.weapons.duplicate()
+		g.room.pickups.append(g._pickup("weapon", "cutter", c + Vector2(30, 10), 0.0, Vector2.ZERO, 0.0))
+		await _hold(45, c, [])
+		if p.act == null or p.act.kind != "weapon": bad.append("use: no weapon in reach (act %s)" % [p.act])
+		_grab().save_png(out + "/usebtn_hand.png")
+		var shots: int = g.pbul.size()
+		tap.call(true)
+		var tapped: bool = hud.taps.has("use") and hud.fire_id == -1
+		await _hold(3, c, [])
+		tap.call(false)
+		if not tapped or not p.weapons.has("cutter") or g.pbul.size() > shots: bad.append("use: tapped %s, weapons %s (had %s), %d new shots" % [tapped, p.weapons, had, g.pbul.size() - shots])
+		print("USEBTN bad=", bad)
 		get_tree().quit()
 		return
 	if "--trickstest" in args:   # batch 5 weapons; --trickstest <dir> saves trick_<weapon>.png (use --fixed-fps 60)
