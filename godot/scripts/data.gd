@@ -334,6 +334,14 @@ const INGREDIENT_OF = {"tomato": "veg", "onion": "veg", "carrot": "veg", "brocco
 	"jalapeno": "spice", "puffer": "spice", "egg": "protein", "sausage": "protein", "burger": "protein", "shrimp": "protein", "octopus": "protein",
 	"cone": "sweet", "bubbly": "sweet",
 	"boss:cabbage": "greens", "boss:sundae": "sweet", "boss:chili": "spice", "boss:kraken": "protein", "boss:fromage": "sweet"}
+## How a veggie was chopped styles the ingredient it drops (game._kill_style): on fire = Grilled, frozen = Frozen,
+## cut with a blade = Fresh. Three of one style in a pot make that style of the dish, with a bonus on top.
+const STYLES = {
+	"grilled": {"name": "Grilled", "col": "#ff8a3a", "bonus": "+5% damage", "mod": "#ffb889"},
+	"frozen": {"name": "Frozen", "col": "#8fdcff", "bonus": "+30 max energy", "mod": "#bfe9ff"},
+	"fresh": {"name": "Fresh", "col": "#8be36a", "bonus": "heals a heart", "mod": "#ffffff"},
+}
+const FROZEN_KILL = ["peas", "ice", "freezer"]   # weapons that leave a veggie frozen (so does Dr. Fizz's frost)
 const INGREDIENT_DROP = 0.35   # chance a chopped veggie drops one; elites always drop two, bosses three
 const CRATE_INGREDIENT = 0.4   # chance a broken crate or sack drops one, mostly of a kind this kitchen's veggies don't drop
 const PANTRY_MAX = 9           # of each kind
@@ -400,6 +408,7 @@ const INFO = {
 	"elite": {"tag": "ELITE VEGGIE", "name": "Elite veggies", "pic": "crown", "desc": "Bigger, wearing a crown, and twice as tough. Chop them for extra energy, ingredients and a shot at a power-up."},
 	"shop": {"tag": "NEW ROOM", "name": "The Shop", "pic": "vendor", "desc": "Spend your tips on weapons, potions and power-ups. Walk up to a stand to see what's on it."},
 	"slot": {"tag": "NEW ROOM", "name": "Slot Machine", "pic": "slot", "desc": "Pay %d tips and spin. Three alike wins big, a pair gives a little back." % SLOT_COST},
+	"styles": {"tag": "NEW INGREDIENT", "name": "Grilled, Frozen, Fresh", "pic": "ing_veg", "desc": "How you chop a veggie changes what it drops: burning, it comes out Grilled; frozen, Frozen; cut with a blade, Fresh. Cook 3 of one style for a better dish."},
 	"altar": {"tag": "NEW ROOM", "name": "Altar", "pic": "altar", "desc": "Each altar offers one pact: a price for a gift that lasts the whole run. Read it before you take it!"},
 	"challenge": {"tag": "NEW ROOM", "name": "Challenge Room", "pic": "bell_stand", "desc": "Ring the bell to start a timed challenge. Win it for a treasure chest. You only get one try."},
 	"stove": {"tag": "NEW", "name": "The Stove", "pic": "stove", "desc": "Chopped veggies drop ingredients. Cook 3 here into a dish that helps you for the rest of the run."},
