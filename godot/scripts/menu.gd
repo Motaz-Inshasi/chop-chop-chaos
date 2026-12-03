@@ -25,6 +25,26 @@ func _process(_dt: float) -> void:
 	_anim_pics = _anim_pics.filter(func(c): return is_instance_valid(c))   # the guide swaps its big picture
 	for c in _anim_pics: c.queue_redraw()
 
+## Lists scroll under a finger. A phone sends touches, not mouse events (emulate_mouse_from_touch is off for the HUD),
+## and ScrollContainer only drag-scrolls on mouse events, so the codex and Test Kitchen lists never moved.
+var _drag_sc: ScrollContainer   # the list the finger went down on
+var _drag_from = Vector2.ZERO
+var _drag_y0 = 0
+var _dragged = false   # the finger slid: its lift is not a tap (read by _test_weapon and the perk buttons)
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch and ev.index == 0:
+		_drag_sc = null
+		if not ev.pressed: return
+		_dragged = false
+		for sc in find_children("*", "ScrollContainer", true, false):
+			if sc.is_visible_in_tree() and sc.get_global_rect().has_point(ev.position):
+				_drag_sc = sc; _drag_from = ev.position; _drag_y0 = sc.scroll_vertical
+	elif ev is InputEventScreenDrag and ev.index == 0 and is_instance_valid(_drag_sc):
+		if not _dragged and ev.position.distance_to(_drag_from) < 12: return   # a shaky tap stays a tap
+		_dragged = true
+		_drag_sc.scroll_vertical = _drag_y0 - int(ev.position.y - _drag_from.y)
+		get_viewport().set_input_as_handled()
+
 func _scrim() -> void:
 	var bg = ColorRect.new(); bg.color = Color(0.11, 0.08, 0.13, 0.72); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
@@ -201,6 +221,7 @@ func show_test() -> void:
 	for id in D.PERKS:
 		var pb = button("%s  %d/%d" % [D.PERKS[id].name, int(kit.perks.get(id, 0)), D.PERKS[id].max], Color(D.PERK_TIERS[D.PERKS[id].tier].col), 13); pv.add_child(pb)
 		var bump = func():   # 0, 1 .. max, then back to 0
+			if _dragged: return
 			kit.perks[id] = (int(kit.perks.get(id, 0)) + 1) % (D.PERKS[id].max + 1)
 			pb.text = "%s  %d/%d" % [D.PERKS[id].name, int(kit.perks[id]), D.PERKS[id].max]
 		pb.pressed.connect(bump)
@@ -216,6 +237,7 @@ func show_test() -> void:
 ## Tap a weapon to take it (up to 4) or put it back; the ones taken stay lit.
 func _test_weapon(k: String) -> void:
 	var ws: Array = main.test_kit.weapons
+	if _dragged: k = ""   # the finger scrolled the grid: not a tap
 	if ws.has(k): ws.erase(k)
 	elif k != "" and ws.size() < 4: ws.append(k)
 	for w in _test_cells: _test_cells[w].modulate = Color.WHITE if ws.has(w) else Color(0.5, 0.5, 0.5)
