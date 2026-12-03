@@ -271,8 +271,7 @@ func show_codex() -> void:
 	v.add_child(label("Weapon Codex", 32, TOMATO, 8))
 	v.add_child(label("%d / %d found   ·   ★ %d for each new one" % [found, keys.size(), Meta.CODEX_STARS], 14, MUSTARD, 4))
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
-	var grid = GridContainer.new(); grid.columns = 10
-	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4); h.add_child(grid)
+	var grid = _weapon_grid(h)
 	_codex_info = VBoxContainer.new(); _codex_info.custom_minimum_size = Vector2(280, 0); h.add_child(_codex_info)
 	var first = null
 	for k in keys:
@@ -283,6 +282,14 @@ func show_codex() -> void:
 	var cb = button("Cookbook", TOMATO, 20); br.add_child(cb); cb.pressed.connect(show_cookbook)
 	var back = button("Back", MINT, 20, INK); br.add_child(back); back.pressed.connect(_home)
 	_codex_show(keys[0]); first.grab_focus()
+
+## The 10-wide grid of weapon cells, in a box that scrolls: 121 weapons run past the bottom of the screen.
+func _weapon_grid(parent: Control) -> GridContainer:
+	var sc = ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.follow_focus = true
+	sc.custom_minimum_size = Vector2(0, get_viewport_rect().size.y - 190); parent.add_child(sc)
+	var grid = GridContainer.new(); grid.columns = 10
+	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4); sc.add_child(grid)
+	return grid
 
 ## Every weapon key, by rarity, in table order within a rarity.
 func _weapon_order() -> Array:
@@ -309,8 +316,7 @@ func show_workbench() -> void:
 	v.add_child(_stars_label())
 	var keys = _weapon_order().filter(func(k): return not Meta._starters().has(k))
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
-	var grid = GridContainer.new(); grid.columns = 10
-	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4); h.add_child(grid)
+	var grid = _weapon_grid(h)
 	_codex_info = VBoxContainer.new(); _codex_info.custom_minimum_size = Vector2(280, 0); h.add_child(_codex_info)
 	for k in keys: grid.add_child(_codex_cell(k, _bench_show, false))   # no hover: the pointer crosses cells on its way to Build
 	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(_home)

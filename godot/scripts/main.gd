@@ -2003,6 +2003,27 @@ func _test_hook(args: Array) -> void:
 		menu._codex_show("drone")
 		await _wait(0.3)
 		_grab().save_png(out + "/codex_drone.png")
+		# the grid scrolls under a finger, down to the last (mythic) weapons
+		var sc: ScrollContainer = menu.find_children("*", "ScrollContainer", true, false)[0]
+		var at: Vector2 = sc.get_global_rect().get_center()
+		Input.emulate_touch_from_mouse = true   # a "touchscreen" on PC: the grid only drag-scrolls on one
+		var press = func(down: bool, pos: Vector2):
+			var mb = InputEventMouseButton.new(); mb.button_index = MOUSE_BUTTON_LEFT; mb.pressed = down; mb.position = pos; mb.global_position = pos
+			Input.parse_input_event(mb)
+		press.call(true, at)
+		for i in 12:
+			await get_tree().process_frame
+			var mm = InputEventMouseMotion.new(); mm.button_mask = MOUSE_BUTTON_MASK_LEFT; mm.position = at - Vector2(0, 25 * (i + 1)); mm.global_position = mm.position; mm.relative = Vector2(0, -25)
+			Input.parse_input_event(mm)
+		press.call(false, at - Vector2(0, 300))
+		await _wait(0.5)
+		Input.emulate_touch_from_mouse = false
+		if sc.scroll_vertical <= 0 and DisplayServer.get_name() != "headless": bad.append("the weapon grid didn't scroll under a finger")   # headless passes no GUI drags
+		sc.scroll_vertical = 100000
+		await _wait(0.3)
+		var last: Control = sc.get_child(0).get_child(-1)
+		if not sc.get_global_rect().grow(1).encloses(last.get_global_rect()): bad.append("the last weapon can't be scrolled into view")
+		_grab().save_png(out + "/codex_bottom.png")
 		Meta.codex = keep[0]; Meta.stars = keep[1]; Meta.save()
 		print("CODEX bad=", bad)
 		get_tree().quit()
