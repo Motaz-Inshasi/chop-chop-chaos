@@ -966,5 +966,109 @@
   "oy": 16,
   "frames": 1,
   "fps": 6
+ },
+ "weapon_toaster": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_sourdough": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_mirror": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_pantry": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_toaster": {
+  "w": 22,
+  "h": 22,
+  "ox": 11,
+  "oy": 11,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_sourdough": {
+  "w": 20,
+  "h": 18,
+  "ox": 10,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_pantry": {
+  "w": 14,
+  "h": 12,
+  "ox": 7,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_pantry_veg": {
+  "w": 22,
+  "h": 18,
+  "ox": 11,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_pantry_greens": {
+  "w": 22,
+  "h": 18,
+  "ox": 11,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_pantry_protein": {
+  "w": 22,
+  "h": 18,
+  "ox": 11,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_pantry_sweet": {
+  "w": 22,
+  "h": 18,
+  "ox": 11,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_pantry_spice": {
+  "w": 22,
+  "h": 18,
+  "ox": 11,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_mirror": {
+  "w": 18,
+  "h": 18,
+  "ox": 9,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
  }
 }

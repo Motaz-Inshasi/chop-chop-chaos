@@ -16,8 +16,10 @@ func _draw() -> void:
 	for p in g.players:
 		if p.dead: continue
 		var hand: Vector2 = g.muzzle(p)
-		if p.beam_t > 0: _beam(hand, p.aim, p.beam_len, g.t)
 		var hw: Dictionary = D.WEAPONS.get(p.weapons[p.wi], {}) if p.wi < p.weapons.size() else {}
+		if p.beam_t > 0:
+			if hw.get("beam", {}).has("bounce"): _mirror(g.beam_path(hand, p.aim, p.beam_len, hw.beam.bounce), g.t)
+			else: _beam(hand, p.aim, p.beam_len, g.t)
 		if p.charge > 0:
 			var k: float = minf(1.0, p.charge / hw.get("charge", D.WEAPONS.pressure.charge))
 			Px.arc(self, p.pos + Vector2(0, -80), 10, -PI / 2, -PI / 2 + TAU * k, 24, Color(1, 1 - k * 0.7, 1 - k * 0.8), 4)
@@ -62,7 +64,7 @@ func _draw() -> void:
 		var sc = Vector2.ONE
 		if b.kind == "steam": sc = Vector2.ONE * (b.r / D.WEAPONS.pressure.r)
 		elif b.kind == "snowball": sc = Vector2.ONE * (b.r / D.WEAPONS.ice.r)
-		elif b.key == "skillet": sc = Vector2.ONE * (b.r / D.WEAPONS.skillet.r)   # a hotter streak, a bigger glob
+		elif b.key == "skillet" or b.key == "sourdough": sc = Vector2.ONE * (b.r / D.WEAPONS[b.key].r)   # a hotter streak, a fatter starter: a bigger glob
 		Art.draw(self, key, b.pos - Vector2(0, z), 0, up and b.vel.x < 0, rot, sc, Color(1.1, 1.45, 1.7) if b.kind == "snowball" else Color(1.6, 1.6, 1.6))
 	for p in g.parts: _part(p, g.t)
 	for b in g.ebul:   # over the particles, so nothing hides a shot coming at you
@@ -109,6 +111,15 @@ func _beam(from: Vector2, a: float, l: float, t: float) -> void:
 		var u = fmod(t * 2.5 + i / 6.0, 1.0)
 		Px.arc(self, from + d * l * u, 11, a - 1.1, a + 1.1, 8, Color(1, 0.9, 0.5, 0.8 * (1 - u)), 2.5)
 	Px.circle(self, to, 10 * fl, Color(1, 0.85, 0.4, 0.6))
+
+## Mirror Glaze Beam: a glossy pink line with a glint at every bounce.
+func _mirror(pts: PackedVector2Array, t: float) -> void:
+	var fl = 0.85 + 0.15 * sin(t * 40)
+	draw_polyline(pts, Color(1, 0.35, 0.72, 0.35), 13 * fl)
+	draw_polyline(pts, Color(1, 0.55, 0.85), 5)
+	draw_polyline(pts, Color.WHITE, 2)
+	for i in range(1, pts.size() - 1): Px.sparkle(self, pts[i], 7 * fl, Color(1, 1, 1, 0.9))
+	Px.circle(self, pts[pts.size() - 1], 7 * fl, Color(1, 0.7, 0.9, 0.6))
 
 ## Noodle Whip: the noodle snaps out to full length, then goes slack.
 func _whip(b) -> void:

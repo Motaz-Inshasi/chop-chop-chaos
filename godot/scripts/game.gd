@@ -74,7 +74,8 @@ class Player:
 	var swing_last = -9.0
 	var marks = []       # Kitchen Katana: uids of the veggies marked while it's held (-1 = the boss; one can repeat)
 	var mark_t = 0.0
-	var duo_n = 0        # Salt & Pepper Duo: shots fired (every second one is pepper)
+	var duo_n = 0        # shots fired: Salt & Pepper Duo (every second one is pepper), Pantry Cannon (which ingredient is next)
+	var dough = 0        # Sourdough Starter: veggies it finished this floor
 	var held_shots = 0   # Pot Lid: veggie shots caught, thrown back on the next bash
 	var ammo = 0         # Spice Rack Revolver: shots left (0 with no reload running: a full cylinder on the next shot)
 	var reload_t = 0.0
@@ -373,7 +374,7 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 	room = rooms[0]
 	me.pos = Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T + 86); me.vel = Vector2.ZERO; me.enter_t = 0.0; me.enter_dir = Vector2.ZERO
 	for p in players:
-		p.ult_t = 0.0; p.ult_kind = ""; p.ult_seq = null
+		p.ult_t = 0.0; p.ult_kind = ""; p.ult_seq = null; p.dough = 0
 		if saved.is_empty():
 			p.energy = minf(p.max_energy, p.energy + p.max_energy * 0.5)
 			if perk("warm") > 0: p.ult = maxf(p.ult, minf(1.0, 0.3 * perk("warm")))
@@ -1147,8 +1148,13 @@ func fire_weapon(p: Player) -> void:
 	if w.has("streak"):   # Hot Streak Skillet: the combo heats it up
 		var sk: float = minf(combo, w.streak.max) / float(w.streak.max)
 		dmul *= 1.0 + w.streak.mul * sk; rmul *= 1.0 + 0.5 * sk
+	if w.has("feed"):   # Sourdough Starter: fed by this floor's kills
+		var fk: float = minf(w.feed.max, p.dough * w.feed.per)
+		dmul *= 1.0 + fk; rmul *= 1.0 + 0.4 * fk / w.feed.max
 	if w.has("strike"): _call_meteors(p, w, n, dmul, rmul, hand)
-	elif w.has("beam"): _fire_beam(p, w, dmul, rmul, hand)
+	elif w.has("beam"):
+		if w.beam.has("bounce"): _mirror_beam(p, w, dmul, rmul, hand)
+		else: _fire_beam(p, w, dmul, rmul, hand)
 	elif w.has("whip"): _crack_whip(p, w, dmul, rmul, hand)
 	elif w.has("guard"): _lid_release(p, w, dmul, rmul)
 	elif w.has("katana"): _katana(p, w, dmul, rmul)
@@ -1169,6 +1175,14 @@ func fire_weapon(p: Player) -> void:
 				p.duo_n += 1
 				if p.duo_n % 2 == 0: b.key = "duo_pepper"; b.col = Color("#4a3a40")
 			if hot: b.w = w.merged({"crit": 1.0}, true); b.col = Color("#ffd23d")
+			if w.has("pantry"):   # Pantry Cannon: the next kind of ingredient the team holds (none: plain crumbs); nothing is used up
+				var have = D.INGREDIENTS.keys().filter(func(ik): return int(pantry().get(ik, 0)) > 0)
+				if not have.is_empty():
+					var ik: String = have[p.duo_n % have.size()]
+					var fx: Dictionary = w.pantry[ik]
+					p.duo_n += 1
+					b.key = "pantry_" + ik; b.col = Color(D.INGREDIENTS[ik].col); b.w = w.merged(fx, true)
+					b.bounce += fx.get("bounce", 0); b.pierce += fx.get("pierce", 0); b.dmg *= fx.get("mul", 1.0)
 			if w.has("streak") and combo >= w.streak.burn: b.w = w.merged({"burn": {"t": 2.0, "dps": 1.5}}, true)
 			if w.has("lob"):   # thrown in an arc over walls and veggies; lands on the veggie it's aimed at (or a spot ahead)
 				var dir = Vector2.from_angle(a)
@@ -1252,6 +1266,57 @@ func _fire_beam(p: Player, w: Dictionary, dmul: float, rmul: float, hand: Vector
 	if p.beam_t <= 0: sfx("rail")
 	elif rng.randf() < 0.25: sfx("fizz")
 	p.beam_t = 0.15; p.beam_len = l
+
+## The path of a beam that bounces off walls: where it starts, every bounce, where it ends. The guest's screen
+## draws it from the same room, so only the beam's length needs sending.
+func beam_path(from: Vector2, a: float, max_l: float, bounces: int) -> PackedVector2Array:
+	var pts = PackedVector2Array([from])
+	var d = Vector2.from_angle(a)
+	var q = from
+	var l = 0.0
+	while l < max_l:
+		var n = q + d * 6.0
+		l += 6.0
+		if not room.solid(int(floor(n.x / T)), int(floor(n.y / T))):
+			q = n; continue
+		if bounces <= 0: break
+		bounces -= 1; pts.append(q)
+		var flip = false
+		if room.solid(int(floor(n.x / T)), int(floor(q.y / T))): d.x = -d.x; flip = true
+		if room.solid(int(floor(q.x / T)), int(floor(n.y / T))): d.y = -d.y; flip = true
+		if not flip: d = -d   # straight into a corner: back the way it came
+	pts.append(q)
+	return pts
+
+## Mirror Glaze Beam: one damage tick along every leg of the bouncing beam, each leg 25% harder than the one before.
+## A veggie is hit once a tick, however many legs cross it.
+func _mirror_beam(p: Player, w: Dictionary, dmul: float, rmul: float, hand: Vector2) -> void:
+	var pts = beam_path(hand, p.aim, w.beam.len, w.beam.bounce)
+	var hw: float = w.beam.w * rmul
+	var hit = {}
+	for i in pts.size() - 1:
+		var dmg: float = w.dmg * dmul * (1.0 + w.beam.step * i)
+		for e in enemies:
+			if e.dead or e.state == "spawn" or hit.has(e): continue
+			var c: Vector2 = e.pos + Vector2(0, -e.r)
+			if c.distance_to(Geometry2D.get_closest_point_to_segment(c, pts[i], pts[i + 1])) < e.r + hw:
+				hit[e] = true; damage_enemy(e, dmg, Vector2.ZERO, false, p, true)
+		if boss_hittable() and not hit.has("boss"):
+			var bc = Vector2(boss.pos.x, boss.pos.y - boss.r)
+			if bc.distance_to(Geometry2D.get_closest_point_to_segment(bc, pts[i], pts[i + 1])) < boss.r * 0.9 + hw:
+				hit["boss"] = true; Bosses.damage(self, dmg * 1.8, false, true, p)
+	if p.beam_t <= 0: sfx("rail")
+	p.beam_t = 0.15; p.beam_len = w.beam.len
+
+## Pop-Up Toaster: a buttery blast where the toast lands, and the chef pops up there (if there's room to stand).
+func _toast_hop(b: Bullet) -> void:
+	var p = b.owner
+	explode_at(b.pos, b.w.hop.r, b.w.hop.dmg * b.dmg_mul, b.col, p, 0.0, false)
+	if p == null or p.dead or p.ult_seq != null: return
+	var to: Vector2 = b.pos + Vector2(0, 14)   # the toast flies at shot height; the chef stands on the floor under it
+	if not World.box_free(room, to, p.r): return
+	for i in 3: puff(p.pos + Vector2(rng.randf_range(-12, 12), -10), Color.WHITE, 0.8)   # a puff where the chef left
+	p.pos = to; p.vel = Vector2.ZERO; p.iframes = maxf(p.iframes, 0.3); p.warp += 1; p.remote_t = 0.0
 
 ## Pizza drones are turrets that follow their chef; salt shakers stay where they're planted. At the cap, firing
 ## refreshes the oldest one instead (a shaker also moves to the chef's feet).
@@ -2111,6 +2176,9 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 		if is_boss: Bosses.damage(self, dmg, crit, false, b.owner)
 		else: damage_enemy(tg, dmg, b.vel, crit, b.owner)
 		story_src = ""
+		if w.has("feed") and not is_boss and tg.dead and b.owner != null:   # Sourdough Starter: one more kill to feed on
+			b.owner.dough += 1
+			if b.owner.dough * w.feed.per <= w.feed.max: float_text(tg.pos + Vector2(0, -tg.r * 2 - 30), "+DOUGH", Color("#f0e0b8"), 0.7, 14)
 	if shatter:   # the ice bursts (after the hit, so a veggie chopped while frozen counts as frozen): veggies by it take half
 		if not is_boss: tg.frost_t = 0.0; tg.stun_t = 0.0
 		for e in enemies.duplicate():
@@ -2478,6 +2546,7 @@ func _ricochet(b: Bullet) -> void:
 func _bullet_end(b: Bullet) -> void:
 	var w = b.w
 	if w.has("lob"): _lob_land(b)
+	if w.has("hop"): _toast_hop(b)
 	if w.has("puddle"):   # Squid Ink Pistol: a puddle that slows and stings veggies standing in it (drawn on the floor)
 		var pd: Dictionary = w.puddle
 		var nb = Bullet.new()
@@ -2497,7 +2566,8 @@ func _bullet_end(b: Bullet) -> void:
 			pbul.append(nb)
 		if not w.has("explode"): sfx("pop")
 
-func explode_at(p: Vector2, r: float, dmg: float, col: Color, owner = null, stun = 0.0) -> void:
+## big = false: a light pop (no flash, light or splat) for a weapon that goes off every second.
+func explode_at(p: Vector2, r: float, dmg: float, col: Color, owner = null, stun = 0.0, big = true) -> void:
 	for e in enemies:
 		if not e.dead and e.state != "spawn" and p.distance_to(e.pos + Vector2(0, -e.r)) < r + e.r:
 			damage_enemy(e, dmg, e.pos - p, false, owner)
@@ -2506,8 +2576,12 @@ func explode_at(p: Vector2, r: float, dmg: float, col: Color, owner = null, stun
 	for pr in room.props.duplicate():
 		if p.distance_to(Vector2((pr.tx + 0.5) * T, (pr.ty + 0.5) * T)) < r: hit_prop(pr, dmg)
 	if room.secret != "" and p.distance_to(secret_center()) < r + 40: hit_secret(dmg * 2)
-	add_part({"pos": p, "type": "flare", "size": r * 1.3, "life": 0.3, "col": Color("#fff1b0")})
 	add_part({"pos": p + Vector2(0, 12), "type": "wave", "size": r * 1.5, "life": 0.35, "col": col})
+	if not big:
+		for i in 3: puff(p + Vector2(rng.randf_range(-r, r) * 0.4, rng.randf_range(-r, r) * 0.3), Color.WHITE, 0.9)
+		sfx("pop"); add_shake(2)
+		return
+	add_part({"pos": p, "type": "flare", "size": r * 1.3, "life": 0.3, "col": Color("#fff1b0")})
 	for i in 8: puff(p + Vector2(rng.randf_range(-r, r) * 0.5, rng.randf_range(-r, r) * 0.4), Color.WHITE, 1.3)
 	juice(p, col, 10, 1.1); splat(p + Vector2(0, 12), r * 0.35, col)
 	flash_light(p, Color(1, 0.8, 0.45), 1.6, 1.6)
@@ -2862,7 +2936,7 @@ func _snapshot() -> Array:
 	var pl = []
 	for p in players:
 		pl.append([p.pid, p.ch, p.pos, p.vel, p.hp, p.max_hp, p.aim, p.facing, p.moving, p.walk_t, p.dash_t, p.iframes, p.recoil, p.muzzle_t, p.dead, p.ko_t, p.revive_t,
-			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir, p.spin, p.heat, p.jam_t, p.marks, p.held_shots, p.ammo, p.reload_t])
+			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir, p.spin, p.heat, p.jam_t, p.marks, p.held_shots, p.ammo, p.reload_t, p.dough])
 	var en = []
 	for e in enemies: en.append([e.uid, e.type, e.pos, _q(e.r), e.state, _q(e.st), _q(e.flash), e.look, e.elite, _q(e.hit_t), _q(e.pop_t), _q(e.dir), _q(e.aim_a), e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, _q(e.gum_t), snappedf(e.heat, 1), e.glaze_t > 0, e.frost_t > 0, e.jelly, e.salt, e.spore_t > 0])
 	var pb = []
@@ -2995,6 +3069,7 @@ func apply_snapshot(s: Array) -> void:
 		if a.size() > 43: p.spin = a[41]; p.heat = a[42]; p.jam_t = a[43]
 		if a.size() > 44: p.marks = a[44]
 		if a.size() > 47: p.held_shots = a[45]; p.ammo = a[46]; p.reload_t = a[47]
+		if a.size() > 48: p.dough = a[48]
 		if p.pid == Lan.my_pid(): me = p
 	var by_id = {}
 	for e in enemies: by_id[e.uid] = e

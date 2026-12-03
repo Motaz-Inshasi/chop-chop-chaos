@@ -255,6 +255,42 @@ def skillet():
     p.dot(3, 10, "#8a7a7a")
     return p.im
 
+# ---------------------------------------------------------------- batch 3 guns
+def toaster():
+    p = Px(38, 20)
+    grip(p, 7, "#5a5a66")
+    p.rect(5, 6, 25, 13, "#c8ccd4").rect(10, 2, 19, 5, "#e8b060").rect(26, 8, 27, 10, "#3a3440")
+    p.outline()
+    p.line([(6, 7), (24, 7)], "#f0f4f8").line([(6, 12), (24, 12)], "#9aa0aa").line([(11, 2), (18, 2)], "#f4d090").dot(14, 4, "#c88a40")
+    p.dot(21, 10, "#ef4b3f").dot(22, 10, "#ef4b3f")
+    return p.im
+
+def sourdough():
+    p = Px(38, 20)
+    grip(p)
+    p.rect(6, 3, 20, 15, "#d8eef4").rect(5, 1, 21, 2, "#8a5a36").rect(21, 8, 27, 10, "#8a929e")
+    p.outline()
+    p.rect(7, 7, 19, 14, "#f0e0b8").line([(7, 7), (19, 7)], "#fff4d8").line([(7, 4), (7, 6)], "#ffffff")
+    for x, y in ((10, 10), (15, 12), (17, 9)): p.dot(x, y, "#c8a870")
+    return p.im
+
+def mirror():
+    p = Px(38, 20)
+    grip(p, 7, "#3a2a3a")
+    p.rect(5, 6, 22, 12, "#ff9ad8").rect(9, 5, 12, 13, "#ff3045").ell(22, 4, 30, 14, "#e8f8ff")
+    p.outline()
+    p.line([(6, 7), (21, 7)], "#ffd8f0").line([(6, 11), (21, 11)], "#d86aa8").line([(24, 6), (26, 5)], "#ffffff").dot(27, 9, "#ffb8e0")
+    return p.im
+
+def pantry_cannon():
+    p = Px(38, 20)
+    grip(p)
+    p.rect(4, 5, 26, 13, "#8a5a36").rect(26, 4, 30, 14, "#5a5a66")
+    p.outline()
+    for x in (8, 16, 24): p.line([(x, 5), (x, 13)], "#8a929e")
+    p.line([(5, 6), (25, 6)], "#a8744a").dot(28, 7, "#ef4b3f").dot(29, 9, "#6cc456").dot(28, 11, "#ffdf5a")
+    return p.im
+
 # ---------------------------------------------------------------- shots (centred, pointing right)
 def shot(w, h, build):
     p = Px(w, h); build(p); return p.im
@@ -276,6 +312,11 @@ SHOTS = {
     "fugu_split": lambda: shot(8, 3, lambda p: (p.rect(1, 1, 6, 1, "#e8c070"), p.outline())),
     "dragonroll": lambda: shot(16, 11, lambda p: (p.rect(1, 3, 9, 8, "#6cc456"), p.poly([(9, 2), (14, 4), (14, 7), (9, 9)], "#6cc456"), p.outline(),
                                                    p.rect(2, 7, 8, 8, RICE), p.dot(11, 4, "#ef4b3f"), p.line([(10, 7), (14, 7)], "#ffffff"))),
+    "toaster": lambda: shot(11, 11, lambda p: (p.rect(1, 3, 9, 9, "#c88a40"), p.ell(1, 1, 9, 6, "#c88a40"), p.outline(), p.rect(2, 4, 8, 8, "#f4d090"), p.ell(2, 2, 8, 6, "#f4d090"), p.dot(4, 4, "#fff4c8"))),
+    "sourdough": lambda: shot(10, 9, lambda p: (p.ell(1, 1, 8, 7, "#f0e0b8"), p.outline(), p.dot(3, 2, "#ffffff"), p.dot(4, 2, "#ffffff"), p.dot(6, 5, "#c8a870"), p.dot(3, 5, "#d8c090"))),
+    "mirror": lambda: shot(9, 9, lambda p: (p.poly([(4, 0), (8, 4), (4, 8), (0, 4)], "#ff9ad8"), p.outline(), p.dot(4, 4, "#ffffff"), p.dot(3, 3, "#ffd8f0"))),
+    "pantry": lambda: shot(7, 6, lambda p: (p.ell(1, 1, 5, 4, "#e8c890"), p.outline(), p.dot(2, 2, "#fff0c8"))),
+    **{"pantry_" + k: (lambda k=k: Image.open(os.path.join(OUT, "ing_%s.png" % k)).convert("RGBA")) for k in ("veg", "greens", "protein", "sweet", "spice")},
     "duo": lambda: shot(7, 7, lambda p: (p.rect(1, 1, 5, 5, "#f8f6f0"), p.outline(), p.dot(2, 2, "#ffffff"), p.dot(4, 4, "#d8d0c8"))),
     "duo_pepper": lambda: shot(7, 7, lambda p: (p.ell(1, 1, 5, 5, "#3a3036"), p.outline(), p.dot(2, 2, "#7a6a70"))),
     "potlid": lambda: shot(9, 9, lambda p: (p.ell(1, 1, 7, 7, "#cfe8ff"), p.outline(), p.dot(3, 3, "#ffffff"), p.dot(5, 5, "#8a96a4"))),
@@ -290,7 +331,8 @@ GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, 
         "nori": nori, "eel": eel, "sashimi": sashimi, "fugu": fugu, "dragonroll": dragonroll, "harpoon": harpoon,
         "santoku": santoku, "tenderizer": tenderizer, "rollingpin": rollingpin, "chopper": chopper, "rapier": rapier,
         "pizzapeel": pizzapeel, "flail": flail, "katana": katana,
-        "duo": duo, "potlid": potlid, "freezer": freezer, "revolver": revolver, "spore": spore, "skillet": skillet}
+        "duo": duo, "potlid": potlid, "freezer": freezer, "revolver": revolver, "spore": spore, "skillet": skillet,
+        "toaster": toaster, "sourdough": sourdough, "mirror": mirror, "pantry": pantry_cannon}
 
 if __name__ == "__main__":
     path = os.path.join(OUT, "extra.json")

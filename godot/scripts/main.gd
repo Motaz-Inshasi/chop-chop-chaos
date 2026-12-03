@@ -2377,6 +2377,116 @@ func _test_hook(args: Array) -> void:
 		print("GUNS bad=", bad)
 		get_tree().quit()
 		return
+	if "--bakertest" in args:   # batch 3 weapons; --bakertest <dir> saves bake_<weapon>.png (use --fixed-fps 60)
+		var out: String = args[args.find("--bakertest") + 1]
+		var bad = []
+		Meta.tutorial_done = true
+		_start_run()
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		for i in cr.tiles.size():
+			if cr.tiles[i] == D.T_COUNTER or cr.tiles[i] == D.T_PROP: cr.tiles[i] = D.T_FLOOR
+		cr.props = []
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(2.8)
+		g.pets.clear(); g.demo_zoom = 1.5
+		var p = g.me
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		var veg = func(at: Vector2):
+			var e = _test_veg(at); e.tame = true; e.hp = 1e5; e.max_hp = 1e5
+			return e
+		var arm = func(k: String):
+			g.enemies.clear(); g.ebul.clear(); g.pbul.clear(); g.parts.clear(); g.texts.clear()
+			p.weapons = [k]; p.wi = 0; p.fire_cd = 0.0; p.energy = p.max_energy; p.pos = c; p.vel = Vector2.ZERO; p.aim = 0.0; p.hp = 99
+		# Pop-Up Toaster: the toast lands on the veggie ahead, the chef pops up there, and the blast hurts it
+		arm.call("toaster")
+		var tv = veg.call(c + Vector2(200, 0))
+		g.fire_weapon(p)
+		var popped = false
+		for f in 45:
+			tv.pos = c + Vector2(200, 0); p.hp = 99
+			await get_tree().process_frame
+			if not popped and p.pos.distance_to(c) > 120: popped = true; _grab().save_png(out + "/bake_toaster.png")
+		if not popped or tv.hp >= 1e5: bad.append("toaster: moved %.0f, dmg %.1f" % [p.pos.distance_to(c), 1e5 - tv.hp])
+		# ...but never into a wall: a toast thrown at the wall leaves the chef where he was
+		arm.call("toaster")
+		p.pos = Vector2((D.RW - 3.5) * D.TILE, c.y)
+		g.fire_weapon(p)
+		for f in 45:
+			p.hp = 99
+			await get_tree().process_frame
+		if not World.box_free(g.room, p.pos, p.r): bad.append("toaster: the chef landed in a wall at %s" % p.pos)
+		# Sourdough Starter: five kills make the next shot 20% stronger
+		arm.call("sourdough")
+		g.fire_weapon(p)
+		var base: float = g.pbul[-1].dmg
+		g.pbul.clear()
+		for i in 5:
+			var sv = _test_veg(c + Vector2(120, 0)); sv.hp = 0.5; sv.tame = true
+			p.fire_cd = 0.0; p.pos = c; p.aim = 0.0; g.fire_weapon(p)
+			for f in 40:
+				if sv.dead: break
+				sv.pos = c + Vector2(120, 0)
+				await get_tree().process_frame
+		g.pbul.clear(); p.pos = c; p.aim = 0.0
+		g.fire_weapon(p)
+		var fed: float = g.pbul[-1].dmg
+		for f in 6: await get_tree().process_frame
+		_grab().save_png(out + "/bake_sourdough.png")
+		if p.dough != 5 or absf(fed - base * 1.2) > 0.01: bad.append("sourdough: fed %d, dmg %.2f -> %.2f" % [p.dough, base, fed])
+		# Mirror Glaze Beam: aimed into a wall, it bounces and hurts a veggie on its second leg
+		arm.call("mirror")
+		p.dough = 0; p.aim = -PI / 4
+		var pts: PackedVector2Array = g.beam_path(g.muzzle(p), p.aim, D.WEAPONS.mirror.beam.len, D.WEAPONS.mirror.beam.bounce)
+		if pts.size() < 4: bad.append("mirror: the beam bounced %d times" % (pts.size() - 2))
+		else:
+			var spot: Vector2 = pts[1].lerp(pts[2], 0.6)
+			if spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, pts[0], pts[1])) < 60: bad.append("mirror: test spot is on the first leg")
+			var mv = veg.call(spot)
+			for f in 30:
+				p.fire_cd = 0.0; p.aim = -PI / 4; p.pos = c; mv.pos = spot + Vector2(0, mv.r)
+				g.fire_weapon(p)
+				await get_tree().process_frame
+			if mv.hp >= 1e5: bad.append("mirror: the veggie past the bounce took no damage")
+			# the picture: auto-aim at a veggie on the first leg, so the game fires and draws the beam as in play
+			var av = veg.call(Vector2.ZERO); g.demo_zoom = 1.0
+			var a0: Vector2 = c + Vector2(0, -18) + Vector2.from_angle(-PI / 4) * 110
+			test_fire = true
+			for f in 24:
+				p.pos = c; p.energy = p.max_energy; av.pos = a0 + Vector2(0, av.r); mv.pos = spot + Vector2(0, mv.r)
+				await get_tree().process_frame
+			test_fire = false
+			_grab().save_png(out + "/bake_mirror.png")
+		# Pantry Cannon: veggies, spice and sweets in the pantry make bouncing, burning and slowing shots, none used up
+		arm.call("pantry")
+		var pan: Dictionary = g.pantry()
+		pan.clear(); pan["veg"] = 1; pan["spice"] = 2; pan["sweet"] = 1
+		var kv = veg.call(c + Vector2(150, 0))
+		var seen = {}
+		var burned = false
+		var slowed = false
+		for f in 90:
+			if f % 6 == 0:
+				p.fire_cd = 0.0; p.aim = 0.0; p.pos = c; g.fire_weapon(p)
+				var nb = g.pbul[-1]
+				seen[nb.key] = true
+				if nb.key == "pantry_veg" and nb.bounce < 2: bad.append("pantry: a veggie shot does not bounce")
+			kv.pos = c + Vector2(150, 0)
+			burned = burned or kv.burn_t > 0; slowed = slowed or kv.slow_t > 0
+			await get_tree().process_frame
+			if f == 40: _grab().save_png(out + "/bake_pantry.png")
+		if seen.size() != 3 or not seen.has("pantry_veg") or not burned or not slowed: bad.append("pantry: shots %s, burned %s, slowed %s" % [seen.keys(), burned, slowed])
+		if pan.get("veg", 0) != 1 or pan.get("spice", 0) != 2 or pan.get("sweet", 0) != 1: bad.append("pantry: ingredients were used up %s" % pan)
+		pan.clear(); arm.call("pantry"); g.fire_weapon(p)
+		if g.pbul[-1].key != "pantry": bad.append("pantry: an empty pantry fired %s" % g.pbul[-1].key)
+		# the starter starts again on every floor
+		p.dough = 7
+		g.start_floor(g.fi, g.floor_n + 1)
+		await _wait(0.3)
+		if p.dough != 0: bad.append("sourdough: the starter kept %d on a new floor" % p.dough)
+		print("BAKE bad=", bad)
+		get_tree().quit()
+		return
 	if "--bladetest" in args:   # melee weapons and the Mythic rarity; --bladetest <dir> saves blade_<weapon>.png (use --fixed-fps 60)
 		var out: String = args[args.find("--bladetest") + 1]
 		var bad = []
