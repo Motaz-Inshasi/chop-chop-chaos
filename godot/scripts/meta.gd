@@ -20,6 +20,8 @@ var spice_max = 0   # highest Spice level open (the first win opens 1)
 var achs = {}       # trophy id -> true once earned
 var outfits_owned = {"classic": true}
 var outfit = {}     # chef id -> outfit id it wears
+var skins_owned = {}
+var skin = {}       # chef id -> the legendary skin it wears ("" or missing: its own look)
 var guide = {}      # Veggie Guide: veggie type or "boss:<kind>" -> times chopped (filled at the end of each run)
 const CODEX_STARS = 5   # paid for each weapon found for the first time
 const GUIDE_STARS = 5   # paid for each new Veggie Guide entry (a boss pays 3x)
@@ -45,6 +47,7 @@ func _ready() -> void:
 			spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
 			achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); craft = str(d.get("craft", ""))
 			outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
+			skins_owned = d.get("skins_owned", {}); skin = d.get("skin", {})
 			var fpk = int(d.get("fpk", 5))   # floors per kitchen when the best floor was set (kitchens went from 5 floors to 3)
 			if fpk != D.FLOORS_PER_KITCHEN and int(best.get("floor", 0)) > 1:
 				var f0 = int(best.floor) - 1
@@ -55,7 +58,7 @@ func _ready() -> void:
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "story": story, "craft": craft, "fpk": D.FLOORS_PER_KITCHEN}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "fpk": D.FLOORS_PER_KITCHEN}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
@@ -293,6 +296,22 @@ func pick_outfit(ch: String, id: String) -> bool:
 		if stars < D.OUTFITS[id].cost: return false
 		stars -= D.OUTFITS[id].cost; outfits_owned[id] = true
 	outfit[ch] = id; save()
+	return true
+
+## The legendary skin this chef wears ("" for its own look).
+func skin_for(ch: String) -> String:
+	var s: String = str(skin.get(ch, ""))
+	return s if D.SKINS.has(s) and D.SKINS[s].chef == ch and skins_owned.get(s, false) else ""
+
+## Wardrobe: wear a skin on its chef, buying it with stars first ("" goes back to the chef's own look).
+## False when stars are short or the skin is another chef's.
+func pick_skin(ch: String, id: String) -> bool:
+	if id != "":
+		if not D.SKINS.has(id) or D.SKINS[id].chef != ch: return false
+		if not skins_owned.get(id, false):
+			if stars < D.SKINS[id].cost: return false
+			stars -= D.SKINS[id].cost; skins_owned[id] = true
+	skin[ch] = id; save()
 	return true
 
 ## Pets screen: choose an owned pet, or buy it with stars (then it's chosen). False when stars are short.

@@ -27,7 +27,8 @@ static func activate(g, p) -> void:
 			return
 	p.ult = 0.0
 	var col = Color(ch.col)
-	g.toast_for(p, ch.ult.to_upper(), ch.name + " · " + ch.title, col, 1.6)
+	var sk: Dictionary = D.SKINS.get(p.skin, {})   # a legendary skin calls its ult by its own name
+	g.toast_for(p, D.ult_name(p).to_upper(), sk.get("name", ch.name) + " · " + sk.get("title", ch.title), col, 1.6)
 	if p == g.me:
 		g.hitstop = 0.06
 	elif Lan.role == "host" and Lan.is_live(): Lan.send(["fx", "ult", ch.col])
@@ -71,7 +72,7 @@ static func activate(g, p) -> void:
 			p.ult_kind = "pot"; p.ult_t = 9.0; p.ult_dur = 9.0   # counts as active, so the pot can't charge her next ult
 			p.hp = mini(p.max_hp, p.hp + 2); g.sfx("heal")
 			var tp = Vector2(clampf(p.pos.x + p.facing * 46, D.TILE * 1.6, (D.RW - 1.6) * D.TILE), clampf(p.pos.y, D.TILE * 1.8, (D.RH - 1.3) * D.TILE))
-			g.turrets.append({"pos": tp, "t": 9.0, "max": 9.0, "cd": 0.4, "recoil": 0.0, "owner": p})
+			g.turrets.append({"pos": tp, "t": 9.0, "max": 9.0, "cd": 0.4, "recoil": 0.0, "owner": p, "art": D.skin_art(p, "pot")})
 			for i in 12: g.puff(tp + Vector2(g.rng.randf_range(-24, 24), g.rng.randf_range(-10, 10)), Color.WHITE, 1.2)
 
 ## Coco's Caramel Glaze: every veggie in the room sticks in place (D.GLAZE_T) and takes D.GLAZE_DMG x damage;
@@ -93,7 +94,7 @@ static func update(g, p, dt: float) -> void:
 			p.pan_done = true; pan_slam(g, p)
 		if p.ult_kind == "cleavers": _cleaver_tick(g, p, dt)
 		if p.ult_kind == "sugar" and g.rng.randf() < dt * 30:
-			g.add_part({"pos": p.pos + Vector2(g.rng.randf_range(-16, 16), -g.rng.randf_range(5, 50)), "vel": Vector2(g.rng.randf_range(-40, 40), g.rng.randf_range(-80, -20)), "type": "star", "size": g.rng.randf_range(3, 6), "life": 0.6, "col": Color(D.SPRINKLES.pick_random()), "drag": 2.0})
+			g.add_part({"pos": p.pos + Vector2(g.rng.randf_range(-16, 16), -g.rng.randf_range(5, 50)), "vel": Vector2(g.rng.randf_range(-40, 40), g.rng.randf_range(-80, -20)), "type": "star", "size": g.rng.randf_range(3, 6), "life": 0.6, "col": Color(D.SKINS.get(p.skin, {}).get("dust", D.SPRINKLES).pick_random()), "drag": 2.0})
 		if p.ult_t <= 0:
 			p.ult_t = 0.0; p.ult_kind = ""
 	elif g.room.locked: g.add_ult(p, dt * D.ULT_FIGHT)   # a slow trickle, only while fighting
@@ -112,14 +113,14 @@ static func pan_slam(g, p) -> void:
 	for i in range(g.ebul.size() - 1, -1, -1):
 		if g.ebul[i].pos.distance_to(c) < 330:
 			g.puff(g.ebul[i].pos, Color.WHITE, 0.6); g.ebul.remove_at(i)
-	for i in 3: g.add_part({"pos": c, "type": "wave", "size": 200.0 + i * 90, "life": 0.45 + i * 0.12, "col": Color("#ffdf5a") if i == 1 else Color.WHITE})
+	for i in 3: g.add_part({"pos": c, "type": "wave", "size": 200.0 + i * 90, "life": 0.45 + i * 0.12, "col": D.skin_col(p, Color("#ffdf5a")) if i == 1 else Color.WHITE})
 	for i in 28:
 		var a = g.rng.randf() * TAU
 		var s = g.rng.randf_range(150, 420)
 		g.add_part({"pos": c, "vel": Vector2(cos(a) * s, sin(a) * s * 0.5), "type": "puff", "size": g.rng.randf_range(8, 15), "life": g.rng.randf_range(0.4, 0.8), "col": Color(g.theme.dust), "drag": 4.0})
-	g.add_part({"pos": c + Vector2(0, -20), "type": "flare", "size": 220.0, "life": 0.3, "col": Color("#fff1b0")})
+	g.add_part({"pos": c + Vector2(0, -20), "type": "flare", "size": 110.0, "life": 0.3, "col": D.skin_col(p, Color("#fff1b0"))})
 	g.splat(c + Vector2(0, 4), 60, Color(0.16, 0.08, 0.12, 0.3))
-	g.flash_light(c, Color(1, 0.9, 0.6), 2.2, 2.6)
+	g.flash_light(c, D.skin_col(p, Color(1, 0.9, 0.6)), 1.2, 1.6)   # a local light, not a whole-screen wash
 	g.sfx("bigslam"); g.add_shake(18); g.hitstop = 0.08
 
 ## Brutus's four orbiting cleavers (also used by the renderer).

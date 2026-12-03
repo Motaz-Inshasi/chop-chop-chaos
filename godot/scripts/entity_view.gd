@@ -266,7 +266,8 @@ func _draw_pot(tt: Dictionary) -> void:
 	shadow(p, 26, 8)
 	var s = 1.0 + tt.recoil * 0.12
 	var fade = clampf(tt.t / 0.5, 0, 1)
-	Art.draw(self, "pot", p, Art.frame_at("pot", game.t), false, 0, Vector2(s, 2.0 - s), Color(1, 1, 1, fade))
+	var key: String = tt.get("art", "pot")   # Witch Nonna's skin sets down a cauldron instead
+	Art.draw(self, key, p, Art.frame_at(key, game.t), false, 0, Vector2(s, 2.0 - s), Color(1, 1, 1, fade))
 	var k: float = tt.t / tt.max
 	Px.arc(self, p + Vector2(0, -78), 9, -PI / 2, -PI / 2 + TAU * k, 20, Color("#9b7fd1"), 3)
 
@@ -431,10 +432,18 @@ func _draw_drone(tt: Dictionary) -> void:
 func _draw_cleavers(p) -> void:
 	for i in 4:
 		var c = Ults.cleaver_pos(game, p, i)
-		Art.draw(self, "cleaver", c, 0, false, game.t * 14 + i, Vector2.ONE * 1.4)
+		Art.draw(self, D.skin_art(p, "cleaver"), c, 0, false, game.t * 14 + i, Vector2.ONE * 1.4)
 
 func _draw_pan(p) -> void:
 	var k: float = p.ult_t
+	var key: String = D.skin_art(p, "pan")
+	if key != "pan":   # a skin's blade: raised overhead, then driven point-first into the floor in front
+		if k > 0.2:
+			var q = (0.55 - k) / 0.35
+			Art.draw(self, key, p.pos + Vector2(0, -96 - q * 40), 0, false, -PI / 2 + p.facing * q * 0.25, Vector2(1.4, 1.4))
+		else:
+			Art.draw(self, key, p.pos + Vector2(p.facing * 38, -72), 0, false, PI / 2, Vector2(1.5, 1.5), Color(1, 1, 1, clampf(k / 0.08, 0, 1)))   # stays planted, then blinks out
+		return
 	if k > 0.2:
 		var q = (0.55 - k) / 0.35
 		Art.draw(self, "pan", p.pos + Vector2(0, -70 - q * 50), 0, p.facing < 0, -p.facing * q * 1.3, Vector2(1.6, 1.6))
@@ -576,8 +585,19 @@ func _draw_chef(p) -> void:
 	if p.iframes > 0 and not p.dead and p.ult_seq == null and int(g.t * 20) % 2 == 0: mod.a = 0.45
 	var rg = _rig("p%d" % p.pid)
 	Puppet.chef_update(rg, p, g, get_process_delta_time())
+	var pixies: bool = p.ult_kind == "sugar" and D.skin_art(p, "sugar") != "sugar"
+	if pixies: _draw_pixies(p, true)
 	Puppet.chef_draw(self, rg, p, g.t, mod, func(b, _behind): _draw_weapon(p, b, mod))
+	if pixies: _draw_pixies(p, false)
 	if g.players.size() > 1: _draw_tag(p)
+
+## Fairy Rosa's Fairy Dust: three pixies circle her, the far ones drawn behind her.
+func _draw_pixies(p, behind: bool) -> void:
+	var key: String = D.skin_art(p, "sugar")
+	for i in 3:
+		var a = game.t * 3.0 + i * TAU / 3
+		if (sin(a) < 0) != behind: continue
+		Art.draw(self, key, p.pos + Vector2(cos(a) * 46, -36 + sin(a) * 16 + sin(game.t * 9 + i) * 4), Art.frame_at(key, game.t * 2 + i * 0.3), cos(a) < 0, 0, Vector2(1.7, 1.7))
 
 func _draw_weapon(p, bob: float, mod: Color) -> void:
 	var o: Vector2 = p.pos + Puppet.grip(p, bob)

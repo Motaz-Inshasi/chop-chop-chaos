@@ -661,6 +661,33 @@ const OUTFITS = {
 	"gold": {"name": "Golden Spatula", "cost": 300, "coat": "#ffd65a", "accent": "#c0392b"},
 }
 
+## Legendary skins: the chef drawn anew (tools/pixel/chefs.py SKINS -> assets/pixel/chefs/<id>/) and its ultimate
+## restyled: "art" swaps a sprite the ult draws, "col" tints its effects, "ult" renames it. Looks only; bought with
+## stars in the Wardrobe and worn by that one chef.
+const SKINS = {
+	"gusto_knight": {"chef": "gusto", "name": "Sir Gusto", "title": "Knight of the Round Tablecloth", "cost": 1200, "col": "#7ec8ff",
+		"ult": "Excalibur!", "art": {"pan": "skin_excalibur"},
+		"ult_desc": "Raises the legendary blade and drives it into the floor. Huge damage all around him and nearby bullets are wiped away."},
+	"brutus_viking": {"chef": "brutus", "name": "Brutus the Red", "title": "Raider of the Cold Room", "cost": 1100, "col": "#ff9a2e",
+		"ult": "Valhalla Storm", "art": {"cleaver": "skin_axe"},
+		"ult_desc": "Four giant axes spin around him for 7 seconds, shredding veggies and blocking bullets."},
+	"nonna_witch": {"chef": "nonna", "name": "Witch Nonna", "title": "Brewer of Midnight Soup", "cost": 1000, "col": "#7cf05a",
+		"ult": "Witch's Brew", "art": {"pot": "skin_cauldron"},
+		"ult_desc": "Heals 1 heart and sets down a bubbling cauldron that fires meatballs at veggies for 9 seconds."},
+	"rosa_fairy": {"chef": "rosa", "name": "Fairy Rosa", "title": "The Sugarplum Sprite", "cost": 900, "col": "#8ad8f0",
+		"ult": "Fairy Dust", "art": {"sugar": "skin_pixie"}, "dust": ["#c8f4ff", "#fff6b0", "#ffc8f0", "#b8ffd8"],
+		"ult_desc": "6 seconds of triple fire rate and extra speed with pixies at her side, and nothing can hurt her."},
+}
+
+static func skin_art(p, key: String) -> String:
+	return SKINS.get(p.skin, {}).get("art", {}).get(key, key)
+
+static func skin_col(p, def: Color) -> Color:
+	return Color(SKINS[p.skin].col) if SKINS.has(p.skin) else def
+
+static func ult_name(p) -> String:
+	return SKINS.get(p.skin, {}).get("ult", CHARS[p.ch].ult)
+
 static func item_info(id: String) -> Dictionary:
 	if id.begins_with("pw:"):
 		var k = id.substr(3)

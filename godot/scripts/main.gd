@@ -98,7 +98,8 @@ func on_pick(id: String) -> void:
 
 ## What this phone sends along with its chef: kitchen upgrades, pet, outfit and the workbench's weapon (not on the daily).
 func _my_ups() -> Dictionary:
-	return Meta.up.merged({"pet": Meta.pet, "outfit": Meta.outfit_for(story_ch if story_ch != "" else my_char), "craft": "" if daily_run else Meta.craft})
+	var chef: String = story_ch if story_ch != "" else my_char
+	return Meta.up.merged({"pet": Meta.pet, "outfit": Meta.outfit_for(chef), "skin": Meta.skin_for(chef), "craft": "" if daily_run else Meta.craft})
 
 # ------------------------------------------------------------------ the lobby (the Back Kitchen)
 var in_lobby = false
@@ -1302,6 +1303,76 @@ func _test_hook(args: Array) -> void:
 		_grab().save_png(out + "/chars.png")
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("OUTFIT bad=", bad)
+		get_tree().quit()
+		return
+	if "--skintest" in args:   # buy and wear a legendary skin: the run's chef is redrawn, its ult restyled, kept through save/continue; <dir> gets shots
+		var out: String = args[args.find("--skintest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.stars = 1300; Meta.skins_owned = {}; Meta.skin = {}; Meta.tutorial_done = true
+		if Meta.pick_skin("rosa", "gusto_knight"): bad.append("another chef wore it")
+		if not Meta.pick_skin("gusto", "gusto_knight") or Meta.stars != 100 or Meta.skin_for("gusto") != "gusto_knight": bad.append("buy: stars %d" % Meta.stars)
+		Meta.pick_skin("gusto", "")
+		if Meta.skin_for("gusto") != "": bad.append("can't take it off")
+		if not Meta.pick_skin("gusto", "gusto_knight") or Meta.stars != 100: bad.append("paid twice: stars %d" % Meta.stars)
+		for id in D.SKINS:
+			if Puppet.px_rig(id).is_empty(): bad.append("no rig for " + id)
+			for k in D.SKINS[id].art: if not Art.has(D.SKINS[id].art[k]): bad.append("no sprite " + D.SKINS[id].art[k])
+		my_char = "gusto"
+		_start_run()
+		await _wait(2.8)
+		await _wait(3.5)   # the floor's tips fade first
+		var me = game.me
+		if me.skin != "gusto_knight": bad.append("run chef wears %s" % me.skin)
+		if D.ult_name(me) != "Excalibur!": bad.append("ult name " + D.ult_name(me))
+		test_move = Vector2(1, 0.25); await _wait(0.8); test_move = Vector2.ZERO   # off the start room's painted tips
+		game.demo_zoom = 1.7
+		await _wait(0.3)
+		_grab().save_png(out + "/skin_game.png")
+		me.ult = 1.0; Ults.activate(game, me)
+		await _wait(0.2)
+		_grab().save_png(out + "/skin_ult_rise.png")
+		await _wait(0.22)
+		_grab().save_png(out + "/skin_ult_slam.png")
+		game.demo_zoom = 1.0
+		await _wait(0.6)
+		game.save_run()
+		leave_to_title()
+		await _wait(0.3)
+		continue_run()
+		await _wait(0.3)
+		if game.me.skin != "gusto_knight": bad.append("continue lost the skin: %s" % game.me.skin)
+		Meta.clear_run()
+		leave_to_title()
+		for sid in ["brutus_viking", "nonna_witch", "rosa_fairy"]:   # each other skin: its chef in a run, ult going
+			var chef: String = D.SKINS[sid].chef
+			Meta.stars = D.SKINS[sid].cost
+			if not Meta.pick_skin(chef, sid) or Meta.stars != 0: bad.append("buy " + sid)
+			my_char = chef
+			_start_run()
+			await _wait(3.5)
+			test_move = Vector2(1, 0.25); await _wait(0.8); test_move = Vector2.ZERO
+			if game.me.skin != sid: bad.append("%s run wears %s" % [sid, game.me.skin])
+			game.me.ult = 1.0; Ults.activate(game, game.me)
+			await _wait(0.9)
+			if sid == "nonna_witch" and not game.turrets.any(func(tt): return tt.get("art", "") == "skin_cauldron"): bad.append("no cauldron")
+			_grab().save_png(out + "/skin_ult_%s.png" % chef)
+			Meta.clear_run()
+			leave_to_title()
+			await _wait(0.3)
+		Meta.stars = 900; Meta.skins_owned = {}; Meta.skin = {}
+		menu.sel = "gusto"; menu.show_wardrobe("")
+		await _wait(0.8)
+		_grab().save_png(out + "/skin_wardrobe.png")
+		Meta.skins_owned = {"gusto_knight": true}; Meta.skin = {"gusto": "gusto_knight"}
+		menu.show_wardrobe("")
+		await _wait(0.8)
+		_grab().save_png(out + "/skin_wardrobe_worn.png")
+		menu.show_chars("")
+		await _wait(0.8)
+		_grab().save_png(out + "/skin_chars.png")
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("SKIN bad=", bad)
 		get_tree().quit()
 		return
 	if "--guidetest" in args:   # chops and boss wins fill the Veggie Guide at the end of a run, new pages pay once; <dir> gets shots

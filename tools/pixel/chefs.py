@@ -132,6 +132,77 @@ CHEFS = {
     },
 }
 
+def wings_behind(wing, body):
+    """A body with a left wing and its mirror rising behind it: the body sits 5 columns in and 6 rows down."""
+    W, H = len(body[0]) + 10, len(body) + 6
+    g = [["."] * W for _ in range(H)]
+    for y, r in enumerate(wing):
+        for x, ch in enumerate(r):
+            if ch != ".": g[y][x] = ch; g[y][W - 1 - x] = ch
+    for y, r in enumerate(body):
+        for x, ch in enumerate(r):
+            if ch != ".": g[y + 6][x + 5] = ch
+    return ["".join(r) for r in g]
+
+# Legendary skins (data.gd SKINS): a chef drawn anew, exported to chefs/<skin id>/ beside the chefs. No "outfit"
+# key: Wardrobe recolours don't touch a skin.
+SKINS = {
+    "gusto_knight": {   # Sir Gusto: plumed helmet with the visor up (the moustache stays), plate and a gold-cross tabard
+        "pal": {"M": "#c8d0dc", "m": "#8a94a6", "A": "#eef2f8", "R": "#d8343a", "r": "#a8242a", "S": "#ffd2b0", "s": "#e2a684",
+                "H": "#6b3b23", "G": "#9aa4b4", "g": "#6e7888", "P": "#8a94a6", "p": "#6e7888", "K": "#5a6270", "k": "#3e4450"},
+        "head": ["....OOOO.......", "..OORRRRO......", ".ORRrRRRRO.....", "..OOOrRRRRO....", ".....ORRrRO....",
+                 "...OOOOOOOOO...", "..OAAMMMMMMMO..", ".OAMMMMMMMMMmO.", ".OMMMMMMMMMMmO.", ".OMMMMYYYMMMmO.", ".OOOOOOOOOOOOO.",
+                 ".OMSSSSSSSSSmO.", ".OMSHHSSSHHSmO.", ".OMSSOSSSSOSmO.", ".OMsSOSSSSOSmO.", ".OnSSSSNNSSSnO.", ".OSHHHHHHHHHSO.",
+                 "OHHOSSSSSSSOHHO", ".OOSSSOOOSSSOO.", "...OOSSSSSOO...", ".....OOOOO....."],
+        "body": ["...OOOOOOOOOO...", "..OAMMOOOOOMMmO.", ".OAMMMORRROMMMmO", "OAMMMORRRRROMMmO", "OMMMMORRYRROMMmO", "OMMMMORYYYROMMmO",
+                 "OMMMMORRYRROMMmO", "OmMMMORRRRROMMmO", ".OmmMOrRRRrOMmO.", "..OOYYYYYYYYOO..", "....OOOOOOOO...."],
+        "arm": [".OOO.", "OAMMO", "OMMmO", "OMMmO", "OMmmO", "OOOOO", "OGGGO", "OGGgO", ".OOO."],
+    },
+    "nonna_witch": {   # Witch Nonna: a crooked pointy hat over the grey hair and glasses, a midnight robe with potions on the belt
+        "pal": {"V": "#6b3fa0", "v": "#4e2a7a", "E": "#7cf05a", "J": "#2e2440", "j": "#201830", "G": "#e4e0e8", "g": "#b8b0c4",
+                "Q": "#b08850", "S": "#f0c8a8", "s": "#d0a080", "C": "#2e2440", "c": "#201830", "K": "#2b1d2e"},
+        "head": ["OOO.............", "OVVOO...........", ".OVVVOO.........", "..OVVVVO........", "....OVVVVO......", "....OVVVVVO.....",
+                 "...OVVVVVVVO....", "...OEEEYEEEO....", ".OOVVVVVVVVVVOO.", "OVVVVVVVVVVVVVVO", ".OOOOOOOOOOOOOO.",
+                 ".OGSSSSSSSSSSGO.", ".OGQQQSSSQQQSGO.", ".OGQOQSSSQOQSGO.", ".OGQQQSSSQQQSGO.", ".OnSSSSNNSSSSnO.", ".OSSSSOOOOSSSSO.",
+                 "..OSSSSSSSSSSO..", "...OOOOOOOOOO..."],
+        "body": ["....OOOOOOOO....", "..OOVVVVVVVVOO..", ".OVVVvVVVVvVVVO.", "OVVVVVVYVVVVVVVO", "OvVVVVVVVVVVVVvO", "OJOvVVVVVVVVvOJO",
+                 "OJJOOJJJJJJOOJJO", "OJJOJJJJJJJJOJJO", "OJJOJEJEJJJJOJJO", "OJjOjJJJJJJjOjJO", ".OOOOOOOOOOOOOO."],
+        "leg": ["OKKKO", ".OOO."],
+        "layout": {"hx": 3, "head_y": 1},
+    },
+    "brutus_viking": {   # Viking Brutus: horned iron helm, a braided ginger beard with gold beads, a fur mantle and bracers
+        "pal": {"S": "#f2a46e", "s": "#c97a4e", "h": "#ffc89c", "M": "#8a94a6", "m": "#5a6270", "A": "#c8d0dc", "W": "#f6eedc", "w": "#d6c8ac",
+                "F": "#d0702a", "f": "#9a4a1a", "U": "#b89870", "u": "#8a6a4a", "L": "#8a5a36", "l": "#5e3a22",
+                "P": "#5a4a3a", "p": "#3e3228", "K": "#6a3e24", "k": "#45261a"},
+        "head": ["OO................OO", "OWO..............OWO", "OWWO....OOOO....OWWO", "OWWwO.OOAAMMOO.OwWWO", ".OWWwOAMMMMMMmOwWWO.",
+                 "..OOAMMMMMMMMMMmOO..", "..OYYYYYYYYYYYYYYO..", "..OSSOOOSSSSOOOSSO..", "..OSSSSOOSSSOOSSsO..", "..OsSSSOOSSSOOSSsO..",
+                 "..OsSSSSSShSSSSSsO..", "..OsFFSSSSSSSSSFsO..", "..OFFFFfFFFFfFFFFO..", "..OFFfFFWWWWFFfFFO..", "...OFFFFFFFFFFFFO...",
+                 "...OFfOFFFFFFOfFO...", "...OYO.OFfFFO.OYO...", "....O..OYYYYO..O....", ".......OOOOOO......."],
+        "body": ["..OOOOOOOOOOOOOOOO..", ".OUUUuUUUUUUUUuUUUO.", "OUUuUUUUuUUUUUuUUuUO", "OuUUOLLLLLLLLLLOUUuO", "OUUUOLlLLLLLLlLOUUUO",
+                 "OuUUOLLLLLLLLLLOUUuO", "OuUOlllllYYlllllOUuO", "OuUOLLLLLLLLLLLLOUuO", "OuUOLlLLLLLLLLlLOUuO", "OuUOLLLLLLLLLLLLOUuO",
+                 ".OuOlLLLLLLLLLLlOuO.", ".OOOllllllllllllOOO.", "...OOOOOOOOOOOOOO..."],
+        "arm": ["..OOO..", ".OhSSO.", "OhSSSSO", "OhSSSsO", "OSSSSsO", "OSSSssO", ".OSSsO.", ".OLLlO.", "OYYYYYO", "OLLLllO", "OSSSssO", ".OOOOO."],
+        "leg": [".OPPPO.", ".OPpPO.", "OUUUUUO", "OkKKKKO", ".OOOOO."],
+        "layout": {"leg_back": [-8, -5], "leg_front": [1, -5], "body": [-10, -17], "head": [-9, -32], "arm_back": [-13, -18], "arm_front": [6, -18], "hand": [3, 9]},
+    },
+    "rosa_fairy": {   # Fairy Rosa: a flower crown on golden pigtails, a mint petal dress and see-through wings
+        "pal": {"H": "#f7c86a", "J": "#e0a040", "S": "#f5c7a0", "s": "#d9a07a", "D": "#a8f0dc", "d": "#6cc8b0", "A": "#f4fff8", "a": "#c8eede",
+                "B": "#c89aff", "b": "#9a6ad8", "C": "#a8f0dc", "c": "#6cc8b0", "P": "#f4fff8", "p": "#c8eede", "K": "#9a6ad8", "k": "#6a4aa8",
+                "F": "#ff8ac8", "y": "#ffd23d", "G": "#5cc85a", "I": "#c8f4ff", "i": "#8ad8f0"},
+        "head": ["....O....O....O...", "...OFO..OWO..OFO..", "..OFyFOOWyWOOFyFO.", "...OFOGGOWOGGOFO..",
+                 "...OHJJHHHHHHHHO..", "..OHJHHHHHHHHJHO..", "OBBOHHSSSSSSHHOBBO", "OJHOSOOSSSSOOSOHJO", "OHJOSSOSSSSOSSOJHO",
+                 "OJHOnSSSSSSSSnOHJO", "OHJOSSSSLLSSSSOJHO", "OJHOOSSSSSSSSOOHJO", "OHJO.OOOOOOOO.OJHO", ".OJHO........OHJO.",
+                 ".OHJO........OJHO.", "..OO..........OO.."],
+        # the dress under a pair of wings that rise behind the shoulders (arms stay where Rosa's are)
+        "body": wings_behind(["OOO.....", "OIIOO...", "OIWIIO..", ".OIWIIO.", ".OIIWIIO", "..OIIIIO", "...OIIIO", "....OIIO",
+                              "...OIIO.", "..OIiIO.", "..OIiO..", "...OO..."],
+                             [".....OOOOOO.....", "....ODDAAADDO...", "...ODDDAAADDDO..", "...ODBBBBBBBdO..", "..ODDDAAAAADDDO.",
+                              "..ODDAAAAAAADDO.", ".ODDDAAAAAAADDDO", ".ODDAaAAAAAaADDO", "ODDDDaaaaaaaDDDO", "OdDdDdDdDdDdDdDO", ".OOOOOOOOOOOOOO."]),
+        "leg": [".OPO.", ".OpO.", ".OPO.", "OKKKO", ".OOO."],
+        "layout": {"head_y": 8, "arm_back": [-11, -13], "arm_front": [6, -13]},
+    },
+}
+
 def sprite(rows, pal):
     w = len(rows[0])
     bad = [i for i, r in enumerate(rows) if len(r) != w]
@@ -172,14 +243,16 @@ def compose(sp, lay, scale=1):
 
 if __name__ == "__main__":
     sheets = []
-    for cid, c in CHEFS.items():
+    for cid, c in {**CHEFS, **SKINS}.items():
         sp, lay = build(cid, c)
         d = os.path.join(OUT, cid); os.makedirs(d, exist_ok=True)
         for k, im in sp.items(): im.save(os.path.join(d, k + ".png"))
         pal = {**BASE, **c["pal"]}
-        coat, acc = c["outfit"]   # colours a Wardrobe outfit swaps: [main, shade] for the coat and the accent
-        recolor = {"coat": [pal[ch] for ch in coat], "accent": [pal[ch] for ch in acc]}
-        if coat == "Ww" or "C" not in pal: recolor["coat"] += [pal[ch] for ch in "Cc" if ch in c["pal"]]   # sleeves
+        recolor = {}
+        if "outfit" in c:
+            coat, acc = c["outfit"]   # colours a Wardrobe outfit swaps: [main, shade] for the coat and the accent
+            recolor = {"coat": [pal[ch] for ch in coat], "accent": [pal[ch] for ch in acc]}
+            if coat == "Ww" or "C" not in pal: recolor["coat"] += [pal[ch] for ch in "Cc" if ch in c["pal"]]   # sleeves
         json.dump({"layout": lay, "recolor": recolor}, open(os.path.join(d, "rig.json"), "w"), indent=1)
         sheets.append(compose(sp, lay, 6))
     if len(sys.argv) > 1:
@@ -187,4 +260,4 @@ if __name__ == "__main__":
         out = Image.new("RGBA", (W, H), (217, 207, 192, 255)); x = 10
         for s in sheets: out.alpha_composite(s, (x, H - 20 - s.height)); x += s.width + 20
         out.save(sys.argv[1])
-    print("exported", list(CHEFS))
+    print("exported", list(CHEFS) + list(SKINS))

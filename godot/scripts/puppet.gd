@@ -319,10 +319,11 @@ static func chef_update(r: Dictionary, p, g, dt: float) -> void:
 
 
 static func chef_draw(ci: CanvasItem, r: Dictionary, p, t: float, mod: Color, weapon: Callable) -> void:
-	var px = px_rig(p.ch)
+	var look: String = p.skin if p.skin != "" else p.ch   # a legendary skin has a rig of its own
+	var px = px_rig(look)
 	if px.is_empty(): return
 	for q in r.get("ghosts", []):
-		_ghost(ci, q.pos, q.face, p.ch, Color(1.0, 0.85, 0.75, q.a * mod.a))
+		_ghost(ci, q.pos, q.face, look, Color(1.0, 0.85, 0.75, q.a * mod.a))
 	_draw_px(ci, px, r, p, t, mod, weapon)
 
 static func _ghost(ci: CanvasItem, pos: Vector2, face: float, id: String, col: Color) -> void:

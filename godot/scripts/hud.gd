@@ -357,7 +357,7 @@ func _ult_gauge(c: Vector2, r: float, show_key: bool) -> void:
 		Puppet.fill(self, Puppet.ell(dc + Vector2(-r * 0.12, -r * 0.08), r * 0.06, r * 0.1), Color(1, 1, 1, 0.7), ia, 0)
 	Px.arc(self, c, r * pulse, 0, TAU, 40, INK, 3)
 	if show_key:
-		otext(c + Vector2(r + 8, -8), ch.ult, 13, col if ready else Color(CREAM, 0.7), -1, 3)
+		otext(c + Vector2(r + 8, -8), D.ult_name(me), 13, col if ready else Color(CREAM, 0.7), -1, 3)
 		otext(c + Vector2(r + 8, 10), "R  ·  READY!" if ready else ("ACTIVE" if active else "%d%%" % int(me.ult * 100)), 11, Color("#ffdf5a") if ready else Color(CREAM, 0.7), -1, 3)
 
 func _partner(x0: float, Tp: float) -> void:

@@ -561,8 +561,32 @@ func show_wardrobe(coop_role = "") -> void:
 	v.add_child(label("Wardrobe  ·  " + D.CHARS[sel].name, 32, MUSTARD, 9))
 	v.add_child(label("Buy an outfit once, wear it on any chef. Just for looks!", 14, CREAM, 4))
 	v.add_child(_stars_label())
-	var r = _row(8)
 	var focus_b = null
+	var own_skins = D.SKINS.keys().filter(func(k): return D.SKINS[k].chef == sel)
+	var worn: String = Meta.skin_for(sel)
+	if not own_skins.is_empty():   # legendary skins first: the chef redrawn, its ult restyled (one wide card each)
+		var sr = _row(8)
+		for id in own_skins:
+			var sd: Dictionary = D.SKINS[id]
+			var owned: bool = Meta.skins_owned.get(id, false)
+			var card = PanelContainer.new()
+			var sb = Art.box(); sb.bg_color = Color(0.2, 0.12, 0.04, 0.92); sb.set_corner_radius_all(6); sb.set_border_width_all(3)
+			sb.border_color = MUSTARD if worn == id else Color("#ff9a2e")
+			sb.content_margin_left = 6; sb.content_margin_right = 12; sb.content_margin_top = 4; sb.content_margin_bottom = 6
+			card.add_theme_stylebox_override("panel", sb); sr.add_child(card)
+			var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 8); card.add_child(h)
+			h.add_child(_chef_pic(sel, "", Vector2(92, 104), 1.3, id))
+			var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 2); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.custom_minimum_size.x = 190; h.add_child(c)
+			c.add_child(label("LEGENDARY SKIN", 11, Color("#ff9a2e"), 3))
+			c.add_child(label(sd.name, 18, CREAM, 4))
+			c.add_child(label(sd.title, 11, Color(CREAM, 0.7), 3))
+			c.add_child(label("ULT: " + sd.ult, 12, Color(sd.col), 3))
+			var b = button("Take off" if worn == id else ("Wear" if owned else "★ %d" % sd.cost), MUSTARD if worn == id else (MINT if owned else CREAM), 16, INK)
+			b.disabled = not owned and Meta.stars < sd.cost
+			b.pressed.connect(_pick_skin.bind("" if worn == id else id, coop_role)); c.add_child(b)
+			if focus_b == null and not b.disabled: focus_b = b
+	if worn != "": v.add_child(label("Outfits show again when the skin is off.", 12, Color(CREAM, 0.7), 3))
+	var r = _row(8)
 	var wearing = Meta.outfit_for(sel)
 	for id in D.OUTFITS:
 		var d: Dictionary = D.OUTFITS[id]
@@ -585,18 +609,23 @@ func show_wardrobe(coop_role = "") -> void:
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	(focus_b if focus_b else back).grab_focus()
 
+func _pick_skin(id: String, coop_role: String) -> void:
+	Snd.sfx("buy" if Meta.pick_skin(sel, id) else "deny")
+	main.on_pick(sel)   # a ready co-op guest re-sends its look
+	show_wardrobe(coop_role)
+
 func _pick_outfit(id: String, coop_role: String) -> void:
 	Snd.sfx("buy" if Meta.pick_outfit(sel, id) else "deny")
 	main.on_pick(sel)   # a ready co-op guest re-sends its look
 	show_wardrobe(coop_role)
 
 ## A chef puppet idling in an outfit, feet near the bottom (redrawn every frame with the other menu puppets).
-func _chef_pic(ch: String, outfit: String, size: Vector2, s: float) -> Control:
+func _chef_pic(ch: String, outfit: String, size: Vector2, s: float, skin = "") -> Control:
 	var box = Control.new(); box.custom_minimum_size = size; box.size = size; box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER   # a wide column must not stretch it (the chef is drawn at its centre)
 	var c = Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.position = Vector2(size.x / 2, size.y * 0.93); c.scale = Vector2(s, s)
 	box.add_child(c)
-	var p = Game.Player.new(); p.ch = ch; p.outfit = outfit; p.facing = 1; p.aim = 0.3; p.weapons = [D.CHARS[ch].weapon]
+	var p = Game.Player.new(); p.ch = ch; p.outfit = outfit; p.skin = skin; p.facing = 1; p.aim = 0.3; p.weapons = [D.CHARS[ch].weapon]
 	c.draw.connect(_draw_chef_pic.bind(c, p, {}))
 	_anim_pics.append(c)
 	return box
@@ -701,7 +730,7 @@ func show_chars(coop_role = "") -> void:
 		var sb = Art.box(); sb.bg_color = CREAM if open else Color("#8a7f8c"); sb.border_color = INK; sb.set_border_width_all(4); sb.set_corner_radius_all(6)
 		var sbs = sb.duplicate(); sbs.border_color = Color(D.CHARS[id].col); sbs.set_border_width_all(6)
 		b.add_theme_stylebox_override("normal", sb); b.add_theme_stylebox_override("hover", sb); b.add_theme_stylebox_override("pressed", sbs); b.add_theme_stylebox_override("focus", sbs)
-		var pic = _chef_pic(id, Meta.outfit_for(id), Vector2(90, 94) * ck, 1.05 * ck)
+		var pic = _chef_pic(id, Meta.outfit_for(id), Vector2(90, 94) * ck, 1.05 * ck, Meta.skin_for(id))
 		pic.position = Vector2(3, 0) * ck
 		if not open: pic.modulate = Color(0.1, 0.07, 0.12, 0.85)
 		b.add_child(pic)
@@ -710,7 +739,8 @@ func show_chars(coop_role = "") -> void:
 		b.pressed.connect(_pick_chef.bind(id, coop_role))
 		cards.add_child(b)
 	var c: Dictionary = D.CHARS[sel]
-	var info = label("%s - %s\n%d hearts · starts with %s · swings a %s\n%s\nULT: %s (charges %s) - %s\nPET: %s the %s (change it on the Pets screen)" % [c.name, c.title, c.hp / 2, D.WEAPONS[c.weapon].name, D.MELEE[sel].name.to_lower(), c.passive, c.ult, D.ult_speed(c), c.ult_desc, D.PETS[Meta.pet].name, D.PETS[Meta.pet].what.to_lower()], 14, CREAM, 5)
+	var sk: Dictionary = D.SKINS.get(Meta.skin_for(sel), {})   # a worn legendary skin renames the chef and its ult
+	var info = label("%s - %s\n%d hearts · starts with %s · swings a %s\n%s\nULT: %s (charges %s) - %s\nPET: %s the %s (change it on the Pets screen)" % [sk.get("name", c.name), sk.get("title", c.title), c.hp / 2, D.WEAPONS[c.weapon].name, D.MELEE[sel].name.to_lower(), c.passive, sk.get("ult", c.ult), D.ult_speed(c), sk.get("ult_desc", c.ult_desc), D.PETS[Meta.pet].name, D.PETS[Meta.pet].what.to_lower()], 14, CREAM, 5)
 	info.custom_minimum_size = Vector2(600, 0); v.add_child(info)
 	if Meta.spice_max > 0 and coop_role != "guest" and not main.daily_run: _spice_row(v, coop_role)
 	var r = _row(14)
@@ -777,7 +807,7 @@ func show_story(id: String) -> void:
 	var s: Dictionary = D.STORIES[id]
 	var done: int = int(Meta.story.get(id, 0))
 	var v = _column(8)
-	v.add_child(_chef_pic(id, Meta.outfit_for(id), Vector2(110, 104), 1.3))
+	v.add_child(_chef_pic(id, Meta.outfit_for(id), Vector2(110, 104), 1.3, Meta.skin_for(id)))
 	v.add_child(label("%s's Story" % D.short_name(id), 30, Color(D.CHARS[id].col).lightened(0.45), 8))
 	var first: Button = null
 	for i in D.STORY_LV.size():
@@ -807,7 +837,7 @@ func show_chapter(id: String, i: int, after = null) -> void:
 	var ch: Dictionary = D.STORIES[id].chapters[i]
 	var v = _column(8)
 	if after is Callable: v.add_child(label("Mission complete!", 40, MUSTARD, 10))
-	v.add_child(_chef_pic(id, Meta.outfit_for(id), Vector2(120, 110), 1.4))
+	v.add_child(_chef_pic(id, Meta.outfit_for(id), Vector2(120, 110), 1.4, Meta.skin_for(id)))
 	v.add_child(label("%s  ·  Chapter %d" % [D.CHARS[id].name, i + 1], 17, Color(D.CHARS[id].col).lightened(0.45), 5))
 	v.add_child(label(ch.title, 32, CREAM, 8))
 	var t = label(ch.text, 18, CREAM, 5)

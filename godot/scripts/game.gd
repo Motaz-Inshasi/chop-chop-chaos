@@ -84,6 +84,7 @@ class Player:
 	var pet = ""         # D.PETS id of the pet following this chef
 	var wlv = {}         # weapon key -> upgrade level, 0..D.WEAPON_MAX_LV
 	var outfit = ""      # D.OUTFITS id this chef wears (looks only)
+	var skin = ""        # D.SKINS id: a legendary skin redraws the chef and restyles its ult (looks only)
 	var mitt = false      # Oven Mitts perk: blocks the first hit of a fight
 	var second_used = false   # Second Chance perk spent
 	var energy = D.ENERGY_MAX
@@ -213,7 +214,7 @@ var tut_n = 0.0      # progress inside the step (distance walked, dashes/ults wh
 var story = {}       # this run's story mission {ch, lv, key, need, n} (D.STORIES); {} in a normal run
 var story_src = ""   # the shot landing right now ("bank" once it bounced), for story missions
 const TUT = ["move", "shoot", "dash", "weapon", "ult", "go"]
-const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv", "outfit", "second_used"]   # the chef's kit a saved run keeps
+const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv", "outfit", "skin", "second_used"]   # the chef's kit a saved run keeps
 var daily_seed = 0   # daily runs reseed every floor from this, so everyone gets the same floors
 var t = 0.0
 var hitstop = 0.0
@@ -287,6 +288,8 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 		if u.get("potion", 0) and p.belt.size() < D.BELT_MAX: p.belt.append("heal")
 		p.pet = u.get("pet", "")   # each phone sends its own pet with its upgrades
 		p.outfit = u.get("outfit", "")
+		var sk = str(u.get("skin", ""))
+		p.skin = sk if D.SKINS.get(sk, {}).get("chef", "") == p.ch else ""
 		var cw = str(u.get("craft", ""))
 		if D.WEAPONS.has(cw) and not p.weapons.has(cw): p.weapons.append(cw); p.wi = p.weapons.size() - 1   # built at the lobby's workbench
 		stats.coins += 15 * int(u.get("tips", 0))
@@ -2953,7 +2956,7 @@ func _snapshot() -> Array:
 	var flags = ""
 	for r in rooms: flags += str(int(r.seen) | (int(r.visited) << 1) | (int(r.cleared) << 2))
 	var tu = []
-	for tt in turrets: tu.append([tt.pos, tt.t, tt.max, tt.recoil, tt.get("kind", "")])
+	for tt in turrets: tu.append([tt.pos, tt.t, tt.max, tt.recoil, tt.get("kind", ""), tt.get("art", "pot")])
 	var mo = []
 	for m in mortars: mo.append([m.s, m.e, m.t, m.dur, m.col.to_html()])
 	var hz = []
@@ -3136,7 +3139,7 @@ func apply_snapshot(s: Array) -> void:
 	for n in s[17]: Snd.sfx(n)
 	if s[18] > 0: shake = maxf(shake, s[18])
 	turrets = []
-	for a in s[19]: turrets.append({"pos": a[0], "t": a[1], "max": a[2], "recoil": a[3], "kind": a[4]})
+	for a in s[19]: turrets.append({"pos": a[0], "t": a[1], "max": a[2], "recoil": a[3], "kind": a[4], "art": a[5]})
 	strikes = []
 	for a in s[26]: strikes.append({"pos": a[0], "t": a[1], "dur": a[2], "r": a[3]})
 	combo = s[28][0]; combo_t = s[28][1]
