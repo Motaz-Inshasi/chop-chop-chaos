@@ -48,6 +48,16 @@ func _draw_all() -> void:
 			var k = minf(1.0, b.life / 0.4)
 			ellipse(b.pos, b.r + 6, (b.r + 6) * 0.45, Color(0.16, 0.1, 0.24, 0.7 * k))
 			ellipse(b.pos + Vector2(-b.r * 0.4, -2), b.r * 0.3, b.r * 0.1, Color(0.55, 0.45, 0.72, 0.55 * k))
+		elif b.kind == "stink":   # Stinky Cheese Bomb: a lumpy yellow-green cloud, puffing
+			var k = minf(1.0, b.life / 0.5) * minf(1.0, b.age / 0.2)
+			ellipse(b.pos, b.r, b.r * 0.45, Color(0.7, 0.78, 0.25, 0.22 * k))
+			for i in 6:
+				var ca = i * TAU / 6 + game.t * 0.5
+				Px.circle(self, b.pos + Vector2(cos(ca) * b.r * 0.6, sin(ca) * b.r * 0.25 - 12), b.r * 0.3 + sin(game.t * 3 + i) * 3, Color(0.76, 0.84, 0.32, 0.27 * k))
+			for i in 3:   # stink lines rising
+				var sx: float = b.pos.x + (i - 1) * b.r * 0.45
+				var sy: float = b.pos.y - 20 - fmod(game.t * 30 + i * 13, 40)
+				for j in 4: Px.circle(self, Vector2(sx + sin(sy * 0.15 + j) * 4, sy - j * 5), 2.0, Color(0.55, 0.65, 0.2, 0.6 * k))
 	_draw_floor_hazards()
 	for m in g.mortars:
 		var k: float = m.t / m.dur
@@ -100,6 +110,7 @@ func _draw_all() -> void:
 				elif it[2].get("kind", "") == "helper": _draw_helper(it[2])
 				elif it[2].get("kind", "") == "shaker": _draw_shaker(it[2])
 				elif it[2].get("kind", "") == "cooker": _draw_cooker(it[2])
+				elif it[2].get("kind", "") == "decoy": _draw_decoy(it[2])
 				else: _draw_pot(it[2])
 			10: _draw_cleavers(it[2])
 			11: _draw_pan(it[2])
@@ -455,6 +466,14 @@ func _draw_cooker(tt: Dictionary) -> void:
 	Art.draw(self, "pb_cooker", p + Vector2(0, -10 + sin(t * 9) * 1.0), 0, false, 0, Vector2.ONE * 1.3, Color(1, 1, 1, fade))
 	Px.arc(self, p + Vector2(0, -38), 6, -PI / 2, -PI / 2 + TAU * tt.t / tt.max, 16, Color(Color("#ffb070"), fade), 2)
 
+## Cardboard Chef Cutout: a flat chef on a stand that wobbles when hit, with its time running out over it.
+func _draw_decoy(tt: Dictionary) -> void:
+	var p: Vector2 = tt.pos
+	var a = clampf(tt.t / 0.3, 0, 1)
+	shadow(p, 16, 5, 0.3 * a)
+	Art.draw(self, "pb_cutout", p + Vector2(0, -30), 0, false, sin(game.t * 40) * tt.recoil * 0.2, Vector2.ONE, Color(1, 1, 1, a))
+	Px.arc(self, p + Vector2(0, -76), 6, -PI / 2, -PI / 2 + TAU * tt.t / tt.max, 16, Color(Color("#ffdf5a"), a), 2)
+
 ## Kitchen Timer on a veggie or boss: the timer and its dial running out (k: share of the time left); it shakes near the end.
 func _draw_timer(at: Vector2, k: float) -> void:
 	if k < 0.25: at.x += sin(game.t * 60) * 1.5
@@ -563,6 +582,7 @@ func _draw_enemy(e) -> void:
 	var t: float = game.t
 	shadow(e.pos, e.r, e.r * 0.35)
 	var sc =Vector2.ONE * (1.2 if e.elite else 1.0)
+	sc *= e.r / (e.base_r * (1.2 if e.elite else 1.0))   # Reduction Sauce boils it down
 	if e.hit_t > 0:
 		var hk: float = e.hit_t / 0.12
 		sc *= Vector2(1 + hk * 0.22, 1 - hk * 0.16)
@@ -617,6 +637,10 @@ func _draw_enemy(e) -> void:
 			var hq: Vector2 = Px.snap(e.pos + Vector2(-e.r * 0.7 + i * e.r * 0.35, -e.r * (1.2 + 0.3 * (i % 2))))
 			draw_rect(Rect2(hq - Vector2(2, 2), Vector2(6, 10)), INK); draw_rect(Rect2(hq, Vector2(2, 6)), Color("#ffd34d"))
 	if e.timer_t > 0: _draw_timer(e.pos + Vector2(0, -e.r * 2 - 30), e.timer_t / D.WEAPONS.timer.timer.t)
+	if e.fear_t > 0:   # Stinky Cheese Bomb: a sweat drop
+		var sq: Vector2 = e.pos + Vector2(e.r * 0.9, -e.r * 2.0 + sin(t * 12) * 2)
+		draw_colored_polygon(PackedVector2Array([sq + Vector2(-5, 1), sq + Vector2(0, -9), sq + Vector2(5, 1)]), INK); Px.circle(self, sq + Vector2(0, 2), 5.0, INK)
+		draw_colored_polygon(PackedVector2Array([sq + Vector2(-3, 1), sq + Vector2(0, -6), sq + Vector2(3, 1)]), Color("#9fe0ff")); Px.circle(self, sq + Vector2(0, 2), 3.5, Color("#9fe0ff"))
 	if e.elite and e.state != "spawn": Art.draw(self, "crown", e.pos + Vector2(0, -e.base_r * CROWN_Y.get(e.type, 2.4) * 1.2 - 4 + sin(t * 4) * 1.5 - rg.get("top", 0.0) * 0.05))
 	if game.any_pw("freeze") and e.state != "spawn":
 		_star(e.pos + Vector2(e.r * 0.6, -e.r * 1.8), 4 + sin(t * 6 + e.wob) * 2, Color.WHITE)

@@ -360,6 +360,98 @@ def tipflip():
     p.line([(7, 5), (7, 8)], "#ffffff").line([(21, 8), (26, 8)], "#ffe8a0")
     return p.im
 
+# ---------------------------------------------------------------- batch 5 guns (kitchen tricks)
+def stinkbomb():
+    p = Px(38, 20)
+    grip(p, 7, "#5a3a24")
+    p.poly([(4, 14), (23, 14), (23, 5), (4, 11)], "#e8d050").rect(23, 8, 28, 11, "#8a929e")
+    p.outline()
+    p.line([(5, 11), (22, 6)], "#fff4b0").ell(8, 11, 10, 13, "#c8a830").ell(14, 9, 16, 11, "#c8a830").dot(19, 11, "#c8a830").dot(20, 8, "#c8a830")
+    p.dot(13, 3, "#8ab040").dot(14, 2, "#8ab040").dot(13, 1, "#8ab040").dot(18, 2, "#8ab040").dot(19, 1, "#8ab040")
+    return p.im
+
+def cutter():
+    p = Px(38, 20)
+    grip(p, 7, "#3a3440")
+    p.rect(4, 5, 19, 14, "#4a7ac8").rect(19, 8, 23, 11, "#c8ccd4").poly(star(28, 9.5, 5.5, 2.4), "#d8dee6")
+    p.outline()
+    p.line([(5, 6), (18, 6)], "#8ab0f0").ell(8, 8, 14, 12, "#e8b070").dot(10, 9, "#8a5a36").dot(12, 11, "#8a5a36").poly(star(28, 9.5, 3, 1.3), "#e8b070")
+    return p.im
+
+def saucepan():
+    p = Px(38, 20)
+    p.rect(1, 9, 9, 11, "#3a3440").rect(9, 5, 24, 14, "#c8ccd4").poly([(24, 6), (30, 8), (24, 10)], "#c8ccd4")
+    p.outline()
+    p.rect(10, 5, 23, 7, "#d8442a").line([(10, 12), (23, 12)], "#9aa0aa").dot(12, 9, "#ffffff").dot(13, 9, "#ffffff").dot(27, 8, "#d8442a").dot(28, 8, "#d8442a")
+    return p.im
+
+def dynamo():
+    p = Px(38, 20)
+    grip(p, 7, "#5a3a24")
+    p.rect(4, 8, 15, 11, "#c8ccd4").ell(8, 1, 15, 8, "#e8c040")
+    p.line([(15, 9), (20, 5), (27, 6), (30, 9), (27, 13), (20, 14), (15, 10)], "#d8dee6").line([(15, 9), (30, 9)], "#d8dee6")
+    p.outline()
+    p.dot(11, 4, "#8a6a20").dot(9, 2, "#fff0a0").dot(14, 6, "#fff0a0").line([(5, 9), (14, 9)], "#ffffff")
+    return p.im
+
+def boiler():
+    p = Px(38, 20)
+    grip(p, 7, "#3a3440")
+    p.rect(4, 9, 22, 15, "#5a7ab0").rect(6, 3, 20, 9, "#c8ccd4").rect(22, 7, 27, 10, "#5a5a66")
+    p.outline()
+    p.line([(5, 10), (21, 10)], "#8ab0e0").line([(7, 4), (19, 4)], "#ffffff").dot(12, 6, "#9fd8ff").dot(15, 7, "#9fd8ff")
+    p.dot(10, 1, "#ffffff").dot(11, 0, "#ffffff").dot(15, 1, "#ffffff")
+    return p.im
+
+def reduction():
+    p = Px(38, 20)
+    grip(p, 7, "#3a3440")
+    p.rect(4, 5, 18, 14, "#5a1a34").rect(18, 7, 22, 12, "#5a1a34").poly([(22, 8), (29, 9), (29, 10), (22, 11)], "#e8e0d0")
+    p.outline()
+    p.rect(7, 8, 14, 12, "#f4e8d0").line([(8, 10), (13, 10)], "#8a3a5a").line([(5, 6), (17, 6)], "#8a3a5a").dot(28, 9, "#ffffff")
+    return p.im
+
+def cutout_box():
+    p = Px(38, 20)
+    grip(p, 7, "#5a3a24")
+    p.rect(4, 3, 24, 15, "#c89a60")
+    p.outline()
+    p.ell(10, 4, 13, 7, "#ffffff").ell(13, 3, 16, 6, "#ffffff").ell(16, 4, 19, 7, "#ffffff").rect(11, 6, 18, 9, "#ffffff")
+    p.rect(4, 12, 24, 13, "#e8d8a0").line([(5, 4), (23, 4)], "#e0b880")
+    return p.im
+
+def juicer():
+    p = Px(38, 20)
+    grip(p, 7, "#3a3440")
+    p.rect(4, 8, 22, 14, "#e8eef4").ell(6, 1, 18, 9, "#e8502a").rect(22, 8, 28, 11, "#c8ccd4")
+    p.outline()
+    p.rect(5, 10, 21, 13, "#c8283a").ell(8, 3, 16, 8, "#a8182a").line([(12, 3), (12, 8)], "#ff9a7a").line([(9, 5), (15, 5)], "#ff9a7a")
+    p.dot(27, 8, "#ffffff").dot(27, 11, "#ffffff").line([(5, 9), (21, 9)], "#ffffff")
+    return p.im
+
+def star(cx, cy, ro, ri, n=5):
+    import math
+    return [(cx + (ro if i % 2 == 0 else ri) * math.cos(-math.pi / 2 + i * math.pi / n), cy + (ro if i % 2 == 0 else ri) * math.sin(-math.pi / 2 + i * math.pi / n)) for i in range(2 * n)]
+
+def ghosted(im):
+    """A pale, see-through copy (the Double Boiler's second shot)."""
+    px = im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, b, a = px[x, y]
+            if a: px[x, y] = ((r + 255) // 2, (g + 255) // 2, (b + 255) // 2, 150)
+    return im
+
+def cardboard_chef():
+    p = Px(18, 30)
+    p.ell(4, 0, 13, 6, "#c89a60").rect(5, 4, 12, 8, "#c89a60").ell(4, 7, 13, 15, "#c89a60").rect(2, 15, 15, 26, "#c89a60").rect(6, 26, 11, 28, "#a87a40")
+    p.outline()
+    p.ell(5, 1, 12, 5, "#ffffff").rect(6, 5, 11, 7, "#ffffff").ell(5, 8, 12, 14, "#f4c8a0")
+    p.dot(7, 10, O).dot(10, 10, O).line([(7, 12), (10, 12)], O).dot(6, 11, "#ff9a8a").dot(11, 11, "#ff9a8a")
+    p.rect(3, 16, 14, 25, "#ffffff").rect(6, 15, 11, 16, "#ef4b3f").dot(8, 19, "#9aa4b0").dot(8, 22, "#9aa4b0")
+    p.line([(3, 20), (5, 21)], "#d8d0c0").line([(14, 20), (12, 21)], "#d8d0c0").line([(2, 15), (2, 26)], "#a87a40")
+    return p.im
+
 # ---------------------------------------------------------------- shots (centred, pointing right)
 def shot(w, h, build):
     p = Px(w, h); build(p); return p.im
@@ -404,6 +496,15 @@ SHOTS = {
     "gingerbread": lambda: shot(11, 13, lambda p: (p.ell(3, 1, 7, 5, "#c87a3a"), p.rect(3, 5, 7, 9, "#c87a3a"), p.rect(1, 5, 9, 6, "#c87a3a"), p.rect(3, 9, 4, 11, "#c87a3a"), p.rect(6, 9, 7, 11, "#c87a3a"),
                                                    p.outline(), p.dot(4, 3, "#ffffff"), p.dot(6, 3, "#ffffff"), p.dot(5, 6, "#ef4b3f"), p.dot(5, 8, "#6cc456"), p.dot(1, 5, "#ffffff"), p.dot(9, 5, "#ffffff"))),
     "tipflip": lambda: shot(9, 9, lambda p: (p.ell(1, 1, 7, 7, "#ffd23d"), p.outline(), p.line([(3, 3), (3, 5)], "#fff4b0"), p.dot(5, 4, "#c89a20"), p.dot(5, 5, "#c89a20"))),
+    "stinkbomb": lambda: shot(12, 10, lambda p: (p.poly([(1, 8), (10, 8), (10, 2), (1, 6)], "#e8d050"), p.outline(), p.line([(2, 6), (9, 3)], "#fff4b0"), p.dot(4, 7, "#c8a830"), p.dot(7, 5, "#c8a830"), p.dot(8, 7, "#c8a830"))),
+    "cutter": lambda: shot(13, 13, lambda p: (p.poly(star(6, 6.5, 5.5, 2.4), "#d8dee6"), p.outline(), p.poly(star(6, 6.5, 3, 1.3), "#e8b070"), p.dot(6, 2, "#ffffff"))),
+    "saucepan": lambda: shot(11, 8, lambda p: (p.ell(2, 1, 9, 6, "#d8442a"), p.poly([(0, 4), (3, 2), (3, 5)], "#d8442a"), p.outline(), p.dot(6, 2, "#ff9a7a"), p.dot(7, 2, "#ff9a7a"))),
+    "dynamo": lambda: shot(9, 9, lambda p: (p.ell(1, 1, 7, 7, "#ffe8a0"), p.outline(), p.ell(3, 3, 5, 5, "#c8a030"), p.dot(2, 4, "#ffffff"), p.dot(6, 4, "#ffffff"), p.dot(4, 1, "#ffffff"))),
+    "boiler": lambda: shot(10, 7, lambda p: (p.ell(1, 1, 6, 5, "#9fd8ff"), p.poly([(5, 1), (8, 3), (5, 5)], "#9fd8ff"), p.outline(), p.dot(3, 2, "#ffffff"))),
+    "boiler_ghost": lambda: ghosted(shot(10, 7, lambda p: (p.ell(1, 1, 6, 5, "#9fd8ff"), p.poly([(5, 1), (8, 3), (5, 5)], "#9fd8ff"), p.outline(), p.dot(3, 2, "#ffffff")))),
+    "reduction": lambda: shot(10, 7, lambda p: (p.ell(1, 1, 6, 5, "#8a3a5a"), p.poly([(5, 1), (8, 3), (5, 5)], "#8a3a5a"), p.outline(), p.dot(3, 2, "#c86a8a"))),
+    "cutout": cardboard_chef,
+    "juicer": lambda: shot(11, 6, lambda p: (p.ell(1, 1, 6, 4, "#e8502a"), p.poly([(5, 1), (9, 2), (9, 3), (5, 4)], "#e8502a"), p.outline(), p.dot(3, 2, "#ff9a6a"))),
 }
 GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, "onigiri": onigiri, "takoyaki": takoyaki,
         "nori": nori, "eel": eel, "sashimi": sashimi, "fugu": fugu, "dragonroll": dragonroll, "harpoon": harpoon,
@@ -412,7 +513,9 @@ GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, 
         "duo": duo, "potlid": potlid, "freezer": freezer, "revolver": revolver, "spore": spore, "skillet": skillet,
         "toaster": toaster, "sourdough": sourdough, "mirror": mirror, "pantry": pantry_cannon,
         "grater": grater, "timer": kitchen_timer, "bolas": bolas, "vacuum": vacuum, "flipper": flipper, "cooker": cooker,
-        "gingerbread": gingerbread, "tipflip": tipflip}
+        "gingerbread": gingerbread, "tipflip": tipflip,
+        "stinkbomb": stinkbomb, "cutter": cutter, "saucepan": saucepan, "dynamo": dynamo, "boiler": boiler, "reduction": reduction,
+        "cutout": cutout_box, "juicer": juicer}
 
 if __name__ == "__main__":
     path = os.path.join(OUT, "extra.json")

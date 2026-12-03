@@ -290,11 +290,21 @@ static func _cooker_tick(g, tt: Dictionary, dt: float) -> void:
 	for e in g.enemies.duplicate():
 		if not e.dead and e.state != "spawn" and e.pos.distance_to(tt.pos) < w.cooker.r: g.damage_enemy(e, w.dmg * dm, Vector2.ZERO, false, o, true)
 
+## Cardboard Chef Cutout: broken or out of time, it bursts into confetti that dazes the veggies around it.
+static func _decoy_burst(g, tt: Dictionary) -> void:
+	var c: Vector2 = tt.pos + Vector2(0, -26)
+	var dc: Dictionary = D.WEAPONS.cutout.decoy
+	g.explode_at(c, dc.r, tt.dmg, Color("#ffdf5a"), tt.owner, dc.stun, false)
+	for i in 24: g.add_part({"pos": c, "vel": Vector2.from_angle(g.rng.randf() * TAU) * g.rng.randf_range(120, 320), "type": "confetti", "size": g.rng.randf_range(5, 9), "life": 0.9, "col": Color(D.SPRINKLES.pick_random()), "drag": 2.0})
+	g.add_part({"pos": c, "type": "ring", "size": dc.r, "life": 0.35, "col": Color("#ffdf5a")})
+	g.sfx("pop"); g.float_text(c + Vector2(0, -44), "TA-DA!", Color("#ffdf5a"), 0.9, 18)
+
 static func update_turrets(g, dt: float) -> void:
 	for i in range(g.turrets.size() - 1, -1, -1):
 		var tt: Dictionary = g.turrets[i]
 		tt.t -= dt; tt.cd -= dt; tt.recoil = maxf(0, tt.recoil - dt * 6)
 		if tt.t <= 0:
+			if tt.get("kind", "") == "decoy": _decoy_burst(g, tt)
 			for k in 8: g.puff(tt.pos + Vector2(g.rng.randf_range(-20, 20), -10 + g.rng.randf_range(-10, 10)), Color.WHITE, 1.0)
 			g.turrets.remove_at(i)
 			continue
@@ -312,6 +322,9 @@ static func update_turrets(g, dt: float) -> void:
 			continue
 		if tt.get("kind", "") == "cooker":
 			_cooker_tick(g, tt, dt)
+			continue
+		if tt.get("kind", "") == "decoy":   # Cardboard Chef Cutout: just stands there, soaking up veggie attention
+			tt.inv -= dt
 			continue
 		var drone = tt.get("kind", "") == "drone"
 		if drone:   # pizza drone: circles its chef

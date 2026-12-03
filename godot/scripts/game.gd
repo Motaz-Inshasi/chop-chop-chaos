@@ -76,6 +76,8 @@ class Player:
 	var mark_t = 0.0
 	var duo_n = 0        # shots fired: Salt & Pepper Duo (every second one is pepper), Pantry Cannon (which ingredient is next)
 	var dough = 0        # Sourdough Starter: veggies it finished this floor
+	var wind = 0.0       # Egg Beater Dynamo: 0..1, wound up by moving since the last shot
+	var juice = 0        # Blood Orange Juicer: veggies it chopped toward the next half heart
 	var held_shots = 0   # Pot Lid: veggie shots caught, thrown back on the next bash
 	var ammo = 0         # Spice Rack Revolver: shots left (0 with no reload running: a full cylinder on the next shot)
 	var reload_t = 0.0
@@ -154,6 +156,10 @@ class Enemy:
 	var timer_dmg = 0.0
 	var timer_owner = null
 	var air_t = 0.0      # Pancake Flipper: up in the air (stunned, takes more damage)
+	var fear_t = 0.0     # Stinky Cheese Bomb: running from the stink (no fighting)
+	var fear_from = Vector2()
+	var boil_n = 0       # Reduction Sauce: hits toward boiling down
+	var shrink_t = 0.0   # ...boiled down: small, slow, and squashed by a chef stepping on it
 	var target = Vector2()
 
 class Bullet:
@@ -1058,6 +1064,10 @@ func update_player(p: Player, dt: float) -> void:
 		var cw: Dictionary = D.WEAPONS[sk]
 		if cw.has("spin") and p.inp.fire and p.dash_t <= 0: p.spin = minf(1.0, p.spin + dt / cw.spin.t)
 		else: p.spin = maxf(0.0, p.spin - dt / 0.6)
+		if cw.has("dynamo"):   # Egg Beater Dynamo: moving (dashing most of all) winds it up
+			var w0: float = p.wind
+			p.wind = minf(1.0, p.wind + p.vel.length() * dt / cw.dynamo.dist)
+			if p.wind >= 1.0 and w0 < 1.0: sfx("tink"); float_text(p.pos + Vector2(0, -84), "WOUND UP!", Color("#ffe8a0"), 0.8, 15)
 		if cw.has("guard") and p.inp.fire and p.dash_t <= 0: _guard_block(p, cw)   # before the bash, so the lid catches what the bash would cut
 		if cw.has("vac") and p.dash_t <= 0:   # Crumb Vacuum: held, it sucks shots in; let go, they all fly back
 			if p.inp.fire: _vac_catch(p, cw)
@@ -1173,6 +1183,8 @@ func fire_weapon(p: Player) -> void:
 	if w.has("feed"):   # Sourdough Starter: fed by this floor's kills
 		var fk: float = minf(w.feed.max, p.dough * w.feed.per)
 		dmul *= 1.0 + fk; rmul *= 1.0 + 0.4 * fk / w.feed.max
+	if w.has("dynamo"):   # Egg Beater Dynamo: the wind-up goes into this shot
+		dmul *= 1.0 + w.dynamo.mul * p.wind; rmul *= 1.0 + 0.6 * p.wind; p.wind = 0.0
 	if w.has("strike"): _call_meteors(p, w, n, dmul, rmul, hand)
 	elif w.has("beam"):
 		if w.beam.has("bounce"): _mirror_beam(p, w, dmul, rmul, hand)
@@ -1184,7 +1196,7 @@ func fire_weapon(p: Player) -> void:
 	elif w.has("slam"): _slam(p, w, dmul, rmul)
 	elif w.has("rush"): _rush(p, w, dmul, rmul)
 	elif w.has("flail"): _flail(p, w, dmul, rmul)
-	elif w.has("drone") or w.has("turret") or w.has("cooker"): _deploy_drone(p, w)
+	elif w.has("drone") or w.has("turret") or w.has("cooker") or w.has("decoy"): _deploy_drone(p, w, dmul)
 	elif w.has("vac"): _vac(p, w, dmul, rmul, hand)
 	else:
 		for i in n:
@@ -1225,6 +1237,11 @@ func fire_weapon(p: Player) -> void:
 				b.vel += side; b.mate = m; m.mate = b; b.cut = {}
 				pbul.append(m)
 			pbul.append(b)
+			if w.has("echo"):   # Double Boiler: the same shot again, from the same spot, a moment later
+				var c = Bullet.new()
+				c.pos = b.pos; c.vel = b.vel; c.r = b.r; c.r0 = b.r; c.dmg = b.dmg * w.echo.mul; c.dmg_mul = dmul * w.echo.mul; c.life = b.life; c.kind = b.kind; c.key = "boiler_ghost"
+				c.w = w; c.col = b.col; c.pierce = b.pierce; c.bounce = b.bounce; c.rot = b.rot; c.ang = b.ang; c.owner = p
+				later(w.echo.delay, _echo_shot.bind(c, room))
 	p.recoil = w.kick; p.muzzle_t = 0.0 if w.has("melee") else 0.06   # a melee weapon's swing reads p.recoil
 	if w.has("shake") and p == me: add_shake(w.shake * ck)
 	if pw(p, "rapid"): add_part({"pos": hand, "vel": Vector2(cos(p.aim) * 60 + rng.randf_range(-30, 30), -rng.randf_range(40, 90)), "type": "ember", "size": rng.randf_range(2, 3.5), "life": 0.35, "col": Color("#ff7a2f"), "drag": 1.0})
@@ -1350,11 +1367,11 @@ func _toast_hop(b: Bullet) -> void:
 
 ## Pizza drones are turrets that follow their chef; salt shakers stay where they're planted. At the cap, firing
 ## refreshes the oldest one instead (a shaker also moves to the chef's feet).
-func _deploy_drone(p: Player, w: Dictionary) -> void:
-	var kind = "drone" if w.has("drone") else ("cooker" if w.has("cooker") else "shaker")
-	var cfg: Dictionary = w.drone if w.has("drone") else (w.cooker if w.has("cooker") else w.turret)
+func _deploy_drone(p: Player, w: Dictionary, dmul = 1.0) -> void:
+	var kind = "drone" if w.has("drone") else ("cooker" if w.has("cooker") else ("decoy" if w.has("decoy") else "shaker"))
+	var cfg: Dictionary = w.drone if w.has("drone") else (w.cooker if w.has("cooker") else (w.decoy if w.has("decoy") else w.turret))
 	var spot: Vector2 = p.pos
-	if kind == "cooker": spot += Vector2.from_angle(p.aim) * maxf(0.0, ray_len(p.pos, p.aim, cfg.dist + 30.0) - 30.0)   # set down ahead, short of a wall
+	if kind == "cooker" or kind == "decoy": spot += Vector2.from_angle(p.aim) * maxf(0.0, ray_len(p.pos, p.aim, cfg.dist + 30.0) - 30.0)   # set down ahead, short of a wall
 	var mine = []
 	for tt in turrets:
 		if tt.get("kind", "") == kind and tt.owner == p: mine.append(tt)
@@ -1362,10 +1379,13 @@ func _deploy_drone(p: Player, w: Dictionary) -> void:
 		var old = mine[0]
 		for tt in mine:
 			if tt.t < old.t: old = tt
-		old.t = old.max
-		if kind != "drone": old.pos = spot
-		return
-	turrets.append({"kind": kind, "pos": spot, "t": cfg.life, "max": cfg.life, "cd": 0.3, "recoil": 0.0, "owner": p, "ang": rng.randf() * TAU})
+		if kind == "decoy": old.t = 0.0   # the old cutout bursts, and a new one goes up
+		else:
+			old.t = old.max
+			if kind != "drone": old.pos = spot
+			return
+	turrets.append({"kind": kind, "pos": spot, "t": cfg.life, "max": cfg.life, "cd": 0.3, "recoil": 0.0, "owner": p, "ang": rng.randf() * TAU,
+		"dmg": w.dmg * dmul, "hp": cfg.get("hp", 0), "inv": 0.0})
 	for i in 6: puff(p.pos + Vector2(rng.randf_range(-16, 16), -50 if kind == "drone" else -16), Color.WHITE, 0.8)
 
 func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
@@ -2172,6 +2192,43 @@ func update_pbullets(dt: float) -> void:
 			if b.mate != null: b.mate.mate = null; b.mate = null   # one ball down: the string is gone
 			_bullet_end(b)
 
+## Double Boiler: the ghost copy goes out, unless the chef left the room meanwhile.
+func _echo_shot(c: Bullet, rm) -> void:
+	if rm != room or state != "play": return
+	pbul.append(c)
+	add_part({"pos": c.pos, "type": "ring", "size": 16.0, "life": 0.2, "col": Color("#cfefff")})
+
+## Spill-Over Saucepan: damage past a chop pours onto the nearest veggie within r, and on from there, n times at most.
+func _spill(from: Enemy, over: float, n: int, r: float, owner) -> void:
+	var at: Enemy = from
+	while n > 0 and over > 0.05:
+		var best: Enemy = null
+		var bd: float = r * r
+		for e in enemies:
+			if e.dead or e.state == "spawn": continue
+			var dd = at.pos.distance_squared_to(e.pos)
+			if dd < bd: bd = dd; best = e
+		if best == null: return
+		for k in 6: add_part({"pos": at.pos.lerp(best.pos, k / 5.0) + Vector2(0, -best.r - sin(k / 5.0 * PI) * 30), "type": "dot", "size": 4.0, "life": 0.35, "col": Color("#d8442a")})
+		damage_enemy(best, over, best.pos - at.pos, false, owner)
+		float_text(best.pos + Vector2(0, -best.r * 2 - 30), "SPILL!", Color("#ff7a5a"), 0.6, 14)
+		if not best.dead: return
+		over = -best.hp; at = best; n -= 1
+
+## Blood Orange Juicer: each veggie it chops fills the glass; a full glass is half a heart, kept till the chef is hurt.
+func _juice_kill(p: Player, n: int) -> void:
+	p.juice = mini(n, p.juice + 1)
+	if p.juice < n or p.hp >= p.max_hp or p.dead: return
+	p.juice = 0; p.hp += 1; sfx("drink")
+	float_text(p.pos + Vector2(0, -84), "+HALF A HEART", Color("#ff7a4a"), 1.0, 16)
+	for i in 8: add_part({"pos": p.pos + Vector2(rng.randf_range(-16, 16), -rng.randf_range(10, 40)), "vel": Vector2(0, rng.randf_range(-90, -40)), "type": "dot", "size": 3.0, "life": 0.6, "col": Color("#ff7a4a")})
+
+## Cardboard Chef Cutout: a veggie shot or bite chips it (with a short grace between); out of hits, it bursts.
+func _decoy_hit(tt: Dictionary) -> void:
+	if tt.inv > 0: return
+	tt.hp -= 1; tt.inv = 0.25; tt.recoil = 1.0; sfx("bonk")
+	if tt.hp <= 0: tt.t = 0.0
+
 ## String Cheese Bolas: the string between the two balls cuts (and slows) each veggie it crosses, once.
 func _bola_cut(b: Bullet) -> void:
 	var w: Dictionary = b.w
@@ -2287,6 +2344,8 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	if w.has("timer"):
 		if is_boss and not tg.has("timer_t"): tg.timer_t = 0.0; tg.timer_dmg = 0.0; tg.timer_owner = null
 		if tg.timer_t <= 0: tg.timer_t = w.timer.t; tg.timer_dmg = 0.0; tg.timer_owner = b.owner; sfx("tink")
+	if w.has("cutter"):   # Cookie Cutter Shuriken: a share of its full health too (capped by the floor, so pinned test dummies stay fair)
+		dmg += minf(tg.max_hp * (w.cutter.boss if is_boss else w.cutter.pct), w.cutter.cap * hp_scale())
 	if dmg > 0:
 		story_src = "bank" if b.banked else b.key
 		if is_boss: Bosses.damage(self, dmg, crit, false, b.owner)
@@ -2295,6 +2354,8 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 		if w.has("feed") and not is_boss and tg.dead and b.owner != null:   # Sourdough Starter: one more kill to feed on
 			b.owner.dough += 1
 			if b.owner.dough * w.feed.per <= w.feed.max: float_text(tg.pos + Vector2(0, -tg.r * 2 - 30), "+DOUGH", Color("#f0e0b8"), 0.7, 14)
+		if w.has("juice") and not is_boss and tg.dead and b.owner != null: _juice_kill(b.owner, w.juice.n)
+		if w.has("spill") and not is_boss and tg.dead and tg.hp < 0: _spill(tg, -tg.hp, w.spill.n, w.spill.r, b.owner)
 	if shatter:   # the ice bursts (after the hit, so a veggie chopped while frozen counts as frozen): veggies by it take half
 		if not is_boss: tg.frost_t = 0.0; tg.stun_t = 0.0
 		for e in enemies.duplicate():
@@ -2318,12 +2379,20 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	if w.has("shred"):
 		if is_boss and not tg.has("shred"): tg.shred = 0.0; tg.shred_t = 0.0
 		tg.shred = minf(w.shred.max, (tg.shred if tg.shred_t > 0 else 0.0) + w.shred.step); tg.shred_t = w.shred.t
+	if w.has("reduce"):   # Reduction Sauce: n hits boil a veggie down; a boss only slows
+		if is_boss: tg.chill_t = maxf(tg.get("chill_t", 0.0), w.reduce.boss)
+		elif not tg.dead and tg.shrink_t <= 0:
+			tg.boil_n += 1
+			if tg.boil_n >= w.reduce.n:
+				tg.boil_n = 0; tg.shrink_t = w.reduce.t; tg.r *= w.reduce.k; sfx("pop")
+				float_text(tg.pos + Vector2(0, -tg.r * 2 - 30), "REDUCED!", Color("#d86a8a"), 0.8, 16)
 	if is_boss:
 		if w.has("gum"): explode_at(b.pos, w.gum.r, w.gum.dmg * b.dmg_mul, b.col, b.owner)
 		return
 	if w.has("stun"): tg.stun_t = maxf(tg.stun_t, w.stun)
 	if w.has("spore"): _infect(tg, w.spore.t, w.spore.dps * b.dmg_mul, b.owner)
 	if w.has("charm"): tg.charm_t = w.charm
+	if w.has("fear"): tg.fear_t = maxf(tg.fear_t, w.fear); tg.fear_from = b.pos
 	if w.has("gum"):
 		tg.gum_t = w.gum.t; tg.gum_dmg = w.gum.dmg * b.dmg_mul; tg.gum_owner = b.owner; tg.stun_t = maxf(tg.stun_t, w.gum.t)
 	if w.has("pull") and b.owner != null and tg.type != "cone":
@@ -2675,6 +2744,13 @@ func _bullet_end(b: Bullet) -> void:
 		nb.dmg = pd.dps * pd.repeat * b.dmg_mul; nb.dmg_mul = b.dmg_mul; nb.life = pd.t; nb.kind = "puddle"; nb.key = b.key + "_puddle"
 		nb.col = Color(w.col); nb.pierce = 999; nb.owner = b.owner; nb.w = {"col": w.col, "slow": pd.slow, "repeat": pd.repeat}
 		pbul.append(nb)
+	if w.has("stink"):   # Stinky Cheese Bomb: a stink cloud where it lands (drawn on the floor); veggies in it flee
+		var sk: Dictionary = w.stink
+		var nb = Bullet.new()
+		nb.pos = b.pos + Vector2(0, 14); nb.vel = Vector2.ZERO; nb.r = sk.r; nb.r0 = sk.r
+		nb.dmg = sk.dps * sk.repeat * b.dmg_mul; nb.dmg_mul = b.dmg_mul; nb.life = sk.t; nb.kind = "stink"; nb.key = b.key + "_cloud"
+		nb.col = Color(w.col); nb.pierce = 999; nb.owner = b.owner; nb.w = {"col": w.col, "fear": sk.fear, "repeat": sk.repeat}
+		pbul.append(nb); sfx("splat")
 	if w.has("explode"): explode_at(b.pos, w.explode.r, w.explode.dmg * b.dmg_mul, b.col, b.owner, w.explode.get("stun", 0.0), w.explode.get("big", true))
 	if w.has("tip"):   # Tip Flipper: the coin lands where the shot stopped (backed off a wall), to pick back up
 		room.pickups.append(_pickup("coin", "back", b.pos - b.vel.normalized() * 20.0, 180.0, Vector2.ZERO, 6.0))
@@ -2811,6 +2887,7 @@ func eshoot(p: Vector2, a: float, sp: float, kind: String, life = 6.0, split = 0
 func update_ebullets(dt: float) -> void:
 	var walls = pbul.filter(func(q): return q.w.has("wall"))   # Nori Wall sheets
 	var stew = turrets.any(func(q): return q.get("kind", "") == "cooker")
+	var decoys = turrets.filter(func(q): return q.get("kind", "") == "decoy" and q.t > 0)
 	for i in range(ebul.size() - 1, -1, -1):
 		if i >= ebul.size(): continue
 		var b: Bullet = ebul[i]
@@ -2821,6 +2898,9 @@ func update_ebullets(dt: float) -> void:
 		if not dead:
 			for q in walls:
 				if b.pos.distance_to(q.pos) < q.w.wall.r: dead = true; puff(b.pos, Color("#3d5a48"), 0.5); break
+		if not dead:
+			for q in decoys:
+				if b.pos.distance_to(q.pos + Vector2(0, -26)) < b.r + 18: dead = true; _decoy_hit(q); puff(b.pos, Color("#c89a60"), 0.5); break
 		if not dead:
 			for pl in players:
 				if not pl.dead and b.pos.distance_to(pl.pos + Vector2(0, -14)) < b.r + 8 and hurt_player(pl, 1, b.pos):
@@ -2857,8 +2937,11 @@ func move_e(e, d: Vector2) -> bool:
 	return res[1]
 
 func update_enemies(dt: float) -> void:
+	var decoys = turrets.filter(func(q): return q.get("kind", "") == "decoy" and q.t > 0)
 	for e in enemies:
 		var tg = nearest_player(e.pos)
+		for q in decoys:   # Cardboard Chef Cutout: every veggie goes for the nearest cutout instead
+			if tg is Player or e.pos.distance_squared_to(q.pos) < e.pos.distance_squared_to(tg.pos): tg = q
 		e.t += dt; e.flash -= dt; e.hit_t -= dt; e.pop_t -= dt; e.cleave_cd -= dt; e.shred_t -= dt; e.air_t -= dt
 		if e.kb.length() > 0:
 			move_e(e, e.kb * dt); e.kb *= exp(-10 * dt)
@@ -2883,6 +2966,16 @@ func update_enemies(dt: float) -> void:
 			if e.timer_t <= 0:
 				timer_ring(e, false)
 				if e.dead: continue
+		if e.shrink_t > 0:   # Reduction Sauce: boiled down; a chef stepping on it squashes it
+			e.shrink_t -= dt
+			if e.shrink_t <= 0: e.r = e.base_r * (1.2 if e.elite else 1.0)
+			else:
+				for pl in players:
+					if not pl.dead and pl.pos.distance_to(e.pos) < e.r + 12:
+						damage_enemy(e, e.hp + 0.01, Vector2.ZERO, false, pl)
+						float_text(e.pos + Vector2(0, -36), "SQUASH!", Color("#d86a8a"), 0.8, 18); sfx("splat")
+						break
+				if e.dead: continue
 		if e.tame: continue
 		e.heat = maxf(0.0, e.heat - dt * 4)
 		if e.gum_t > 0:
@@ -2898,9 +2991,15 @@ func update_enemies(dt: float) -> void:
 			e.charm_t -= dt; _charmed(e, dt)
 			continue
 		e.slow_t -= dt
-		EnemyAI.run(self, e, dt * minf(0.5 if e.slow_t > 0 else 1.0, _stew_k(e.pos)), tg, dv, d)
+		if e.fear_t > 0:   # Stinky Cheese Bomb: running from the stink, no shooting, no biting
+			e.fear_t -= dt
+			var away: Vector2 = e.pos - e.fear_from
+			move_e(e, (away.normalized() if away.length() > 1 else Vector2.from_angle(e.wob)) * e.speed * 1.3 * dt)
+			continue
+		EnemyAI.run(self, e, dt * minf(0.5 if e.slow_t > 0 or e.shrink_t > 0 else 1.0, _stew_k(e.pos)), tg, dv, d)
 		if e.dead: continue
 		hurt_near(e.pos + Vector2(0, -e.r), e.r * 0.8 + 9, 1, 14)
+		if tg is Dictionary and e.pos.distance_to(tg.pos) < e.r + 22: _decoy_hit(tg)   # biting the cutout
 		if e.type == "onion" and rng.randf() < dt * 4: add_part({"pos": e.pos + Vector2(rng.randf_range(-6, 6), -12), "vel": Vector2(0, 20), "type": "dot", "size": 2.0, "life": 0.4, "col": Color("#7fd0ff")})
 	for i in enemies.size():
 		for j in range(i + 1, enemies.size()):
@@ -3074,10 +3173,10 @@ func _snapshot() -> Array:
 	var pl = []
 	for p in players:
 		pl.append([p.pid, p.ch, p.pos, p.vel, p.hp, p.max_hp, p.aim, p.facing, p.moving, p.walk_t, p.dash_t, p.iframes, p.recoil, p.muzzle_t, p.dead, p.ko_t, p.revive_t,
-			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir, p.spin, p.heat, p.jam_t, p.marks, p.held_shots, p.ammo, p.reload_t, p.dough])
+			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir, p.spin, p.heat, p.jam_t, p.marks, p.held_shots, p.ammo, p.reload_t, p.dough, _q(p.wind), p.juice])
 	var en = []
 	for e in enemies: en.append([e.uid, e.type, e.pos, _q(e.r), e.state, _q(e.st), _q(e.flash), e.look, e.elite, _q(e.hit_t), _q(e.pop_t), _q(e.dir), _q(e.aim_a), e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, _q(e.gum_t), snappedf(e.heat, 1), e.glaze_t > 0, e.frost_t > 0, e.jelly, e.salt, e.spore_t > 0,
-		_q(e.air_t), roundi(e.shred / D.WEAPONS.grater.shred.step) if e.shred_t > 0 else 0, _q(e.timer_t)])
+		_q(e.air_t), roundi(e.shred / D.WEAPONS.grater.shred.step) if e.shred_t > 0 else 0, _q(e.timer_t), e.fear_t > 0])
 	var pb = []
 	for b in pbul: pb.append([b.pos, b.vel, b.key, b.kind, b.rot, b.life, b.col.to_html(), b.r, b.age, pbul.find(b.mate) if b.cut != null and b.mate != null else -1])
 	var eb = []
@@ -3209,6 +3308,7 @@ func apply_snapshot(s: Array) -> void:
 		if a.size() > 44: p.marks = a[44]
 		if a.size() > 47: p.held_shots = a[45]; p.ammo = a[46]; p.reload_t = a[47]
 		if a.size() > 48: p.dough = a[48]
+		if a.size() > 50: p.wind = a[49]; p.juice = a[50]
 		if p.pid == Lan.my_pid(): me = p
 	var by_id = {}
 	for e in enemies: by_id[e.uid] = e
@@ -3223,6 +3323,7 @@ func apply_snapshot(s: Array) -> void:
 		e.jelly = a[21] if a.size() > 21 else 0
 		e.salt = a[22] if a.size() > 22 else 0; e.spore_t = 1.0 if a.size() > 23 and a[23] else 0.0
 		if a.size() > 26: e.air_t = a[24]; e.shred = a[25] * D.WEAPONS.grater.shred.step; e.shred_t = 1.0 if a[25] > 0 else 0.0; e.timer_t = a[26]
+		if a.size() > 27: e.fear_t = 1.0 if a[27] else 0.0
 		if e.pos.distance_to(e.target) > 140: e.pos = e.target
 		en.append(e)
 	enemies = en

@@ -2,7 +2,7 @@ extends Node2D
 ## Shots, particles and floating text (drawn above the characters).
 
 const INK = Color("#2b1d2e")
-const SPIN_KINDS = ["wheel", "egg", "kernel", "cleaver", "chicken", "cookie", "snowball", "coin", "bola"]
+const SPIN_KINDS = ["wheel", "egg", "kernel", "cleaver", "chicken", "cookie", "snowball", "coin", "bola", "cutter", "dynamo"]
 const UPRIGHT = ["ghost", "gum", "steam", "gingerman"]   # never tilt; face the way they drift
 var game
 var font: Font
@@ -47,7 +47,7 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([at + Vector2(-9, -9), at + Vector2(9, -9), at + Vector2(0, 3)]), INK)
 			draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -7), at + Vector2(6, -7), at + Vector2(0, 0)]), Color("#ff3045"))
 	for b in g.pbul:
-		if b.kind == "puddle": continue   # drawn on the floor by EntityView
+		if b.kind == "puddle" or b.kind == "stink": continue   # drawn on the floor by EntityView
 		if b.kind == "lasso" and b.owner != null: _noodle(g.muzzle(b.owner), b.pos)
 		if b.cut != null and b.mate != null:   # String Cheese Bolas
 			draw_line(b.pos, b.mate.pos, INK, 5); draw_line(b.pos, b.mate.pos, Color("#fff0b0"), 3)
@@ -67,7 +67,7 @@ func _draw() -> void:
 		var sc = Vector2.ONE
 		if b.kind == "steam": sc = Vector2.ONE * (b.r / D.WEAPONS.pressure.r)
 		elif b.kind == "snowball": sc = Vector2.ONE * (b.r / D.WEAPONS.ice.r)
-		elif b.key == "skillet" or b.key == "sourdough": sc = Vector2.ONE * (b.r / D.WEAPONS[b.key].r)   # a hotter streak, a fatter starter: a bigger glob
+		elif b.key == "skillet" or b.key == "sourdough" or b.key == "dynamo": sc = Vector2.ONE * (b.r / D.WEAPONS[b.key].r)   # a hotter streak, a fatter starter: a bigger glob
 		Art.draw(self, key, b.pos - Vector2(0, z), 0, up and b.vel.x < 0, rot, sc, Color(1.1, 1.45, 1.7) if b.kind == "snowball" else Color(1.6, 1.6, 1.6))
 	for p in g.parts: _part(p, g.t)
 	for b in g.ebul:   # over the particles, so nothing hides a shot coming at you

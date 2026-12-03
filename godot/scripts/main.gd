@@ -2466,6 +2466,156 @@ func _test_hook(args: Array) -> void:
 		print("GUNS bad=", bad)
 		get_tree().quit()
 		return
+	if "--trickstest" in args:   # batch 5 weapons; --trickstest <dir> saves trick_<weapon>.png (use --fixed-fps 60)
+		var out: String = args[args.find("--trickstest") + 1]
+		var bad = []
+		Meta.tutorial_done = true
+		_start_run()
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		for i in cr.tiles.size():
+			if cr.tiles[i] == D.T_COUNTER or cr.tiles[i] == D.T_PROP: cr.tiles[i] = D.T_FLOOR
+		cr.props = []
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(2.8)
+		g.pets.clear(); g.demo_zoom = 1.5
+		var p = g.me
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		var veg = func(at: Vector2):
+			var e = _test_veg(at); e.tame = true; e.hp = 1e5; e.max_hp = 1e5
+			return e
+		var arm = func(k: String):
+			g.enemies.clear(); g.ebul.clear(); g.pbul.clear(); g.parts.clear(); g.texts.clear(); g.turrets.clear(); g.room.pickups.clear()
+			p.weapons = [k]; p.wi = 0; p.fire_cd = 0.0; p.energy = p.max_energy; p.pos = c; p.vel = Vector2.ZERO; p.aim = 0.0; p.hp = 99; p.held_shots = 0; p.melee_cd = 1e9; p.wind = 0.0
+		# Stinky Cheese Bomb: it lands in a stink cloud; a veggie in it runs from it, and shoots nothing meanwhile
+		arm.call("stinkbomb")
+		var sv = _test_veg(c + Vector2(170, 0)); sv.hp = 1e5; sv.max_hp = 1e5
+		g.fire_weapon(p)
+		await _hold(45, c, [[sv, c + Vector2(170, 0)]])
+		var cloud = g.pbul.filter(func(q): return q.kind == "stink")
+		if cloud.size() != 1 or sv.fear_t <= 0: bad.append("stinkbomb: %d clouds, fear %.2f" % [cloud.size(), sv.fear_t])
+		else:
+			var d0: float = sv.pos.distance_to(cloud[0].pos)
+			var shots0: int = g.ebul.size()
+			await _hold(20, c, [])
+			_grab().save_png(out + "/trick_stinkbomb.png")
+			await _hold(30, c, [])
+			if sv.pos.distance_to(cloud[0].pos) < d0 + 40 or g.ebul.size() > shots0: bad.append("stinkbomb: ran %.0f px, %d new shots" % [sv.pos.distance_to(cloud[0].pos) - d0, g.ebul.size() - shots0])
+		# Cookie Cutter Shuriken: a hit adds 5% of the veggie's full health, but never more than the floor's cap
+		arm.call("cutter")
+		var k1 = veg.call(c + Vector2(150, 0)); k1.max_hp = 20.0
+		g.fire_weapon(p)
+		for f in 30:
+			p.pos = c; k1.pos = c + Vector2(150, 0)
+			await get_tree().process_frame
+			if f == 6: _grab().save_png(out + "/trick_cutter.png")
+		var cut_small: float = 1e5 - k1.hp
+		k1.max_hp = 1e5; k1.hp = 1e5; p.fire_cd = 0.0; p.aim = 0.0
+		g.fire_weapon(p)
+		await _hold(30, c, [[k1, c + Vector2(150, 0)]])
+		var cap: float = D.WEAPONS.cutter.cutter.cap * g.hp_scale()
+		if absf(cut_small - 2.0) > 0.01 or absf(1e5 - k1.hp - 1.0 - cap) > 0.01: bad.append("cutter: a hit on 20 health did %.2f (want 2), on a huge one %.2f (want %.2f)" % [cut_small, 1e5 - k1.hp, 1.0 + cap])
+		# Spill-Over Saucepan: what's left after a chop spills on, veggie to veggie
+		arm.call("saucepan")
+		var s1 = veg.call(c + Vector2(140, 0)); s1.hp = 1.0
+		var s2 = veg.call(c + Vector2(200, 40)); s2.hp = 1.5
+		var s3 = veg.call(c + Vector2(260, 0))
+		g.fire_weapon(p)
+		for f in 40:
+			p.pos = c; s3.pos = c + Vector2(260, 0)
+			await get_tree().process_frame
+			if f == 16: _grab().save_png(out + "/trick_saucepan.png")
+		if not s1.dead or not s2.dead or absf(1e5 - s3.hp - 2.0) > 0.01: bad.append("saucepan: chopped %s %s, the last got %.2f (want 2)" % [s1.dead, s2.dead, 1e5 - s3.hp])
+		# Egg Beater Dynamo: standing still it hits plain; walking winds it up, and the next shot gets it all
+		arm.call("dynamo")
+		var dv = veg.call(c + Vector2(160, 0))
+		g.fire_weapon(p)
+		await _hold(30, c, [[dv, c + Vector2(160, 0)]])
+		var still: float = 1e5 - dv.hp
+		test_move = Vector2(0, 1)
+		for f in 36:
+			dv.pos = c + Vector2(160, 0)
+			await get_tree().process_frame
+		test_move = Vector2.ZERO
+		var wound: float = p.wind
+		p.pos = c; p.vel = Vector2.ZERO; p.aim = 0.0; p.fire_cd = 0.0
+		var h1: float = dv.hp
+		g.fire_weapon(p)
+		var after: float = p.wind
+		for f in 30:
+			p.pos = c; dv.pos = c + Vector2(160, 0)
+			await get_tree().process_frame
+			if f == 7: _grab().save_png(out + "/trick_dynamo.png")
+		var moved: float = h1 - dv.hp
+		if absf(still - 1.6) > 0.01 or wound < 0.3 or after > 0.0 or absf(moved - 1.6 * (1 + 2.5 * wound)) > 0.05: bad.append("dynamo: still %.2f, wound %.2f, then %.2f, hit %.2f" % [still, wound, after, moved])
+		# Double Boiler: a ghost copy follows from the same spot 0.4 s later, at 70%
+		arm.call("boiler")
+		var bv = veg.call(c + Vector2(300, 0))
+		g.fire_weapon(p)
+		var ghosts := 0
+		for f in 70:
+			p.pos = c; bv.pos = c + Vector2(300, 0)
+			await get_tree().process_frame
+			ghosts = maxi(ghosts, g.pbul.filter(func(q): return q.key == "boiler_ghost").size())
+			if f == 29: _grab().save_png(out + "/trick_boiler.png")
+		if ghosts != 1 or absf(1e5 - bv.hp - D.WEAPONS.boiler.dmg * 1.7) > 0.01: bad.append("boiler: %d ghosts, dmg %.2f (want %.2f)" % [ghosts, 1e5 - bv.hp, D.WEAPONS.boiler.dmg * 1.7])
+		# Reduction Sauce: three hits boil a veggie down to half size; stepping on it squashes it
+		arm.call("reduction")
+		var rv = veg.call(c + Vector2(150, 0))
+		var r0: float = rv.r
+		var early = false
+		for k in 3:
+			p.fire_cd = 0.0; p.aim = 0.0; g.fire_weapon(p)
+			await _hold(20, c, [[rv, c + Vector2(150, 0)]])
+			if k < 2 and rv.shrink_t > 0: early = true
+		var shrunk: bool = rv.shrink_t > 0 and absf(rv.r - r0 * D.WEAPONS.reduction.reduce.k) < 0.01
+		p.pos = c + Vector2(90, 0)
+		await get_tree().process_frame
+		_grab().save_png(out + "/trick_reduction.png")
+		p.pos = rv.pos + Vector2(-4, 0)
+		for f in 3: await get_tree().process_frame
+		if early or not shrunk or not rv.dead: bad.append("reduction: early %s, shrunk %s (r %.1f of %.1f), squashed %s" % [early, shrunk, rv.r, r0, rv.dead])
+		# Cardboard Chef Cutout: veggies go for it, their shots break on it, and it bursts into dazing confetti
+		arm.call("cutout")
+		g.fire_weapon(p)
+		var dec = g.turrets.filter(func(q): return q.get("kind", "") == "decoy")
+		if dec.size() != 1 or absf(dec[0].pos.distance_to(c) - D.WEAPONS.cutout.decoy.dist) > 2: bad.append("cutout: %d cutouts" % dec.size())
+		else:
+			var dc = dec[0]
+			var tv = _test_veg(c + Vector2(0, 200)); tv.hp = 1e5; tv.max_hp = 1e5   # free: it should turn to the cutout, not the chef
+			var bz = veg.call(dc.pos + Vector2(50, 0))
+			g.eshoot(dc.pos + Vector2(90, -26), PI, 220, "dart")
+			for f in 40:
+				p.pos = c; p.hp = 99; bz.pos = dc.pos + Vector2(50, 0)
+				await get_tree().process_frame
+				if f == 12: _grab().save_png(out + "/trick_cutout.png")
+			var looked: float = tv.look.x
+			if dc.hp >= D.WEAPONS.cutout.decoy.hp or not g.ebul.is_empty() or looked < 0.2: bad.append("cutout: hp %d, %d shots left, the veggie looks %.2f its way" % [dc.hp, g.ebul.size(), looked])
+			dc.t = 0.01
+			for f in 6:
+				p.pos = c; p.hp = 99
+				await get_tree().process_frame
+			_grab().save_png(out + "/trick_cutout_burst.png")
+			if g.turrets.has(dc) or absf(1e5 - bz.hp - D.WEAPONS.cutout.dmg) > 0.01 or bz.stun_t <= 1.0: bad.append("cutout: burst did %.1f, stun %.2f, still up %s" % [1e5 - bz.hp, bz.stun_t, g.turrets.has(dc)])
+		# Blood Orange Juicer: the 25th veggie it chops heals half a heart; a full glass waits while the chef is unhurt
+		arm.call("juicer")
+		p.hp = 3; p.juice = 0
+		for k in 24: g._juice_kill(p, 25)
+		var j24: int = p.juice
+		var jt = veg.call(c + Vector2(150, 0)); jt.hp = 0.5
+		g.fire_weapon(p)
+		for f in 20:
+			p.pos = c
+			await get_tree().process_frame
+			if f == 4: _grab().save_png(out + "/trick_juicer.png")
+		var healed: bool = p.hp == 4 and p.juice == 0
+		p.hp = p.max_hp; p.juice = 24; g._juice_kill(p, 25)
+		var kept: bool = p.juice == 25 and p.hp == p.max_hp
+		p.hp = p.max_hp - 1; g._juice_kill(p, 25)
+		if j24 != 24 or not healed or not kept or p.hp != p.max_hp or p.juice != 0: bad.append("juicer: %d after 24, healed %s, kept %s, then hp %d juice %d" % [j24, healed, kept, p.hp, p.juice])
+		print("TRICKS bad=", bad)
+		get_tree().quit()
+		return
 	if "--gadgettest" in args:   # batch 4 weapons; --gadgettest <dir> saves gadget_<weapon>.png (use --fixed-fps 60)
 		var out: String = args[args.find("--gadgettest") + 1]
 		var bad = []

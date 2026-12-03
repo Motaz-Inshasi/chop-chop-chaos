@@ -1238,5 +1238,141 @@
   "oy": 9,
   "frames": 1,
   "fps": 6
+ },
+ "weapon_stinkbomb": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_cutter": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_saucepan": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_dynamo": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_boiler": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_reduction": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_cutout": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_juicer": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_stinkbomb": {
+  "w": 24,
+  "h": 20,
+  "ox": 12,
+  "oy": 10,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_cutter": {
+  "w": 26,
+  "h": 26,
+  "ox": 13,
+  "oy": 13,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_saucepan": {
+  "w": 22,
+  "h": 16,
+  "ox": 11,
+  "oy": 8,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_dynamo": {
+  "w": 18,
+  "h": 18,
+  "ox": 9,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_boiler": {
+  "w": 20,
+  "h": 14,
+  "ox": 10,
+  "oy": 7,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_boiler_ghost": {
+  "w": 20,
+  "h": 14,
+  "ox": 10,
+  "oy": 7,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_reduction": {
+  "w": 20,
+  "h": 14,
+  "ox": 10,
+  "oy": 7,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_cutout": {
+  "w": 36,
+  "h": 60,
+  "ox": 18,
+  "oy": 30,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_juicer": {
+  "w": 22,
+  "h": 12,
+  "ox": 11,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
  }
 }

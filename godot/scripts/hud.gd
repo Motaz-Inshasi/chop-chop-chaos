@@ -211,6 +211,8 @@ func _draw() -> void:
 	if g.shot_weapon(me) == "": etxt = "MELEE ONLY"
 	elif me.jam_t > 0 and D.WEAPONS[wk].has("heat"): etxt = "TOO HOT!"
 	elif D.WEAPONS[wk].has("feed") and me.dough > 0: etxt += "  DOUGH x%s" % g.fmt(1.0 + minf(D.WEAPONS[wk].feed.max, me.dough * D.WEAPONS[wk].feed.per))
+	elif D.WEAPONS[wk].has("dynamo"): etxt += "  WIND %d%%" % roundi(me.wind * 100)
+	elif D.WEAPONS[wk].has("juice"): etxt += "  JUICE %d/%d" % [me.juice, D.WEAPONS[wk].juice.n]
 	elif D.WEAPONS[wk].has("tip"): etxt = "1 TIP A SHOT" if g.stats.coins >= 1 else "NO TIPS!"
 	elif D.WEAPONS[wk].has("mag"): etxt = "RELOAD" if me.reload_t > 0 else "%d/%d" % [me.ammo if me.ammo > 0 else D.WEAPONS[wk].mag.n, D.WEAPONS[wk].mag.n]
 	otext(Vector2(L + 140, ey + 6), etxt, 12, Color("#ff9a8a") if etxt in ["MELEE ONLY", "TOO HOT!", "RELOAD", "NO TIPS!"] else Color("#9fe0ff"), -1, 3)
