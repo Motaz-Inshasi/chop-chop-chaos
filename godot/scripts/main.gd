@@ -2526,6 +2526,35 @@ func _test_hook(args: Array) -> void:
 		await _hold(3, c, [])
 		tap.call(false)
 		if not tapped or not p.weapons.has("cutter") or g.pbul.size() > shots: bad.append("use: tapped %s, weapons %s (had %s), %d new shots" % [tapped, p.weapons, had, g.pbul.size() - shots])
+		# the potion button over the fire button: four quarters, a tap on one uses that slot
+		p.belt = ["heal", "energy", "bigheal", "pw:shield"]
+		for f in 10:
+			p.pos = c; p.hp = 2
+			await get_tree().process_frame
+		_grab().save_png(out + "/usebtn_belt.png")
+		var bc: Vector2 = hud._buttons().belt[0]
+		var touch_at = func(at: Vector2, down: bool):
+			var ev2 = InputEventScreenTouch.new(); ev2.index = 1; ev2.pressed = down; ev2.position = at
+			hud._input(ev2)
+		var slide_to = func(at: Vector2):
+			var ev3 = InputEventScreenDrag.new(); ev3.index = 1; ev3.position = at
+			hud._input(ev3)
+		# a tap without sliding drinks nothing
+		touch_at.call(bc, true); touch_at.call(bc, false)
+		var tapped_nothing: bool = hud.taps.is_empty() and hud.belt_id == -1
+		# hold, slide onto the 3rd bubble, and lift: that one is drunk
+		touch_at.call(bc, true)
+		slide_to.call(bc + (hud._bubble_at(2) - bc) * 0.6)
+		var pick: int = hud.belt_pick
+		for f in 3:
+			p.pos = c; p.hp = 2
+			await get_tree().process_frame
+		_grab().save_png(out + "/usebtn_belt_open.png")
+		touch_at.call(hud._bubble_at(2), false)
+		var picked: Array = hud.taps.duplicate()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if not tapped_nothing or pick != 2 or picked != ["item2"] or p.hp != p.max_hp or p.belt != ["heal", "energy", "pw:shield"]: bad.append("belt: a tap did %s, slide picked %d, lift sent %s, hp %d, belt %s" % [hud.taps if not tapped_nothing else "nothing", pick, picked, p.hp, p.belt])
 		print("USEBTN bad=", bad)
 		get_tree().quit()
 		return

@@ -26,6 +26,8 @@ var fire_id = -1
 var taps = []          # one-shot actions: "dash", "swap", "use", "ult", "pause", "wi0".."wi3", "item0".."item3"
 var _slot_rects = []
 var _belt_rects = []
+var belt_id = -1     # touch index holding the potion button open (-1: closed)
+var belt_pick = -1   # the open potion bubble under that finger (-1: none, lifting the finger cancels)
 
 func _ready() -> void:
 	font = ThemeDB.fallback_font
@@ -78,6 +80,7 @@ func _buttons() -> Dictionary:
 		"dash": [s - Vector2(184, 58) * k, 36.0 * k, "DASH", Color("#8fdcc8")],
 		"ult": [s - Vector2(190, 160) * k, 32.0 * k, "ULT", Color("#ffc23d")],
 		"swap": [s - Vector2(74, 188) * k, 28.0 * k, "SWAP", Color("#ffc23d")],
+		"belt": [s - Vector2(86, 290) * k, 42.0 * k, "", CREAM],   # the potions, one per quarter (_belt_pie)
 		"pause": [Vector2(s.x - 34 * k, 34 * k), 24.0 * k, "II", CREAM],
 	}
 
@@ -98,7 +101,8 @@ func _input(ev: InputEvent) -> void:
 			var b = _buttons()
 			for k in b:
 				if p.distance_to(b[k][0]) < b[k][1] + 10:
-					if k == "fire" and game.me != null and game.me.act != null: taps.append("use")   # something in reach: the fire button picks it up, buys it, goes down...
+					if k == "belt": belt_id = ev.index; belt_pick = -1   # hold, slide to a potion, lift to drink it
+					elif k == "fire" and game.me != null and game.me.act != null: taps.append("use")   # something in reach: the fire button picks it up, buys it, goes down...
 					elif k == "fire": fire_id = ev.index
 					else: taps.append(k)
 					return
@@ -107,7 +111,11 @@ func _input(ev: InputEvent) -> void:
 		else:
 			if ev.index == joy_id: joy_id = -1
 			if ev.index == fire_id: fire_id = -1
+			if ev.index == belt_id:
+				if belt_pick >= 0: taps.append("item%d" % belt_pick)
+				belt_id = -1; belt_pick = -1
 	elif ev is InputEventScreenDrag:
+		if ev.index == belt_id: belt_pick = _belt_slot(ev.position)
 		if ev.index == joy_id:
 			joy_p = ev.position
 			var d = joy_p - joy_o
@@ -215,7 +223,8 @@ func _draw() -> void:
 	elif D.WEAPONS[wk].has("tip"): etxt = "1 TIP A SHOT" if g.stats.coins >= 1 else "NO TIPS!"
 	elif D.WEAPONS[wk].has("mag"): etxt = "RELOAD" if me.reload_t > 0 else "%d/%d" % [me.ammo if me.ammo > 0 else D.WEAPONS[wk].mag.n, D.WEAPONS[wk].mag.n]
 	otext(Vector2(L + 140, ey + 6), etxt, 12, Color("#ff9a8a") if etxt in ["MELEE ONLY", "TOO HOT!", "RELOAD", "NO TIPS!"] else Color("#9fe0ff"), -1, 3)
-	_belt(Vector2(L, wy + 70))
+	if touch: _belt_rects.clear()   # on a phone the belt is the round button over the fire button
+	else: _belt(Vector2(L, wy + 70))
 	if not touch: _ult_gauge(Vector2(L + 30, s.y - 44), 26.0, true)
 	_partner(L + hearts * 30 + 34, Tp)
 	_challenge_bar(s, Tp)
@@ -271,6 +280,56 @@ func _belt(at: Vector2) -> void:
 			game.ent_view.draw_item_icon(self, me.belt[i], r.get_center() + Vector2(0, 2), 0.72)
 			_belt_rects.append([r.grow(3), i])
 		if not touch: otext(r.position + Vector2(8, 8), str(i + 1), 10, Color(CREAM, 0.8 if has else 0.35), 0, 3)
+
+## Touch: the belt as one round button cut in four, a potion (or other item) in each quarter, clockwise from
+## the top left. Holding it opens them big (_belt_menu).
+func _belt_pie(c: Vector2, r: float) -> void:
+	var me = game.me
+	Px.circle(self, c + Vector2(0, 4), r, INK)
+	Px.circle(self, c, r - 2, Color(0.11, 0.08, 0.13, 0.75))
+	for i in D.BELT_MAX:
+		if i >= me.belt.size(): continue
+		var a0: float = PI + i * PI / 2
+		var pts = PackedVector2Array([c])
+		pts.append_array(Puppet.arc_pts(c, r - 3, a0, a0 + PI / 2, 10))
+		draw_colored_polygon(pts, Color(CREAM, 0.16))
+		game.ent_view.draw_item_icon(self, me.belt[i], c + Vector2.from_angle(a0 + PI / 4) * r * 0.5 + Vector2(0, 2), 0.78 * r / 42.0)
+	for d in [Vector2(1, 0), Vector2(0, 1)]: draw_line(c - d * (r - 2), c + d * (r - 2), INK, 3)
+	Px.arc(self, c, r - 1, 0, TAU, 40, Color(CREAM, 0.55), 2)
+
+## Held open, the potion button fans its four slots out as big bubbles to its left; the one under the finger
+## grows, and its name shows over them.
+func _belt_menu(c: Vector2, r: float) -> void:
+	var me = game.me
+	var br: float = r * 0.68
+	for i in D.BELT_MAX:
+		var q: Vector2 = _bubble_at(i)
+		var has: bool = i < me.belt.size()
+		var on: bool = i == belt_pick
+		var rr: float = br * (1.18 if on else 1.0)
+		Px.circle(self, q + Vector2(0, 3), rr, INK)
+		Px.circle(self, q, rr - 2, Color(0.26, 0.21, 0.3, 0.96) if on else Color(0.11, 0.08, 0.13, 0.88 if has else 0.45))
+		Px.arc(self, q, rr - 1, 0, TAU, 32, Color("#ffdf5a") if on else Color(CREAM, 0.55 if has else 0.2), 3 if on else 2)
+		if has: game.ent_view.draw_item_icon(self, me.belt[i], q + Vector2(0, 2), (1.2 if on else 0.95) * r / 42.0)
+	if belt_pick >= 0 and belt_pick < me.belt.size():
+		var inf = D.item_info(me.belt[belt_pick])
+		otext(c + Vector2(-50, -r * 2.05 - br - 20), inf.name, 14, Color(inf.col), 0, 3)
+
+## Where open potion bubble i sits: an arc up, left and down from the button (the screen edge is to its right).
+func _bubble_at(i: int) -> Vector2:
+	var b = _buttons().belt
+	return b[0] + Vector2.from_angle(deg_to_rad([-105.0, -145.0, 175.0, 135.0][i])) * b[1] * 2.05
+
+## The filled bubble a finger at `at` points to: the nearest one, or -1 over the button itself (cancel) or far off.
+func _belt_slot(at: Vector2) -> int:
+	var b = _buttons().belt
+	if game.me == null or at.distance_to(b[0]) < b[1] * 0.8: return -1
+	var best = -1
+	var bd: float = b[1] * 0.68 * 2.2
+	for i in mini(game.me.belt.size(), D.BELT_MAX):
+		var d = at.distance_to(_bubble_at(i))
+		if d < bd: bd = d; best = i
+	return best
 
 ## Touch buttons show pictures, not words: a crosshair (fire), speed arrows (dash), turning arrows (swap),
 ## a hand (take / buy / open), and pause bars.
@@ -749,6 +808,10 @@ func _touch_controls(s: Vector2) -> void:
 	for k in b:
 		var c: Vector2 = b[k][0]
 		var r: float = b[k][1]
+		if k == "belt":
+			_belt_pie(c, r)
+			if belt_id >= 0: _belt_menu(c, r)
+			continue
 		if k == hint: Px.arc(self, c, r + 9 + 4 * sin(Time.get_ticks_msec() / 150.0), 0, TAU, 40, Color("#ffdf5a"), 4)   # the tutorial points at it
 		if k == "ult":
 			_ult_gauge(c, r, false)
