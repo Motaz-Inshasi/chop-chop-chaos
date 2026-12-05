@@ -118,7 +118,7 @@ def flames(frame):
     return im
 
 # ---------------------------------------------------------------- Le Grand Fromage
-def fromage(attack):
+def fromage(attack, fake=False):
     im = Image.new("RGBA", (52, 50))
     blob(im, (1, 2, 50, 49), "#ffe07a", "#e8a92a", "#fff3b8")
     d = ImageDraw.Draw(im)
@@ -129,6 +129,8 @@ def fromage(attack):
             "............OOOOO..", ".OBBBO...OBBBO.....", "OBO.OBBBBBBO.OBO...", ".O....OBBO....O....", "......OOOO........."] if not attack else \
            ["..OOO.......OOOOO..", ".O...O.....O.....O.", "..OWWO.....OOWWBOO.", "..OWBO.....O.OOO.O.", "...OO.......O...O..",
             "............OOOOO..", ".OBBBO...OBBBO.....", "OBO.OBBBBBBO.OBO...", ".O...OrrrrO...O....", ".....OWWWWO........", "......OOOO........."]
+    if fake:   # one of his decoy wheels: the same open-mouthed face, no mustache
+        face = face[:6] + ["...................", "......OOOO.........", ".....OrrrrO........"] + face[9:]
     patch(im, 15, 16, face, PAL)
     return im
 
@@ -150,6 +152,15 @@ def kraken(attack):
     face = ["OO.........OO", ".OOO.....OOO.", ".OWWO...OWWO.", ".OWBO...OBWO.", "..OO.....OO..", ".............", ".....OOO....."] if not attack else \
            ["OO.........OO", ".OOO.....OOO.", ".OWWO...OWWO.", ".OWBO...OBWO.", "..OO.....OO..", ".....OOO.....", "....OrrrO....", ".....OOO....."]
     patch(im, 20, 9, face, PAL)
+    return im
+
+def cabbage_leaf():
+    """One of King Cabbage's armour leaves: a broad curled leaf, pointing up, a pale vein down the middle."""
+    im = Image.new("RGBA", (18, 22))
+    blob(im, (1, 1, 16, 20), "#5aa84a", "#3f8436", "#78c060")
+    d = ImageDraw.Draw(im)
+    d.line([(9, 4), (9, 18)], fill=rgb("#b8ec98")); d.line([(9, 10), (5, 7)], fill=rgb("#b8ec98")); d.line([(9, 13), (13, 10)], fill=rgb("#b8ec98"))
+    ring(im)
     return im
 
 def top_hat():
@@ -179,6 +190,9 @@ if __name__ == "__main__":
     for f in (0, 1):
         im = flames(f); im.save(os.path.join(OUT, "chili_fire_%s.png" % "ab"[f])); shown.append(im)
     h = top_hat(); h.save(os.path.join(OUT, "fromage_hat.png")); shown.append(h)
+    fk = fromage(True, True); fk.save(os.path.join(OUT, "fromage_fake.png")); shown.append(fk)
+    fk2 = swap(fk, BOSSES["fromage"][1]); fk2.save(os.path.join(OUT, "fromage_p2fake.png")); shown.append(fk2)
+    lf = cabbage_leaf(); lf.save(os.path.join(OUT, "cabbage_leaf.png")); shown.append(lf)
     if len(sys.argv) > 1:
         S = 5
         W = sum(t.width * S + 12 for t in shown) + 12; H = max(t.height for t in shown) * S + 24

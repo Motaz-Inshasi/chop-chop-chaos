@@ -336,6 +336,10 @@ const ENEMY = {
 	"octopus": {"hp": 6.0, "r": 16.0, "speed": 60.0, "juice": "#3a2a4a", "body": "#e0607a", "bit": "#ffd0d8"},
 	"puffer": {"hp": 5.0, "r": 14.0, "speed": 55.0, "juice": "#ffe9a0", "body": "#f2d070", "bit": "#ffffff"},
 	"mimic": {"hp": 30.0, "r": 20.0, "speed": 95.0, "juice": "#ffb52e", "body": "#a86d36", "bit": "#ffdf5a"},   # a room chest with teeth (game._mimic_reveal)
+	# boss helpers (bosses.gd): Sundae's runaway scoops, Kraken's tentacles, Fromage's decoy wheels (one hit pops them)
+	"scoop": {"hp": 7.0, "r": 13.0, "speed": 120.0, "juice": "#ffa6c4", "body": "#ffa6c4", "bit": "#ffd0e0"},
+	"tentacle": {"hp": 8.0, "r": 15.0, "speed": 0.0, "juice": "#3a2a4a", "body": "#e0607a", "bit": "#ffd0d8"},
+	"wheel": {"hp": 0.5, "r": 40.0, "speed": 400.0, "juice": "#ffe07a", "body": "#ffe07a", "bit": "#e8a92a"},
 }
 # "Cook what you chop": chopped veggies drop ingredients of five kinds into the team's pantry (game.stats.pantry),
 # to be cooked into dishes at stoves.
@@ -408,11 +412,11 @@ const GUIDE = {
 	"mouse": {"name": "Kitchen Mouse", "desc": "Scurries fast and pounces. Never comes alone."},
 	"bubbly": {"name": "Bubbly", "desc": "Shakes itself up, pops its cork at you, then a ring of bubbles."},
 	"mimic": {"name": "Mimic", "desc": "Looks just like a chest until you get close. Then it bites. Great loot inside."},
-	"boss:cabbage": {"name": "", "desc": "Spins leaf spirals, calls in salad guards and slams the floor."},
-	"boss:sundae": {"name": "", "desc": "Rings of sprinkles, scoops raining down and a double spiral."},
-	"boss:chili": {"name": "", "desc": "Dashes through the room in flames and spits fireballs that split."},
-	"boss:kraken": {"name": "", "desc": "Sprays ink that slows you, whips tentacles across the room and calls in maki rolls."},
-	"boss:fromage": {"name": "", "desc": "Rolls like a wheel of cheese, sends his mice and fires holey Swiss shots."},
+	"boss:cabbage": {"name": "", "desc": "Wrapped in four leaves that soak up hits. Peel them all and he takes double damage until they grow back."},
+	"boss:sundae": {"name": "", "desc": "Melts into runaway scoops at 75% and 25%. Chop them before they crawl home and heal her."},
+	"boss:chili": {"name": "", "desc": "Dashes in flames and sets the floor tiles alight in patterns. Watch the glow and step to a cool tile."},
+	"boss:kraken": {"name": "", "desc": "Dives under his ink and sends up tentacles that slam and pull. Cut them all and he surfaces dizzy."},
+	"boss:fromage": {"name": "", "desc": "Splits into three rolling wheels. Only the one with the mustache is real; fakes burst into crumbs."},
 }
 # First-time cards (game._new_thing): what a new kitchen or room thing is, the first time a player meets it.
 # Veggies and bosses use their GUIDE page; a kitchen takes its name from THEMES; "pic" is a sprite key.
@@ -445,9 +449,9 @@ const ELITE_CHANCE = [0.06, 0.1, 0.14, 0.16, 0.18]
 const BOSS_DEF = [
 	{"name": "King Cabbage", "title": "Ruler of the Salad Bar", "kind": "cabbage", "hp": 260.0, "r": 44.0, "speed": 70.0, "attacks": ["spiral", "summon", "slam", "aimed", "slam"], "color": "#86cf6a", "bullet": "leaf"},
 	{"name": "Sundae Supreme", "title": "The Brain Freeze", "kind": "sundae", "hp": 420.0, "r": 44.0, "speed": 80.0, "attacks": ["ring", "mortar", "spiral2", "summon", "aimed"], "color": "#ffa6c4", "bullet": "sprinkle"},
-	{"name": "Chili Con Carnage", "title": "Too Hot To Handle", "kind": "chili", "hp": 600.0, "r": 42.0, "speed": 90.0, "attacks": ["dash", "ring", "split", "spiral", "dash"], "color": "#ff5a3c", "bullet": "fire"},
-	{"name": "Kraken Maki", "title": "The Eight-Armed Roll", "kind": "kraken", "hp": 700.0, "r": 44.0, "speed": 75.0, "attacks": ["ink", "tentacles", "summon", "ring", "aimed", "tentacles"], "color": "#e0607a", "bullet": "rice"},
-	{"name": "Le Grand Fromage", "title": "The Big Cheese", "kind": "fromage", "hp": 800.0, "r": 46.0, "speed": 75.0, "attacks": ["roll", "aimed", "mice", "swiss", "mortar", "roll"], "color": "#ffcf4a", "bullet": "wedge"},
+	{"name": "Chili Con Carnage", "title": "Too Hot To Handle", "kind": "chili", "hp": 600.0, "r": 42.0, "speed": 90.0, "attacks": ["dash", "floor", "ring", "split", "floor", "spiral", "dash"], "color": "#ff5a3c", "bullet": "fire"},
+	{"name": "Kraken Maki", "title": "The Eight-Armed Roll", "kind": "kraken", "hp": 700.0, "r": 44.0, "speed": 75.0, "attacks": ["ink", "tentacles", "dive", "summon", "ring", "aimed", "tentacles"], "color": "#e0607a", "bullet": "rice"},
+	{"name": "Le Grand Fromage", "title": "The Big Cheese", "kind": "fromage", "hp": 800.0, "r": 46.0, "speed": 75.0, "attacks": ["roll", "shell", "aimed", "mice", "swiss", "mortar", "shell"], "color": "#ffcf4a", "bullet": "wedge"},
 ]
 const RECIPES = [
 	{"id": "chili", "name": "Ghost Pepper Chili", "desc": "+30% damage. Your eyes will water."},

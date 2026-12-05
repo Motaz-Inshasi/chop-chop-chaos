@@ -22,6 +22,9 @@ static func run(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
 		"shrimp": _shrimp(g, e, dt, tg, dv, d)
 		"octopus": _octopus(g, e, dt, tg, d)
 		"puffer": _puffer(g, e, dt, tg, d)
+		"scoop": _scoop(g, e, dt, tg)
+		"tentacle": _tentacle(g, e, dt, tg, d)
+		"wheel": _wheel(g, e, dt)
 
 static func sees(g, a: Vector2, b: Vector2) -> bool:
 	return World.los(g.room, a, b)
@@ -308,3 +311,64 @@ static func puffer_burst(g, e) -> void:
 	for i in n: g.eshoot(c, off + float(i) / n * TAU, 200, "spine")
 	g.add_part({"pos": c, "type": "ring", "size": 70.0, "life": 0.3, "col": Color("#ffe9a0")})
 	g.sfx("pop"); g.add_shake(3)
+
+# ---------------------------------------------------------------- boss helpers (see bosses.gd)
+## Sundae Supreme's melted scoop: runs from the chef (weaving), then crawls home; getting there heals her.
+static func _scoop(g, e, dt: float, tg) -> void:
+	var b = g.boss
+	e.st -= dt
+	if b == null or b.state != "melt" or e.st > 0:
+		var away: Vector2 = e.pos - tg.pos
+		var a = away.angle() + sin(e.t * 2.5 + e.wob) * 0.9
+		g.move_e(e, Vector2.from_angle(a) * e.speed * dt)
+		return
+	e.state = "home"
+	var to: Vector2 = b.pos - e.pos
+	if to.length() < b.r * 0.8: Bosses.scoop_home(g, e)
+	else: g.move_e(e, to.normalized() * e.speed * 1.2 * dt)
+
+## Kraken Maki's tentacle: rooted, it drags nearby chefs in and slams down at them along a line.
+const LASH = 170.0
+static func _tentacle(g, e, dt: float, tg, d: float) -> void:
+	if e.home == Vector2.ZERO: e.home = e.pos
+	e.pos = e.home   # other veggies can't shove it off its root
+	var p2: bool = g.boss != null and g.boss.phase2
+	for pl in g.players:
+		var to: Vector2 = e.pos - pl.pos
+		var l = to.length()
+		if not pl.dead and l < 280 and l > 40: pl.pos = World.move_box(g.room, pl.pos, to / l * (55.0 if p2 else 40.0) * dt, 12)[0]
+	e.st -= dt
+	match e.state:
+		"wind":
+			if e.st <= 0:
+				var s = 30.0
+				while s < LASH:
+					var c: Vector2 = e.pos + Vector2.from_angle(e.aim_a) * s
+					g.hurt_near(c, 18, 1)
+					if g.rng.randf() < 0.4: g.puff(c, Color("#ff9aac"), 0.7)
+					s += 22.0
+				g.add_shake(6); g.sfx("slam")
+				e.state = "lash"; e.st = 0.25
+		"lash":
+			if e.st <= 0:
+				e.state = "idle"; e.cd = 1.8 if p2 else 2.4
+		_:
+			e.cd -= dt
+			if e.cd <= 0 and d < LASH + 90:
+				e.state = "wind"; e.st = 0.55 if p2 else 0.8; e.aim_a = (tg.pos - e.pos).angle()
+
+## Le Grand Fromage's decoy wheel: rolls and bounces like him (crumbs at every wall) until he calls it off.
+static func _wheel(g, e, dt: float) -> void:
+	e.cd -= dt
+	var m = Vector2.from_angle(e.aim_a) * e.speed * dt
+	var o: Vector2 = e.pos
+	e.dir += dt * e.speed / e.r * (1.0 if cos(e.aim_a) >= 0 else -1.0)   # roll spin (drawn in quarter turns)
+	if g.rng.randf() < dt * 22: g.puff(e.pos - Vector2(cos(e.aim_a) * e.r, 0), Color(g.theme.dust), 0.7)
+	if not g.move_e(e, m): return
+	if absf(e.pos.x - (o.x + m.x)) > 0.5: e.aim_a = PI - e.aim_a
+	if absf(e.pos.y - (o.y + m.y)) > 0.5: e.aim_a = -e.aim_a
+	if e.cd > 0: return
+	e.cd = 0.3; g.add_shake(4); g.sfx("slam")
+	var n = 12 if g.boss != null and g.boss.phase2 else 8
+	var off = g.rng.randf() * TAU
+	for i in n: g.eshoot(e.pos + Vector2(0, -e.r), off + i * TAU / n, 150, "crumb")

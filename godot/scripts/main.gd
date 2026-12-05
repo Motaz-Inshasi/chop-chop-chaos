@@ -1293,7 +1293,7 @@ func _test_hook(args: Array) -> void:
 		g.start_floor(0, D.FLOORS_PER_KITCHEN - 1)
 		await _wait(0.3)
 		Bosses.spawn(g)
-		g.boss.state = "idle"; g.boss.z = 0.0; g.cine = null
+		g.boss.state = "idle"; g.boss.z = 0.0; g.cine = null; g.boss.leaves = 0   # leaves off: this checks the hit itself
 		g.me.ult = 1.0; g.me.ult_t = 0.0
 		Ults.activate(g, g.me)
 		var bhp: float = g.boss.hp
@@ -1348,7 +1348,7 @@ func _test_hook(args: Array) -> void:
 		g.start_floor(0, D.FLOORS_PER_KITCHEN - 1)
 		await _wait(0.3)
 		Bosses.spawn(g)
-		g.boss.state = "idle"; g.boss.z = 0.0; g.cine = null
+		g.boss.state = "idle"; g.boss.z = 0.0; g.cine = null; g.boss.leaves = 0   # leaves off: this checks the hit itself
 		g.me.pos = g.boss.pos + Vector2(0, 30); g.me.melee_cd = 0.0
 		var bhp: float = g.boss.hp
 		g._melee(g.me, 0.016)
@@ -3852,6 +3852,143 @@ func _test_hook(args: Array) -> void:
 			if not D.WEAPONS[k].has("melee") and not Art.has("pb_" + k): bad.append(k + " has no shot sprite")   # melee weapons shoot nothing
 		print("ALLWEAPONS ", D.WEAPONS.size(), " bad=", bad)
 		get_tree().quit()
+	if "--bosstest" in args:   # each boss's own mechanic (leaf armour, melt, hot floor, dive, decoys); <dir> gets shots
+		var out: String = args[args.find("--bosstest") + 1]
+		var bad = []
+		_start_run()
+		await _wait(0.5)
+		var g = game
+		var fight = func(k: int):   # kitchen k's boss room, the boss in and ready
+			g.start_floor(k, D.FLOORS_PER_KITCHEN - 1)
+			await _wait(0.3)
+			for r in g.rooms:
+				if r.type == "boss": g.enter_room(r, ""); g.lock_room(); break
+			while g.boss == null: await get_tree().process_frame
+			await _wait(0.2)
+			g.boss.state = "idle"; g.boss.z = 0.0; g.boss.st = 99.0; g.cine = null; g.banner = null
+			g.me.hp = 99; g.me.max_hp = 99; g.me.pos = g.boss.pos + Vector2(0, 110); g.snap_camera()
+			return g.boss
+		var go = func(b, atk: String):   # make the boss start this attack now
+			b.queue = [atk]; b.state = "idle"; b.st = 0.0
+			await _wait(0.1)
+		var alive = func(type: String): return g.enemies.filter(func(e): return e.type == type and not e.dead)
+		# King Cabbage: four leaves soak hits (one big hit tears just one); bare, he takes double; then they grow back
+		var b = await fight.call(0)
+		if b.leaves != Bosses.LEAVES: bad.append("cabbage starts with %d leaves" % b.leaves)
+		await _wait(0.3)
+		_grab().save_png(out + "/boss_cabbage_leaves.png")
+		var hp0: float = b.hp
+		Bosses.damage(g, 1e4, false)
+		if b.leaves != Bosses.LEAVES - 1 or b.hp != hp0: bad.append("cabbage: a big hit took %d leaves, %.1f hp" % [Bosses.LEAVES - b.leaves, hp0 - b.hp])
+		for i in Bosses.LEAVES - 1: Bosses.damage(g, 1e4, false)
+		if b.leaves != 0 or b.bare_t <= 0: bad.append("cabbage not bare: %d leaves" % b.leaves)
+		b.recent = 0.0
+		Bosses.damage(g, 5.0, false)
+		if absf(hp0 - b.hp - 5.0 * Bosses.BARE_MUL) > 0.01: bad.append("cabbage bare hit took %.1f" % (hp0 - b.hp))
+		await _wait(0.3)
+		_grab().save_png(out + "/boss_cabbage_bare.png")
+		b.bare_t = 0.05
+		await _wait(0.2)
+		if b.leaves != Bosses.LEAVES: bad.append("cabbage leaves did not grow back")
+		# Sundae Supreme: at 75% she melts into scoops (untouchable meanwhile); one home heals her; all chopped freezes her
+		b = await fight.call(1)
+		b.hp = b.max_hp * 0.74
+		await _wait(0.1)
+		var sc = alive.call("scoop")
+		if b.state != "melt" or sc.size() != Bosses.MELT_N[0]: bad.append("sundae: no melt (%s, %d scoops)" % [b.state, sc.size()])
+		hp0 = b.hp
+		Bosses.damage(g, 50.0, false)
+		if b.hp != hp0 or g.boss_hittable(): bad.append("sundae: hit while melted")
+		await _wait(0.3)
+		_grab().save_png(out + "/boss_sundae_melt.png")
+		for i in sc.size() - 1: g.kill_enemy(sc[i])
+		sc[-1].st = 0.0; sc[-1].pos = b.pos + Vector2(12, 0)
+		await _wait(0.2)
+		if b.state == "melt" or absf(b.hp - hp0 - b.max_hp * Bosses.MELT_HEAL) > 0.5 or b.bare_t > 0: bad.append("sundae: a scoop home gave %.1f hp, state %s" % [b.hp - hp0, b.state])
+		b.phase2 = true; b.hp = b.max_hp * 0.24
+		await _wait(0.1)
+		sc = alive.call("scoop")
+		if sc.size() != Bosses.MELT_N[1]: bad.append("sundae: phase two melt made %d scoops" % sc.size())
+		for e in sc: g.kill_enemy(e)
+		await _wait(0.4)
+		if b.state == "melt" or b.bare_t <= 0: bad.append("sundae: all scoops chopped but not frozen")
+		_grab().save_png(out + "/boss_sundae_frozen.png")
+		# Chili Con Carnage: floor blocks glow, then burn; each pattern leaves about half the floor cool
+		for pat in 4:
+			var n = Bosses.hot_tiles(pat).size()
+			if n < 20 or n > 30: bad.append("chili pattern %d has %d hot blocks" % [pat, n])
+		b = await fight.call(2)
+		await go.call(b, "floor")
+		if b.atk != "floor" or b.tile_t <= 0 or b.tile_pat < 0: bad.append("chili: no glowing floor")
+		await _wait(0.5)
+		_grab().save_png(out + "/boss_chili_tiles.png")
+		var pat0: int = b.tile_pat
+		await _wait(0.8)
+		if g.hazards.size() < Bosses.hot_tiles(pat0).size(): bad.append("chili: %d fires for %d hot blocks" % [g.hazards.size(), Bosses.hot_tiles(pat0).size()])
+		_grab().save_png(out + "/boss_chili_fire.png")
+		# Kraken Maki: dives (untouchable) and raises tentacles; cut them all and he surfaces dizzy, taking x2
+		b = await fight.call(3)
+		await go.call(b, "dive")
+		var tn = alive.call("tentacle")
+		if b.state != "dive" or tn.size() != Bosses.DIVE_N[0]: bad.append("kraken: no dive (%s, %d tentacles)" % [b.state, tn.size()])
+		hp0 = b.hp
+		Bosses.damage(g, 50.0, false)
+		if b.hp != hp0: bad.append("kraken: hit while under")
+		await _wait(1.6)
+		_grab().save_png(out + "/boss_kraken_dive.png")
+		for e in tn: e.pos = e.home   # the slam and pull run; the roots hold
+		for e in alive.call("tentacle"): g.kill_enemy(e)
+		await _wait(0.2)
+		if b.state != "idle" or b.bare_t <= 0: bad.append("kraken: not dizzy after the cut (%s)" % b.state)
+		hp0 = b.hp; b.recent = 0.0
+		Bosses.damage(g, 5.0, false)
+		if absf(hp0 - b.hp - 10.0) > 0.01: bad.append("kraken: dizzy hit took %.1f" % (hp0 - b.hp))
+		g.me.pos = b.pos + Vector2(0, 110); g.snap_camera()
+		await _wait(0.3)
+		_grab().save_png(out + "/boss_kraken_dizzy.png")
+		# Le Grand Fromage: two fake wheels roll out with him; a fake bursts into crumbs; they vanish when he stops
+		b = await fight.call(4)
+		await go.call(b, "shell")
+		var wh = alive.call("wheel")
+		if wh.size() != 2:
+			bad.append("fromage: %d fakes, atk %s" % [wh.size(), b.atk]); print("BOSS bad=%s" % [bad]); get_tree().quit(); return
+		await _wait(0.3)
+		_grab().save_png(out + "/boss_fromage_shell.png")
+		g.me.pos = wh[1].pos + Vector2(0, 120); g.snap_camera()
+		await get_tree().process_frame
+		_grab().save_png(out + "/boss_fromage_fake.png")
+		var eb0 = g.ebul.size()
+		g.damage_enemy(wh[0], 5.0, Vector2.ZERO, false, g.me)
+		if not wh[0].dead or g.ebul.size() < eb0 + 10: bad.append("fromage: a hit fake did not burst")
+		var w8 = 0.0
+		while b.atk == "shell" and w8 < 8.0:
+			await get_tree().process_frame; w8 += get_process_delta_time()
+		await get_tree().process_frame
+		if not alive.call("wheel").is_empty(): bad.append("fromage: fakes stayed after the roll")
+		if "--fight" in args:   # how long each boss lasts against one weapon on auto-aim (the chef can't die; hits are counted)
+			var wpn: String = args[args.find("--fight") + 1]
+			var res = []
+			for k in 5:
+				b = await fight.call(k)
+				b.st = 0.5
+				g.me.weapons = [wpn]; g.me.wi = 0
+				var t = 0.0
+				var lost = 0
+				test_fire = true
+				while g.boss != null and not g.boss.dying and t < 300.0:
+					if g.me.hp < 99: lost += 99 - g.me.hp; g.me.hp = 99
+					g.me.energy = 999.0
+					var tg = g.nearest_target(g.me, 3000)
+					test_move = Vector2.ZERO if tg == null or g.me.pos.distance_to(tg) < 280 else (tg - g.me.pos).normalized()
+					await get_tree().process_frame
+					t += get_process_delta_time()
+					if "--why" in args and int(t * 60) % 600 == 0 and g.boss: print("  %s t=%d %s/%s hp=%d%% bare=%.1f en=%s" % [b.kind, t, g.boss.state, g.boss.atk, 100 * g.boss.hp / g.boss.max_hp, g.boss.bare_t, g.enemies.map(func(e): return e.type)])
+				test_fire = false; test_move = Vector2.ZERO
+				res.append("%s %ds hits=%d" % [b.kind, t, lost])
+			print("FIGHT %s %s" % [wpn, res])
+		print("BOSS bad=%s" % [bad])
+		get_tree().quit()
+		return
 	if "--raretest" in args:   # a legendary or mythic weapon's first drop: banner, slow-mo, once a run each; <dir> gets shots
 		var out: String = args[args.find("--raretest") + 1]
 		var bad = []

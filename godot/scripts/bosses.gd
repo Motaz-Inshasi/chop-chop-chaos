@@ -14,7 +14,9 @@ static func spawn(g) -> void:
 		"queue": [], "atk": "", "at": 0.0, "n": 0, "sub": 0, "phase2": false, "spin": 0.0, "cool": 0.0, "land_t": 0.0, "roar_t": 0.0,
 		"dead": false, "dying": false, "recent": 0.0, "resist_t": 0.0, "tgt": null, "tgt_t": 0.0, "tx": 0.0, "ty": 0.0, "sx": 0.0, "sy": 0.0,
 		"bar_k": 1.0, "aim_a": 0.0, "roll_spin": 0.0, "bounces": 0, "bounce_cd": 0.0, "trail_t": 0.0, "burn_t": 0.0, "burn_dps": 0.0, "burn_tick": 0.0, "glaze_t": 0.0,
-		"cleave_cd": 0.0, "target": Vector2()}
+		"cleave_cd": 0.0, "target": Vector2(), "leaves": LEAVES if d.kind == "cabbage" else 0, "leaf_hp": 0.0, "bare_t": 0.0,
+		"melt_i": 0, "tile_pat": -1, "tile_t": 0.0, "tile_last": 0}
+	g.boss.leaf_hp = _leaf_hp(g.boss)
 	g.cine = {"kind": "intro", "t": 0.0, "dur": 3.6}
 	g.banner = null
 	g.later(0.5, g.sfx.bind("fall"))
@@ -109,7 +111,11 @@ static func _rewards(g, rr) -> void:
 ## Boss armor: a boss loses at most ~5.5% of its max health per second, and phase 1 can't be skipped.
 static func damage(g, dmg: float, crit: bool, dot = false, owner = null) -> void:
 	var b = g.boss
-	if b == null or b.dead or b.dying: return
+	if b == null or b.dead or b.dying or b.state in ["melt", "dive"]: return
+	if b.leaves > 0:
+		_peel(g, b, dmg)
+		return
+	if b.bare_t > 0: dmg *= BARE_MUL
 	if b.get("glaze_t", 0.0) > 0: dmg *= D.GLAZE_DMG
 	if g.tex_team and b.burn_t > 0: dmg *= 1.25
 	if b.get("shred_t", 0.0) > 0: dmg *= 1.0 + b.shred   # Cheese Grater
@@ -129,6 +135,37 @@ static func damage(g, dmg: float, crit: bool, dot = false, owner = null) -> void
 	if crit: g.float_text(tp, "CRIT " + g.fmt(eff), Color("#ffdf5a"), 0.7, 20)
 	elif eff >= 1 or g.rng.randf() < 0.3: g.float_text(tp, g.fmt(eff), col, 0.5, 13.0 if mult < 0.6 else 15.0)
 	if b.hp <= 0: _kill(g)
+
+# ---------------------------------------------------------------- King Cabbage: leaf armour
+const LEAVES = 4         # layers wrapped round him; while any is left, hits only tear at the outer one
+const LEAF_HP = 0.05     # each layer, as a share of his health
+const BARE_T = [5.0, 4.0]   # seconds bare (phase 1, 2) before the leaves grow back...
+const BARE_MUL = 2.0     # ...taking double damage
+
+static func _leaf_hp(b) -> float:
+	return b.max_hp * LEAF_HP
+
+static func _peel(g, b, dmg: float) -> void:
+	b.leaf_hp -= dmg
+	if b.flash < -0.2: b.flash = 0.05
+	if b.leaf_hp > 0: return
+	b.leaves -= 1; b.leaf_hp = _leaf_hp(b)
+	var c = Vector2(b.pos.x, b.pos.y - b.r)
+	g.chunks(c, Color("#5aa84a"), 8, 1.3); g.sfx("splat"); g.add_shake(4)
+	g.add_part({"pos": c, "type": "ring", "size": b.r * 2.4, "life": 0.3, "col": Color("#b8ec98")})
+	if b.leaves > 0:
+		g.float_text(c + Vector2(0, -b.r * 1.6), "LEAF TORN!", Color("#b8ec98"), 0.7, 16)
+		return
+	b.bare_t = BARE_T[1 if b.phase2 else 0]
+	g.float_text(c + Vector2(0, -b.r * 1.7), "PEELED! x2 DAMAGE", Color("#ffdf5a"), 1.4, 24)
+	g.sfx("roar"); b.roar_t = 0.6
+
+## Bare time over: the leaves grow back all at once.
+static func _regrow(g, b) -> void:
+	b.leaves = LEAVES; b.leaf_hp = _leaf_hp(b)
+	var c = Vector2(b.pos.x, b.pos.y - b.r)
+	for i in 14: g.puff(c + Vector2.from_angle(i * TAU / 14) * b.r, Color("#78c060"), 1.0)
+	g.float_text(c + Vector2(0, -b.r * 1.7), "LEAVES GROW BACK", Color("#86cf6a"), 1.0, 18); g.sfx("summon")
 
 static func _kill(g) -> void:
 	var b = g.boss
@@ -161,11 +198,14 @@ static func update(g, dt: float) -> void:
 	b.t += dt; b.flash -= dt; b.land_t = maxf(0, b.land_t - dt); b.roar_t = maxf(0, b.roar_t - dt)
 	b.recent *= exp(-dt); b.resist_t = maxf(0, b.resist_t - dt); b.bounce_cd = maxf(0, b.bounce_cd - dt)
 	# after a roll, the cheese wheel settles back upright
-	if b.roll_spin != 0.0 and b.atk != "roll":
+	if b.roll_spin != 0.0 and not b.atk in ["roll", "shell"]:
 		var up = round(b.roll_spin / TAU) * TAU
 		b.roll_spin += (up - b.roll_spin) * minf(1, dt * 7)
 		if absf(up - b.roll_spin) < 0.01: b.roll_spin = 0.0
 	b.glaze_t -= dt
+	if b.bare_t > 0:
+		b.bare_t -= dt
+		if b.bare_t <= 0 and b.kind == "cabbage": _regrow(g, b)
 	if b.has("shred_t"): b.shred_t -= dt
 	if b.get("timer_t", 0.0) > 0:
 		b.timer_t -= dt
@@ -178,6 +218,9 @@ static func update(g, dt: float) -> void:
 		if b.burn_tick <= 0:
 			b.burn_tick = 0.4; damage(g, b.burn_dps * 0.4, false, true)
 			if b.dying: return
+	if b.kind == "sundae" and b.state != "melt" and b.melt_i < MELT_AT.size() and b.hp <= b.max_hp * MELT_AT[b.melt_i]:
+		_melt(g, b)
+		return
 	if not b.phase2 and b.hp < b.max_hp * 0.5:
 		b.phase2 = true; b.roar_t = 1.2; b.z = 0.0; b.atk = ""; b.state = "idle"
 		g.ebul.clear(); g.mortars.clear(); g.pbul.clear()
@@ -186,8 +229,15 @@ static func update(g, dt: float) -> void:
 		g.cine = {"kind": "enrage", "t": 0.0, "dur": 1.6}
 		return
 	if b.phase2 and g.rng.randf() < dt * 10: g.add_part({"pos": b.pos + Vector2(g.rng.randf_range(-b.r, b.r), -b.z - g.rng.randf_range(0, b.r * 2)), "vel": Vector2(0, g.rng.randf_range(-110, -50)), "type": "ember", "size": g.rng.randf_range(2, 3.5), "life": 0.6, "col": Color("#ff6a3a"), "drag": 0.5})
+	if b.bare_t > 0 and b.kind != "cabbage": return   # Sundae frozen, Kraken dizzy: a free hit window
 	var dv: Vector2 = tg.pos - b.pos
 	var d = maxf(dv.length(), 1.0)
+	if b.state == "melt":
+		_melt_step(g, b, dt)
+		return
+	if b.state == "dive":
+		_dive_step(g, b, dt, tg)
+		return
 	if b.state == "intro":
 		b.st -= dt
 		if b.st <= 0:
@@ -298,6 +348,9 @@ static func _run(g, dt: float, tg) -> void:
 				b.n += 1; g.sfx("splat")
 			if b.at > 2.3: _end(g)
 		"tentacles": _tentacles(g, b, tg, p2)
+		"dive": _dive(g, b, tg, p2)
+		"floor": _floor(g, b, p2, dt)
+		"shell": _shell(g, b, tg, p2, dt)
 		"swiss":
 			# rings of cheese wedges with holes in them: slip through a gap
 			if b.n < (4 if p2 else 3) and b.at > 0.3 + b.n * 0.6:
@@ -412,3 +465,126 @@ static func _roll(g, b, tg, p2: bool, dt: float) -> void:
 				_end(g, 1.0)
 				return
 	if b.at > 4.5: _end(g, 1.0)
+
+# ---------------------------------------------------------------- Sundae Supreme: meltdown
+const MELT_AT = [0.75, 0.25]   # at these shares of her health she melts (once each)
+const MELT_N = [3, 4]          # scoops (phase 1, 2)
+const MELT_FLEE = [5.0, 4.0]   # seconds they run before crawling home
+const MELT_SPEED = [1.0, 1.3]
+const MELT_HEAL = 0.05         # each scoop that gets home heals her this share
+const MELT_MAX = 14.0          # she pulls herself together by then anyway
+const FROZEN_T = 3.5           # every scoop chopped: she reforms frozen solid, taking x2
+
+static func _melt(g, b) -> void:
+	var k = 1 if b.phase2 else 0
+	b.melt_i += 1; b.state = "melt"; b.st = MELT_MAX; b.atk = ""; b.z = 0.0; b.n = 0   # n: scoops that got home
+	for i in MELT_N[k]:
+		var a = i * TAU / MELT_N[k] + g.rng.randf() * 0.5
+		var e = g.spawn_enemy("scoop", b.pos + Vector2.from_angle(a) * 20)
+		e.state = "flee"; e.st = MELT_FLEE[k]; e.pop_t = 0.3; e.kb = Vector2.from_angle(a) * 380; e.speed *= MELT_SPEED[k]
+	g.splat(b.pos, 50, Color(b.color)); g.juice(b.pos + Vector2(0, -b.r), Color(b.color), 16, 1.4)
+	g.sfx("splat"); g.add_shake(8)
+	g.float_text(b.pos + Vector2(0, -b.r * 2), "MELTDOWN! CHOP THE SCOOPS", Color("#ffa6c4"), 1.6, 24)
+
+## A scoop made it back into the puddle.
+static func scoop_home(g, e) -> void:
+	var b = g.boss
+	e.dead = true
+	b.n += 1; b.hp = minf(b.max_hp, b.hp + b.max_hp * MELT_HEAL)
+	g.splat(e.pos, 16, Color(b.color)); g.sfx("splat")
+	g.float_text(b.pos + Vector2(0, -b.r * 1.4), "+HEAL", Color("#8fe06a"), 0.9, 20)
+
+static func _melt_step(g, b, dt: float) -> void:
+	b.st -= dt
+	if g.rng.randf() < dt * 5: g.puff(b.pos + Vector2(g.rng.randf_range(-b.r, b.r), g.rng.randf_range(-8, 8)), Color(b.color), 0.6)
+	var left = g.enemies.filter(func(e): return e.type == "scoop" and not e.dead)
+	if not left.is_empty() and b.st > 0: return
+	for e in left: e.dead = true; g.puff(e.pos, Color(b.color), 1.0)
+	b.state = "idle"; b.st = 0.8; b.land_t = 0.25; b.roar_t = 0.6
+	g.juice(b.pos + Vector2(0, -b.r), Color(b.color), 14, 1.2); g.sfx("roar"); g.add_shake(8)
+	if b.n == 0 and left.is_empty():
+		b.bare_t = FROZEN_T
+		g.float_text(b.pos + Vector2(0, -b.r * 2.6), "BRAIN FREEZE! x2 DAMAGE", Color("#9fe0ff"), 1.4, 24)
+
+# ---------------------------------------------------------------- Chili Con Carnage: hot floor
+const TILE_N = [2, 3]          # waves per attack (phase 1, 2)
+const TILE_WARN = [1.1, 0.8]   # seconds the tiles glow first
+const TILE_BURN = 1.3
+
+## The hot blocks (2x2 floor tiles, by centre) of pattern `pat`: a checker either way, rows or columns.
+## EntityView draws the glow from this same list (only tile_pat and tile_t reach a co-op guest).
+static func hot_tiles(pat: int) -> Array:
+	var out = []
+	for by in 6:
+		for bx in 9:
+			var hot = [(bx + by) % 2 == 0, (bx + by) % 2 == 1, by % 2 == 0, bx % 2 == 1][pat]
+			if hot: out.append(Vector2((2 + bx * 2) * T, (2 + by * 2) * T))
+	return out
+
+static func _floor(g, b, p2: bool, dt: float) -> void:
+	var k = 1 if p2 else 0
+	if b.sub == 0:
+		b.tile_last = (b.tile_last + 1 + g.rng.randi() % 3) % 4   # never the same pattern twice running
+		b.tile_pat = b.tile_last; b.tile_t = TILE_WARN[k]; b.sub = 1; b.roar_t = 0.4; g.sfx("whoosh")
+	elif b.sub == 1:
+		b.tile_t -= dt
+		if b.tile_t > 0: return
+		for c in hot_tiles(b.tile_pat): g.hazards.append({"pos": c, "r": 46.0, "life": TILE_BURN, "max": TILE_BURN})
+		g.add_shake(10); g.sfx("boom"); b.land_t = 0.2
+		if p2:
+			for i in 10: g.eshoot(Vector2(b.pos.x, b.pos.y - b.r), i * TAU / 10, 170, "fire")
+		b.sub = 2; b.at = 0.0; b.n += 1
+	elif b.at > 0.7:
+		if b.n < TILE_N[k]: b.sub = 0
+		else:
+			b.tile_pat = -1; _end(g, 1.0)
+
+# ---------------------------------------------------------------- Kraken Maki: the dive
+const DIVE_N = [3, 4]        # tentacles (phase 1, 2)
+const DIVE_MAX = 10.0        # he comes up by then anyway (and the tentacles sink)
+const DIZZY_T = [4.0, 3.0]   # all cut: he surfaces dizzy, taking x2
+
+static func _dive(g, b, tg, p2: bool) -> void:
+	var n = DIVE_N[1 if p2 else 0]
+	b.state = "dive"; b.st = DIVE_MAX; b.atk = ""
+	g.splat(b.pos, 56, Color(0.14, 0.09, 0.2, 0.7)); g.sfx("splat"); g.add_shake(8)
+	for i in 10: g.puff(b.pos + Vector2(g.rng.randf_range(-b.r, b.r), g.rng.randf_range(-10, 10)), Color("#3a2a4a"), 1.2)
+	var off = g.rng.randf() * TAU
+	for i in n:
+		var at: Vector2 = tg.pos + Vector2.from_angle(off + i * TAU / n) * 190
+		at = Vector2(clampf(at.x, T * 1.5, (D.RW - 1.5) * T), clampf(at.y, T * 1.5, (D.RH - 1.5) * T))
+		if not World.box_free(g.room, at, 18) or at.distance_to(tg.pos) < 90: at = World.random_floor_spot(g.room, tg.pos, 150, g.rng)
+		var e = g.spawn_enemy("tentacle", at)
+		e.home = at; e.cd = 1.0 + i * 0.35
+	g.float_text(b.pos + Vector2(0, -b.r * 2), "CUT THE TENTACLES!", Color("#ff9aac"), 1.6, 24)
+
+static func _dive_step(g, b, dt: float, tg) -> void:
+	b.st -= dt
+	var left = g.enemies.filter(func(e): return e.type == "tentacle" and not e.dead)
+	if not left.is_empty() and b.st > 0: return
+	for e in left: e.dead = true; g.puff(e.pos, Color("#3a2a4a"), 1.2)
+	b.pos = World.random_floor_spot(g.room, tg.pos, 220, g.rng)
+	b.state = "idle"; b.st = 0.8; b.land_t = 0.25
+	g.splat(b.pos, 40, Color(0.14, 0.09, 0.2, 0.6)); g.sfx("splat"); g.add_shake(10)
+	if left.is_empty():
+		b.bare_t = DIZZY_T[1 if b.phase2 else 0]
+		g.float_text(b.pos + Vector2(0, -b.r * 2.6), "DIZZY! x2 DAMAGE", Color("#ffdf5a"), 1.4, 24)
+
+# ---------------------------------------------------------------- Le Grand Fromage: the shell game
+static func _shell(g, b, tg, p2: bool, dt: float) -> void:
+	if b.n == 0:   # a puff of smoke, and three wheels roll out of it
+		b.n = 1
+		var a0 = (tg.pos - b.pos).angle()
+		for i in 16: g.puff(b.pos + Vector2(g.rng.randf_range(-b.r, b.r), -g.rng.randf_range(0, b.r * 2)), Color.WHITE, 1.6)
+		g.sfx("pop")
+		for i in 2:
+			var e = g.spawn_enemy("wheel", b.pos)
+			e.state = "roll"; e.aim_a = a0 + (i + 1) * TAU / 3
+		b.aim_a = a0; b.sub = 1; b.at = 0.0; b.bounces = 0; g.sfx("whoosh")
+		g.float_text(b.pos + Vector2(0, -b.r * 2.6), "WHICH ONE IS ME?", Color("#ffcf5a"), 1.4, 22)
+	_roll(g, b, tg, p2, dt)
+	if b.atk == "shell": return
+	for e in g.enemies:   # he's done rolling: the fakes vanish
+		if e.type == "wheel" and not e.dead:
+			e.dead = true
+			for i in 6: g.puff(e.pos + Vector2(0, -e.r), Color("#ffe07a"), 1.2)

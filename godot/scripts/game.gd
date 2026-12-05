@@ -173,6 +173,7 @@ class Enemy:
 	var timer_owner = null
 	var air_t = 0.0      # Pancake Flipper: up in the air (stunned, takes more damage)
 	var fear_t = 0.0     # Stinky Cheese Bomb: running from the stink (no fighting)
+	var home = Vector2()   # a Kraken tentacle's root (it never moves off it)
 	var fear_from = Vector2()
 	var boil_n = 0       # Reduction Sauce: hits toward boiling down
 	var shrink_t = 0.0   # ...boiled down: small, slow, and squashed by a chef stepping on it
@@ -2682,7 +2683,7 @@ func nearest_foe(p: Vector2, max_d: float):
 	return best
 
 func boss_hittable() -> bool:
-	return boss != null and not boss.dead and not boss.dying and boss.z < 30 and boss.state != "drop" and boss.state != "intro"
+	return boss != null and not boss.dead and not boss.dying and boss.z < 30 and not boss.state in ["drop", "intro", "melt", "dive"]
 
 func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	var w = b.w
@@ -3565,6 +3566,9 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 			for i in 12: add_part({"pos": e.pos + Vector2(rng.randf_range(-10, 10), -e.r * 2), "vel": Vector2(rng.randf_range(-120, 120), rng.randf_range(-220, -40)), "type": "dot", "size": rng.randf_range(2, 4), "life": rng.randf_range(0.4, 0.8), "col": Color("#e8fbff"), "drag": 1.0})
 			sfx("cork")
 		"mouse": sfx("squeak")
+		"wheel":   # Le Grand Fromage's decoy: it bursts into crumbs
+			for i in 10: eshoot(e.pos + Vector2(0, -e.r), i * TAU / 10 + rng.randf() * 0.3, 160, "crumb")
+			float_text(e.pos + Vector2(0, -e.r * 2.2), "FAKE!", Color("#ffcf5a"), 0.9, 22); sfx("pop")
 		"mimic":   # its belly was full of loot
 			room.pickups.append(_pickup("weapon", roll_weapon(2, 0.3 + _luck()), e.pos, 260.0, Vector2.ZERO, 30.0))
 			drop_coins(e.pos, 3); drop_energy(e.pos, 3)
@@ -3615,7 +3619,8 @@ func _snapshot() -> Array:
 	var bo = null
 	if boss:
 		bo = [boss.kind, boss.pos, boss.z, boss.r, boss.hp, boss.max_hp, boss.state, boss.atk, boss.sub, boss.phase2, boss.flash, boss.land_t, boss.roar_t, boss.dead, boss.dying, boss.name, boss.title, boss.color,
-			boss.tx, boss.ty, boss.at, boss.resist_t, boss.aim_a, boss.roll_spin, boss.burn_t > 0, boss.glaze_t > 0, boss.get("chill_t", 0.0) > 0]
+			boss.tx, boss.ty, boss.at, boss.resist_t, boss.aim_a, boss.roll_spin, boss.burn_t > 0, boss.glaze_t > 0, boss.get("chill_t", 0.0) > 0,
+			boss.leaves, boss.bare_t, boss.tile_pat, boss.tile_t]
 	var pk = []
 	for k in room.pickups: pk.append([k.uid, k.type, k.id, k.pos, k.z, k.t, k.seed])
 	var rm = [room.locked, room.lock_t, room.chest, room.hatch, room.props, room.cloche, room.vendor, _shop_sold(), room.altar, room.slot, room.challenge, room.stove]
@@ -3778,6 +3783,8 @@ func apply_snapshot(s: Array) -> void:
 		boss.kind = a[0]; boss.target = a[1]; boss.z = a[2]; boss.r = a[3]; boss.hp = a[4]; boss.max_hp = a[5]; boss.state = a[6]; boss.atk = a[7]; boss.sub = a[8]
 		boss.phase2 = a[9]; boss.flash = a[10]; boss.land_t = a[11]; boss.roar_t = a[12]; boss.dead = a[13]; boss.dying = a[14]; boss.name = a[15]; boss.title = a[16]; boss.color = a[17]
 		boss.tx = a[18]; boss.ty = a[19]; boss.at = a[20]; boss.resist_t = a[21]; boss.aim_a = a[22]; boss.roll_spin = a[23]; boss.burn_t = 1.0 if a[24] else 0.0; boss.glaze_t = 1.0 if a.size() > 25 and a[25] else 0.0; boss.chill_t = 1.0 if a.size() > 26 and a[26] else 0.0
+		if a.size() > 28: boss.leaves = a[27]; boss.bare_t = a[28]
+		if a.size() > 30: boss.tile_pat = a[29]; boss.tile_t = a[30]
 	var pk = []
 	for a in s[8]: pk.append({"uid": a[0], "type": a[1], "id": a[2], "pos": a[3], "z": a[4], "t": a[5], "seed": a[6], "vel": Vector2.ZERO, "vz": 0.0})
 	room.pickups = pk

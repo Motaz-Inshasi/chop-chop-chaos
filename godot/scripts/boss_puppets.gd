@@ -59,7 +59,7 @@ static func _px_draw(ci: CanvasItem, r: Dictionary, b: Dictionary, t: float, bas
 		var fire = _px_tex("chili_fire_" + ("a" if int(t * 10.0) % 2 == 0 else "b"))
 		ci.draw_set_transform_matrix(root)
 		ci.draw_texture_rect(fire.tex, Rect2(Vector2(-floor(fire.size.x / 2), -fire.size.y + 2), fire.size), false, Color(mod, mod.a * 0.9))
-	var rolling = b.kind == "fromage" and b.atk == "roll" and b.sub == 1
+	var rolling = b.kind == "fromage" and b.atk in ["roll", "shell"] and b.sub == 1
 	var turn = round(b.get("roll_spin", 0.0) / (PI / 2)) * (PI / 2) if rolling else 0.0
 	ci.draw_set_transform_matrix(root * Transform2D(turn, Vector2(0, -sz.y / 2)) * Transform2D(0.0, Vector2(0, sz.y / 2)))
 	ci.draw_texture_rect(fr.white if white else fr.tex, Rect2(Vector2(-floor(sz.x / 2), -sz.y), sz), false, mod)

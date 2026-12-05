@@ -47,9 +47,9 @@ static func draw(ci: CanvasItem, r: Dictionary, e, t: float, scale: Vector2, mod
 # hit flashes it white; it turns to face where it looks.
 const ACT = {"tomato": ["wind", "charge"], "onion": ["cry"], "egg": ["fuse"], "sausage": ["wind"], "broccoli": ["flex"], "carrot": ["aim"],
 	"cone": ["wind"], "burger": ["hop"], "mouse": ["pounce"], "bubbly": ["shake"], "mimic": ["crouch", "leap"],
-	"shrimp": ["curl", "spring"], "octopus": ["squirt"], "puffer": ["puff"]}
+	"shrimp": ["curl", "spring"], "octopus": ["squirt"], "puffer": ["puff"], "scoop": ["flee"], "tentacle": ["wind", "lash"]}
 const HOP = {"tomato": 2, "onion": 1, "egg": 2, "pea": 1, "peaMini": 2, "jalapeno": 1, "burger": 1, "broccoli": 1, "carrot": 1, "mouse": 1, "mimic": 2,
-	"shrimp": 2, "octopus": 1, "puffer": 1}
+	"shrimp": 2, "octopus": 1, "puffer": 1, "scoop": 2}
 static var _px = {}
 
 static func _px_frames(type: String) -> Dictionary:

@@ -752,7 +752,8 @@ func _draw_enemy(e) -> void:
 		var ak: float = 1.0 - e.air_t / D.WEAPONS.flipper.flip.t
 		lift = sin(ak * PI) * 50.0; sc.x *= cos(ak * TAU)
 		e.pos.y -= lift
-	Veggies.draw(self, rg, e, t, sc, mod, coat)
+	if e.type == "wheel": _draw_fake(e, mod)
+	else: Veggies.draw(self, rg, e, t, sc, mod, coat)
 	if e.gum_t > 0:   # bubble gum: swells until it pops
 		var c: Vector2 = e.pos + Vector2(0, -e.r)
 		var br: float = e.r * (1.4 + (D.WEAPONS.gum.gum.t - e.gum_t) * 0.15)
@@ -873,6 +874,16 @@ func _draw_tag(p) -> void:
 
 func _draw_boss(b: Dictionary) -> void:
 	var t: float = game.t
+	if b.state == "melt" or b.state == "dive":   # Sundae a puddle, Kraken under his ink: two eyes peek out
+		var ink = b.state == "dive"
+		var c = Color(0.14, 0.09, 0.2, 0.85) if ink else Color(b.color)
+		var w = b.r * (1.3 + sin(t * 3) * 0.06)
+		ellipse(b.pos, w, w * 0.4, c)
+		ellipse_ring(b.pos, w, w * 0.4, Color(c.darkened(0.4), 1), 3)
+		ellipse(b.pos + Vector2(-w * 0.35, -4), w * 0.25, w * 0.08, Color(1, 1, 1, 0.35))
+		for i in 2: Px.circle(self, b.pos + Vector2(-8 + i * 16, -2), 4, Color.WHITE); Px.circle(self, b.pos + Vector2(-7 + i * 16, -1), 2, INK)
+		if ink: ellipse_ring(b.pos, w * (1 + fmod(t, 1.0) * 0.6), w * 0.4 * (1 + fmod(t, 1.0) * 0.6), Color(0.5, 0.42, 0.66, 1 - fmod(t, 1.0)), 2)
+		return
 	var zk = minf(1, b.z / 500.0)
 	shadow(b.pos, b.r * 1.2 * (1 - zk * 0.6), b.r * 0.38 * (1 - zk * 0.6), 0.32 - zk * 0.15)
 	var p: Vector2 = b.pos - Vector2(0, b.z)
@@ -884,9 +895,42 @@ func _draw_boss(b: Dictionary) -> void:
 	var rg = _rig("boss")
 	BossPuppets.update(rg, b, get_process_delta_time())
 	var look = (game.me.pos + Vector2(0, -30) - (p - Vector2(0, b.r * 1.3))).normalized() if game.me else Vector2(0, 1)
+	if b.get("bare_t", 0.0) > 0 and b.flash <= 0: mod = Color(0.7, 0.92, 1.4) if b.kind == "sundae" else Color(1.25, 1.1, 0.85)   # peeled, frozen, dizzy
 	BossPuppets.draw(self, rg, b, t, Transform2D(0.0, sc, 0.0, p), look, mod)
+	if b.get("leaves", 0) > 0: _draw_leaves(b, p, t)
+	if b.get("bare_t", 0.0) > 0:
+		text(p + Vector2(0, -b.r * 2.9), "x2", 20, Color("#ffdf5a"), 4)
+		if b.kind == "kraken":
+			for i in 3: _star(p + Vector2(cos(t * 7 + i * TAU / 3) * b.r * 0.8, -b.r * 2.2 + sin(t * 7 + i * TAU / 3) * 5), 6, Color("#ffdf5a"))
 	if b.get("resist_t", 0.0) > 0: text(p + Vector2(0, -b.r * 2.6), "RESISTING", 12, Color("#b9c4d0"), 3)
 	if b.get("timer_t", 0.0) > 0: _draw_timer(p + Vector2(b.r * 0.8, -b.r * 2.4), b.timer_t / D.WEAPONS.timer.timer.t)
+
+## Le Grand Fromage's decoy wheel: his own rolling picture (no mustache) under his hat.
+func _draw_fake(e, mod: Color) -> void:
+	var fr: Dictionary = BossPuppets._px_tex("fromage_%sfake" % ("p2" if game.boss != null and game.boss.phase2 else ""))
+	var hat: Dictionary = BossPuppets._px_tex("fromage_hat")
+	if fr.is_empty() or hat.is_empty(): return
+	var k: float = Puppet.PX
+	var root = Transform2D(0.0, Puppet._snap(e.pos)) * Transform2D(0.0, Vector2(-k if e.look.x < 0 else k, k), 0.0, Vector2.ZERO)
+	var sz: Vector2 = fr.size
+	draw_set_transform_matrix(root * Transform2D(round(e.dir / (PI / 2)) * (PI / 2), Vector2(0, -sz.y / 2)) * Transform2D(0.0, Vector2(0, sz.y / 2)))
+	draw_texture_rect(fr.white if e.flash > 0 else fr.tex, Rect2(Vector2(-floor(sz.x / 2), -sz.y), sz), false, mod)
+	draw_set_transform_matrix(root)
+	draw_texture_rect(hat.white if e.flash > 0 else hat.tex, Rect2(Vector2(-floor(sz.x / 2) + 6, -sz.y - 9 - round(absf(sin(game.t * 14.0)) * 4.0)), hat.size), false, mod)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
+## King Cabbage's armour: one leaf per layer left, wrapped round his front and flapping.
+const LEAF_SPOTS = [[-0.85, -0.55, -0.5], [0.85, -0.55, 0.5], [-0.45, -0.15, -0.25], [0.45, -0.15, 0.25]]   # x, y (in r), tilt
+func _draw_leaves(b: Dictionary, p: Vector2, t: float) -> void:
+	var tex: Dictionary = BossPuppets._px_tex("cabbage_leaf")
+	if tex.is_empty(): return
+	var k: float = Puppet.PX
+	for i in mini(b.leaves, LEAF_SPOTS.size()):
+		var s: Array = LEAF_SPOTS[i]
+		var at: Vector2 = (p + Vector2(s[0] * b.r, s[1] * b.r)).round()
+		draw_set_transform(at, s[2] + sin(t * 5 + i) * 0.08, Vector2(k, k))
+		draw_texture_rect(tex.white if b.flash > 0 else tex.tex, Rect2(-tex.size / 2, tex.size), false)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 func _draw_doors(r: World.Room) -> void:
 	if not r.locked: return
@@ -922,6 +966,13 @@ func _draw_telegraphs() -> void:
 			var col = (Color.WHITE if int(g.t * 30) % 2 else Color("#ff2a4a")) if locked else Color(1, 0.16, 0.29, 0.55)
 			if locked: draw_line(from, from + Vector2.from_angle(e.aim_a) * L, col, 3)
 			else: draw_dashed_line(from, from + Vector2.from_angle(e.aim_a) * L, col, 2, 10)
+		elif e.type == "tentacle" and (e.state == "wind" or e.state == "lash"):   # Kraken's arm: the warning, then the slam
+			draw_set_transform(e.pos, e.aim_a, Vector2.ONE)
+			if e.state == "wind": draw_rect(Rect2(20, -15, EnemyAI.LASH, 30), Color(1, 0.24, 0.35, 0.2 + sin(g.t * 30) * 0.1))
+			else:
+				draw_rect(Rect2(10, -9, EnemyAI.LASH, 18), Color("#e0607a")); draw_rect(Rect2(10, -9, EnemyAI.LASH, 18), Px.INK, false, 2)
+				for s in range(30, int(EnemyAI.LASH), 26): draw_rect(Rect2(s, -2, 6, 4), Color("#ffd0d8"))
+			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	var b = g.boss
 	if b == null or b.dead: return
 	if b.atk == "dash" and b.sub == 0:
@@ -931,6 +982,12 @@ func _draw_telegraphs() -> void:
 		draw_rect(rect, Color(1, 0.24, 0.16, 0.18 + sin(g.t * 30) * 0.08))
 		draw_rect(rect, Color(1, 0.24, 0.16, 0.8), false, 2)
 		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	if b.atk == "floor" and b.get("tile_t", 0.0) > 0 and b.get("tile_pat", -1) >= 0:   # Chili's floor tiles glowing hotter
+		var k = 1.0 - b.tile_t / Bosses.TILE_WARN[1 if b.phase2 else 0]
+		for c in Bosses.hot_tiles(b.tile_pat):
+			var rect = Rect2(c - Vector2(T, T) + Vector2(3, 3), Vector2(T * 2 - 6, T * 2 - 6))
+			draw_rect(rect, Color(1, 0.3 + 0.3 * k, 0.1, 0.15 + 0.3 * k + sin(g.t * 24) * 0.06))
+			draw_rect(rect, Color(1, 0.45, 0.15, 0.6 + 0.4 * k), false, 3)
 	if b.atk == "slam" and b.sub == 1:
 		var k = clampf(b.at / 0.75, 0, 1)
 		ellipse_ring(Vector2(b.tx, b.ty), b.r * 1.3, b.r * 0.45, Color("#ff2a4a"), 3)

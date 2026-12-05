@@ -151,6 +151,19 @@ V = {
                 ".OYYYYYYYYYYYYWWYO..", "SOYYYSYYYYYYSYYYYYOS", ".OYYYYYYYYYYYYYYOOrO", "SOYYYYYYSYYYYYYYYYO.", ".OYYYYYYYYYYYYYYYYOS",
                 "..OYYYSYYYYYSYYYYO..", "S..OYYYYYYYYYYYYO..S", "....OOYYYYYYYYOO....", "...S.OOOOOOOOO.S....", ".....S...S...S......"],
     },
+    # ---- boss helpers (they never spawn on their own)
+    "scoop": {   # Sundae Supreme melts into these; they run, then crawl home to heal her
+        "pal": {"P": "#ffa6c4", "p": "#e07a9c", "h": "#ffd0e0"},
+        "idle": ["....OOOOOO....", "..OOhhPPPPOO..", ".OhhPPPYPPPPO.", ".OhPUPPPPPPPO.", "OPPPWOPPPWOPPO", "OPPPWWPPPWWPpO",
+                 "OPPPPPPPPPPPpO", "OPPPPPOOOPPPpO", ".OPPPPPPPPPpO.", ".OpPPpPPPpPpO.", "..OOpOpppOpO..", "....O.OOO.O..."],
+        "act": ["....OOOOOO....", "..OOhhPPPPOO..", ".OhhPPPYPPPPO.", ".OhPUPPPPPPPO.", "OPPPWOPPPWOPPO", "OPPPWWPPPWWPpO",
+                "OPPPPPPPPPPPpO", "OPPPPPOrrOPPpO", ".OPPPPOOPPPpO.", ".OpPPpPPPpPpO.", "..OOpOpppOpO..", "....O.OOO.O..."],
+    },
+    "tentacle": {   # Kraken Maki's arms, rising out of the ink while he hides (rows made by a curve, see git history)
+        "pal": {"M": "#e0607a", "m": "#b8405a", "h": "#ff9aac", "s": "#ffd0d8", "K": "#2a2036"},
+        "idle": [".......OOO......", "......OhmmO.....", ".......OhmO.....", ".......OhmO.....", ".......OhmmO....", ".......OhMmO....", ".......OhMmO....", ".......OhMsO....", "......OhhMmmO...", "......OhhMmmO...", "......OhMMmmO...", "......OhMMsmO...", "......OhMMmmO...", ".....OhhMMmmO...", ".....OhMMMmmO...", ".....OhMMsmmO...", "....OhhMMMmmO...", "....OhMMMMmmO...", "....OhMMMMmO....", "...OhhMMMsmO....", "...OhMMMMMmO....", "...OhMMMMMmO....", "..OhhMMMMMmO....", "..OhMMMMsMmO....", "..OhMMMMMMmO....", "..OhMMMMMMmO....", ".OhhMMMMMMmmO...", ".OhhMMMMsMmmOOO.", "OKKKKKKKKKKKKKKO", ".OKKKKKKKKKKKKO.", "..OOOOOOOOOOOO.."],
+        "act": [".........OO.....", "........OmmO....", ".......OhmmO....", ".......OhmO.....", "......OhMmO.....", ".....OhhmmO.....", ".....OhMmO......", "....OhhsmO......", "....OhMMmO......", "...OhhMmmO......", "...OhMMmmO......", "...OhMsmO.......", "..OhMMMmO.......", "..OhMMMmO.......", "..OhMMMmO.......", ".OhhMMsmmO......", ".OhhMMMmmO......", ".OhhMMMmmO......", ".OhhMMMMmO......", ".OhMMMMsmO......", ".OhMMMMMmmO.....", ".OhhMMMMMmO.....", ".OhhMMMMMmO.....", ".OhhMMMsMmmO....", ".OhhMMMMMMmO....", ".OhhMMMMMMmO....", ".OhhMMMMMMmmO...", ".OOhMMMMsMMmOOO.", "OKKKKKKKKKKKKKKO", ".OKKKKKKKKKKKKO.", "..OOOOOOOOOOOO.."],
+    },
 }
 
 def sprite(rows, pal, name):
