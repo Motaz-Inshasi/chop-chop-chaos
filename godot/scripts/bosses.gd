@@ -128,7 +128,6 @@ static func damage(g, dmg: float, crit: bool, dot = false, owner = null) -> void
 	if mult < 0.6: b.resist_t = 1.2
 	b.hp -= eff
 	if b.flash < -0.2: b.flash = 0.03 if dot else 0.07   # at most one flash every ~0.3 s: steady fire blinks, not a white glow
-	g.add_ult(owner if owner else g.nearest_player(b.pos), eff / b.max_hp * D.ULT_BOSS)   # every boss is worth the same charge
 	if not dot: g.sfx("tink" if mult < 0.6 else "hit")
 	var col = Color("#b9c4d0") if mult < 0.6 else (Color("#ffa04a") if dot else Color.WHITE)
 	var tp: Vector2 = b.pos + Vector2(g.rng.randf_range(-20, 20), -b.r * 2.3)

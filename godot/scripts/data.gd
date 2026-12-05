@@ -181,6 +181,7 @@ const FORTUNES = [
 ]
 const MEATBALL = {"kind": "blob", "col": "#9a5530", "r": 7.0, "life": 1.3, "homing": 3.5}
 
+const EXTRA_SHOT_DMG = 0.35   # each extra projectile (Extra Portion, Pancake Stack, Popcorn Party) adds this share of a shot, not a whole one (user: too strong)
 const MOVE_MUL = 1.25   # every chef walks this much faster than the speed on their card (user: walking felt slow)
 const CHARS = {
 	"gusto": {"name": "Gusto", "title": "The Head Chef", "col": "#ef4b3f", "hp": 6, "speed": 230.0, "weapon": "ketchup", "ult_cost": 75.0,
@@ -632,11 +633,9 @@ const PETS = {
 	"shelly": {"name": "Shelly", "what": "Turtle", "cost": 150, "col": "#6cc456", "desc": "Blocks an enemy bullet every few seconds."},
 }
 
-# Ultimate charge, in points: veggie damage counts as floor-1 health (no overkill), a whole boss is worth ULT_BOSS,
-# each hit taken gives ULT_HURT, and fights trickle ULT_FIGHT a second. CHARS[*].ult_cost comes from --ultbench.
-const ULT_BOSS = 250.0
-const ULT_HURT = 10.0
-const ULT_FIGHT = 0.8
+# Ultimate charge, in points: only time charges it, ULT_FIGHT a second while a fight is on (user: not per kill),
+# so the average chef (ULT_BASE) is ready every 25 s. CHARS[*].ult_cost comes from --ultbench.
+const ULT_FIGHT = 4.4
 const ULT_BASE = 110.0   # the average chef's ult_cost. Each cost = ULT_BASE x that ult's value / the average value, where value =
 # extra damage over 10 s + 10 per hit avoided vs. not using it (--ultbench, starter gun and Honey Dipper averaged, 12 seeds)
 

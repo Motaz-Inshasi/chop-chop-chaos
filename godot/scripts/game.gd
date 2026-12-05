@@ -1055,8 +1055,11 @@ func pot_style(pot: Array) -> String:
 		if pot.size() == 3 and need.keys().all(func(k): return int(styles().get(k + ":" + s, 0)) >= need[k]): return s
 	return ""
 
+## Only as many as that pantry shelf still has room for, counting the ones already lying here (user: they piled up when full).
 func drop_ingredients(p: Vector2, id: String, n: int) -> void:
-	for i in n: room.pickups.append(_pickup("ingredient", id, p, rng.randf_range(180, 300), Vector2(rng.randf_range(-100, 100), rng.randf_range(-100, 100)), 4.0))
+	var kind = id.get_slice(":", 0)
+	var lying = room.pickups.filter(func(k): return k.type == "ingredient" and k.id.get_slice(":", 0) == kind).size()
+	for i in mini(n, D.PANTRY_MAX - int(pantry().get(kind, 0)) - lying): room.pickups.append(_pickup("ingredient", id, p, rng.randf_range(180, 300), Vector2(rng.randf_range(-100, 100), rng.randf_range(-100, 100)), 4.0))
 
 func drop_energy(p: Vector2, n: int) -> void:
 	for i in n: room.pickups.append(_pickup("energy", "", p, rng.randf_range(160, 280), Vector2(rng.randf_range(-110, 110), rng.randf_range(-110, 110)), 2.0))
@@ -1305,6 +1308,7 @@ func fire_weapon(p: Player, page := "") -> void:
 	var n: int = w.count + p.multishot + extra
 	var fan: float = w.get("fan", 0.0) + p.multishot * 0.12 + extra * 0.16
 	var dmul: float = p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * (1.0 + D.LV_DMG * lv) * (D.WEAPONS.cookbook.chaos.mul if page != "" else 1.0)
+	if n > w.count: dmul *= (w.count + D.EXTRA_SHOT_DMG * (n - w.count)) / float(n)   # extra projectiles share the damage
 	var rmul: float = p.bullet_scale * (1.25 if pw(p, "power") else 1.0)
 	var hand: Vector2 = muzzle(p)
 	if w.has("heat"):   # espresso: hotter shots hit harder; full heat jams it
@@ -1590,7 +1594,7 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 		p.mitt = false; p.iframes = 0.7; sfx("clang")
 		float_text(p.pos + Vector2(0, -70), "MITTS!", Color("#cfe8ff"), 0.8, 16)
 		return true
-	p.hp -= dmg; p.iframes = 1.0; sfx("hurt"); add_ult(p, D.ULT_HURT); floor_hit = true
+	p.hp -= dmg; p.iframes = 1.0; sfx("hurt"); floor_hit = true
 	if p == me:
 		add_shake(9); hitstop = 0.05; hurt_flash = 0.35; Haptic.buzz(70 if p.hp > 2 else 140)
 	elif Lan.role == "host": Lan.send(["fx", "hurt", p.hp <= 2, (p.pos - src).normalized() * 320])
@@ -2314,6 +2318,18 @@ func choose_recipe(id: String) -> void:
 	save_run()
 
 # ================================================================ bullets
+# A plain shot flies on until a wall, a prop or a veggie stops it (user: shots vanished mid-air); these keep their
+# written life because their range is how they work (flames, lobs, boomerangs, orbiters, mines, splitters...).
+const SHOT_KEEP_LIFE = ["lob", "orbit", "vortex", "drag", "mine", "boomerang", "split", "hop", "melee", "beam", "bola", "vac", "flail", "guard"]
+const SHOT_SHORT_KINDS = ["flame", "steam", "lasso", "puddle", "stink", "whip", "thrust"]
+const SHOT_MAX_AGE = 6.0   # a shot that never finds a wall (homing round and round) still ends
+
+func _flies_on(b: Bullet, w: Dictionary) -> bool:
+	if b.vel == Vector2.ZERO or b.kind in SHOT_SHORT_KINDS: return false
+	for k in SHOT_KEEP_LIFE:
+		if w.has(k): return false
+	return true
+
 func update_pbullets(dt: float) -> void:
 	for i in range(pbul.size() - 1, -1, -1):
 		if i >= pbul.size(): continue
@@ -2368,7 +2384,7 @@ func update_pbullets(dt: float) -> void:
 		if b.mate != null:   # String Cheese Bolas: once far enough apart the balls fly on side by side; the string cuts what it crosses
 			if b.pos.distance_to(b.mate.pos) >= w.bola.w: b.vel = (b.vel + b.mate.vel) / 2; b.mate.vel = b.vel
 			if b.cut != null: _bola_cut(b)
-		if not b.ret: b.life -= dt
+		if not b.ret and (not _flies_on(b, w) or b.age > SHOT_MAX_AGE): b.life -= dt
 		var dead = b.life <= 0
 		var tx = int(floor(b.pos.x / T))
 		var ty = int(floor(b.pos.y / T))
@@ -3452,7 +3468,6 @@ func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null,
 	if e.shred_t > 0: dmg *= 1.0 + e.shred   # Cheese Grater
 	if e.air_t > 0: dmg *= D.WEAPONS.flipper.flip.mul   # flipped by the Pancake Flipper
 	if e.timer_t > 0: e.timer_dmg += dmg   # Kitchen Timer: it all rings again
-	add_ult(owner if owner else nearest_player(e.pos), minf(dmg, e.hp) / hp_scale())   # floor-1 health, no overkill: every weapon and floor charges alike
 	e.hp -= dmg
 	if e.link_t > 0 and not _linking:   # Fondue Fountain: the cheese carries part of every hit to each linked veggie
 		_linking = true

@@ -1870,7 +1870,11 @@ func _test_hook(args: Array) -> void:
 		g.pantry()["veg"] = D.PANTRY_MAX
 		g.drop_ingredients(g.me.pos, "veg", 1)
 		await _wait(1.0)
-		if int(g.pantry().veg) != D.PANTRY_MAX or g.room.pickups.filter(func(k): return k.type == "ingredient").size() != 1: bad.append("a full shelf still took an ingredient")
+		if int(g.pantry().veg) != D.PANTRY_MAX or g.room.pickups.filter(func(k): return k.type == "ingredient").size() != 0: bad.append("a full shelf still dropped an ingredient")
+		g.pantry()["veg"] = D.PANTRY_MAX - 1
+		g.drop_ingredients(g.me.pos, "veg:grilled", 2)
+		if g.room.pickups.filter(func(k): return k.type == "ingredient").size() != 1: bad.append("one spot left on the shelf but %d dropped" % g.room.pickups.filter(func(k): return k.type == "ingredient").size())
+		g.room.pickups = g.room.pickups.filter(func(k): return k.type != "ingredient"); g.pantry()["veg"] = D.PANTRY_MAX
 		g.save_run()
 		if int(Meta.load_run().get("stats", {}).get("pantry", {}).get("veg", 0)) != D.PANTRY_MAX: bad.append("the saved run lost the pantry")
 		# the stove in the exit room: fill the pot through the screen, cook, the dish feeds the chef and the stove is spent;
@@ -2716,15 +2720,19 @@ func _test_hook(args: Array) -> void:
 		p.energy = p.max_energy; p.belt = ["energy"]
 		g.use_item(p, 0)
 		if p.belt.size() != 1: bad.append("energy drink used while full")
-		# ult charge: floor-1 health with no overkill, a hit gives ULT_HURT, Nonna's pot can't refill her
+		# ult charge: only time in a fight charges it, not kills or hits; Nonna's pot can't refill her
 		g.enemies.clear()
 		p.ult = 0.0; p.ult_t = 0.0; p.ult_kind = ""
 		e = _test_veg(at); e.hp = 1.0
 		g.damage_enemy(e, 10.0, Vector2.ZERO, false, p)
-		if absf(p.ult * D.CHARS[p.ch].ult_cost - 1.0 / g.hp_scale()) > 0.001: bad.append("overkill charged the ult: %s pts" % (p.ult * D.CHARS[p.ch].ult_cost))
-		p.ult = 0.0; p.iframes = 0.0
+		if p.ult > 0.0: bad.append("a kill charged the ult: %s" % p.ult)
+		p.iframes = 0.0
 		g.hurt_player(p, 1, p.pos + Vector2(10, 0))
-		if absf(p.ult * D.CHARS[p.ch].ult_cost - D.ULT_HURT) > 0.001: bad.append("a hit gave %s pts" % (p.ult * D.CHARS[p.ch].ult_cost))
+		if p.ult > 0.0: bad.append("a hit charged the ult: %s" % p.ult)
+		var locked0 = g.room.locked; g.room.locked = true
+		Ults.update(g, p, 1.0)
+		g.room.locked = locked0
+		if absf(p.ult * D.CHARS[p.ch].ult_cost - D.ULT_FIGHT * pow(1.25, g.perk("charge"))) > 0.001: bad.append("a second of fighting gave %s pts" % (p.ult * D.CHARS[p.ch].ult_cost))
 		var was = p.ch
 		p.ch = "nonna"; p.ult = 1.0; p.iframes = 0.0
 		Ults.activate(g, p)
@@ -3762,8 +3770,9 @@ func _test_hook(args: Array) -> void:
 		g.pbul.clear(); dummy.hp = 1e5; dummy.jelly = 0
 		p.weapons = ["jelly"]; p.wi = 0; p.fire_cd = 0.0
 		test_fire = true
-		await _hold(40, c, pins)
+		await _hold(60, c, pins)   # ~8 beans: 40 frames left only 3-ish, and the spread's luck could make it 2
 		var stuck: int = dummy.jelly
+		g.pbul.clear()   # a bean still in the air would stick after the pop
 		test_fire = false
 		_grab().save_png(out + "/mech_stick.png")
 		var before: float = dummy.hp
