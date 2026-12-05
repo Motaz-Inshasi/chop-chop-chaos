@@ -549,7 +549,8 @@ const THEMES = [
 	{"key": "sushi", "name": "The Sushi Bar", "song": "sushi", "void": "#0d1820", "accent": "#ff8a6a", "dust": "#e8f4ff", "ice": false, "ambient": Color(0.8, 0.83, 0.9), "boss_ambient": Color(0.72, 0.75, 0.82)},
 	{"key": "banquet", "name": "The Grand Banquet", "song": "banquet", "void": "#170a12", "accent": "#ffcf5a", "dust": "#fff4e0", "ice": false, "ambient": Color(0.72, 0.62, 0.7), "boss_ambient": Color(0.66, 0.57, 0.64)},
 ]
-const TIER_W = [[55.0, 30.0, 12.0, 3.0, 0.6, 0.0], [35.0, 34.0, 20.0, 9.0, 2.0, 0.15], [18.0, 30.0, 28.0, 17.0, 7.0, 0.4], [14.0, 27.0, 29.0, 20.0, 10.0, 0.6], [10.0, 24.0, 30.0, 23.0, 13.0, 0.9]]
+# Legendary halved (0.6/2/7/10/13 before) when each legendary got its own power: finding one should be rare.
+const TIER_W = [[55.0, 30.0, 12.0, 3.0, 0.3, 0.0], [35.0, 34.0, 20.0, 9.0, 1.0, 0.15], [18.0, 30.0, 28.0, 17.0, 3.5, 0.4], [14.0, 27.0, 29.0, 20.0, 5.0, 0.6], [10.0, 24.0, 30.0, 23.0, 6.5, 0.9]]
 const QUIPS_CLEAR = ["CLEAN PLATE!", "ORDER UP!", "CHEF'S KISS!", "NICE CHOP!"]
 const QUIPS_HURT = ["OUCH!", "YIKES!", "HOT HOT!", "OOF!"]
 const QUIPS_KILL = ["SPLAT!", "SQUISH!", "DICED!", "MASHED!"]
