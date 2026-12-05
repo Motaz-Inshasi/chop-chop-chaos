@@ -33,8 +33,11 @@ var _drag_y0 = 0
 var _dragged = false   # the finger slid: its lift is not a tap (read by _test_weapon and the perk buttons)
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch and ev.index == 0:
+		if not ev.pressed:
+			if _dragged and is_instance_valid(_drag_sc): get_viewport().set_input_as_handled()   # the cell it started on would pull the list back
+			_drag_sc = null
+			return
 		_drag_sc = null
-		if not ev.pressed: return
 		_dragged = false
 		for sc in find_children("*", "ScrollContainer", true, false):
 			if sc.is_visible_in_tree() and sc.get_global_rect().has_point(ev.position):
@@ -182,7 +185,7 @@ func show_title(msg = "") -> void:
 var _taps = 0
 ## Five taps on the logo open the Test Kitchen (hidden: a place to try any weapon on every veggie and boss).
 func _logo_tap(ev: InputEvent) -> void:
-	if not (ev is InputEventMouseButton and ev.pressed): return
+	if not ((ev is InputEventMouseButton or ev is InputEventScreenTouch) and ev.pressed): return   # a phone sends touches
 	_taps += 1
 	if _taps >= 5: _taps = 0; main.open_test()
 
