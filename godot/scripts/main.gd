@@ -4002,6 +4002,41 @@ func _test_hook(args: Array) -> void:
 				if b.key == "dragonroll": grown = maxf(grown, b.r / D.WEAPONS.dragonroll.r)
 			if f == 45: _grab().save_png(out + "/rare_dragonroll.png")
 		if grown < 1.3: bad.append("dragon roll: grew only x%.2f" % grown)
+		var allies = func(look: String): return g.turrets.filter(func(q): return q.get("look", "") == look).size()
+		# Ghost Pepper Spirits: a veggie it finishes off comes back as a friendly ghost
+		g.enemies.clear(); g.pbul.clear(); g.turrets.clear(); p.pos = home
+		p.weapons = ["ghost"]; p.wi = 0
+		var gv = tvegs.call(3, p.pos + Vector2(150, -18), Vector2(0, 40))
+		for v in gv: v.hp = 0.5
+		for f in 90:
+			if f % 20 == 0: p.aim = 0.0; g.fire_weapon(p)
+			await get_tree().process_frame
+		_grab().save_png(out + "/rare_ghost.png")
+		if allies.call("skin_ghost") == 0: bad.append("ghost: no ghost came back")
+		# Golden Goose Egg: a gosling hatches from the blast
+		g.enemies.clear(); g.pbul.clear(); g.turrets.clear(); p.pos = home
+		p.weapons = ["goldegg"]; p.wi = 0; p.aim = 0.0
+		g.fire_weapon(p)
+		await _wait(1.4)
+		tvegs.call(2, p.pos + Vector2(220, -18), Vector2(0, 60))
+		await _wait(0.6)
+		_grab().save_png(out + "/rare_goldegg.png")
+		if allies.call("gosling") == 0: bad.append("goose egg: no gosling")
+		# Gingerbread Squad: each blast leaves a gingerbread house
+		g.enemies.clear(); g.pbul.clear(); g.turrets.clear(); p.pos = home
+		p.weapons = ["gingerbread"]; p.wi = 0; p.aim = 0.0
+		tvegs.call(2, p.pos + Vector2(170, -18), Vector2(0, 50))
+		g.fire_weapon(p)
+		await _wait(2.0)
+		_grab().save_png(out + "/rare_gingerbread.png")
+		if allies.call("house") == 0: bad.append("gingerbread: no house")
+		# Dragon Chili Breath: enough fire and a dragon's fireball roars out
+		g.enemies.clear(); g.pbul.clear(); g.turrets.clear(); g.texts.clear(); p.pos = home
+		p.weapons = ["dragon"]; p.wi = 0; p.heat_n = 0
+		for k in D.WEAPONS.dragon.fury.n: p.aim = 0.0; g.fire_weapon(p)
+		await _wait(0.25)
+		_grab().save_png(out + "/rare_dragon.png")
+		if not g.pbul.any(func(b): return b.w.has("giant") and b.key == "dragon"): bad.append("dragon chili: no fireball")
 		print("RARE bad=%s" % [bad])
 		get_tree().quit()
 		return

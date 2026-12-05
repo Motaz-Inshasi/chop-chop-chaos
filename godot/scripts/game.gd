@@ -94,6 +94,7 @@ class Player:
 	var soup_t = 0.0     # time stood in Golden Ladle soup toward the next half heart
 	var crepe_n = 0      # Crepe Shuriken: throws caught in a row (faster each; the 3rd brings a giant crepe)
 	var crepe_last = -9.0
+	var heat_n = 0       # Dragon Chili Breath: flames since its last dragon fireball
 	var meteor_n = 0     # Chili Meteor Shower: calls so far (every 4th brings a giant meteor)
 	var rainbow = []     # Rainbow Sprinkle Storm: sprinkle colours landed in a row with no repeat
 	var energy = D.ENERGY_MAX
@@ -1314,6 +1315,16 @@ func fire_weapon(p: Player) -> void:
 		dmul *= 1.0 + fk; rmul *= 1.0 + 0.4 * fk / w.feed.max
 	if w.has("dynamo"):   # Egg Beater Dynamo: the wind-up goes into this shot
 		dmul *= 1.0 + w.dynamo.mul * p.wind; rmul *= 1.0 + 0.6 * p.wind; p.wind = 0.0
+	if w.has("fury"):   # Dragon Chili Breath: the fire builds; when it peaks a dragon's fireball roars out too
+		p.heat_n += 1
+		if p.heat_n >= w.fury.n:
+			p.heat_n = 0
+			var fb = Bullet.new()
+			fb.pos = hand; fb.vel = Vector2.from_angle(p.aim) * 380.0; fb.r = w.r * w.fury.giant; fb.r0 = fb.r; fb.dmg = w.fury.dmg * dmul; fb.dmg_mul = dmul
+			fb.life = 1.1; fb.kind = "orb"; fb.key = "dragon"; fb.col = Color(w.col); fb.pierce = 99; fb.owner = p; fb.rot = p.aim
+			fb.w = {"col": w.col, "giant": w.fury.giant, "burn": w.burn, "explode": {"r": w.fury.r, "dmg": w.fury.dmg}}
+			pbul.append(fb); sfx("roar"); add_shake(6)
+			float_text(p.pos + Vector2(0, -90), "DRAGON FIRE!", Color("#ff3d6e"), 1.2, 22)
 	if w.has("strike"): _call_meteors(p, w, n, dmul, rmul, hand)
 	elif w.has("beam"):
 		if w.beam.has("bounce"): _mirror_beam(p, w, dmul, rmul, hand)
@@ -2410,6 +2421,20 @@ func _pearls(b: Bullet, hit_key) -> void:
 		nb.hits[hit_key] = true
 		pbul.append(nb)
 
+## A legendary weapon's helper (a Pip-style "helper" turret with its own look and shot): Ghost Pepper spirits, the
+## Golden Goose's gosling, Gingerbread houses (which stay put). At cfg.max the oldest one makes way.
+func ally(p: Player, at: Vector2, look: String, cfg: Dictionary) -> void:
+	var mine = turrets.filter(func(q): return q.get("look", "") == look and q.owner == p)
+	if mine.size() >= cfg.max:
+		var old = mine[0]
+		for q in mine:
+			if q.t < old.t: old = q
+		turrets.erase(old)
+	var spot: Vector2 = p.pos if room.solid(int(at.x / T), int(at.y / T)) else at   # never inside a wall
+	turrets.append({"kind": "helper", "look": look, "pos": spot, "t": cfg.life, "max": cfg.life, "cd": 0.4, "recoil": 0.0, "owner": p, "ang": rng.randf() * TAU,
+		"still": cfg.get("still", false), "rate": cfg.rate, "shot": cfg.shot, "skin": ""})
+	for i in 8: puff(spot + Vector2(rng.randf_range(-14, 14), -14 + rng.randf_range(-10, 10)), Color(cfg.shot.col), 0.8)
+
 ## Flaming Wok Orbit and the Bottomless Blender: enemy shots that touch it fly back, away from `from`, as the chef's own.
 func reflect_near(c: Vector2, r: float, p: Player, dmg: float, from: Vector2) -> int:
 	var n = 0
@@ -2591,6 +2616,8 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 			b.owner.dough += 1
 			if b.owner.dough * w.feed.per <= w.feed.max: float_text(tg.pos + Vector2(0, -tg.r * 2 - 30), "+DOUGH", Color("#f0e0b8"), 0.7, 14)
 		if w.has("juice") and not is_boss and tg.dead and b.owner != null: _juice_kill(b.owner, w.juice.n)
+		if w.has("haunt") and not is_boss and tg.dead and b.owner != null:   # Ghost Pepper Spirits: the veggie comes back as a friendly ghost
+			ally(b.owner, tg.pos, "skin_ghost", w.haunt)
 		if w.has("spill") and not is_boss and tg.dead and tg.hp < 0: _spill(tg, -tg.hp, w.spill.n, w.spill.r, b.owner)
 	if shatter:   # the ice bursts (after the hit, so a veggie chopped while frozen counts as frozen): veggies by it take half
 		if not is_boss: tg.frost_t = 0.0; tg.stun_t = 0.0
@@ -2991,6 +3018,8 @@ func _bullet_end(b: Bullet) -> void:
 		nb.col = Color(w.col); nb.pierce = 999; nb.owner = b.owner; nb.w = {"col": w.col, "fear": sk.fear, "repeat": sk.repeat}
 		pbul.append(nb); sfx("splat")
 	if w.has("explode"): explode_at(b.pos, w.explode.r, w.explode.dmg * b.dmg_mul, b.col, b.owner, w.explode.get("stun", 0.0), w.explode.get("big", true))
+	if w.has("hatch") and b.owner != null: ally(b.owner, b.pos, "gosling", w.hatch)   # Golden Goose Egg: a gosling hatches from the blast
+	if w.has("house") and b.owner != null: ally(b.owner, b.pos, "house", w.house)   # Gingerbread Squad: a little house goes up where it blew
 	if w.has("link"):   # Fondue Fountain: every veggie in the cheese splash is tied in
 		for e in enemies:
 			if not e.dead and e.state != "spawn" and b.pos.distance_to(e.pos + Vector2(0, -e.r)) < w.explode.r + e.r: e.link_t = w.link.t
@@ -3474,7 +3503,7 @@ func _snapshot() -> Array:
 	var flags = ""
 	for r in rooms: flags += str(int(r.seen) | (int(r.visited) << 1) | (int(r.cleared) << 2))
 	var tu = []
-	for tt in turrets: tu.append([tt.pos, tt.t, tt.max, tt.recoil, tt.get("kind", ""), tt.get("skin", "")])
+	for tt in turrets: tu.append([tt.pos, tt.t, tt.max, tt.recoil, tt.get("kind", ""), tt.get("skin", ""), tt.get("look", "")])
 	var mo = []
 	for m in mortars: mo.append([m.s, m.e, m.t, m.dur, m.col.to_html()])
 	var hz = []
@@ -3663,7 +3692,7 @@ func apply_snapshot(s: Array) -> void:
 	for n in s[17]: Snd.sfx(n)
 	if s[18] > 0: shake = maxf(shake, s[18])
 	turrets = []
-	for a in s[19]: turrets.append({"pos": a[0], "t": a[1], "max": a[2], "recoil": a[3], "kind": a[4], "skin": a[5]})
+	for a in s[19]: turrets.append({"pos": a[0], "t": a[1], "max": a[2], "recoil": a[3], "kind": a[4], "skin": a[5], "look": a[6] if a.size() > 6 else ""})
 	strikes = []
 	for a in s[26]: strikes.append({"pos": a[0], "t": a[1], "dur": a[2], "r": a[3]})
 	combo = s[28][0]; combo_t = s[28][1]

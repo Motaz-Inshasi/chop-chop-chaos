@@ -316,6 +316,21 @@ func _draw_helper(tt: Dictionary) -> void:
 	var a = clampf(tt.t / 0.3, 0, 1)
 	shadow(p, 10, 3.5, 0.25 * a)
 	var c = p + Vector2(-tt.recoil * 2.0, -absf(sin(t * 14.0 + p.x * 0.05)) * 3.0)
+	var look: String = tt.get("look", "")
+	if look == "gosling":   # Golden Goose Egg: a golden gosling, twinkling
+		Pets.draw_icon(self, "peep", c, 1.4, t + p.x * 0.01)
+		Px.sparkle(self, c + Vector2(sin(t * 3) * 10, -30), 2.5 + sin(t * 7), Color(1, 0.95, 0.6, a))
+		return
+	if look == "house":   # Gingerbread Squad: a little gingerbread house with icing on the roof
+		draw_rect(Rect2(c + Vector2(-15, -24), Vector2(30, 24)), Color(INK, a)); draw_rect(Rect2(c + Vector2(-13, -22), Vector2(26, 21)), Color(Color("#c87a3a"), a))
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-19, -22), c + Vector2(0, -40 - tt.recoil * 2), c + Vector2(19, -22)]), Color(INK, a))
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-15, -24), c + Vector2(0, -37 - tt.recoil * 2), c + Vector2(15, -24)]), Color(Color("#f4ecd8"), a))
+		draw_rect(Rect2(c + Vector2(-4, -12), Vector2(8, 11)), Color(Color("#7a3a1a"), a))
+		for dx in [-9, 9]: draw_rect(Rect2(c + Vector2(dx - 3, -19), Vector2(6, 5)), Color(Color("#ff5a5a") if dx < 0 else Color("#5ad88a"), a))
+		return
+	if look != "":   # Ghost Pepper Spirits: the veggie's ghost, see-through and bobbing
+		Art.draw(self, look, c + Vector2(0, -16 + sin(t * 3 + p.x) * 4), Art.frame_at(look, t * 2 + p.x * 0.01), false, 0, Vector2(1.5, 1.5), Color(0.85, 0.75, 1.0, 0.75 * a))
+		return
 	var key: String = D.skin_key(tt.get("skin", ""), "helper")
 	if key != "helper":   # Robo Pip's mini robots
 		Art.draw(self, key, c, Art.frame_at(key, t * 1.5 + p.x * 0.01), false, 0, Vector2(1.4, 1.4), Color(1, 1, 1, a))

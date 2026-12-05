@@ -212,14 +212,15 @@ static func _helper_tick(g, tt: Dictionary, dt: float) -> void:
 	tt.ang += dt * 1.5
 	var goal: Vector2 = tg if tg != null else o.pos + Vector2.from_angle(tt.ang) * 50
 	var d: Vector2 = goal - tt.pos
-	if d.length() > (130.0 if tg != null else 12.0):
+	if d.length() > (130.0 if tg != null else 12.0) and not tt.get("still", false):
 		tt.pos = World.move_box(g.room, tt.pos, d.normalized() * 210.0 * dt, 8.0)[0]
 	if tg == null or tt.cd > 0 or hand.distance_to(tg) > 420: return
-	tt.cd = 0.5; tt.recoil = 1.0
+	tt.cd = tt.get("rate", 0.5); tt.recoil = 1.0
 	var a = (tg - hand).angle()
 	var b = Game.Bullet.new()
-	b.vel = Vector2.from_angle(a) * 480; b.r = 6.0; b.dmg = 1.2 * o.dmg_mul
-	b.life = 1.0; b.kind = "blob"; b.key = "meatball"; b.col = Color("#9a5530"); b.w = D.MEATBALL
+	var sh: Dictionary = tt.get("shot", {})   # a legendary weapon's helper fires its own shot (Game.ally)
+	b.vel = Vector2.from_angle(a) * 480; b.r = 6.0; b.dmg = sh.get("dmg", 1.2) * o.dmg_mul
+	b.life = 1.0; b.kind = sh.get("kind", "blob"); b.key = sh.get("key", "meatball"); b.col = Color(sh.get("col", "#9a5530")); b.w = sh if sh.size() else D.MEATBALL
 	b.pos = hand; b.r0 = b.r; b.dmg_mul = o.dmg_mul; b.rot = a; b.owner = o
 	g.pbul.append(b)
 
