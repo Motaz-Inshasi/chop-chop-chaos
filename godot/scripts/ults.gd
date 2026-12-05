@@ -306,11 +306,16 @@ static func update_turrets(g, dt: float) -> void:
 		tt.t -= dt; tt.cd -= dt; tt.recoil = maxf(0, tt.recoil - dt * 6)
 		if tt.t <= 0:
 			if tt.get("kind", "") == "decoy": _decoy_burst(g, tt)
+			if tt.get("kind", "") == "puppet": g.puppet_pop(tt)
 			for k in 8: g.puff(tt.pos + Vector2(g.rng.randf_range(-20, 20), -10 + g.rng.randf_range(-10, 10)), Color.WHITE, 1.0)
 			g.turrets.remove_at(i)
 			continue
 		if tt.get("kind", "") == "helper":
 			_helper_tick(g, tt, dt)
+			continue
+		if tt.get("kind", "") == "puppet":   # Puppet Master Ladle: dangles in a slow ring around its chef (it only fires with the ladle)
+			tt.ang += dt * 0.9
+			tt.pos = tt.pos.lerp(tt.owner.pos + Vector2(cos(tt.ang) * 72, sin(tt.ang) * 34 + 6), 1 - exp(-4 * dt))
 			continue
 		if tt.get("kind", "") == "smoke":
 			_smoke_tick(g, tt, dt)

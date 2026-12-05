@@ -44,11 +44,17 @@ func _draw_all() -> void:
 	if r == null or g.me == null: return
 	if r.type == "start" and g.abs_floor() == 0 and g.state == "play" and g.tut_step < 0: _draw_hints()   # not behind the menus
 	for h in g.hazards: _draw_flame(h)
+	for b in g.pbul:   # Sauce Circle Brush: every dab's dark edge first, so the red tops join into one line
+		if b.key == "brush": ellipse(b.pos, b.r + 3, (b.r + 3) * 0.62, Color(0.55, 0.1, 0.08, 0.75 * minf(1.0, b.life / 0.6)))
 	for b in g.pbul:   # Squid Ink Pistol puddles
 		if b.kind == "puddle" and b.key == "meteor_puddle":   # Chili Meteor Shower: a glowing lava pool
 			var k = minf(1.0, b.life / 0.4)
 			ellipse(b.pos, b.r + 6, (b.r + 6) * 0.45, Color(0.85, 0.22, 0.08, 0.65 * k))
 			ellipse(b.pos, b.r * 0.6, b.r * 0.27, Color(1.0, 0.62, 0.15, (0.55 + 0.2 * sin(game.t * 6 + b.pos.x)) * k))
+		elif b.kind == "puddle" and b.key == "brush":   # Sauce Circle Brush: a glossy red dab, drying out at the end
+			var k = minf(1.0, b.life / 0.6)
+			ellipse(b.pos, b.r, b.r * 0.55, Color(0.91, 0.27, 0.16, 0.9 * k))
+			ellipse(b.pos + Vector2(-b.r * 0.35, -2), b.r * 0.3, b.r * 0.1, Color(1.0, 0.7, 0.55, 0.7 * k))
 		elif b.kind == "puddle":
 			var k = minf(1.0, b.life / 0.4)
 			ellipse(b.pos, b.r + 6, (b.r + 6) * 0.45, Color(0.16, 0.1, 0.24, 0.7 * k))
@@ -120,6 +126,7 @@ func _draw_all() -> void:
 				elif it[2].get("kind", "") == "tornado": _draw_tornado(it[2])
 				elif it[2].get("kind", "") == "smoke": _draw_smoke(it[2])
 				elif it[2].get("kind", "") == "helper": _draw_helper(it[2])
+				elif it[2].get("kind", "") == "puppet": _draw_puppet(it[2])
 				elif it[2].get("kind", "") == "shaker": _draw_shaker(it[2])
 				elif it[2].get("kind", "") == "cooker": _draw_cooker(it[2])
 				elif it[2].get("kind", "") == "decoy": _draw_decoy(it[2])
@@ -340,6 +347,26 @@ func _draw_helper(tt: Dictionary) -> void:
 	Px.circle(self, c + Vector2(0, -20), 7, Color(INK, a)); Px.circle(self, c + Vector2(0, -20), 5.6, Color(0.97, 0.82, 0.71, a))
 	draw_rect(Rect2(c.x - 5.5, c.y - 33, 11, 9), Color(INK, a)); draw_rect(Rect2(c.x - 4.3, c.y - 32, 8.6, 7.5), Color(1, 1, 1, a))
 	Px.circle(self, c + Vector2(-2.2, -20.5), 1.2, Color(INK, a)); Px.circle(self, c + Vector2(2.2, -20.5), 1.2, Color(INK, a))
+
+## Puppet Master Ladle: the veggie (tinted lilac) hanging from three strings on a little wooden cross, bobbing.
+func _draw_puppet(tt: Dictionary) -> void:
+	var a: Dictionary = Veggies._px_frames(tt.look)
+	if a.is_empty(): return
+	var t: float = game.t
+	var fade = clampf(tt.t / 0.4, 0, 1)
+	var k: float = Puppet.PX
+	var f: Dictionary = a.idle
+	var sz: Vector2 = f.size
+	var c: Vector2 = (tt.pos + Vector2(0, -6 + sin(t * 4 + tt.pos.x * 0.05) * 3 - tt.recoil * 3)).round()
+	shadow(tt.pos, 12, 4)
+	draw_set_transform(c, 0, Vector2(k, k))
+	draw_texture_rect(f.tex, Rect2(Vector2(-floor(sz.x / 2), -sz.y), sz), false, Color(1.1, 0.85, 1.3, fade))
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	var top: Vector2 = c + Vector2(0, -sz.y * k + 4)
+	var bar: Vector2 = top + Vector2(sin(t * 2.0 + tt.pos.x) * 5, -30)
+	for dx in [-14, 0, 14]: draw_line(bar + Vector2(dx, 0), top + Vector2(dx * 0.6, absf(dx) * 0.3), Color(1, 1, 1, 0.75 * fade), 1.0)
+	draw_line(bar + Vector2(-16, 0), bar + Vector2(16, 0), Color(INK, fade), 6.0); draw_line(bar + Vector2(-15, 0), bar + Vector2(15, 0), Color(Color("#a8744a"), fade), 3.0)
+	draw_line(bar + Vector2(0, -9), bar + Vector2(0, 9), Color(INK, fade), 6.0); draw_line(bar + Vector2(0, -8), bar + Vector2(0, 8), Color(Color("#a8744a"), fade), 3.0)
 
 ## Tex's Smoke Out: soft grey puffs drifting around him and a faint ring where the cloud ends.
 func _draw_smoke(tt: Dictionary) -> void:

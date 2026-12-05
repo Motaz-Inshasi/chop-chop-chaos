@@ -291,6 +291,38 @@ def pantry_cannon():
     p.line([(5, 6), (25, 6)], "#a8744a").dot(28, 7, "#ef4b3f").dot(29, 9, "#6cc456").dot(28, 11, "#ffdf5a")
     return p.im
 
+def cookbook():
+    """Chaos Cookbook: a thick red book held open, pages flapping out the front."""
+    p = Px(38, 20)
+    grip(p, 7, "#5a1a24")
+    p.rect(4, 4, 18, 14, "#ff3045").rect(18, 5, 21, 13, "#f8f0dc").poly([(21, 5), (28, 2), (29, 8), (21, 9)], "#f8f0dc").poly([(21, 10), (29, 11), (27, 16), (21, 13)], "#efe4c8")
+    p.outline()
+    p.line([(5, 5), (17, 5)], "#ff7a8a").rect(9, 7, 13, 11, "#ffd23d").dot(11, 9, "#ff3045").line([(5, 13), (17, 13)], "#b81a30")
+    for y in (6, 8, 10, 12): p.dot(19, y, "#c8b898")
+    p.line([(23, 5), (27, 4)], "#c8b898").line([(23, 11), (27, 12)], "#c8b898")
+    return p.im
+
+def puppet_ladle():
+    """Puppet Master Ladle: a deep purple ladle with a marionette cross on top and strings hanging into the bowl."""
+    p = Px(38, 20)
+    grip(p, 7, "#3a2a4a")
+    p.rect(4, 9, 20, 11, "#8a6aaa").ell(19, 7, 30, 16, "#c890ff").rect(9, 1, 19, 2, "#a8744a").rect(13, 0, 14, 4, "#a8744a")
+    p.outline()
+    p.line([(5, 9), (19, 9)], "#b89ad8").ell(21, 9, 28, 14, "#6a4a8a").dot(22, 10, "#e8d0ff").line([(20, 8), (24, 8)], "#e8d0ff")
+    for x0, x1 in ((10, 22), (14, 25), (18, 27)): p.line([(x0, 3), (x1, 9)], "#f4ecff")
+    return p.im
+
+def sauce_brush():
+    """Sauce Circle Brush: a fat pastry brush, its bristles soaked in hot sauce and dripping."""
+    p = Px(38, 20)
+    grip(p, 7, "#5a3a24")
+    p.rect(3, 9, 17, 11, "#c8945a").rect(17, 7, 20, 13, "#b8c0c8").poly([(21, 6), (29, 7), (31, 10), (29, 13), (21, 14)], "#f0d8a8").poly([(25, 6), (29, 7), (31, 10), (29, 13), (25, 14)], "#e8442a").rect(27, 14, 28, 16, "#e8442a")
+    p.outline()
+    p.line([(4, 9), (16, 9)], "#e8b880").line([(18, 8), (18, 12)], "#e8eef4")
+    for y in (8, 10, 12): p.line([(22, y), (24, y)], "#d8b880")
+    p.dot(27, 8, "#ff9a7a").dot(28, 9, "#ff9a7a").dot(27, 15, "#ff9a7a")
+    return p.im
+
 # ---------------------------------------------------------------- batch 4 guns (kitchen gadgets)
 def grater():
     p = Px(38, 20)
@@ -478,6 +510,9 @@ SHOTS = {
     "mirror": lambda: shot(9, 9, lambda p: (p.poly([(4, 0), (8, 4), (4, 8), (0, 4)], "#ff9ad8"), p.outline(), p.dot(4, 4, "#ffffff"), p.dot(3, 3, "#ffd8f0"))),
     "pantry": lambda: shot(7, 6, lambda p: (p.ell(1, 1, 5, 4, "#e8c890"), p.outline(), p.dot(2, 2, "#fff0c8"))),
     **{"pantry_" + k: (lambda k=k: Image.open(os.path.join(OUT, "ing_%s.png" % k)).convert("RGBA")) for k in ("veg", "greens", "protein", "sweet", "spice")},
+    "cookbook": lambda: shot(10, 9, lambda p: (p.poly([(1, 2), (8, 1), (9, 7), (2, 8)], "#f8f0dc"), p.outline(), p.line([(3, 3), (7, 3)], "#c8b898"), p.line([(3, 5), (7, 5)], "#c8b898"), p.dot(6, 6, "#ff3045"))),
+    "puppet": lambda: shot(11, 9, lambda p: (p.ell(2, 1, 9, 7, "#c890ff"), p.line([(0, 2), (2, 4)], "#f4ecff"), p.outline(), p.dot(4, 3, "#f4e8ff"), p.dot(5, 2, "#f4e8ff"), p.dot(7, 5, "#8a5ab8"))),
+    "brush": lambda: shot(9, 11, lambda p: (p.poly([(4, 1), (7, 6), (6, 9), (2, 9), (1, 6)], "#e8442a"), p.outline(), p.dot(3, 6, "#ff9a7a"), p.dot(3, 5, "#ffc8b0"))),
     "duo": lambda: shot(7, 7, lambda p: (p.rect(1, 1, 5, 5, "#f8f6f0"), p.outline(), p.dot(2, 2, "#ffffff"), p.dot(4, 4, "#d8d0c8"))),
     "duo_pepper": lambda: shot(7, 7, lambda p: (p.ell(1, 1, 5, 5, "#3a3036"), p.outline(), p.dot(2, 2, "#7a6a70"))),
     "potlid": lambda: shot(9, 9, lambda p: (p.ell(1, 1, 7, 7, "#cfe8ff"), p.outline(), p.dot(3, 3, "#ffffff"), p.dot(5, 5, "#8a96a4"))),
@@ -511,7 +546,7 @@ GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, 
         "santoku": santoku, "tenderizer": tenderizer, "rollingpin": rollingpin, "chopper": chopper, "rapier": rapier,
         "pizzapeel": pizzapeel, "flail": flail, "katana": katana,
         "duo": duo, "potlid": potlid, "freezer": freezer, "revolver": revolver, "spore": spore, "skillet": skillet,
-        "toaster": toaster, "sourdough": sourdough, "mirror": mirror, "pantry": pantry_cannon,
+        "toaster": toaster, "sourdough": sourdough, "mirror": mirror, "pantry": pantry_cannon, "cookbook": cookbook, "puppet": puppet_ladle, "brush": sauce_brush,
         "grater": grater, "timer": kitchen_timer, "bolas": bolas, "vacuum": vacuum, "flipper": flipper, "cooker": cooker,
         "gingerbread": gingerbread, "tipflip": tipflip,
         "stinkbomb": stinkbomb, "cutter": cutter, "saucepan": saucepan, "dynamo": dynamo, "boiler": boiler, "reduction": reduction,

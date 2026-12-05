@@ -97,6 +97,7 @@ class Player:
 	var wake = 0.0       # Mythic awakening: 0..1, filled by kills with a mythic weapon
 	var wake_t = 0.0     # ...and the seconds left once it wakes
 	var heat_n = 0       # Dragon Chili Breath: flames since its last dragon fireball
+	var trail = []       # Sauce Circle Brush: Vector3(x, y, time) of each wet dab, oldest first
 	var meteor_n = 0     # Chili Meteor Shower: calls so far (every 4th brings a giant meteor)
 	var rainbow = []     # Rainbow Sprinkle Storm: sprinkle colours landed in a row with no repeat
 	var energy = D.ENERGY_MAX
@@ -137,6 +138,8 @@ class Enemy:
 	var cleave_cd = 0.0
 	var stun_t = 0.0     # dizzy: no AI, no contact damage
 	var charm_t = 0.0    # fights other veggies
+	var pup_n = 0        # Puppet Master Ladle: strings tied so far
+	var strung = false   # ...cut loose to join a chef (its kill leaves no halves)
 	var gum_t = 0.0      # stuck in a bubble that pops when this runs out
 	var glaze_t = 0.0    # Coco's caramel: stuck (stun_t) and soft (D.GLAZE_DMG)
 	var frost_t = 0.0    # Dr. Fizz's nitrogen: frozen solid (stun_t)
@@ -1276,13 +1279,22 @@ func _melee(p: Player, dt: float) -> void:
 	add_part({"pos": eye + dir * 24, "type": "slash", "size": 50.0, "life": 0.2, "rot": dir.angle(), "col": Color(D.CHARS[p.ch].col).lightened(0.45)})
 	add_shake(2)
 
-func fire_weapon(p: Player) -> void:
-	var wk = shot_weapon(p)
+## Weapons the Chaos Cookbook never turns to: they need the gun held (charge, heat, spin, a held shield...) or aren't shots.
+const CHAOS_SKIP = ["melee", "charge", "beam", "katana", "guard", "vac", "mag", "tip", "heat", "spin", "drone", "turret", "cooker", "decoy", "whip", "dynamo", "chaos", "puppet", "brush"]
+
+## `page`: a Chaos Cookbook shot fired as that weapon (its own speed and look, the book's level, D.ENERGY_PER_SEC[5]).
+func fire_weapon(p: Player, page := "") -> void:
+	var wk = page if page != "" else shot_weapon(p)
 	if wk == "": return
 	var w: Dictionary = D.WEAPONS[wk]
-	var lv = int(p.wlv.get(wk, 0))
-	var cost = shot_cost(wk)
-	p.energy -= cost
+	if w.has("chaos"):   # Chaos Cookbook: a random page each shot; awakened, three legendary or mythic pages at once
+		var awake: bool = p.wake_t > 0
+		var pool = D.WEAPONS.keys().filter(func(k): return CHAOS_SKIP.all(func(s): return not D.WEAPONS[k].has(s)) and (not awake or D.WEAPONS[k].tier >= 4))
+		for i in (w.chaos.awake if awake else 1): fire_weapon(p, pool.pick_random())
+		return
+	var lv = int(p.wlv.get(p.weapons[p.wi] if page != "" else wk, 0))
+	var cost = (0.0 if p.wake_t > 0 else D.ENERGY_PER_SEC[5] / w.rate * pow(0.8, perk("saver"))) if page != "" else shot_cost(wk)
+	p.energy = maxf(0.0, p.energy - cost)   # a slow Chaos Cookbook page can cost more than the book showed
 	if cost > 0 and p.energy < cost:
 		float_text(p.pos + Vector2(0, -84), "OUT OF ENERGY!", Color("#4fc3ff"), 1.2, 17); sfx("deny")
 	if w.has("tip"): stats.coins -= 1   # Tip Flipper: the shot is a tip (it lands where it stops, to pick back up)
@@ -1291,7 +1303,7 @@ func fire_weapon(p: Player) -> void:
 	var extra = 2 if pw(p, "spread") else 0
 	var n: int = w.count + p.multishot + extra
 	var fan: float = w.get("fan", 0.0) + p.multishot * 0.12 + extra * 0.16
-	var dmul: float = p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * (1.0 + D.LV_DMG * lv)
+	var dmul: float = p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * (1.0 + D.LV_DMG * lv) * (D.WEAPONS.cookbook.chaos.mul if page != "" else 1.0)
 	var rmul: float = p.bullet_scale * (1.25 if pw(p, "power") else 1.0)
 	var hand: Vector2 = muzzle(p)
 	if w.has("heat"):   # espresso: hotter shots hit harder; full heat jams it
@@ -1341,6 +1353,7 @@ func fire_weapon(p: Player) -> void:
 	elif w.has("flail"): _flail(p, w, dmul, rmul)
 	elif w.has("drone") or w.has("turret") or w.has("cooker") or w.has("decoy"): _deploy_drone(p, w, dmul)
 	elif w.has("vac"): _vac(p, w, dmul, rmul, hand)
+	elif w.has("brush"): _brush(p, w, dmul)
 	else:
 		var giant: bool = w.has("crepe") and p.crepe_n >= w.crepe.n   # Crepe Shuriken: 3 catches in a row, one giant crepe
 		var feast: bool = w.has("pantry") and p.wake_t > 0   # Pantry Cannon awakened: one of every ingredient, fanned out
@@ -1387,6 +1400,7 @@ func fire_weapon(p: Player) -> void:
 				b.vel += side; b.mate = m; m.mate = b; b.cut = {}
 				pbul.append(m)
 			pbul.append(b)
+			if w.has("puppet"): _puppet_shots(p, b, hand)
 			if w.has("echo"):   # Double Boiler: the same shot again, from the same spot, a moment later
 				var c = Bullet.new()
 				c.pos = b.pos; c.vel = b.vel; c.r = b.r; c.r0 = b.r; c.dmg = b.dmg * w.echo.mul; c.dmg_mul = dmul * w.echo.mul; c.life = b.life; c.kind = b.kind; c.key = "boiler_ghost"
@@ -2448,6 +2462,80 @@ func ally(p: Player, at: Vector2, look: String, cfg: Dictionary) -> void:
 		"still": cfg.get("still", false), "rate": cfg.rate, "shot": cfg.shot, "skin": ""})
 	for i in 8: puff(spot + Vector2(rng.randf_range(-14, 14), -14 + rng.randf_range(-10, 10)), Color(cfg.shot.col), 0.8)
 
+## Sauce Circle Brush: held fire paints a dab of sauce at the chef's feet every cfg.gap px walked (a floor puddle
+## that stings and slows). A dab that lands back on one at least cfg.min dabs older closes a loop: every veggie
+## inside takes cfg.dmg (the boss x cfg.boss); awakened, the veggies inside are wiped out and the boss takes x3 more.
+func _brush(p: Player, w: Dictionary, dmul: float) -> void:
+	var cfg: Dictionary = w.brush
+	var foot: Vector2 = p.pos + Vector2(0, -2)
+	p.trail = p.trail.filter(func(q): return t - q.z < cfg.t)
+	if p.trail.size() and Vector2(p.trail[-1].x, p.trail[-1].y).distance_to(foot) < cfg.gap: return
+	var b = Bullet.new()
+	b.pos = foot; b.vel = Vector2.ZERO; b.r = w.r; b.r0 = w.r; b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.life = cfg.t; b.kind = "puddle"; b.key = "brush"
+	b.col = Color(w.col); b.pierce = 999; b.owner = p; b.w = {"col": w.col, "slow": cfg.slow, "repeat": cfg.repeat}
+	pbul.append(b)
+	for i in p.trail.size() - cfg.min:
+		if Vector2(p.trail[i].x, p.trail[i].y).distance_to(foot) > cfg.close: continue
+		var poly = PackedVector2Array(p.trail.slice(i).map(func(q): return Vector2(q.x, q.y)))
+		poly.append(foot)
+		p.trail.clear()
+		_brush_loop(p, cfg, poly, dmul)
+		return
+	p.trail.append(Vector3(foot.x, foot.y, t))
+
+func _brush_loop(p: Player, cfg: Dictionary, poly: PackedVector2Array, dmul: float) -> void:
+	var awake: bool = p.wake_t > 0
+	var n = 0
+	for e in enemies.duplicate():
+		if e.dead or e.state == "spawn" or not Geometry2D.is_point_in_polygon(e.pos, poly): continue
+		n += 1
+		damage_enemy(e, e.hp + 1.0 if awake else cfg.dmg * dmul, Vector2.ZERO, true, p)
+	if boss_hittable() and Geometry2D.is_point_in_polygon(boss.pos, poly):
+		n += 1; Bosses.damage(self, cfg.dmg * dmul * cfg.boss * (3.0 if awake else 1.0), true, false, p)
+	var mid = Vector2.ZERO
+	for q in poly: mid += q
+	mid /= poly.size()
+	for i in range(0, poly.size(), 2): add_part({"pos": poly[i] + Vector2(0, -6), "vel": Vector2(rng.randf_range(-30, 30), rng.randf_range(-160, -60)), "type": "ember", "size": rng.randf_range(2.5, 4.5), "life": 0.5, "col": [Color("#e8442a"), Color("#ff8a3a"), Color("#ffd24a")].pick_random(), "drag": 1.5})
+	add_part({"pos": mid, "type": "wave", "size": 160.0, "life": 0.45, "col": Color("#ff3045" if awake else "#e8442a")})
+	flash_light(mid + Vector2(0, -20), Color("#ff6a3a"), 1.6, 1.4)
+	if n > 0:
+		float_text(mid + Vector2(0, -95), "WIPED OUT!" if awake else "SAUCED! x%d" % n, Color("#ff3045" if awake else "#ff8a3a"), 1.0, 22)
+		sfx("boom"); add_shake(6 if awake else 4)
+	else: sfx("fizz")
+
+## Puppet Master Ladle: each hit ties a string; at cfg.n (one while awakened) the veggie is cut loose (a kill: drops,
+## combo, the ladle's awakening) and dangles behind the chef as a "puppet" turret. At the cap the oldest one pops.
+func _string(e: Enemy, p: Player, cfg: Dictionary) -> void:
+	e.pup_n += 1
+	add_part({"pos": e.pos + Vector2(0, -e.r * 2.2), "vel": Vector2(0, -40), "type": "star", "size": 4.0, "life": 0.4, "col": Color("#c890ff")})
+	if e.pup_n < (1 if p.wake_t > 0 else cfg.n): return
+	e.strung = true
+	kill_enemy(e)
+	var mine = turrets.filter(func(q): return q.get("kind", "") == "puppet" and q.owner == p)
+	if mine.size() >= (cfg.awake_max if p.wake_t > 0 else cfg.max):
+		mine[0].t = 0.0   # update_turrets pops it next frame
+	turrets.append({"kind": "puppet", "look": e.type, "pos": e.pos, "t": cfg.life, "max": cfg.life, "cd": 0.0, "recoil": 0.0, "owner": p, "ang": rng.randf() * TAU, "skin": ""})
+	float_text(e.pos + Vector2(0, -e.r * 2 - 30), "PUPPET!", Color("#c890ff"), 0.8, 18); sfx("tink")
+
+## ...and every ladle shot is fired again by each of the chef's puppets, at what the chef aims at.
+func _puppet_shots(p: Player, b: Bullet, hand: Vector2) -> void:
+	var tg = nearest_foe(hand + Vector2.from_angle(p.aim) * 220, 200)
+	var at: Vector2 = tg if tg != null else hand + Vector2.from_angle(p.aim) * 320
+	for tt in turrets:
+		if tt.get("kind", "") != "puppet" or tt.owner != p or tt.t <= 0: continue
+		var from: Vector2 = tt.pos + Vector2(0, -22)
+		var a: float = (at - from).angle()
+		var c = Bullet.new()
+		c.pos = from; c.vel = Vector2.from_angle(a) * b.vel.length(); c.r = b.r; c.r0 = b.r; c.dmg = b.dmg; c.dmg_mul = b.dmg_mul; c.life = b.life
+		c.kind = b.kind; c.key = b.key; c.w = b.w; c.col = b.col; c.pierce = b.pierce; c.bounce = b.bounce; c.rot = a; c.ang = a; c.owner = p
+		pbul.append(c); tt.recoil = 1.0
+
+## A puppet's time is up: it pops in a blast.
+func puppet_pop(tt: Dictionary) -> void:
+	var cfg: Dictionary = D.WEAPONS.puppet.puppet
+	explode_at(tt.pos + Vector2(0, -18), cfg.r, cfg.pop * tt.owner.dmg_mul, Color("#c890ff"), tt.owner, 0.0, false)
+	sfx("pop")
+
 ## Mythic weapons wake after D.WAKE_KILLS kills with them: D.WAKE_T seconds of their awakened form (katana marks the
 ## whole room, the mirror beam splits in three and keeps bouncing, the pantry cannon fires every ingredient at once).
 func _wake_feed(p: Player) -> void:
@@ -2682,6 +2770,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	if w.has("stun"): tg.stun_t = maxf(tg.stun_t, w.stun)
 	if w.has("spore"): _infect(tg, w.spore.t, w.spore.dps * b.dmg_mul, b.owner)
 	if w.has("charm"): tg.charm_t = w.charm
+	if w.has("puppet") and not tg.dead and not tg.tame and b.owner != null: _string(tg, b.owner, w.puppet)   # tame: tutorial and test dummies stay put
 	if w.has("fear"): tg.fear_t = maxf(tg.fear_t, w.fear); tg.fear_from = b.pos
 	if w.has("gum"):
 		tg.gum_t = w.gum.t; tg.gum_dmg = w.gum.dmg * b.dmg_mul; tg.gum_owner = b.owner; tg.stun_t = maxf(tg.stun_t, w.gum.t)
@@ -3428,6 +3517,7 @@ func _story_kill(e: Enemy) -> void:
 ## Chopped in two: the veggie's picture splits along the last blow (fx_view._half draws each "half" part) and the
 ## halves fly apart, tumble and fade. size = the veggie's index in D.ENEMY, p2 = (cut angle, side * draw scale).
 func _halves(e: Enemy) -> void:
+	if e.strung: return
 	var d: Vector2 = e.cut.normalized() if e.cut.length() > 0.01 else Vector2.from_angle(rng.randf() * TAU)
 	var k: float = e.r / e.base_r
 	for s in [-1.0, 1.0]:

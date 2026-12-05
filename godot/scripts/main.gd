@@ -4074,6 +4074,70 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.15)
 		_grab().save_png(out + "/rare_pantry.png")
 		if kinds.size() != D.INGREDIENTS.size(): bad.append("awake pantry: %s" % [kinds])
+		# Chaos Cookbook: every shot a random page; awakened, three legendary or mythic pages at once, free
+		g.enemies.clear(); g.pbul.clear(); g.turrets.clear(); p.weapons = ["cookbook"]; p.wi = 0; p.wake_t = 0.0; p.energy = 999.0
+		var pages = {}
+		for k in 40:
+			p.aim = 0.0; g.fire_weapon(p)
+			for b in g.pbul: pages[b.key] = true
+			g.pbul.clear()
+		if pages.size() < 10 or pages.has("cookbook"): bad.append("cookbook: pages %s" % [pages.keys()])
+		p.wake_t = 5.0; p.energy = 50.0; g.turrets.clear(); g.strikes.clear()
+		for k in 3: p.aim = 0.0; g.fire_weapon(p)
+		var low = g.pbul.filter(func(b): return D.WEAPONS.get(b.key, D.WEAPONS.pantry).tier < 4).map(func(b): return b.key)
+		if g.pbul.size() + g.strikes.size() + g.turrets.size() < 3 or low.size() or p.energy != 50.0: bad.append("awake cookbook: %d shots, low %s, energy %.1f" % [g.pbul.size(), low, p.energy])
+		await _wait(0.2)
+		_grab().save_png(out + "/rare_cookbook.png")
+		# Puppet Master Ladle: three hits make a veggie a puppet that fires a copy of each ladle shot; awakened, one hit
+		g.enemies.clear(); g.pbul.clear(); g.turrets.clear(); g.strikes.clear(); g.texts.clear(); g.banner = null
+		p.pos = home; p.weapons = ["puppet"]; p.wi = 0; p.wake_t = 0.0; p.energy = 999.0
+		var pv = tvegs.call(2, p.pos + Vector2(170, -18), Vector2(0, 50))
+		for v in pv: v.tame = false   # the ladle leaves tame dummies alone; these are pinned below instead
+		var puppets = func(): return g.turrets.filter(func(q): return q.get("kind", "") == "puppet")
+		for f in 150:
+			for k in pv.size(): pv[k].pos = p.pos + Vector2(170, -18 + 50 * k)
+			p.hp = p.max_hp
+			if f % 10 == 0: p.aim = (pv[(f / 10) % 2].pos + Vector2(0, -pv[0].r) - g.muzzle(p)).angle(); g.fire_weapon(p)
+			await get_tree().process_frame
+			if puppets.call().size() == 2: break
+		if puppets.call().size() != 2: bad.append("puppet: %d puppets from 2 veggies" % puppets.call().size())
+		g.pbul.clear(); p.aim = 0.0; g.fire_weapon(p)
+		if g.pbul.size() != 3: bad.append("puppet: one ladle shot with 2 puppets made %d shots" % g.pbul.size())
+		tvegs.call(3, p.pos + Vector2(200, -60), Vector2(0, 50))
+		await _wait(0.3)
+		_grab().save_png(out + "/rare_puppet.png")
+		g.enemies.clear(); g.pbul.clear(); p.wake_t = 5.0
+		var av = tvegs.call(1, p.pos + Vector2(150, -18), Vector2.ZERO)[0]
+		av.tame = false
+		g.pbul.clear()
+		var b0 = Game.Bullet.new(); b0.w = D.WEAPONS.puppet; b0.dmg = 1.0; b0.owner = p; b0.vel = Vector2.RIGHT; b0.pos = av.pos
+		g._bullet_hit(b0, av, false)
+		if not av.dead or puppets.call().size() != 3: bad.append("awake puppet: one hit, dead %s, %d puppets" % [av.dead, puppets.call().size()])
+		g.turrets.clear(); p.wake_t = 0.0
+		# Sauce Circle Brush: walking a circle while firing closes a loop that hits every veggie inside; awakened, wipes them out
+		var ring = func(c: Vector2, frames: int, shot_at: int):
+			for f in frames:
+				p.pos = c + Vector2.from_angle(f * 0.1) * Vector2(110, 80); p.vel = Vector2.ZERO; p.hp = p.max_hp
+				g.fire_weapon(p)
+				await get_tree().process_frame
+				if f == shot_at: _grab().save_png(out + "/rare_brush.png")
+		g.enemies.clear(); g.pbul.clear(); g.texts.clear(); p.weapons = ["brush"]; p.wi = 0; p.trail.clear(); p.energy = 999.0
+		var bv = tvegs.call(2, home + Vector2(-25, 0), Vector2(50, 0))
+		await ring.call(home, 70, 58)
+		if bv.any(func(v): return v.hp > 1e5 - 10.0) or not said.call("SAUCED"): bad.append("brush: loop hits %s" % [bv.map(func(v): return 1e5 - v.hp)])
+		g.enemies.clear(); g.pbul.clear(); g.texts.clear(); p.trail.clear(); p.wake_t = 5.0
+		var wv = tvegs.call(3, home + Vector2(-40, 0), Vector2(40, 0))
+		for v in wv: v.hp = 300.0; v.max_hp = 300.0
+		await ring.call(home, 70, -1)
+		if wv.any(func(v): return not v.dead) or not said.call("WIPED OUT"): bad.append("awake brush: %d of 3 wiped out" % wv.filter(func(v): return v.dead).size())
+		p.wake_t = 0.0; p.trail.clear()
+		# boss chests can roll every mythic, the three new ones included
+		var rolled = {}
+		g.room.pickups.clear(); p.weapons = ["phoenix"]; g.fi = 4   # the first kitchen never rolls a mythic
+		for k in 20000:
+			var rk: String = g.roll_weapon(3, 0.5, [], true)
+			if D.WEAPONS[rk].tier == 5: rolled[rk] = true
+		if rolled.size() != D.WEAPONS.keys().filter(func(k): return D.WEAPONS[k].tier == 5).size(): bad.append("boss chest mythics: %s" % [rolled.keys()])
 		print("RARE bad=%s" % [bad])
 		get_tree().quit()
 		return
