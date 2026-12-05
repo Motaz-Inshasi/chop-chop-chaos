@@ -1358,6 +1358,8 @@ func _test_hook(args: Array) -> void:
 		var out: String = args[args.find("--outfittest") + 1]
 		var bad = []
 		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.stars = 5; Meta.outfits_owned = {"classic": true, "mint": true}; Meta.save(); Meta._ready()
+		if Meta.stars != 65 or Meta.outfits_owned.has("mint"): bad.append("retired outfit not paid back: stars %d" % Meta.stars)
 		Meta.stars = 500; Meta.outfits_owned = {"classic": true}; Meta.outfit = {}; Meta.tutorial_done = true
 		if not Meta.pick_outfit("gusto", "gold") or Meta.stars != 200 or Meta.outfit_for("gusto") != "gold": bad.append("buy gold: stars %d" % Meta.stars)
 		if not Meta.pick_outfit("rosa", "gold") or Meta.stars != 200: bad.append("second chef paid again")
@@ -1365,8 +1367,8 @@ func _test_hook(args: Array) -> void:
 		if Meta.pick_outfit("gusto", "bubblegum") or Meta.outfit_for("gusto") != "gold": bad.append("bought without stars")
 		Meta.outfits_owned.erase("gold")
 		if Meta.outfit_for("rosa") != "classic": bad.append("wears an outfit it doesn't own")
-		Meta.outfits_owned["gold"] = true; Meta.outfits_owned["mint"] = true; Meta.outfits_owned["midnight"] = true
-		Meta.pick_outfit("yuki", "mint"); Meta.pick_outfit("brutus", "midnight")
+		Meta.outfits_owned["gold"] = true
+		Meta.pick_outfit("yuki", "gold"); Meta.pick_outfit("brutus", "gold")
 		my_char = "gusto"
 		_start_run()
 		await _wait(2.8)
@@ -1443,9 +1445,9 @@ func _test_hook(args: Array) -> void:
 				var e = game.spawn_enemy("tomato", game.me.pos + Vector2(140 + k * 40, -60 + k * 60))
 				e.tame = true; e.state = "idle"; e.hp = 1e5; e.max_hp = 1e5
 			game.me.ult = 1.0; Ults.activate(game, game.me)
-			await _wait({"yuki_kitsune": 0.18, "coco_pirate": 0.35, "fizz_cosmo": 0.3}.get(sid, 0.9))   # mid-blink / the wave still out
-			if sid == "nonna_witch" and not game.turrets.any(func(tt): return tt.get("skin", "") == "nonna_witch"): bad.append("no cauldron")
-			_grab().save_png(out + "/skin_ult_%s.png" % chef)
+			await _wait({"yuki": 0.18, "coco": 0.35, "fizz": 0.3}.get(chef, 0.9))   # mid-blink / the wave still out
+			if chef == "nonna" and not game.turrets.any(func(tt): return tt.get("skin", "") == sid): bad.append("no pot for " + sid)
+			_grab().save_png(out + "/skin_ult_%s.png" % sid)
 			Meta.clear_run()
 			leave_to_title()
 			await _wait(0.3)

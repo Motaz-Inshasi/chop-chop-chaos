@@ -50,6 +50,8 @@ func _ready() -> void:
 			spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
 			achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", ""))
 			outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
+			for o in outfits_owned.keys():   # a retired outfit pays its stars back
+				if not D.OUTFITS.has(o): stars += int(D.OLD_OUTFITS.get(o, 0)); outfits_owned.erase(o)
 			skins_owned = d.get("skins_owned", {}); skin = d.get("skin", {})
 			if float(resto.t) <= 0 and not cookbook.is_empty(): resto.t = Time.get_unix_time_from_system()
 			var fpk = int(d.get("fpk", 5))   # floors per kitchen when the best floor was set (kitchens went from 5 floors to 3)

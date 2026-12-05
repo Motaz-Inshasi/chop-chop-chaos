@@ -727,12 +727,10 @@ const ACH_LIFETIME = ["total_kills", "codex", "pets", "streak"]
 # "classic" keeps each chef's own colours.
 const OUTFITS = {
 	"classic": {"name": "House Colours", "cost": 0, "coat": "", "accent": ""},
-	"mint": {"name": "Fresh Mint", "cost": 60, "coat": "#c4f2df", "accent": "#2f9e7a"},
-	"ketchup": {"name": "Ketchup Red", "cost": 80, "coat": "#f0605a", "accent": "#fff4e0"},
-	"midnight": {"name": "Midnight Shift", "cost": 100, "coat": "#3a3563", "accent": "#ffc23d"},
-	"bubblegum": {"name": "Bubblegum", "cost": 120, "coat": "#ffb3d9", "accent": "#8a4fd8"},
 	"gold": {"name": "Golden Spatula", "cost": 300, "coat": "#ffd65a", "accent": "#c0392b"},
 }
+## Outfits taken out of the Wardrobe: what each cost, paid back in stars to whoever bought it (Meta.load).
+const OLD_OUTFITS = {"mint": 60, "ketchup": 80, "midnight": 100, "bubblegum": 120}
 
 ## Legendary skins: the chef drawn anew (tools/pixel/chefs.py SKINS -> assets/pixel/chefs/<id>/) and its ultimate
 ## restyled: "art" swaps a sprite the ult draws, "col" tints its effects, "ult" renames it. Looks only; bought with
@@ -767,6 +765,36 @@ const SKINS = {
 	"fizz_cosmo": {"chef": "fizz", "name": "Cosmo Fizz", "title": "The Scientist from Orbit", "cost": 1200, "col": "#b48aff",
 		"ult": "Deep Space Freeze", "tint": {"frost": [0.9, 0.72, 1.5]},
 		"ult_desc": "Freezes every veggie in the room in the cold of space for 4 seconds, shatters their shots, and slows a boss to half speed."},
+	# second skin per chef
+	"gusto_samurai": {"chef": "gusto", "name": "Shogun Gusto", "title": "Lord of the Rising Rice", "cost": 1200, "col": "#ff6a7a",
+		"ult": "Blossom Strike", "art": {"pan": "skin_katana"},
+		"ult_desc": "Lifts his katana high and drives it into the floor. Huge damage all around him and nearby bullets are cut away."},
+	"brutus_gladiator": {"chef": "brutus", "name": "Brutus Maximus", "title": "Champion of the Kitchen Arena", "cost": 1100, "col": "#ffb03a",
+		"ult": "Arena of Blades", "art": {"cleaver": "skin_gladius"},
+		"ult_desc": "Four bronze swords spin around him for 7 seconds, shredding veggies and blocking bullets."},
+	"nonna_queen": {"chef": "nonna", "name": "Queen Nonna", "title": "Her Majesty of Sunday Lunch", "cost": 1000, "col": "#ff8ad8",
+		"ult": "Royal Tea Time", "art": {"pot": "skin_teapot"},
+		"ult_desc": "Heals 1 heart and sets down the royal teapot, which fires meatballs at veggies for 9 seconds."},
+	"rosa_mermaid": {"chef": "rosa", "name": "Mermaid Rosa", "title": "Princess of the Fish Market", "cost": 900, "col": "#4ae0d0",
+		"ult": "Tidal Rush", "art": {"sugar": "skin_fish"}, "dust": ["#9af0ff", "#e0fff8", "#7ab8ff", "#c8a8ff"],
+		"ult_desc": "6 seconds of triple fire rate and extra speed with goldfish swimming round her, and nothing can hurt her."},
+	"yuki_ninja": {"chef": "yuki", "name": "Shadow Yuki", "title": "The Blade Nobody Sees", "cost": 1000, "col": "#b06aff",
+		"ult": "Shadow Step", "ult_desc": "Blinks between up to 8 enemies in violet shadow, slicing each one, then reappears where she started."},
+	"coco_medusa": {"chef": "coco", "name": "Medusa Coco", "title": "The Stare That Sets Like Fudge", "cost": 1100, "col": "#b8c0b0",
+		"ult": "Stone Gaze", "tint": {"glaze": [0.85, 0.88, 0.8]}, "coat": {"glaze": "#a8b0a0b0"},
+		"ult_desc": "Turns every veggie in the room to stone: stuck for 3.5 seconds and taking 50% more damage."},
+	"mei_sakura": {"chef": "mei", "name": "Blossom Mei", "title": "Spirit of the Spring Garden", "cost": 1000, "col": "#ff8ac8",
+		"ult": "Petal Storm", "funnel": ["#ff5a9a", "#ffe0f0"],
+		"ult_desc": "A whirl of cherry petals spins for 6 seconds, pulling veggies in and cutting them."},
+	"pip_dino": {"chef": "pip", "name": "Dino Pip", "title": "The Littlest Rex", "cost": 900, "col": "#7ae05a",
+		"ult": "Dino Stampede", "art": {"helper": "skin_dino"},
+		"ult_desc": "Three baby dinos join in for 8 seconds, chasing veggies and pelting them with meatballs."},
+	"tex_inferno": {"chef": "tex", "name": "Inferno Tex", "title": "The Rider of the Red Coals", "cost": 1100, "col": "#ff7a2a",
+		"ult": "Wildfire Smoke", "art": {"smoke": "skin_ember"}, "smoke": [1.0, 0.5, 0.22],
+		"ult_desc": "Burning smoke follows him for 6 seconds: veggies inside turn on each other and smolder, and their shots fizzle out."},
+	"fizz_magma": {"chef": "fizz", "name": "Magma Fizz", "title": "The Volcano Scientist", "cost": 1200, "col": "#ff6a2a",
+		"ult": "Lava Lock", "tint": {"frost": [1.6, 0.7, 0.4]},
+		"ult_desc": "Locks every veggie in the room in cooling lava for 4 seconds, melts their shots, and slows a boss to half speed."},
 }
 
 static func skin_art(p, key: String) -> String:

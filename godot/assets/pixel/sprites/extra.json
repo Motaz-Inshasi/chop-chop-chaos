@@ -1382,5 +1382,53 @@
   "oy": 56,
   "frames": 1,
   "fps": 6
+ },
+ "skin_katana": {
+  "w": 108,
+  "h": 30,
+  "ox": 13,
+  "oy": 15,
+  "frames": 1,
+  "fps": 6
+ },
+ "skin_gladius": {
+  "w": 60,
+  "h": 60,
+  "ox": 31,
+  "oy": 31,
+  "frames": 1,
+  "fps": 6
+ },
+ "skin_teapot": {
+  "w": 70,
+  "h": 80,
+  "ox": 35,
+  "oy": 71,
+  "frames": 3,
+  "fps": 6
+ },
+ "skin_fish": {
+  "w": 26,
+  "h": 20,
+  "ox": 13,
+  "oy": 11,
+  "frames": 2,
+  "fps": 6
+ },
+ "skin_dino": {
+  "w": 30,
+  "h": 34,
+  "ox": 15,
+  "oy": 33,
+  "frames": 2,
+  "fps": 6
+ },
+ "skin_ember": {
+  "w": 24,
+  "h": 30,
+  "ox": 13,
+  "oy": 17,
+  "frames": 2,
+  "fps": 6
  }
 }

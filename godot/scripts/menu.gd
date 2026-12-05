@@ -740,8 +740,11 @@ func show_wardrobe(coop_role = "") -> void:
 	var focus_b = null
 	var own_skins = D.SKINS.keys().filter(func(k): return D.SKINS[k].chef == sel)
 	var worn: String = Meta.skin_for(sel)
-	if not own_skins.is_empty():   # legendary skins first: the chef redrawn, its ult restyled (one wide card each)
-		var sr = _row(8)
+	var sc = _scroller(v, get_viewport().get_visible_rect().size.y - 190)   # four skins and the outfits: more than one screen
+	var inner = VBoxContainer.new(); inner.add_theme_constant_override("separation", 10); sc.add_child(inner)
+	if not own_skins.is_empty():   # legendary skins first, two to a row: the chef redrawn, its ult restyled
+		var sr = GridContainer.new(); sr.columns = 2; sr.add_theme_constant_override("h_separation", 8); sr.add_theme_constant_override("v_separation", 8)
+		inner.add_child(sr)
 		for id in own_skins:
 			var sd: Dictionary = D.SKINS[id]
 			var owned: bool = Meta.skins_owned.get(id, false)
@@ -752,7 +755,7 @@ func show_wardrobe(coop_role = "") -> void:
 			card.add_theme_stylebox_override("panel", sb); sr.add_child(card)
 			var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 8); card.add_child(h)
 			h.add_child(_chef_pic(sel, "", Vector2(92, 104), 1.3, id))
-			var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 2); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.custom_minimum_size.x = 340; h.add_child(c)
+			var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 2); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.custom_minimum_size.x = 260; h.add_child(c)
 			c.add_child(label("LEGENDARY SKIN", 11, Color("#ff9a2e"), 3))
 			c.add_child(label(sd.name, 18, CREAM, 4))
 			c.add_child(label(sd.title, 11, Color(CREAM, 0.7), 3))
@@ -761,8 +764,8 @@ func show_wardrobe(coop_role = "") -> void:
 			b.disabled = not owned and Meta.stars < sd.cost
 			b.pressed.connect(_pick_skin.bind("" if worn == id else id, coop_role)); c.add_child(b)
 			if focus_b == null and not b.disabled: focus_b = b
-	if worn != "": v.add_child(label("Outfits show again when the skin is off.", 12, Color(CREAM, 0.7), 3))
-	var r = _row(8)
+	if worn != "": inner.add_child(label("Outfits show again when the skin is off.", 12, Color(CREAM, 0.7), 3))
+	var r = HBoxContainer.new(); r.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_theme_constant_override("separation", 10); inner.add_child(r)
 	var wearing = Meta.outfit_for(sel)
 	for id in D.OUTFITS:
 		var d: Dictionary = D.OUTFITS[id]

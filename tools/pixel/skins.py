@@ -74,9 +74,71 @@ def ghost(f):   # Phantom Tex's ult: a little ghost drifting in the smoke, tail 
     p.line([(2, 10), (9, 10)], "#b8f0e0")
     return p.im
 
+def katana():   # Shogun Gusto's ult: a long slim blade curving up to its tip, a round gold guard, a red-laced grip at (6, 7)
+    p = Px(54, 15)
+    p.rect(1, 5, 10, 9, "#2a1d2e").ell(11, 2, 14, 12, GOLD)
+    p.poly([(15, 5), (44, 5), (50, 2), (52, 3), (46, 9), (15, 9)], BLADE)
+    p.outline()
+    for x in range(2, 10, 3): p.dot(x, 6, "#d8343a").dot(x + 1, 8, "#d8343a")
+    p.line([(12, 4), (12, 10)], GOLD_HI).line([(15, 6), (44, 6)], BLADE_HI).line([(15, 8), (45, 8)], BLADE_LO).line([(45, 5), (49, 3)], BLADE_HI)
+    p.line([(18, 7), (40, 7)], "#ffb0c0")   # a pink sheen down the blade
+    return p.im
+
+BRONZE, BRONZE_HI, BRONZE_LO = "#e8b050", "#ffe0a0", "#a8702a"
+
+def gladius():   # Brutus Maximus's ult: a broad short sword in the cleaver's frame (30x30, spun about its middle)
+    p = Px(30, 30)
+    p.ell(0, 12, 4, 17, BRONZE).rect(4, 13, 9, 16, "#8a5a36").rect(10, 10, 12, 19, BRONZE)
+    p.poly([(13, 11), (24, 11), (28, 14), (28, 15), (24, 18), (13, 18)], "#dfe8f4")
+    p.outline()
+    p.dot(1, 14, BRONZE_HI).line([(11, 11), (11, 18)], BRONZE_HI).dot(11, 14, "#d8343a").dot(11, 15, "#d8343a")
+    for x in (5, 7): p.line([(x, 13), (x, 16)], "#5e3a22")
+    p.line([(13, 12), (24, 12)], BLADE_HI).line([(13, 17), (24, 17)], BLADE_LO).line([(14, 14), (25, 14)], "#b8c8dc")
+    return p.im
+
+CHINA, CHINA_LO = "#fffaf2", "#d8cce0"
+
+def teapot(f):   # Queen Nonna's ult: a royal teapot in the Sunday pot's frame (35x40, feet at the bottom), steam puffing
+    p = Px(35, 40)
+    p.rect(10, 35, 24, 38, GOLD).ell(4, 15, 29, 37, CHINA).poly([(27, 24), (32, 13), (34, 14), (31, 28)], CHINA)
+    p.ell(0, 19, 7, 31, CHINA).ell(9, 10, 24, 17, CHINA).ell(15, 6, 19, 10, GOLD)
+    for x, y, r in ([(32, 8, 2), (29, 3, 1)], [(31, 6, 2), (33, 2, 1)], [(33, 7, 1), (30, 3, 2)])[f]: p.ell(x - r, y - r, x + r, y + r, "#f4f0ff")
+    p.outline()
+    p.ell(2, 22, 4, 28, O).line([(5, 22), (28, 22)], GOLD).line([(6, 33), (27, 33)], GOLD).line([(10, 15), (23, 15)], GOLD)
+    for x, y in ((11, 27), (17, 26), (23, 27)): p.dot(x, y, "#e8325a").dot(x + 1, y, "#e8325a").dot(x, y + 1, "#ff8ab0").dot(x - 1, y + 1, "#5cc85a")
+    p.line([(8, 19), (10, 18)], "#ffffff").line([(6, 25), (6, 30)], CHINA_LO).line([(17, 7), (17, 7)], GOLD_HI)
+    return p.im
+
+def fish(f):   # Mermaid Rosa's ult: a little goldfish swimming round her, tail flicking
+    p = Px(13, 10)
+    p.ell(3, 2, 11, 8, "#ffa03a")
+    if f == 0: p.poly([(0, 1), (4, 5), (0, 9)], "#ffd23d")
+    else: p.poly([(1, 3), (4, 5), (1, 7)], "#ffd23d")
+    p.outline()
+    p.dot(9, 4, O).dot(7, 3, "#fff0b0").line([(5, 7), (8, 7)], "#e07020").dot(6, 1, "#ffd23d")
+    return p.im
+
+def dino(f):   # Dino Pip's ult: a baby dinosaur helper, stepping
+    p = Px(15, 17)
+    p.ell(6, 1, 13, 7, "#6cd85a").rect(4, 6, 10, 12, "#6cd85a").poly([(0, 12), (4, 8), (5, 12)], "#6cd85a")
+    for x in ((5, 8) if f == 0 else (6, 7)): p.rect(x, 13, x + 1, 15, "#4aa83a")
+    p.outline()
+    p.dot(11, 3, O).line([(10, 6), (12, 6)], "#ffffff").rect(6, 8, 8, 11, "#fff0b8").dot(6, 0, "#ff9a2e").dot(4, 5, "#ff9a2e").dot(3, 7, "#ff9a2e")
+    return p.im
+
+def ember(f):   # Inferno Tex's ult: a little fire spirit drifting in the burning smoke, its tips flickering
+    p = Px(12, 15)
+    p.ell(1, 5, 10, 14, "#ff6a2a")
+    p.poly([(2, 8), (3, 1 if f == 0 else 3), (6, 6)], "#ff6a2a").poly([(5, 6), (8, 0 if f else 2), (10, 8)], "#ff6a2a")
+    p.outline()
+    p.ell(3, 8, 8, 13, "#ffd23d").rect(4, 9, 4, 10, O).rect(7, 9, 7, 10, O).dot(5, 12, "#fff6c0").dot(6, 12, "#fff6c0")
+    return p.im
+
 # name: (draw, frames, anchor x, anchor y): the blade turns about its grip, the cauldron stands on its feet
 PROPS = {"excalibur": (excalibur, 1, 7, 8), "cauldron": (cauldron, 3, 17, 35), "axe": (axe, 1, 15, 15), "pixie": (pixie, 2, 6, 5),
-         "robot": (robot, 2, 6, 16), "ghost": (ghost, 2, 6, 7)}
+         "robot": (robot, 2, 6, 16), "ghost": (ghost, 2, 6, 7),
+         "katana": (katana, 1, 6, 7), "gladius": (gladius, 1, 15, 15), "teapot": (teapot, 3, 17, 35), "fish": (fish, 2, 6, 5),
+         "dino": (dino, 2, 7, 16), "ember": (ember, 2, 6, 8)}
 
 if __name__ == "__main__":
     path = os.path.join(OUT, "extra.json")
