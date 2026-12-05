@@ -49,13 +49,23 @@ func _input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _scrim() -> void:
-	var bg = ColorRect.new(); bg.color = Color(0.11, 0.08, 0.13, 0.72); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var bg = ColorRect.new(); bg.color = Color(0.11, 0.08, 0.13, 0.82); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+
+## The dark board under a screen.
+func _panel() -> StyleBoxFlat:
+	var sb = Art.box(); sb.bg_color = Color("#1e1623", 0.96); sb.border_color = Color("#4b3a52"); sb.set_border_width_all(3)
+	sb.set_corner_radius_all(6); sb.shadow_color = Color(0.05, 0.03, 0.06, 0.6); sb.shadow_size = 0; sb.shadow_offset = Vector2(0, 6)
+	sb.content_margin_left = 22; sb.content_margin_right = 22; sb.content_margin_top = 12; sb.content_margin_bottom = 14
+	return sb
 
 func _column(sep = 12) -> VBoxContainer:
 	var center = CenterContainer.new(); center.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(center)
 	var v = VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", sep)
-	center.add_child(v); _box = v
+	if screen == "title": center.add_child(v)   # the title stands on the kitchen itself
+	else:   # every other screen sits on a calm dark board, so text never floats over the busy floor
+		var p = PanelContainer.new(); p.add_theme_stylebox_override("panel", _panel()); center.add_child(p); p.add_child(v)
+	_box = v
 	_pop_in.call_deferred(v)
 	return v
 
@@ -213,7 +223,7 @@ func show_test() -> void:
 		b.pressed.connect(flip)
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 12); v.add_child(h)
 	var grid = _weapon_grid(h)
-	grid.get_parent().custom_minimum_size.y = get_viewport_rect().size.y - 250
+	grid.get_parent().custom_minimum_size.y = get_viewport_rect().size.y - 282
 	_test_cells.clear()
 	for k in _weapon_order():
 		var c = _codex_cell(k, func(w): _test_info.text = "%s  ·  %s  ·  %s" % [D.WEAPONS[w].name, D.RARITY[D.WEAPONS[w].tier].name, D.WEAPONS[w].trait], false, true)
@@ -406,7 +416,7 @@ func show_codex() -> void:
 
 ## The 10-wide grid of weapon cells, in a box that scrolls: 121 weapons run past the bottom of the screen.
 func _weapon_grid(parent: Control) -> GridContainer:
-	var sc = _scroller(parent, get_viewport_rect().size.y - 190)
+	var sc = _scroller(parent, get_viewport_rect().size.y - 222)
 	var grid = GridContainer.new(); grid.columns = 10
 	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4); sc.add_child(grid)
 	return grid
@@ -455,7 +465,7 @@ func show_resto() -> void:
 		var buy = func():
 			if Meta.buy_decor(id): Snd.sfx("buff"); show_resto()
 		b.pressed.connect(buy)
-	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(_home)
+	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(_home); back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	(take if not take.disabled else back).grab_focus()
 
 ## The lobby's workbench: build a weapon you've found for stars (D.CRAFT_STARS by rarity); the next run starts with
@@ -816,14 +826,14 @@ func show_trophies() -> void:
 	v.add_child(label("%d / %d earned" % [done, D.ACHIEVEMENTS.size()], 14, CREAM, 4))
 	var grid = GridContainer.new(); grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 6)
-	_scroller(v, get_viewport_rect().size.y - 160).add_child(grid)
+	_scroller(v, get_viewport_rect().size.y - 190).add_child(grid)
 	for a in D.ACHIEVEMENTS: grid.add_child(_trophy_cell(a))
 	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(_home)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; back.grab_focus()
 
 func _trophy_cell(a: Dictionary) -> Control:
 	var got: bool = Meta.achs.has(a.id)
-	var box = PanelContainer.new(); box.custom_minimum_size = Vector2(300, 0)
+	var box = PanelContainer.new(); box.custom_minimum_size = Vector2(284, 0)
 	var sb = Art.box(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.92 if got else 0.6); sb.set_corner_radius_all(6)
 	sb.border_color = MUSTARD if got else Color(INK, 0.8); sb.set_border_width_all(3 if got else 2)
 	sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 4; sb.content_margin_bottom = 5
@@ -865,7 +875,7 @@ func show_kitchen() -> void:
 		h.add_child(b)
 		grid.add_child(box)
 		if focus_b == null and not b.disabled: focus_b = b
-	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(_home)
+	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(_home); back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	if focus_b: focus_b.grab_focus()
 	else: back.grab_focus()
 
@@ -1205,14 +1215,14 @@ func show_coop() -> void:
 	if OS.has_feature("web"):   # browsers can't open the local Wi-Fi link co-op uses
 		v.add_child(label("Co-op needs the Android app: two phones on the same Wi-Fi or hotspot.\nThe browser version is solo only.", 16, CREAM, 5))
 		v.get_child(v.get_child_count() - 1).custom_minimum_size = Vector2(600, 0)
-		var b = button("Back", CREAM, 20, INK); v.add_child(b); b.pressed.connect(main.leave_to_title)
+		var b = button("Back", CREAM, 20, INK); v.add_child(b); b.pressed.connect(main.leave_to_title); b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		b.grab_focus(); return
 	v.add_child(label("Two phones, one kitchen. Put both on the same Wi-Fi, or turn on a hotspot on one phone and connect the other to it. No internet needed.", 16, CREAM, 5))
 	v.get_child(v.get_child_count() - 1).custom_minimum_size = Vector2(600, 0)
 	var r = _row(14)
 	var h = button("Host", TOMATO, 28); r.add_child(h); h.pressed.connect(main.coop_host)
 	var j = button("Join", MINT, 28, INK); r.add_child(j); j.pressed.connect(main.coop_join)
-	var back = button("Back", CREAM, 20, INK); v.add_child(back); back.pressed.connect(main.leave_to_title)
+	var back = button("Back", CREAM, 20, INK); v.add_child(back); back.pressed.connect(main.leave_to_title); back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	h.grab_focus()
 
 func show_hosting(ips: Array) -> void:
