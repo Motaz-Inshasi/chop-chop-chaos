@@ -161,6 +161,7 @@ class Enemy:
 	var spore_owner = null
 	var shred = 0.0      # Cheese Grater: extra damage taken while shred_t runs
 	var shred_t = 0.0
+	var link_t = 0.0     # Fondue Fountain: stuck in cheese, linked to the others (they share hits)
 	var timer_t = 0.0    # Kitchen Timer: rings when this runs out, dealing timer_dmg (every hit since it went on) again
 	var timer_dmg = 0.0
 	var timer_owner = null
@@ -191,6 +192,7 @@ class Bullet:
 	var age = 0.0
 	var ret = false
 	var tick_t = 0.0
+	var eaten = 0     # Bottomless Blender: veggie shots swallowed, sprayed back when it bursts
 	var split = 0
 	var owner = null
 	var ang = 0.0   # orbiting shots: current angle around the chef
@@ -249,6 +251,7 @@ var floor_hit = false   # someone got hurt on this floor (no Clean Plate)
 var _ach_t = 0.0
 var trans = null
 var banner = null
+var _linking = false   # Fondue links: a shared hit doesn't share again
 var rare_seen = {}   # legendary and mythic weapons already revealed this run: each gets its big moment once
 var cine = null
 var state = "play"           # play | pause | recipe | perk | cook | info | over | win
@@ -2600,6 +2603,9 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 		tg.burn_t = w.burn.t
 		tg.burn_dps = maxf(tg.burn_dps, w.burn.dps * b.dmg_mul)
 	if w.has("slow") and not is_boss: tg.slow_t = maxf(tg.slow_t, w.slow)
+	if w.has("link") and not is_boss: tg.link_t = w.link.t
+	if w.has("bite"):   # Dragon Roll: each bite makes the dragon longer and hungrier
+		b.r *= w.bite.grow; b.dmg *= w.bite.mul; b.life += w.bite.life
 	if b.owner != null and b.owner.ch == "fizz" and not is_boss: tg.slow_t = maxf(tg.slow_t, 0.8)   # Cold Hands
 	if b.owner != null and b.owner.ch == "tex" and rng.randf() < 0.2:   # Smokehouse
 		tg.burn_t = maxf(tg.burn_t, 2.0); tg.burn_dps = maxf(tg.burn_dps, 1.2 * b.dmg_mul)
@@ -2985,6 +2991,25 @@ func _bullet_end(b: Bullet) -> void:
 		nb.col = Color(w.col); nb.pierce = 999; nb.owner = b.owner; nb.w = {"col": w.col, "fear": sk.fear, "repeat": sk.repeat}
 		pbul.append(nb); sfx("splat")
 	if w.has("explode"): explode_at(b.pos, w.explode.r, w.explode.dmg * b.dmg_mul, b.col, b.owner, w.explode.get("stun", 0.0), w.explode.get("big", true))
+	if w.has("link"):   # Fondue Fountain: every veggie in the cheese splash is tied in
+		for e in enemies:
+			if not e.dead and e.state != "spawn" and b.pos.distance_to(e.pos + Vector2(0, -e.r)) < w.explode.r + e.r: e.link_t = w.link.t
+	if b.eaten > 0 and b.owner != null:   # Bottomless Blender: everything it swallowed sprays back out
+		var n: int = mini(b.eaten, 24)
+		for k in n:
+			var a: float = k * TAU / n
+			var nb = Bullet.new()
+			nb.pos = b.pos; nb.vel = Vector2.from_angle(a) * 480.0; nb.r = 7.0; nb.r0 = 7.0; nb.dmg = w.vortex.eat * b.dmg_mul; nb.dmg_mul = b.dmg_mul
+			nb.life = 0.9; nb.kind = "pea"; nb.key = "blender"; nb.w = {"col": w.col}; nb.col = Color(w.col); nb.owner = b.owner; nb.rot = a
+			pbul.append(nb)
+		float_text(b.pos + Vector2(0, -60), "BLENDED x%d!" % b.eaten, Color("#b48cff"), 1.0, 20)
+	var reeled = b.hits.keys().filter(func(k): return k is Enemy and not k.dead) if w.has("quake") else []
+	if reeled.size() >= 2 and b.owner != null:   # Bluefin Harpoon: the veggies it reeled in crash together
+		var c = Vector2.ZERO
+		for e in reeled: c += e.pos
+		c /= reeled.size()
+		explode_at(c, w.quake.r, w.quake.dmg * reeled.size() * b.dmg_mul, Color("#8ad8ff"), b.owner, w.quake.stun)
+		add_shake(6); float_text(c + Vector2(0, -50), "CRASH x%d!" % reeled.size(), Color("#8ad8ff"), 1.0, 22)
 	if w.has("soup"): hazards.append({"pos": b.pos + Vector2(0, 14), "r": w.soup.r, "life": w.soup.t, "max": w.soup.t, "gold": true})   # Golden Ladle: a healing puddle
 	if w.has("tip"):   # Tip Flipper: the coin lands where the shot stopped (backed off a wall), to pick back up
 		room.pickups.append(_pickup("coin", "back", b.pos - b.vel.normalized() * 20.0, 180.0, Vector2.ZERO, 6.0))
@@ -3063,6 +3088,9 @@ func _vortex_tick(b: Bullet, dt: float) -> void:
 		for e in enemies:
 			if not e.dead and e.state != "spawn" and b.pos.distance_to(e.pos + Vector2(0, -e.r)) < rr: damage_enemy(e, v.dmg * b.dmg_mul, Vector2.ZERO, false, b.owner, true)
 		if boss_hittable() and b.pos.distance_to(Vector2(boss.pos.x, boss.pos.y - boss.r)) < rr + boss.r * 0.5: Bosses.damage(self, v.dmg * b.dmg_mul, false, true, b.owner)
+	if v.has("eat"):   # Bottomless Blender: veggie shots in the swirl are swallowed
+		for i in range(ebul.size() - 1, -1, -1):
+			if b.pos.distance_to(ebul[i].pos) < v.r * 0.6: puff(ebul[i].pos, ebul[i].col, 0.4); ebul.remove_at(i); b.eaten += 1
 	if rng.randf() < dt * 40:
 		var a = rng.randf() * TAU
 		var rd = rng.randf_range(40, v.r)
@@ -3178,7 +3206,7 @@ func update_enemies(dt: float) -> void:
 		var tg = nearest_player(e.pos)
 		for q in decoys:   # Cardboard Chef Cutout: every veggie goes for the nearest cutout instead
 			if tg is Player or e.pos.distance_squared_to(q.pos) < e.pos.distance_squared_to(tg.pos): tg = q
-		e.t += dt; e.flash -= dt; e.hit_t -= dt; e.pop_t -= dt; e.cleave_cd -= dt; e.shred_t -= dt; e.air_t -= dt
+		e.t += dt; e.flash -= dt; e.hit_t -= dt; e.pop_t -= dt; e.cleave_cd -= dt; e.shred_t -= dt; e.link_t -= dt; e.air_t -= dt
 		if e.kb.length() > 0:
 			move_e(e, e.kb * dt); e.kb *= exp(-10 * dt)
 			if e.kb.length() < 5: e.kb = Vector2.ZERO
@@ -3281,6 +3309,11 @@ func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null,
 	if e.timer_t > 0: e.timer_dmg += dmg   # Kitchen Timer: it all rings again
 	add_ult(owner if owner else nearest_player(e.pos), minf(dmg, e.hp) / hp_scale())   # floor-1 health, no overkill: every weapon and floor charges alike
 	e.hp -= dmg
+	if e.link_t > 0 and not _linking:   # Fondue Fountain: the cheese carries part of every hit to each linked veggie
+		_linking = true
+		for o in enemies:
+			if o != e and not o.dead and o.link_t > 0: damage_enemy(o, dmg * D.WEAPONS.fondue.link.share, Vector2.ZERO, false, owner, true)
+		_linking = false
 	if e.flash < -0.2: e.flash = 0.04 if dot else 0.09   # flash counts down past 0: at most one flash every ~0.3 s
 	if not dot:
 		e.hit_t = 0.12

@@ -46,6 +46,11 @@ func _draw() -> void:
 			at += Vector2(0, -12 * seen.get(uid, 0)); seen[uid] = seen.get(uid, 0) + 1
 			draw_colored_polygon(PackedVector2Array([at + Vector2(-9, -9), at + Vector2(9, -9), at + Vector2(0, 3)]), INK)
 			draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -7), at + Vector2(6, -7), at + Vector2(0, 0)]), Color("#ff3045"))
+	var linked = g.enemies.filter(func(e): return e.link_t > 0 and not e.dead)
+	for i in range(1, linked.size()):   # Fondue Fountain: cheese strings tie the linked veggies together
+		var a: Vector2 = linked[i - 1].pos + Vector2(0, -linked[i - 1].r)
+		var c: Vector2 = linked[i].pos + Vector2(0, -linked[i].r)
+		draw_line(a, c, INK, 5); draw_line(a, c, Color("#ffd23d"), 3)
 	for b in g.pbul:
 		if b.kind == "puddle" or b.kind == "stink": continue   # drawn on the floor by EntityView
 		if b.kind == "lasso" and b.owner != null: _noodle(g.muzzle(b.owner), b.pos)
@@ -67,7 +72,7 @@ func _draw() -> void:
 		var sc = Vector2.ONE
 		if b.kind == "steam": sc = Vector2.ONE * (b.r / D.WEAPONS.pressure.r)
 		elif b.kind == "snowball": sc = Vector2.ONE * (b.r / D.WEAPONS.ice.r)
-		elif b.key == "skillet" or b.key == "sourdough" or b.key == "dynamo": sc = Vector2.ONE * (b.r / D.WEAPONS[b.key].r)   # a hotter streak, a fatter starter: a bigger glob
+		elif b.key == "skillet" or b.key == "sourdough" or b.key == "dynamo" or b.key == "dragonroll": sc = Vector2.ONE * (b.r / D.WEAPONS[b.key].r)   # a hotter streak, a fatter starter: a bigger glob
 		if b.w.has("giant"): sc *= b.w.giant   # Crepe Shuriken's giant crepe
 		Art.draw(self, key, b.pos - Vector2(0, z), 0, up and b.vel.x < 0, rot, sc, Color(1.1, 1.45, 1.7) if b.kind == "snowball" else Color(1.6, 1.6, 1.6))
 	for p in g.parts: _part(p, g.t)

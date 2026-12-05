@@ -3950,6 +3950,58 @@ func _test_hook(args: Array) -> void:
 			if g.texts.any(func(tx): return tx.txt == "RAINBOW!"): burst = true; break
 		_grab().save_png(out + "/rare_sprinkle.png")
 		if not burst: bad.append("sprinkle: no rainbow burst")
+		var said = func(tx: String): return g.texts.any(func(x): return x.txt.begins_with(tx))
+		var tvegs = func(n: int, from: Vector2, step: Vector2):
+			var out_e = []
+			for k in n:
+				var v = _test_veg(from + step * k); v.tame = true; v.hp = 1e5; v.max_hp = 1e5
+				out_e.append(v)
+			return out_e
+		# Bottomless Blender: veggie shots in the swirl are swallowed and sprayed back out
+		g.enemies.clear(); g.pbul.clear(); g.ebul.clear(); g.texts.clear(); p.pos = home; p.aim = 0.0
+		p.weapons = ["blender"]; p.wi = 0
+		g.fire_weapon(p)
+		for f in 200:
+			var vb = g.pbul.filter(func(b): return b.key == "blender" and b.kind == "vortex")
+			if vb.size() and f % 5 == 0: g.eshoot(vb[0].pos + Vector2(60, 0), PI, 120.0, "tear")
+			p.hp = p.max_hp
+			await get_tree().process_frame
+			if said.call("BLENDED"): break
+		_grab().save_png(out + "/rare_blender.png")
+		if not said.call("BLENDED"): bad.append("blender: nothing swallowed and sprayed back")
+		# Fondue Fountain: hit veggies are linked and share hits
+		g.enemies.clear(); g.pbul.clear(); g.ebul.clear(); g.texts.clear(); p.pos = home
+		p.weapons = ["fondue"]; p.wi = 0
+		var fv = tvegs.call(3, p.pos + Vector2(150, -30), Vector2(0, 30))
+		for f in 60:
+			if f % 10 == 0: p.aim = 0.0; g.fire_weapon(p)   # the real mouse steers aim between frames
+			for k in 3: fv[k].pos = p.pos + Vector2(150, -30 + 30 * k)
+			await get_tree().process_frame
+		_grab().save_png(out + "/rare_fondue.png")
+		var nl = fv.filter(func(v): return v.link_t > 0).size()
+		var hp1: float = fv[1].hp
+		g.damage_enemy(fv[0], 10.0, Vector2.ZERO, false, p)
+		if nl < 2 or fv[1].hp > hp1 - 3.9: bad.append("fondue: %d linked, the 2nd lost %.1f of a 10 hit" % [nl, hp1 - fv[1].hp])
+		# Bluefin Harpoon: two reeled veggies crash together
+		g.enemies.clear(); g.pbul.clear(); g.texts.clear(); p.pos = home; p.aim = 0.0
+		p.weapons = ["harpoon"]; p.wi = 0
+		tvegs.call(2, p.pos + Vector2(140, -18), Vector2(90, 0))
+		g.fire_weapon(p)
+		await _wait(1.0)
+		_grab().save_png(out + "/rare_harpoon.png")
+		if not said.call("CRASH"): bad.append("harpoon: no crash")
+		# Dragon Roll: every bite makes it bigger
+		g.enemies.clear(); g.pbul.clear(); g.texts.clear(); p.pos = home; p.aim = 0.0
+		p.weapons = ["dragonroll"]; p.wi = 0
+		tvegs.call(3, p.pos + Vector2(110, -18), Vector2(60, 0))
+		g.fire_weapon(p)
+		var grown = 0.0
+		for f in 70:
+			await get_tree().process_frame
+			for b in g.pbul:
+				if b.key == "dragonroll": grown = maxf(grown, b.r / D.WEAPONS.dragonroll.r)
+			if f == 45: _grab().save_png(out + "/rare_dragonroll.png")
+		if grown < 1.3: bad.append("dragon roll: grew only x%.2f" % grown)
 		print("RARE bad=%s" % [bad])
 		get_tree().quit()
 		return
