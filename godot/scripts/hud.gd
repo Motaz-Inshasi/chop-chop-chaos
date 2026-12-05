@@ -247,7 +247,7 @@ func _draw() -> void:
 		var bn = g.banner
 		var a = clampf(minf(bn.t / 0.3, (bn.dur - bn.t) / 0.5), 0, 1)
 		var y = s.y * 0.3
-		otext(Vector2(s.x / 2, y), bn.title, int(clampf(s.x / 16, 28, 52)), Color(1, 0.87, 0.35, a), 0, 6)
+		otext(Vector2(s.x / 2, y), bn.title, int(clampf(s.x / 16, 28, 52)), Color(bn.get("col", Color(1, 0.87, 0.35)), a), 0, 6)
 		otext(Vector2(s.x / 2, y + 44), bn.sub, 20, Color(CREAM, a), 0, 4)
 	if g.toast and not g.banner: _toast(s, g.toast)
 	if g.cine: _cine(s)

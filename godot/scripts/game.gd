@@ -243,6 +243,7 @@ var floor_hit = false   # someone got hurt on this floor (no Clean Plate)
 var _ach_t = 0.0
 var trans = null
 var banner = null
+var rare_seen = {}   # legendary and mythic weapons already revealed this run: each gets its big moment once
 var cine = null
 var state = "play"           # play | pause | recipe | perk | cook | info | over | win
 var cards = false            # first-time cards on (main: solo runs only, never the title, lobby or tests)
@@ -324,7 +325,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	if mod == "sale": stats.coins += 60
 	me = players[clampi(my_pid, 0, players.size() - 1)]
 	enemies.clear(); pbul.clear(); ebul.clear(); parts.clear(); texts.clear(); turrets.clear(); strikes.clear(); mortars.clear(); hazards.clear(); icicles.clear(); vents.clear()
-	boss = null; cine = null; banner = null; trans = null; toast = null; timers.clear()
+	boss = null; cine = null; banner = null; trans = null; toast = null; timers.clear(); rare_seen.clear()
 	hitstop = 0.0; shake = 0.0; hurt_flash = 0.0; white_flash = 0.0; t = 0.0
 	_last_snap = 0; got_snap = false; _last_room = -1; tut_step = -1; combo = 0; combo_t = 0.0
 	state = "play"
@@ -990,7 +991,21 @@ func buzz_all(ms: int) -> void:
 	if Lan.role == "host" and Lan.is_live(): Lan.send(["fx", "buzz", ms])
 
 func _pickup(type: String, id: String, p: Vector2, vz = 260.0, vel = Vector2.ZERO, z = 10.0) -> Dictionary:
+	if type == "weapon" and D.WEAPONS.has(id) and D.WEAPONS[id].tier >= 4 and not rare_seen.has(id): _rare_reveal(id, p)
 	return {"type": type, "id": id, "pos": p, "z": z, "vel": vel, "vz": vz, "t": 0.0, "seed": rng.randf() * 10, "uid": _next_uid()}
+
+## A legendary or mythic weapon shows up for the first time this run: its own sound, a burst of light, a slow-motion beat and a banner.
+func _rare_reveal(id: String, at: Vector2) -> void:
+	var d: Dictionary = D.WEAPONS[id]
+	var myth: bool = d.tier >= 5
+	var col: Color = D.RARITY[d.tier].col
+	rare_seen[id] = true
+	sfx("mythic" if myth else "legendary"); Haptic.buzz(120 if myth else 70)
+	hitstop = maxf(hitstop, 0.8 if myth else 0.5); add_shake(10 if myth else 4)
+	flash_light(at, col, 2.2 if myth else 1.8, 2.4 if myth else 2.0)
+	add_part({"pos": at, "type": "wave", "size": 260.0 if myth else 180.0, "life": 0.7, "col": col})
+	for i in (40 if myth else 26): add_part({"pos": at + Vector2(rng.randf_range(-18, 18), -10), "vel": Vector2(rng.randf_range(-60, 60), rng.randf_range(-420, -160)), "type": "star", "size": rng.randf_range(3, 7), "life": rng.randf_range(0.6, 1.1), "col": col.lightened(rng.randf() * 0.4), "drag": 1.5})
+	banner = {"title": "MYTHIC!" if myth else "LEGENDARY!", "sub": d.name, "t": 0.3, "dur": 2.7, "col": col}   # starts fully shown: the slow-mo would slow its fade-in
 
 func drop_coins(p: Vector2, n: int) -> void:
 	if perk("greedy") > 0:   # Greedy Chef: each coin may bring a friend
@@ -2232,6 +2247,8 @@ func update_pbullets(dt: float) -> void:
 		var b: Bullet = pbul[i]
 		var w: Dictionary = b.w
 		b.age += dt
+		if w.get("tier", 0) >= 4 and rng.randf() < dt * 20:   # legendary and mythic shots leave a sparkle trail
+			add_part({"pos": b.pos, "vel": -b.vel * 0.1, "type": "star", "size": rng.randf_range(2, 4), "life": 0.35, "col": D.RARITY[w.tier].col.lightened(0.3)})
 		if b.kind == "whip" or b.kind == "thrust":   # only the noodle's (or breadstick's) look: its crack already hit
 			b.life -= dt
 			if b.life <= 0: pbul.remove_at(i)

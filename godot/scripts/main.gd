@@ -3845,6 +3845,33 @@ func _test_hook(args: Array) -> void:
 			if not D.WEAPONS[k].has("melee") and not Art.has("pb_" + k): bad.append(k + " has no shot sprite")   # melee weapons shoot nothing
 		print("ALLWEAPONS ", D.WEAPONS.size(), " bad=", bad)
 		get_tree().quit()
+	if "--raretest" in args:   # a legendary or mythic weapon's first drop: banner, slow-mo, once a run each; <dir> gets shots
+		var out: String = args[args.find("--raretest") + 1]
+		var bad = []
+		_start_run()
+		await _wait(0.6)
+		var g = game
+		var at: Vector2 = g.me.pos + Vector2(90, 0)
+		g.room.pickups.append(g._pickup("weapon", "phoenix", at))
+		if g.banner == null or g.banner.title != "LEGENDARY!" or g.hitstop <= 0.0: bad.append("no legendary moment: %s" % [g.banner])
+		await _wait(0.35)
+		_grab().save_png(out + "/rare_legendary.png")
+		await _wait(2.5)
+		g.banner = null
+		g.room.pickups.append(g._pickup("weapon", "phoenix", at + Vector2(0, 60)))
+		if g.banner != null: bad.append("the same legendary was revealed twice")
+		g.room.pickups.append(g._pickup("weapon", "katana", at + Vector2(-180, 0)))
+		if g.banner == null or g.banner.title != "MYTHIC!": bad.append("no mythic moment")
+		await _wait(0.35)
+		_grab().save_png(out + "/rare_mythic.png")
+		await _wait(2.5)
+		g.me.weapons = ["meteor"]; g.me.wi = 0; g.me.energy = 999.0
+		g.me.inp.fire = true
+		await _wait(0.5)
+		_grab().save_png(out + "/rare_held.png")
+		print("RARE bad=%s" % [bad])
+		get_tree().quit()
+		return
 	if "--shot" in args:
 		if "--chef" in args: my_char = args[args.find("--chef") + 1]
 		_start_run()

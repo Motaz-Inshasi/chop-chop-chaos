@@ -217,8 +217,13 @@ func _draw_pickup(k: Dictionary) -> void:
 			var base = p + Vector2(0, -8 - k.z - bob)
 			if d.tier >= 2:
 				var bw = 10.0 + d.tier * 4
+				var bh = 150.0 if d.tier < 4 else 300.0
 				var a = 0.3 + 0.1 * sin(t * 4)
-				draw_polygon(PackedVector2Array([base + Vector2(-bw / 2, -150), base + Vector2(bw / 2, -150), base + Vector2(bw / 2, 0), base + Vector2(-bw / 2, 0)]), PackedColorArray([Color(rc, 0), Color(rc, 0), Color(rc, a), Color(rc, a)]))
+				draw_polygon(PackedVector2Array([base + Vector2(-bw / 2, -bh), base + Vector2(bw / 2, -bh), base + Vector2(bw / 2, 0), base + Vector2(-bw / 2, 0)]), PackedColorArray([Color(rc, 0), Color(rc, 0), Color(rc, a), Color(rc, a)]))
+				if d.tier >= 4:   # sparkles rise up a legendary or mythic pillar
+					for i in 4:
+						var f = fmod(t * 0.6 + i * 0.25 + k.seed, 1.0)
+						Px.sparkle(self, base + Vector2(sin(t * 3 + i * 2) * bw * 0.4, -f * bh), 3.0 + 2.0 * (1 - f), Color(rc.lightened(0.3), 1.0 - f))
 			var wp = base + Vector2(0, -10) + Vector2(-14, 0).rotated(-0.35)
 			Art.draw(self, "weapon_" + k.id, wp, 0, false, -0.35, Vector2(1.2, 1.2))
 			text(base + Vector2(0, -46), d.name, 13, rc)
@@ -789,6 +794,10 @@ func _draw_weapon(p, bob: float, mod: Color) -> void:
 		var arc: float = w.get("swing", {"arc": 1.6}).arc * 0.6 * (1.0 if cos(p.aim) >= 0 else -1.0)
 		a += lerpf(-arc, arc, s / 0.6) if s < 0.6 else lerpf(arc, 0.0, (s - 0.6) / 0.4)
 	Art.draw(self, "weapon_" + p.weapons[p.wi], o, 0, false, a, Vector2(1, -1 if cos(p.aim) < 0 else 1), mod)
+	if w.get("tier", 0) >= 4:   # legendary and mythic weapons twinkle in the hand
+		for i in 2:
+			var f = fmod(game.t * 1.3 + i * 0.5, 1.0)
+			Px.sparkle(self, o + Vector2.from_angle(a) * (6 + 14 * i) + Vector2(0, -4 - 10 * f), 0.5 + 2.5 * sin(f * PI), Color(D.RARITY[w.tier].col.lightened(0.4), sin(f * PI)))
 	if w.has("flail") and p.recoil > 0:   # the links whirl round the chef
 		var head: Vector2 = p.pos + Vector2(0, -16) + Vector2.from_angle(game.t * 14.0 * (1.0 if p.facing >= 0 else -1.0)) * w.flail.r
 		for i in 5:
