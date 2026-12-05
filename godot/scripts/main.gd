@@ -4037,6 +4037,43 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.25)
 		_grab().save_png(out + "/rare_dragon.png")
 		if not g.pbul.any(func(b): return b.w.has("giant") and b.key == "dragon"): bad.append("dragon chili: no fireball")
+		# Mythic awakening: the 25th kill with a mythic wakes it for 10 seconds
+		g.enemies.clear(); g.pbul.clear(); g.turrets.clear(); g.texts.clear(); g.banner = null; p.pos = home
+		p.weapons = ["katana"]; p.wi = 0; p.wake = 1.0 - 1.0 / D.WAKE_KILLS
+		var kv = tvegs.call(1, p.pos + Vector2(120, -18), Vector2.ZERO)[0]
+		kv.hp = 0.5; kv.max_hp = 0.5
+		g.damage_enemy(kv, 5.0, Vector2.ZERO, false, p)
+		if p.wake_t <= 0 or g.banner == null or g.banner.title != "AWAKENED!": bad.append("wake: a mythic kill did not wake it (wake %.2f, t %.1f)" % [p.wake, p.wake_t])
+		await _wait(0.4)
+		_grab().save_png(out + "/rare_awake.png")
+		# awakened katana: marks every veggie in the room, past the usual 5
+		var kvs = tvegs.call(7, p.pos + Vector2(-240, -120), Vector2(80, 30))
+		var most = 0
+		for f in 30:   # straight calls: the frame's own katana step lets go (no fire held) and clears the marks
+			g._katana_mark(p, D.WEAPONS.katana, 1.0 / 60.0)
+			most = maxi(most, p.marks.size())
+		if most < 7: bad.append("awake katana: %d marks" % most)
+		p.marks.clear()
+		# awakened mirror: three beams
+		g.enemies.clear(); p.weapons = ["mirror"]; p.wi = 0; p.pos = home
+		var mv = []
+		for a in [-0.3, 0.0, 0.3]:
+			var v = tvegs.call(1, g.muzzle(p) + Vector2.from_angle(a) * 170 + Vector2(0, 0), Vector2.ZERO)[0]
+			mv.append(v)
+		for f in 10:
+			p.aim = 0.0
+			for k in 3: mv[k].pos = g.muzzle(p) + Vector2.from_angle([-0.3, 0.0, 0.3][k]) * 170 + Vector2(0, mv[k].r)
+			g.fire_weapon(p); p.fire_cd = 0.0
+			await get_tree().process_frame
+		_grab().save_png(out + "/rare_mirror.png")
+		if mv.any(func(v): return v.hp >= v.max_hp): bad.append("awake mirror: not all three beams hit (%s)" % [mv.map(func(v): return v.max_hp - v.hp)])
+		# awakened pantry: one of every ingredient at once
+		g.enemies.clear(); g.pbul.clear(); p.weapons = ["pantry"]; p.wi = 0; p.aim = 0.0
+		g.fire_weapon(p)
+		var kinds = g.pbul.filter(func(b): return b.key.begins_with("pantry_")).map(func(b): return b.key)
+		await _wait(0.15)
+		_grab().save_png(out + "/rare_pantry.png")
+		if kinds.size() != D.INGREDIENTS.size(): bad.append("awake pantry: %s" % [kinds])
 		print("RARE bad=%s" % [bad])
 		get_tree().quit()
 		return

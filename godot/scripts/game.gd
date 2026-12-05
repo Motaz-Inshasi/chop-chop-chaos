@@ -94,6 +94,8 @@ class Player:
 	var soup_t = 0.0     # time stood in Golden Ladle soup toward the next half heart
 	var crepe_n = 0      # Crepe Shuriken: throws caught in a row (faster each; the 3rd brings a giant crepe)
 	var crepe_last = -9.0
+	var wake = 0.0       # Mythic awakening: 0..1, filled by kills with a mythic weapon
+	var wake_t = 0.0     # ...and the seconds left once it wakes
 	var heat_n = 0       # Dragon Chili Breath: flames since its last dragon fireball
 	var meteor_n = 0     # Chili Meteor Shower: calls so far (every 4th brings a giant meteor)
 	var rainbow = []     # Rainbow Sprinkle Storm: sprinkle colours landed in a row with no repeat
@@ -1137,6 +1139,7 @@ func _steer(p: Player, dt: float) -> void:
 		var spd = p.speed * (1.4 if pw(p, "speed") else 1.0) * (1.5 if p.ult_kind == "sugar" else 1.0) * (0.55 if p.ink_t > 0 else 1.0) * (hw.flail.slow if hw.has("flail") and p.recoil > 0 else 1.0) * (hw.guard.slow if hw.has("guard") and p.inp.fire else 1.0)
 		p.vel += (mv * spd - p.vel) * k
 	p.ink_t = maxf(0.0, p.ink_t - dt)
+	p.wake_t = maxf(0.0, p.wake_t - dt)
 	p.pos = World.move_box(room, p.pos, p.vel * dt, p.r, D.FOOT_RY)[0]
 	if p.moving:
 		p.walk_t += dt
@@ -1340,6 +1343,8 @@ func fire_weapon(p: Player) -> void:
 	elif w.has("vac"): _vac(p, w, dmul, rmul, hand)
 	else:
 		var giant: bool = w.has("crepe") and p.crepe_n >= w.crepe.n   # Crepe Shuriken: 3 catches in a row, one giant crepe
+		var feast: bool = w.has("pantry") and p.wake_t > 0   # Pantry Cannon awakened: one of every ingredient, fanned out
+		if feast: n = D.INGREDIENTS.size(); fan = 0.7
 		if giant:
 			n = 1; p.crepe_n = 0; sfx("legendary")
 			float_text(p.pos + Vector2(0, -90), "GIANT CREPE!", Color("#ffcf7a"), 1.2, 22)
@@ -1356,9 +1361,9 @@ func fire_weapon(p: Player) -> void:
 			if hot: b.w = w.merged({"crit": 1.0}, true); b.col = Color("#ffd23d")
 			if giant: b.w = w.merged({"giant": w.crepe.giant}, true); b.r *= w.crepe.giant; b.r0 = b.r; b.dmg *= w.crepe.mul
 			if w.has("pantry"):   # Pantry Cannon: the next kind of ingredient the team holds (none: plain crumbs); nothing is used up
-				var have = D.INGREDIENTS.keys().filter(func(ik): return int(pantry().get(ik, 0)) > 0)
+				var have = D.INGREDIENTS.keys() if feast else D.INGREDIENTS.keys().filter(func(ik): return int(pantry().get(ik, 0)) > 0)
 				if not have.is_empty():
-					var ik: String = have[p.duo_n % have.size()]
+					var ik: String = have[i] if feast else have[p.duo_n % have.size()]
 					var fx: Dictionary = w.pantry[ik]
 					p.duo_n += 1
 					b.key = "pantry_" + ik; b.col = Color(D.INGREDIENTS[ik].col); b.w = w.merged(fx, true)
@@ -1497,7 +1502,17 @@ func beam_path(from: Vector2, a: float, max_l: float, bounces: int) -> PackedVec
 ## Mirror Glaze Beam: one damage tick along every leg of the bouncing beam, each leg 25% harder than the one before.
 ## A veggie is hit once a tick, however many legs cross it.
 func _mirror_beam(p: Player, w: Dictionary, dmul: float, rmul: float, hand: Vector2) -> void:
-	var pts = beam_path(hand, p.aim, w.beam.len, w.beam.bounce)
+	for a in mirror_aims(p):
+		_mirror_ray(p, w, dmul, rmul, hand, a)
+	if p.beam_t <= 0: sfx("rail")
+	p.beam_t = 0.15; p.beam_len = w.beam.len
+
+## The mirror beam's aims: one, or three (and D.WAKE_BOUNCE more bounces) while it's awakened.
+func mirror_aims(p) -> Array:
+	return [p.aim - 0.3, p.aim, p.aim + 0.3] if p.wake_t > 0 else [p.aim]
+
+func _mirror_ray(p: Player, w: Dictionary, dmul: float, rmul: float, hand: Vector2, aim: float) -> void:
+	var pts = beam_path(hand, aim, w.beam.len, w.beam.bounce + (D.WAKE_BOUNCE if p.wake_t > 0 else 0))
 	var hw: float = w.beam.w * rmul
 	var hit = {}
 	for i in pts.size() - 1:
@@ -1511,8 +1526,6 @@ func _mirror_beam(p: Player, w: Dictionary, dmul: float, rmul: float, hand: Vect
 			var bc = Vector2(boss.pos.x, boss.pos.y - boss.r)
 			if bc.distance_to(Geometry2D.get_closest_point_to_segment(bc, pts[i], pts[i + 1])) < boss.r * 0.9 + hw:
 				hit["boss"] = true; Bosses.damage(self, dmg * 1.8, false, true, p)
-	if p.beam_t <= 0: sfx("rail")
-	p.beam_t = 0.15; p.beam_len = w.beam.len
 
 ## Pop-Up Toaster: a buttery blast where the toast lands, and the chef pops up there (if there's room to stand).
 func _toast_hop(b: Bullet) -> void:
@@ -2435,6 +2448,17 @@ func ally(p: Player, at: Vector2, look: String, cfg: Dictionary) -> void:
 		"still": cfg.get("still", false), "rate": cfg.rate, "shot": cfg.shot, "skin": ""})
 	for i in 8: puff(spot + Vector2(rng.randf_range(-14, 14), -14 + rng.randf_range(-10, 10)), Color(cfg.shot.col), 0.8)
 
+## Mythic weapons wake after D.WAKE_KILLS kills with them: D.WAKE_T seconds of their awakened form (katana marks the
+## whole room, the mirror beam splits in three and keeps bouncing, the pantry cannon fires every ingredient at once).
+func _wake_feed(p: Player) -> void:
+	p.wake = minf(1.0, p.wake + 1.0 / D.WAKE_KILLS)
+	if p.wake < 1.0: return
+	p.wake = 0.0; p.wake_t = D.WAKE_T
+	sfx("mythic"); hitstop = maxf(hitstop, 0.35); add_shake(8); Haptic.buzz(120)
+	flash_light(p.pos + Vector2(0, -20), Color("#ff3045"), 2.2, 2.4)
+	add_part({"pos": p.pos + Vector2(0, -16), "type": "wave", "size": 240.0, "life": 0.6, "col": Color("#ff3045")})
+	if p == me: banner = {"title": "AWAKENED!", "sub": D.WEAPONS[p.weapons[p.wi]].name, "t": 0.3, "dur": 2.2, "col": Color("#ff3045")}
+
 ## Flaming Wok Orbit and the Bottomless Blender: enemy shots that touch it fly back, away from `from`, as the chef's own.
 func reflect_near(c: Vector2, r: float, p: Player, dmg: float, from: Vector2) -> int:
 	var n = 0
@@ -2797,17 +2821,19 @@ func _flail(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
 ## marked, the nearest takes another cut.
 func _katana_mark(p: Player, w: Dictionary, dt: float) -> void:
 	p.mark_t -= dt
-	if p.mark_t > 0 or p.marks.size() >= w.katana.marks: return
+	var awake: bool = p.wake_t > 0   # awakened: no cap, the whole room, marked in a blink
+	if p.mark_t > 0 or p.marks.size() >= (99 if awake else w.katana.marks): return
 	var c: Vector2 = p.pos + Vector2(0, -16)
 	var cands = []   # [distance to its edge, uid]
 	for e in enemies:
 		if not e.dead and e.state != "spawn" and e.charm_t <= 0: cands.append([c.distance_to(e.pos + Vector2(0, -e.r)) - e.r, e.uid])
 	if boss_hittable(): cands.append([c.distance_to(Vector2(boss.pos.x, boss.pos.y - boss.r)) - boss.r, -1])
-	cands = cands.filter(func(q): return q[0] < w.katana.range)
+	cands = cands.filter(func(q): return q[0] < (4000.0 if awake else w.katana.range))
 	if cands.is_empty(): return
 	cands.sort_custom(func(x, y): return x[0] < y[0])
 	var fresh = cands.filter(func(q): return not p.marks.has(q[1]))
-	p.marks.append((fresh if fresh.size() else cands)[0][1]); p.mark_t = w.katana.every; sfx("tink")
+	if awake and fresh.is_empty(): return   # each veggie once
+	p.marks.append((fresh if fresh.size() else cands)[0][1]); p.mark_t = 0.04 if awake else w.katana.every; sfx("tink")
 
 ## Kitchen Katana let go: one stroke through every mark in order - each a crit, and whatever the stroke passes through
 ## or stands by a cut takes half - and the chef lands by the last one. Nothing marked: a plain slash.
@@ -3412,6 +3438,9 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	if e.dead: return
 	if room.challenge and room.challenge.state == "running": room.challenge.n += 1
 	e.dead = true; stats.kills += 1; stats.by[e.type] = stats.by.get(e.type, 0) + 1
+	if D.WEAPONS.get(e.hit_w, {}).get("tier", 0) >= 5:   # a mythic kill feeds its holder's awakening
+		for p in players:
+			if not p.dead and p.wi < p.weapons.size() and p.weapons[p.wi] == e.hit_w and p.wake_t <= 0: _wake_feed(p)
 	var d: Dictionary = D.ENEMY[e.type]
 	var c: Vector2 = e.pos + Vector2(0, -e.r)
 	splat(e.pos + Vector2(0, -4), e.r * 1.2, Color(d.juice))

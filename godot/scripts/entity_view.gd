@@ -818,6 +818,11 @@ func _draw_weapon(p, bob: float, mod: Color) -> void:
 		var arc: float = w.get("swing", {"arc": 1.6}).arc * 0.6 * (1.0 if cos(p.aim) >= 0 else -1.0)
 		a += lerpf(-arc, arc, s / 0.6) if s < 0.6 else lerpf(arc, 0.0, (s - 0.6) / 0.4)
 	Art.draw(self, "weapon_" + p.weapons[p.wi], o, 0, false, a, Vector2(1, -1 if cos(p.aim) < 0 else 1), mod)
+	if p.wake_t > 0:   # an awakened mythic: red sparks swirl round the chef
+		for i in 6:
+			var f = fmod(game.t * 0.9 + i / 6.0, 1.0)
+			var sa: float = game.t * 4.0 + i * TAU / 6
+			Px.sparkle(self, p.pos + Vector2(cos(sa) * 30, -20 + sin(sa) * 12 - f * 30), 1.0 + 3.0 * sin(f * PI), Color(Color("#ff3045").lightened(0.3), sin(f * PI)))
 	if w.get("tier", 0) >= 4:   # legendary and mythic weapons twinkle in the hand
 		for i in 2:
 			var f = fmod(game.t * 1.3 + i * 0.5, 1.0)
