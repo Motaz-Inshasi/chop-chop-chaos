@@ -482,7 +482,7 @@ SKINS = {
         "leg": [".OPO.", "OKKKO", ".OOO."],
     },
     "tex_space": {   # Space Ranger Tex: a silver hat with a glowing band and an antenna, a silver vest over a star-navy shirt
-        "pal": {"H": "#c8d0dc", "h": "#eef2f8", "J": "#b06aff", "U": "#7af0ff", "D": "#6b3b23", "S": "#e8b48c", "s": "#c8946c", "R": "#b06aff",
+        "pal": {"H": "#3a3a6a", "h": "#5a5a8a", "J": "#b06aff", "U": "#7af0ff", "D": "#6b3b23", "S": "#e8b48c", "s": "#c8946c", "R": "#b06aff",
                 "V": "#c8d0dc", "v": "#8a94a6", "C": "#2a3a6a", "c": "#1a2a50", "Y": "#7af0ff", "Z": "#7af0ff",
                 "P": "#3a3a5a", "p": "#2a2a44", "K": "#c8d0dc", "k": "#8a94a6"},
         "head": ["........OUO.........", ".........O.........."] + CHEFS["tex"]["head"],
