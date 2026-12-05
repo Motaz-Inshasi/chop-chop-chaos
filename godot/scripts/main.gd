@@ -707,7 +707,9 @@ func _test_hook(args: Array) -> void:
 			if s == steps[5]: game.hurt_player(game.me, 1, game.me.pos + Vector2(40, 0))
 			await get_tree().create_timer(s[2]).timeout
 		get_tree().quit()
-	if "--menu" in args:   # screenshot one menu screen: --menu daily --shot out.png
+	if "--menu" in args:   # screenshot one menu screen: --menu daily --shot out.png [--with-run: a saved run waits, so the title offers CONTINUE]
+		if "--with-run" in args:
+			Meta.tutorial_done = true; _start_run(); await _wait(1.0); game.save_run(); leave_to_title(); await _wait(0.3)
 		menu.call("show_" + args[args.find("--menu") + 1])
 		await get_tree().create_timer(1.2).timeout
 		_grab().save_png(args[args.find("--shot") + 1])

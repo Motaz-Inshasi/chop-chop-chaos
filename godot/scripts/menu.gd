@@ -173,24 +173,32 @@ func show_title(msg = "") -> void:
 	v.add_child(label("The dinner rush has gone rogue. Grab your ketchup!", 18, CREAM, 6))
 	var saved = Meta.load_run()
 	var cont = null
-	if not saved.is_empty():   # a solo run left mid-way: offer it first
-		cont = button("CONTINUE", MINT, 32, INK); v.add_child(cont); cont.pressed.connect(main.continue_run)
-		v.add_child(label("%s  ·  floor %s%s" % [D.CHARS[saved.ch].name, D.floor_name(saved.fi * D.FLOORS_PER_KITCHEN + saved.floor_n + 1), "  ·  daily" if saved.daily else ("  ·  spice %d" % saved.stats.spice if int(saved.stats.get("spice", 0)) > 0 else "")], 14, CREAM, 4))
-	var play = button("NEW RUN" if cont else "PLAY", TOMATO, 28 if cont else 36); v.add_child(play); play.pressed.connect(main.open_lobby)
-	var r = _row()
-	var dl = button("Daily!" if not Meta.daily_played_today() else "Daily", MUSTARD, 20, INK); r.add_child(dl); dl.pressed.connect(show_daily)
-	var coop = button("Co-op", MINT, 20, INK); r.add_child(coop); coop.pressed.connect(show_coop)
-	var kit = button("Kitchen", MUSTARD, 20, INK); r.add_child(kit); kit.pressed.connect(show_kitchen)
-	var cx = button("Codex", MINT, 20, INK); r.add_child(cx); cx.pressed.connect(show_codex)
-	var pt = button("Pets", MUSTARD, 20, INK); r.add_child(pt); pt.pressed.connect(show_pets)
-	var tr = button("Trophies", MINT, 20, INK); r.add_child(tr); tr.pressed.connect(show_trophies)
-	var st = button("Settings", CREAM, 20, INK); r.add_child(st); st.pressed.connect(show_settings)
-	v.add_child(_stars_label())
-	var best = "Best: floor %s  ·  wins %d" % [D.floor_name(int(Meta.best.floor)), Meta.best.wins]
+	var pr = _row(16)   # PLAY, or CONTINUE beside NEW RUN when a run was left mid-way
+	if not saved.is_empty():
+		cont = button("CONTINUE", MINT, 30, INK); pr.add_child(cont); cont.pressed.connect(main.continue_run)
+		cont.custom_minimum_size.x = 300
+	var play = button("NEW RUN" if cont else "PLAY", TOMATO, 30 if cont else 40); pr.add_child(play); play.pressed.connect(main.open_lobby)
+	play.custom_minimum_size.x = 300 if cont else 420
+	if cont: v.add_child(label("Continue: %s  ·  floor %s%s" % [D.CHARS[saved.ch].name, D.floor_name(saved.fi * D.FLOORS_PER_KITCHEN + saved.floor_n + 1), "  ·  daily" if saved.daily else ("  ·  spice %d" % saved.stats.spice if int(saved.stats.get("spice", 0)) > 0 else "")], 14, MINT, 4))
+	var r = _row(8)
+	for t in [["Daily!" if not Meta.daily_played_today() else "Daily", "cloche", MUSTARD, show_daily], ["Co-op", "station_chefs", MINT, show_coop],
+			["Kitchen", "station_kitchen", MUSTARD, show_kitchen], ["Codex", "station_codex", MINT, show_codex], ["Pets", "station_pets", MUSTARD, show_pets],
+			["Trophies", "station_trophies", MINT, show_trophies], ["Settings", "perk_combo", CREAM, show_settings]]:
+		var tile = _tile(t[0], t[1], t[2]); r.add_child(tile); tile.pressed.connect(t[3])
+	var best = "★ %d stars  ·  best floor %s  ·  wins %d" % [Meta.stars, D.floor_name(int(Meta.best.floor)), Meta.best.wins]
 	if Meta.best.wins > 0 and Meta.best.fastest > 0: best += "  ·  fastest %d:%02d" % [int(Meta.best.fastest) / 60, int(Meta.best.fastest) % 60]
-	var hint = label(msg if msg != "" else best, 14, CREAM if msg == "" else Color("#ff8a6a"), 5)
+	var hint = label(msg if msg != "" else best, 14, MUSTARD if msg == "" else Color("#ff8a6a"), 5)
 	v.add_child(hint)
 	(cont if cont else play).grab_focus()
+
+## A square button with a picture over its name (the title's row of places to go).
+func _tile(txt: String, icon: String, col: Color) -> Button:
+	var b = button("", col, 20, INK); b.custom_minimum_size = Vector2(108, 92)
+	var c = VBoxContainer.new(); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_theme_constant_override("separation", 0); b.add_child(c)
+	c.add_child(_perk_pic(icon, Vector2(96, 50)))
+	var l = label(txt, 20, INK, 0); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.autowrap_mode = TextServer.AUTOWRAP_OFF; c.add_child(l)
+	return b
 
 var _taps = 0
 ## Five taps on the logo open the Test Kitchen (hidden: a place to try any weapon on every veggie and boss).
