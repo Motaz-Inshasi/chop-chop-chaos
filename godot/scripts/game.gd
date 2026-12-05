@@ -92,6 +92,10 @@ class Player:
 	var second_used = false   # Second Chance perk spent
 	var phoenix_used = false   # Phoenix Pepper's rebirth spent (once a run)
 	var soup_t = 0.0     # time stood in Golden Ladle soup toward the next half heart
+	var crepe_n = 0      # Crepe Shuriken: throws caught in a row (faster each; the 3rd brings a giant crepe)
+	var crepe_last = -9.0
+	var meteor_n = 0     # Chili Meteor Shower: calls so far (every 4th brings a giant meteor)
+	var rainbow = []     # Rainbow Sprinkle Storm: sprinkle colours landed in a row with no repeat
 	var energy = D.ENERGY_MAX
 	var max_energy = D.ENERGY_MAX
 	var target = Vector2()     # guest: where the host says this chef is
@@ -1276,7 +1280,7 @@ func fire_weapon(p: Player) -> void:
 		float_text(p.pos + Vector2(0, -84), "OUT OF ENERGY!", Color("#4fc3ff"), 1.2, 17); sfx("deny")
 	if w.has("tip"): stats.coins -= 1   # Tip Flipper: the shot is a tip (it lands where it stops, to pick back up)
 	var spin_k: float = lerpf(w.spin.min, 1.0, p.spin) if w.has("spin") else 1.0
-	p.fire_cd = 1.0 / (w.rate * spin_k * p.rate_mul * (1.0 + D.LV_RATE * lv) * (2.0 if pw(p, "rapid") else 1.0) * (3.0 if p.ult_kind == "sugar" else 1.0))
+	p.fire_cd = 1.0 / (w.rate * spin_k * p.rate_mul * (1.0 + D.LV_RATE * lv) * (2.0 if pw(p, "rapid") else 1.0) * (3.0 if p.ult_kind == "sugar" else 1.0) * (1.0 + w.crepe.rate * mini(p.crepe_n, w.crepe.n - 1) if w.has("crepe") else 1.0))
 	var extra = 2 if pw(p, "spread") else 0
 	var n: int = w.count + p.multishot + extra
 	var fan: float = w.get("fan", 0.0) + p.multishot * 0.12 + extra * 0.16
@@ -1321,6 +1325,10 @@ func fire_weapon(p: Player) -> void:
 	elif w.has("drone") or w.has("turret") or w.has("cooker") or w.has("decoy"): _deploy_drone(p, w, dmul)
 	elif w.has("vac"): _vac(p, w, dmul, rmul, hand)
 	else:
+		var giant: bool = w.has("crepe") and p.crepe_n >= w.crepe.n   # Crepe Shuriken: 3 catches in a row, one giant crepe
+		if giant:
+			n = 1; p.crepe_n = 0; sfx("legendary")
+			float_text(p.pos + Vector2(0, -90), "GIANT CREPE!", Color("#ffcf7a"), 1.2, 22)
 		for i in n:
 			var a = p.aim + (fan * (float(i) / (n - 1) - 0.5) if n > 1 else 0.0) + rng.randf_range(-w.spread, w.spread)
 			var b = Bullet.new()
@@ -1332,6 +1340,7 @@ func fire_weapon(p: Player) -> void:
 				p.duo_n += 1
 				if p.duo_n % 2 == 0: b.key = "duo_pepper"; b.col = Color("#4a3a40")
 			if hot: b.w = w.merged({"crit": 1.0}, true); b.col = Color("#ffd23d")
+			if giant: b.w = w.merged({"giant": w.crepe.giant}, true); b.r *= w.crepe.giant; b.r0 = b.r; b.dmg *= w.crepe.mul
 			if w.has("pantry"):   # Pantry Cannon: the next kind of ingredient the team holds (none: plain crumbs); nothing is used up
 				var have = D.INGREDIENTS.keys().filter(func(ik): return int(pantry().get(ik, 0)) > 0)
 				if not have.is_empty():
@@ -1375,6 +1384,12 @@ func _call_meteors(p: Player, w: Dictionary, n: int, dmul: float, rmul: float, h
 	var ahead: Vector2 = hand + Vector2.from_angle(p.aim) * 240
 	var tg = nearest_foe(ahead, 280)
 	var c: Vector2 = (tg + Vector2(0, 14)) if tg != null else ahead + Vector2(0, 18)
+	p.meteor_n += 1
+	if w.strike.has("giant") and p.meteor_n % w.strike.giant.every == 0:   # every 4th call: one giant meteor
+		var gd: float = w.strike.delay + 0.3
+		strikes.append({"pos": c, "t": gd, "dur": gd, "r": w.strike.r * rmul * w.strike.giant.r, "dmg": w.dmg * dmul * w.strike.giant.mul, "owner": p, "w": w, "big": w.strike.giant.r})
+		float_text(c + Vector2(0, -60), "METEOR!", Color("#ff6a2a"), 1.0, 22)
+		return
 	for i in n:
 		var off = Vector2.ZERO if i == 0 else Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30, 75)
 		var dur: float = w.strike.delay + i * 0.14
@@ -1388,6 +1403,14 @@ func update_strikes(dt: float) -> void:
 		strikes.remove_at(i)
 		var c: Vector2 = s.pos + Vector2(0, -10)
 		explode_at(c, s.r, s.dmg, Color("#ff5a2a"), s.owner)
+		if s.has("big"): add_shake(9); sfx("boom")
+		if s.w.has("lava") and s.owner != null:   # a lava pool that keeps burning veggies (drawn on the floor)
+			var lv: Dictionary = s.w.lava
+			var nb = Bullet.new()
+			nb.pos = s.pos; nb.vel = Vector2.ZERO; nb.r = lv.r * s.get("big", 1.0); nb.r0 = nb.r
+			nb.dmg = lv.dps * lv.repeat * s.owner.dmg_mul; nb.dmg_mul = s.owner.dmg_mul; nb.life = lv.t; nb.kind = "puddle"; nb.key = "meteor_puddle"
+			nb.col = Color("#ff5a2a"); nb.pierce = 999; nb.owner = s.owner; nb.w = {"col": "#ff5a2a", "repeat": lv.repeat, "lava": true, "burn": s.w.burn}
+			pbul.append(nb)
 		for e in enemies:
 			if not e.dead and c.distance_to(e.pos + Vector2(0, -e.r)) < s.r + e.r:
 				e.burn_t = s.w.burn.t; e.burn_dps = maxf(e.burn_dps, s.w.burn.dps * s.owner.dmg_mul)
@@ -2277,6 +2300,10 @@ func update_pbullets(dt: float) -> void:
 				var s = minf(950, b.vel.length() + 1400 * dt)
 				b.vel = (home - b.pos).normalized() * s
 				if b.pos.distance_to(home) < 28 or b.age > 3:
+					if w.has("crepe") and not w.has("giant"):   # caught (a crepe lost for 3 s breaks the streak)
+						if b.age > 3: b.owner.crepe_n = 0
+						elif t - b.owner.crepe_last > 0.3: b.owner.crepe_n += 1; b.owner.crepe_last = t   # one count per throw
+						else: b.owner.crepe_last = t
 					pbul.remove_at(i); continue
 		if w.has("vortex"):
 			b.vel *= exp(-2.2 * dt); _vortex_tick(b, dt)
@@ -2287,6 +2314,7 @@ func update_pbullets(dt: float) -> void:
 			var spot: Vector2 = b.owner.pos + Vector2(0, -18) + Vector2.from_angle(b.ang) * w.orbit.r * minf(1.0, b.age * 4.0)
 			b.vel = (spot - b.pos) / dt
 			if fmod(b.age, 0.4) < dt: b.hits.clear()   # orbiters bonk the same veggie again every 0.4 s
+			if w.has("reflect"): reflect_near(b.pos, b.r + 6.0, b.owner, w.reflect * b.dmg_mul, b.owner.pos + Vector2(0, -18))
 		if w.has("repeat") and fmod(b.age, w.repeat) < dt: b.hits.clear()   # ink puddles sting again
 		if b.kind == "flame": b.r = b.r0 * (1 + b.age * 3)
 		if w.has("grow"):   # ice cube: bigger and harder-hitting the farther it slides
@@ -2378,6 +2406,33 @@ func _pearls(b: Bullet, hit_key) -> void:
 		nb.life = 0.7; nb.kind = "pea"; nb.key = "cloves"; nb.w = pw; nb.col = Color("#f3ead0"); nb.owner = b.owner; nb.rot = a; nb.ang = a
 		nb.hits[hit_key] = true
 		pbul.append(nb)
+
+## Flaming Wok Orbit and the Bottomless Blender: enemy shots that touch it fly back, away from `from`, as the chef's own.
+func reflect_near(c: Vector2, r: float, p: Player, dmg: float, from: Vector2) -> int:
+	var n = 0
+	for i in range(ebul.size() - 1, -1, -1):
+		var eb: Bullet = ebul[i]
+		if c.distance_to(eb.pos) > r + eb.r: continue
+		ebul.remove_at(i); n += 1
+		var b = Bullet.new()
+		b.pos = eb.pos; b.vel = (eb.pos - from).normalized() * maxf(520.0, eb.vel.length() * 1.4); b.r = maxf(eb.r, 6.0); b.r0 = b.r
+		b.dmg = dmg; b.dmg_mul = p.dmg_mul; b.life = 1.2; b.kind = "bat"; b.key = "eb_" + eb.kind; b.w = {"col": "#ffb03a"}; b.col = eb.col; b.rot = b.vel.angle(); b.owner = p
+		pbul.append(b)
+	if n > 0: sfx("clang"); add_part({"pos": c, "type": "wave", "size": 40.0, "life": 0.25, "col": Color("#ffb03a")})
+	return n
+
+## Rainbow Sprinkle Storm: six different colours landing in a row set off a rainbow burst; a repeat starts the row again.
+func _rainbow_hit(b: Bullet) -> void:
+	var p: Player = b.owner
+	var c: String = b.col.to_html(false)
+	if p.rainbow.has(c): p.rainbow = [c]
+	else: p.rainbow.append(c)
+	if p.rainbow.size() < D.SPRINKLES.size(): return
+	p.rainbow = []
+	explode_at(b.pos, b.w.rainbow.r, b.w.rainbow.dmg * b.dmg_mul, Color("#ff8ad8"), p)
+	sfx("legendary"); add_shake(5)
+	float_text(b.pos + Vector2(0, -50), "RAINBOW!", Color("#ffe14a"), 1.2, 24)
+	for i in 36: add_part({"pos": b.pos, "vel": Vector2.from_angle(i * TAU / 36) * rng.randf_range(180, 320), "type": "star", "size": rng.randf_range(3, 6), "life": 0.7, "col": Color(D.SPRINKLES[i % D.SPRINKLES.size()]), "drag": 2.5})
 
 ## Golden Ladle Cannon: half a heart back for every D.SOUP_HEAL seconds stood in its golden soup.
 func soup_heal(p: Player, dt: float) -> void:
@@ -2496,6 +2551,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	if (w.has("crit") and rng.randf() < w.crit) or rng.randf() < 0.1 * perk("strike"):
 		dmg *= 2; crit = true
 		if w.has("pearls"): _pearls(b, "boss" if is_boss else tg)
+	if w.has("rainbow") and b.owner != null: _rainbow_hit(b)
 	if w.has("ramp"):   # the stack fades if the target goes a second without a hit
 		var key = "boss" if is_boss else tg
 		var rr: Array = ramp.get(key, [0.0, -9.0])

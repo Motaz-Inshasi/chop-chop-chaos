@@ -45,7 +45,11 @@ func _draw_all() -> void:
 	if r.type == "start" and g.abs_floor() == 0 and g.state == "play" and g.tut_step < 0: _draw_hints()   # not behind the menus
 	for h in g.hazards: _draw_flame(h)
 	for b in g.pbul:   # Squid Ink Pistol puddles
-		if b.kind == "puddle":
+		if b.kind == "puddle" and b.key == "meteor_puddle":   # Chili Meteor Shower: a glowing lava pool
+			var k = minf(1.0, b.life / 0.4)
+			ellipse(b.pos, b.r + 6, (b.r + 6) * 0.45, Color(0.85, 0.22, 0.08, 0.65 * k))
+			ellipse(b.pos, b.r * 0.6, b.r * 0.27, Color(1.0, 0.62, 0.15, (0.55 + 0.2 * sin(game.t * 6 + b.pos.x)) * k))
+		elif b.kind == "puddle":
 			var k = minf(1.0, b.life / 0.4)
 			ellipse(b.pos, b.r + 6, (b.r + 6) * 0.45, Color(0.16, 0.1, 0.24, 0.7 * k))
 			ellipse(b.pos + Vector2(-b.r * 0.4, -2), b.r * 0.3, b.r * 0.1, Color(0.55, 0.45, 0.72, 0.55 * k))
@@ -137,7 +141,7 @@ func _draw_all() -> void:
 		var k: float = 1.0 - st.t / st.dur
 		if k < 0.35: continue
 		var h = (1.0 - (k - 0.35) / 0.65) * 420
-		Art.draw(self, "pb_meteor", st.pos + Vector2(-0.35 * h, -10 - h), 0, false, Vector2(0.35, 1).angle(), Vector2.ONE * 1.7)
+		Art.draw(self, "pb_meteor", st.pos + Vector2(-0.35 * h, -10 - h), 0, false, Vector2(0.35, 1).angle(), Vector2.ONE * 1.7 * st.get("big", 1.0))
 	for m in g.mortars:
 		var k: float = m.t / m.dur
 		var p: Vector2 = m.s.lerp(m.e, k) - Vector2(0, sin(k * PI) * 160)

@@ -68,6 +68,7 @@ func _draw() -> void:
 		if b.kind == "steam": sc = Vector2.ONE * (b.r / D.WEAPONS.pressure.r)
 		elif b.kind == "snowball": sc = Vector2.ONE * (b.r / D.WEAPONS.ice.r)
 		elif b.key == "skillet" or b.key == "sourdough" or b.key == "dynamo": sc = Vector2.ONE * (b.r / D.WEAPONS[b.key].r)   # a hotter streak, a fatter starter: a bigger glob
+		if b.w.has("giant"): sc *= b.w.giant   # Crepe Shuriken's giant crepe
 		Art.draw(self, key, b.pos - Vector2(0, z), 0, up and b.vel.x < 0, rot, sc, Color(1.1, 1.45, 1.7) if b.kind == "snowball" else Color(1.6, 1.6, 1.6))
 	for p in g.parts: _part(p, g.t)
 	for b in g.ebul:   # over the particles, so nothing hides a shot coming at you

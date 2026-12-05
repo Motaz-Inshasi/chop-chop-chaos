@@ -3851,6 +3851,7 @@ func _test_hook(args: Array) -> void:
 		_start_run()
 		await _wait(0.6)
 		var g = game
+		var home: Vector2 = g.me.pos   # open floor: every check below starts here
 		var at: Vector2 = g.me.pos + Vector2(90, 0)
 		g.room.pickups.append(g._pickup("weapon", "phoenix", at))
 		if g.banner == null or g.banner.title != "LEGENDARY!" or g.hitstop <= 0.0: bad.append("no legendary moment: %s" % [g.banner])
@@ -3892,6 +3893,7 @@ func _test_hook(args: Array) -> void:
 			_grab().save_png(out + "/rare_ladle.png")
 			if p.hp != p.max_hp: bad.append("ladle: the soup did not heal (hp %d/%d)" % [p.hp, p.max_hp])
 		# Caviar Cannon: crits crack into pearls
+		p.pos = home; p.vel = Vector2.ZERO
 		g.hazards.clear()
 		p.weapons = ["caviar"]; p.wi = 0
 		var e = _test_veg(p.pos + Vector2(160, 0)); e.tame = true; e.hp = 1e6; e.max_hp = 1e6
@@ -3903,6 +3905,51 @@ func _test_hook(args: Array) -> void:
 			pearls = maxi(pearls, g.pbul.filter(func(b): return b.key == "cloves").size())
 		_grab().save_png(out + "/rare_caviar.png")
 		if pearls == 0: bad.append("caviar: no pearls from crits (veggie hp %s, %d shots, energy %s)" % [e.hp, g.pbul.size(), p.energy])
+		# Flaming Wok Orbit: veggie shots that touch a wok fly back
+		p.pos = home; p.vel = Vector2.ZERO
+		g.pbul.clear(); g.ebul.clear(); e.pos = p.pos + Vector2(400, 0)
+		p.weapons = ["wok"]; p.wi = 0
+		g.fire_weapon(p)
+		var batted = 0
+		for f in 60:
+			if f % 6 == 0: g.eshoot(p.pos + Vector2(140, -18), PI, 260.0, "tear")
+			await get_tree().process_frame
+			p.hp = p.max_hp
+			batted = maxi(batted, g.pbul.filter(func(b): return b.kind == "bat").size())
+		_grab().save_png(out + "/rare_wok.png")
+		if batted == 0: bad.append("wok: no veggie shot came back")
+		# Crepe Shuriken: three throws caught in a row, then a giant crepe
+		p.pos = home; p.vel = Vector2.ZERO
+		g.pbul.clear(); g.ebul.clear()
+		p.weapons = ["crepe"]; p.wi = 0; p.crepe_n = 0
+		for k in 3:
+			g.fire_weapon(p)
+			for f in 70: await get_tree().process_frame
+		var caught: int = p.crepe_n
+		g.fire_weapon(p)
+		await _wait(0.2)
+		_grab().save_png(out + "/rare_crepe.png")
+		if caught != 3 or not g.pbul.any(func(b): return b.w.has("giant")): bad.append("crepe: %d caught, giant %s" % [caught, g.pbul.any(func(b): return b.w.has("giant"))])
+		# Chili Meteor Shower: the 4th call is one giant meteor; meteors leave lava
+		p.pos = home; p.vel = Vector2.ZERO
+		g.pbul.clear(); p.weapons = ["meteor"]; p.wi = 0; p.meteor_n = 0; p.aim = 0.0; e.pos = p.pos + Vector2(160, 0)
+		for k in 4: g.fire_weapon(p)
+		var big = g.strikes.any(func(st): return st.has("big"))
+		await _wait(1.2)
+		_grab().save_png(out + "/rare_meteor.png")
+		if not big or not g.pbul.any(func(b): return b.key == "meteor_puddle"): bad.append("meteor: giant %s, lava %s" % [big, g.pbul.any(func(b): return b.key == "meteor_puddle")])
+		# Rainbow Sprinkle Storm: six colours in a row set off the burst
+		p.pos = home; p.vel = Vector2.ZERO
+		g.pbul.clear(); p.weapons = ["sprinkle"]; p.wi = 0; e.pos = p.pos + Vector2(160, 0)
+		var burst = false
+		for f in 480:   # each landing sprinkle has a 1-in-6 chance to be the missing colour
+			if p.rainbow.size() != D.SPRINKLES.size() - 1: p.rainbow = D.SPRINKLES.slice(0, 5).map(func(c): return Color(c).to_html(false))
+			if f % 4 == 0: g.fire_weapon(p)
+			e.pos = p.pos + Vector2(160, 0)
+			await get_tree().process_frame
+			if g.texts.any(func(tx): return tx.txt == "RAINBOW!"): burst = true; break
+		_grab().save_png(out + "/rare_sprinkle.png")
+		if not burst: bad.append("sprinkle: no rainbow burst")
 		print("RARE bad=%s" % [bad])
 		get_tree().quit()
 		return
