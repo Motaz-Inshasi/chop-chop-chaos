@@ -750,13 +750,13 @@ func show_wardrobe(coop_role = "") -> void:
 			var owned: bool = Meta.skins_owned.get(id, false)
 			var card = PanelContainer.new()
 			var sb = Art.box(); sb.bg_color = Color(0.2, 0.12, 0.04, 0.92); sb.set_corner_radius_all(6); sb.set_border_width_all(3)
-			sb.border_color = MUSTARD if worn == id else Color("#ff9a2e")
 			sb.content_margin_left = 6; sb.content_margin_right = 12; sb.content_margin_top = 4; sb.content_margin_bottom = 6
 			card.add_theme_stylebox_override("panel", sb); sr.add_child(card)
 			var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 8); card.add_child(h)
-			h.add_child(_chef_pic(sel, "", Vector2(92, 104), 1.3, id))
+			h.add_child(_legend_pic(sel, id, Vector2(92, 104), 1.3))
+			_legend_frame(card, sb, Color(sd.col))
 			var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 2); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.custom_minimum_size.x = 260; h.add_child(c)
-			c.add_child(label("LEGENDARY SKIN", 11, Color("#ff9a2e"), 3))
+			c.add_child(label("★ LEGENDARY SKIN ★" if worn != id else "★ WEARING ★", 11, Color("#ffd23d"), 3))
 			c.add_child(label(sd.name, 18, CREAM, 4))
 			c.add_child(label(sd.title, 11, Color(CREAM, 0.7), 3))
 			c.add_child(label("ULT: " + sd.ult, 12, Color(sd.col), 3))
@@ -789,9 +789,77 @@ func show_wardrobe(coop_role = "") -> void:
 	(focus_b if focus_b else back).grab_focus()
 
 func _pick_skin(id: String, coop_role: String) -> void:
-	Snd.sfx("buy" if Meta.pick_skin(sel, id) else "deny")
+	var buying: bool = id != "" and not Meta.skins_owned.get(id, false)
+	var ok: bool = Meta.pick_skin(sel, id)
+	Snd.sfx("buy" if ok else "deny")
 	main.on_pick(sel)   # a ready co-op guest re-sends its look
-	show_wardrobe(coop_role)
+	if ok and buying: show_skin_reveal(id, coop_role)
+	else: show_wardrobe(coop_role)
+
+## A legendary skin just bought: its own moment, the chef big in its glow, the new ult named.
+func show_skin_reveal(id: String, coop_role = "") -> void:
+	_clear(); screen = "wardrobe"; _scrim()
+	var sd: Dictionary = D.SKINS[id]
+	var v = _column(4)
+	var head = label("★ LEGENDARY SKIN ★", 36, Color("#ffd23d"), 10); head.autowrap_mode = TextServer.AUTOWRAP_OFF; v.add_child(head)
+	var pic = _legend_pic(sd.chef, id, Vector2(300, 250), 3.4)
+	v.add_child(pic)
+	pic.pivot_offset = Vector2(150, 220); pic.scale = Vector2(0.3, 0.3)
+	pic.create_tween().tween_property(pic, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	v.add_child(label(sd.name, 30, CREAM, 8))
+	v.add_child(label(sd.title, 16, Color(CREAM, 0.7), 5))
+	v.add_child(label("NEW ULT: " + sd.ult, 20, Color(sd.col).lightened(0.2), 6))
+	var b = button("Awesome!", MUSTARD, 24, INK); v.add_child(b)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(show_wardrobe.bind(coop_role)); b.grab_focus()
+	Snd.sfx("legendary")
+
+## A legendary skin's chef picture: a glow on the floor, slow light rays and sparkles rising in the skin's colour behind
+## the chef (redrawn every frame with the other menu pictures).
+func _legend_pic(ch: String, skin: String, size: Vector2, s: float) -> Control:
+	var box = Control.new(); box.custom_minimum_size = size; box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var fx = Control.new(); fx.mouse_filter = Control.MOUSE_FILTER_IGNORE; fx.size = size
+	fx.draw.connect(_draw_legend_fx.bind(fx, Color(D.SKINS[skin].col), size, s))
+	_anim_pics.append(fx); box.add_child(fx)
+	box.add_child(_chef_pic(ch, "", size, s, skin))
+	return box
+
+func _draw_legend_fx(c: Control, col: Color, size: Vector2, s: float) -> void:
+	var t = Time.get_ticks_msec() / 1000.0
+	var foot = Vector2(size.x / 2, size.y * 0.93)
+	var mid = foot + Vector2(0, -26 * s)
+	var l: float = minf(size.x, size.y) * 0.62
+	for i in 8:   # light rays turning slowly
+		var a = t * 0.5 + i * TAU / 8
+		c.draw_colored_polygon(PackedVector2Array([mid, mid + Vector2.from_angle(a - 0.13) * l, mid + Vector2.from_angle(a + 0.13) * l]), Color(col.lightened(0.3), 0.1 + 0.04 * sin(t * 2 + i)))
+	c.draw_set_transform(foot, 0, Vector2(1, 0.3))
+	c.draw_circle(Vector2.ZERO, 28 * s, Color(col, 0.22 + 0.08 * sin(t * 3)))
+	c.draw_circle(Vector2.ZERO, 16 * s, Color(col.lightened(0.5), 0.3))
+	c.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	var px: float = maxf(1.0, round(s * 0.8))
+	for i in 12:   # pixel sparkles rising and twinkling
+		var k = fmod(t * 0.35 + i * 0.618, 1.0)
+		var p = Vector2(foot.x + sin(i * 2.4) * size.x * 0.36, foot.y - k * size.y * 0.85).round()
+		var tw = Color(Color("#fff4c8") if i % 3 == 0 else col.lightened(0.45), sin(k * PI))
+		c.draw_rect(Rect2(p - Vector2(px * 1.5, px * 0.5), Vector2(px * 3, px)), tw)
+		c.draw_rect(Rect2(p - Vector2(px * 0.5, px * 1.5), Vector2(px, px * 3)), tw)
+
+## A legendary skin's card: the border pulses between the skin's colour and gold, and a shine sweeps across now and then.
+func _legend_frame(card: Control, sb: StyleBoxFlat, col: Color) -> void:
+	sb.border_color = col
+	var tw = card.create_tween().set_loops()
+	tw.tween_property(sb, "border_color", Color("#ffd23d"), 0.9).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(sb, "border_color", col, 0.9).set_trans(Tween.TRANS_SINE)
+	card.clip_contents = true
+	var shine = Control.new(); shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shine.draw.connect(func():
+		var w: float = shine.size.x
+		var x: float = fmod(Time.get_ticks_msec() / 1000.0 * 0.45 + card.get_index() * 0.3, 1.6) * (w + 120) - 60
+		var hgt: float = shine.size.y + 20
+		shine.draw_colored_polygon(PackedVector2Array([Vector2(x, -10), Vector2(x + 34, -10), Vector2(x + 34 - hgt * 0.4, hgt), Vector2(x - hgt * 0.4, hgt)]), Color(1, 0.96, 0.8, 0.1)))
+	card.add_child(shine)
+	_anim_pics.append(shine)
 
 func _pick_outfit(id: String, coop_role: String) -> void:
 	Snd.sfx("buy" if Meta.pick_outfit(sel, id) else "deny")
@@ -911,7 +979,7 @@ func show_chars(coop_role = "") -> void:
 		var sb = Art.box(); sb.bg_color = CREAM if open else Color("#8a7f8c"); sb.border_color = INK; sb.set_border_width_all(4); sb.set_corner_radius_all(6)
 		var sbs = sb.duplicate(); sbs.border_color = Color(D.CHARS[id].col); sbs.set_border_width_all(6)
 		b.add_theme_stylebox_override("normal", sb); b.add_theme_stylebox_override("hover", sb); b.add_theme_stylebox_override("pressed", sbs); b.add_theme_stylebox_override("focus", sbs)
-		var pic = _chef_pic(id, Meta.outfit_for(id), Vector2(90, 94) * ck, 1.05 * ck, Meta.skin_for(id))
+		var pic = _legend_pic(id, Meta.skin_for(id), Vector2(90, 94) * ck, 1.05 * ck) if open and Meta.skin_for(id) != "" else _chef_pic(id, Meta.outfit_for(id), Vector2(90, 94) * ck, 1.05 * ck, Meta.skin_for(id))
 		pic.position = Vector2(3, 0) * ck
 		if not open: pic.modulate = Color(0.1, 0.07, 0.12, 0.85)
 		b.add_child(pic)
@@ -945,7 +1013,10 @@ func _chef_card(id: String, c: Dictionary, sk: Dictionary) -> Control:
 	sb.border_color = Color(c.col); sb.content_margin_left = 10; sb.content_margin_right = 16; sb.content_margin_top = 6; sb.content_margin_bottom = 8
 	card.add_theme_stylebox_override("panel", sb)
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 14); card.add_child(h)
-	h.add_child(_chef_pic(id, Meta.outfit_for(id), Vector2(150, 170), 2.0, Meta.skin_for(id)))
+	if sk.is_empty(): h.add_child(_chef_pic(id, Meta.outfit_for(id), Vector2(150, 170), 2.0))
+	else:   # wearing a legendary skin: it shows
+		h.add_child(_legend_pic(id, Meta.skin_for(id), Vector2(150, 170), 2.0))
+		_legend_frame(card, sb, Color(sk.col))
 	var col = VBoxContainer.new(); col.add_theme_constant_override("separation", 3); col.custom_minimum_size.x = 580
 	col.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(col)
 	var left = func(txt: String, size: int, tint: Color) -> Label:
@@ -953,6 +1024,8 @@ func _chef_card(id: String, c: Dictionary, sk: Dictionary) -> Control:
 	var top = HBoxContainer.new(); top.add_theme_constant_override("separation", 12); col.add_child(top)
 	top.add_child(left.call(sk.get("name", c.name), 30, Color(c.col).lightened(0.35)))
 	var tl = left.call(sk.get("title", c.title), 20, Color(CREAM, 0.6)); tl.size_flags_vertical = Control.SIZE_SHRINK_END; top.add_child(tl)
+	if not sk.is_empty():
+		var lg = left.call("★ LEGENDARY", 16, Color("#ffd23d")); lg.size_flags_vertical = Control.SIZE_SHRINK_END; top.add_child(lg)
 	var kit = HBoxContainer.new(); kit.add_theme_constant_override("separation", 6); col.add_child(kit)
 	for i in c.hp / 2: kit.add_child(_pic("heart", Vector2(40, 36)))
 	var gap = Control.new(); gap.custom_minimum_size.x = 14; kit.add_child(gap)

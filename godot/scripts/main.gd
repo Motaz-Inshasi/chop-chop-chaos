@@ -1464,6 +1464,13 @@ func _test_hook(args: Array) -> void:
 		menu.show_chars("")
 		await _wait(0.8)
 		_grab().save_png(out + "/skin_chars.png")
+		Meta.stars = 2000; Meta.skins_owned = {}; Meta.skin = {}   # buying one opens its reveal
+		menu.sel = "gusto"; menu.show_wardrobe("")
+		await _wait(0.2)
+		menu._pick_skin("gusto_samurai", "")
+		await _wait(0.9)
+		_grab().save_png(out + "/skin_reveal.png")
+		if Meta.skin_for("gusto") != "gusto_samurai" or not menu._anim_pics.any(func(c): return is_instance_valid(c) and c.is_visible_in_tree()): bad.append("no skin reveal")
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("SKIN bad=", bad)
 		get_tree().quit()
