@@ -888,11 +888,12 @@ func show_chars(coop_role = "") -> void:
 	_clear(); screen = "chars"; _scrim()
 	if not Meta.is_unlocked(sel): sel = "gusto"
 	var v = _column(8)
-	v.add_child(label("Pick your chef", 32, CREAM, 10))
+	var head = HBoxContainer.new(); head.alignment = BoxContainer.ALIGNMENT_CENTER; head.add_theme_constant_override("separation", 30); v.add_child(head)
+	for l in [label("Pick your chef", 32, CREAM, 10), _stars_label()]: l.autowrap_mode = TextServer.AUTOWRAP_OFF; head.add_child(l)
 	if main.daily_run and coop_role == "": v.add_child(label("Daily challenge: " + Meta.daily_info().mod.name, 16, MUSTARD, 5))
 	var status = label("", 16, MINT, 5); status.name = "Status"; v.add_child(status)
 	var cards = _row(10)
-	var ck = clampf((880.0 - 10.0 * (D.CHAR_ORDER.size() - 1)) / D.CHAR_ORDER.size(), 70.0, 96.0) / 96.0   # more chefs, smaller cards
+	var ck = clampf((830.0 - 10.0 * (D.CHAR_ORDER.size() - 1)) / D.CHAR_ORDER.size(), 70.0, 96.0) / 96.0   # more chefs, smaller cards
 	for id in D.CHAR_ORDER:
 		var open: bool = Meta.is_unlocked(id)
 		var b = Button.new(); b.custom_minimum_size = Vector2(96, 116) * ck; b.toggle_mode = true; b.button_pressed = id == sel
@@ -903,40 +904,67 @@ func show_chars(coop_role = "") -> void:
 		pic.position = Vector2(3, 0) * ck
 		if not open: pic.modulate = Color(0.1, 0.07, 0.12, 0.85)
 		b.add_child(pic)
-		var nm = label(D.short_name(id) if open else "LOCKED", int(15 * ck), INK, 0); nm.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); nm.offset_top = -24 * ck; nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(nm)
+		if open:   # a locked chef is just its dark shape
+			var nm = label(D.short_name(id), 20, INK, 0); nm.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); nm.offset_top = -24; nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(nm)
 		b.pressed.connect(_pick_chef.bind(id, coop_role))
 		cards.add_child(b)
 	var c: Dictionary = D.CHARS[sel]
 	var sk: Dictionary = D.SKINS.get(Meta.skin_for(sel), {})   # a worn legendary skin renames the chef and its ult
-	var info = label("%s - %s\n%d hearts · starts with %s · swings a %s\n%s\nULT: %s (charges %s) - %s\nPET: %s the %s (change it on the Pets screen)" % [sk.get("name", c.name), sk.get("title", c.title), c.hp / 2, D.WEAPONS[c.weapon].name, D.MELEE[sel].name.to_lower(), c.passive, sk.get("ult", c.ult), D.ult_speed(c), sk.get("ult_desc", c.ult_desc), D.PETS[Meta.pet].name, D.PETS[Meta.pet].what.to_lower()], 14, CREAM, 5)
-	info.custom_minimum_size = Vector2(600, 0); v.add_child(info)
-	if Meta.spice_max > 0 and coop_role != "guest" and not main.daily_run: _spice_row(v, coop_role)
+	v.add_child(_chef_card(sel, c, sk))
+	var spice_b = _spice_row(v, coop_role) if Meta.spice_max > 0 and coop_role != "guest" and not main.daily_run else null
 	var r = _row(14)
 	var lobby: bool = main.in_lobby and coop_role == ""   # opened from the lobby's chef board
 	var back = button("Back", MINT, 22, INK); r.add_child(back); back.pressed.connect(_home if lobby else main.leave_to_title)
 	var wr = button("Wardrobe", MUSTARD, 22, INK); r.add_child(wr); wr.pressed.connect(show_wardrobe.bind(coop_role))
 	if coop_role == "" and not main.daily_run:
 		var sto = button("Story %d/3" % int(Meta.story.get(sel, 0)), CREAM, 22, INK); r.add_child(sto); sto.pressed.connect(show_story.bind(sel))
+	if spice_b: r.add_child(spice_b)
 	var go_txt = "DONE" if lobby else "COOK!"
 	if coop_role == "guest": go_txt = "READY ✓" if main.i_am_ready else "READY!"
 	elif coop_role == "host": go_txt = "COOK!" if main.partner_ready else "WAITING…"
 	var go = button(go_txt, TOMATO, 30); r.add_child(go); go.pressed.connect(_home if lobby else main.start_pressed)
-	v.add_child(_stars_label(15))
 	if coop_role != "": set_status(main.coop_status())
 	go.grab_focus()
 
+## The picked chef at a glance: a big picture, then hearts, weapon, passive and ult, each on its own line.
+func _chef_card(id: String, c: Dictionary, sk: Dictionary) -> Control:
+	var card = PanelContainer.new()
+	var sb = Art.box(); sb.bg_color = Color("#2a2030"); sb.set_corner_radius_all(6); sb.set_border_width_all(3)
+	sb.border_color = Color(c.col); sb.content_margin_left = 10; sb.content_margin_right = 16; sb.content_margin_top = 6; sb.content_margin_bottom = 8
+	card.add_theme_stylebox_override("panel", sb)
+	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 14); card.add_child(h)
+	h.add_child(_chef_pic(id, Meta.outfit_for(id), Vector2(150, 170), 2.0, Meta.skin_for(id)))
+	var col = VBoxContainer.new(); col.add_theme_constant_override("separation", 3); col.custom_minimum_size.x = 580
+	col.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(col)
+	var left = func(txt: String, size: int, tint: Color) -> Label:
+		var l = label(txt, size, tint, 4); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.autowrap_mode = TextServer.AUTOWRAP_OFF; return l
+	var top = HBoxContainer.new(); top.add_theme_constant_override("separation", 12); col.add_child(top)
+	top.add_child(left.call(sk.get("name", c.name), 30, Color(c.col).lightened(0.35)))
+	var tl = left.call(sk.get("title", c.title), 20, Color(CREAM, 0.6)); tl.size_flags_vertical = Control.SIZE_SHRINK_END; top.add_child(tl)
+	var kit = HBoxContainer.new(); kit.add_theme_constant_override("separation", 6); col.add_child(kit)
+	for i in c.hp / 2: kit.add_child(_pic("heart", Vector2(40, 36)))
+	var gap = Control.new(); gap.custom_minimum_size.x = 14; kit.add_child(gap)
+	kit.add_child(_pic("weapon_" + c.weapon, Vector2(80, 40)))
+	kit.add_child(left.call(D.WEAPONS[c.weapon].name, 20, CREAM))
+	kit.add_child(left.call("  +  " + D.MELEE[id].name, 20, Color(CREAM, 0.6)))
+	var ps: PackedStringArray = c.passive.split(": ", true, 1)   # "Head Chef: carries 3 weapons..."
+	var pl = left.call(("[%s]  %s" % [ps[0], ps[1]]) if ps.size() == 2 else c.passive, 20, MINT); pl.custom_minimum_size.x = 580; pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; col.add_child(pl)
+	col.add_child(left.call("ULT  %s  ·  charges %s" % [sk.get("ult", c.ult), D.ult_speed(c)], 20, MUSTARD))
+	var ul = left.call(sk.get("ult_desc", c.ult_desc), 20, Color(CREAM, 0.8)); ul.custom_minimum_size.x = 580; ul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; col.add_child(ul)
+	return card
+
 ## Spice picker (opens after the first win): tap to step through the open levels; lists what the chosen one adds.
-func _spice_row(v: VBoxContainer, coop_role: String) -> void:
+## Returns the button for the screen's button row; the heat's newest rule goes under the chef card.
+func _spice_row(v: VBoxContainer, coop_role: String) -> Button:
 	var s: int = Meta.spice
-	var txt = "SPICE: OFF  (tap for more heat)" if s == 0 else "SPICE %d: %s  ·  ★ +%d%%" % [s, D.SPICE[s - 1].name.to_upper(), int(D.SPICE_STARS * s * 100)]
-	var b = button(txt, Color(D.SPICE_COL) if s > 0 else CREAM, 17, CREAM if s > 0 else INK); v.add_child(b)
+	var txt = "Spice: off" if s == 0 else "Spice %d  ★+%d%%" % [s, int(D.SPICE_STARS * s * 100)]
+	var b = button(txt, Color(D.SPICE_COL) if s > 0 else CREAM, 20, CREAM if s > 0 else INK)
 	b.pressed.connect(_next_spice.bind(coop_role))
 	if s > 0:
-		var rules = []
-		for i in s: rules.append(D.SPICE[i].desc)
-		var l = label("  ·  ".join(rules), 13, Color(D.SPICE_COL).lightened(0.35), 4)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(620, 0); v.add_child(l)
+		var l = label("%s: %s" % [D.SPICE[s - 1].name.to_upper(), D.SPICE[s - 1].desc], 20, Color(D.SPICE_COL).lightened(0.35), 4)
+		l.custom_minimum_size = Vector2(760, 0); v.add_child(l)
+	return b
 
 func _next_spice(coop_role: String) -> void:
 	Meta.spice = (Meta.spice + 1) % (Meta.spice_max + 1); Meta.save()
