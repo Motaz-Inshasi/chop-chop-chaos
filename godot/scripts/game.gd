@@ -378,8 +378,8 @@ func start_lobby(ch: String, ups: Dictionary, at = null) -> void:
 ## The Test Kitchen (menu.show_test): one closed room, the chosen chef, weapons and perks, and veggies that keep coming:
 ## 3 waves from a kitchen's crowd (elites among them), then that kitchen's boss, kitchen after kitchen, round and round.
 ## Nothing here counts: no stars, trophies, codex or Veggie Guide pages, and the saved run is left alone.
-func start_arena(ch: String, kit: Array, perks: Dictionary, god: bool, energy: bool) -> void:
-	new_run([ch], 0, false, [{"pet": Meta.pet, "outfit": Meta.outfit_for(ch), "skin": Meta.skin_for(ch)}])
+func start_arena(ch: String, kit: Array, perks: Dictionary, god: bool, energy: bool, skin = "", outfit = "classic") -> void:
+	new_run([ch], 0, false, [{"pet": Meta.pet, "outfit": outfit, "skin": skin}])   # any look, owned or not
 	arena = {"wave": 0, "t": 1.0, "god": god, "energy": energy}
 	var r = World.Room.new(); r.type = "arena"; r.cleared = true; r.locked = true   # no doors: nobody leaves
 	World.build_room(r, rng)

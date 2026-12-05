@@ -295,7 +295,7 @@ func close_info() -> void:
 	if game.state == "info": game.state = "play"
 
 # ------------------------------------------------------------------ the Test Kitchen (hidden: tap the title's logo 5 times)
-var test_kit = {"ch": "gusto", "weapons": [], "perks": {}, "god": true, "energy": true}
+var test_kit = {"ch": "gusto", "weapons": [], "perks": {}, "god": true, "energy": true, "skin": "", "outfit": "classic"}
 
 func open_test() -> void:
 	playing = false; paused = false; in_lobby = false
@@ -305,7 +305,7 @@ func start_test() -> void:
 	coop = ""; daily_run = false; story_ch = ""
 	menu.hide_all()
 	game.autosave = false; game.spice = 0; game.opened = 99
-	game.start_arena(test_kit.ch, test_kit.weapons, test_kit.perks, test_kit.god, test_kit.energy)
+	game.start_arena(test_kit.ch, test_kit.weapons, test_kit.perks, test_kit.god, test_kit.energy, test_kit.get("skin", ""), test_kit.get("outfit", "classic"))
 	playing = true; paused = false
 
 func _on_perks(ids: Array) -> void:
@@ -2452,11 +2452,21 @@ func _test_hook(args: Array) -> void:
 		if menu.screen != "test": bad.append("the Test Kitchen screen did not open")
 		for i in 5: menu._logo_tap(InputEventMouseButton.new())   # not pressed: no taps counted
 		test_kit = {"ch": "rosa", "weapons": ["salt", "katana", "pizza"], "perks": {"knives": 1, "sharpen": 1}, "god": true, "energy": true}
+		var skins0 = Meta.skins_owned.duplicate()
 		if out != "": menu.show_test(); await _wait(0.5); _grab().save_png(out + "/test_screen.png")
+		# every look is free here: tapping Skin goes through Rosa's skins, none of them bought
+		menu.show_test(); await _wait(0.2)
+		var skin_bs = menu.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("Skin: "))
+		if skin_bs.is_empty(): bad.append("no Skin button on the Test Kitchen screen")
+		else: skin_bs[0].pressed.emit()
+		var want: String = test_kit.get("skin", "")
+		if want == "" or D.SKINS[want].chef != "rosa": bad.append("the Skin button picked %s" % want)
+		test_kit.outfit = "gold"
 		start_test()
 		var g = game
 		var p = g.me
 		if p.ch != "rosa" or p.weapons != ["salt", "katana", "pizza"]: bad.append("kit: %s %s" % [p.ch, p.weapons])
+		if p.skin != want or p.outfit != "gold" or Meta.skins_owned != skins0: bad.append("look: skin %s outfit %s, owned %s" % [p.skin, p.outfit, Meta.skins_owned])
 		if g.perk("knives") != 1 or int(p.wlv.get("katana", 0)) != 1: bad.append("perks: knives %d, katana level %d" % [g.perk("knives"), int(p.wlv.get("katana", 0))])
 		p.energy = 0.0
 		var kinds = []

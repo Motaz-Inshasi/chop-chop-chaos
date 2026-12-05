@@ -219,9 +219,23 @@ func show_test() -> void:
 	v.add_child(label("Endless waves: 3 of a kitchen's veggies, then its boss, kitchen after kitchen. Nothing here counts.", 13, CREAM, 4))
 	var r = _row(8)
 	var cb = button("Chef: " + D.CHARS[kit.ch].name, MUSTARD, 16, INK); r.add_child(cb)
+	# every skin and outfit is free to wear here (user: the private mode opens all looks); nothing is bought
+	var r2 = _row(8)
+	var skin_txt = func(): return "Skin: " + (D.SKINS[kit.skin].name if D.SKINS.has(kit.get("skin", "")) else "Chef's own")
+	var sb = button(skin_txt.call(), MUSTARD, 16, INK); r2.add_child(sb)
+	sb.pressed.connect(func():
+		var opts = [""] + D.SKINS.keys().filter(func(s): return D.SKINS[s].chef == kit.ch)
+		kit.skin = opts[(opts.find(kit.get("skin", "")) + 1) % opts.size()]
+		sb.text = skin_txt.call())
+	var ob = button("Outfit: " + D.OUTFITS[kit.get("outfit", "classic")].name, MUSTARD, 16, INK); r2.add_child(ob)
+	ob.pressed.connect(func():
+		var opts = D.OUTFITS.keys()
+		kit.outfit = opts[(opts.find(kit.get("outfit", "classic")) + 1) % opts.size()]
+		ob.text = "Outfit: " + D.OUTFITS[kit.outfit].name)
 	var next_chef = func():
 		kit.ch = D.CHAR_ORDER[(D.CHAR_ORDER.find(kit.ch) + 1) % D.CHAR_ORDER.size()]
 		cb.text = "Chef: " + D.CHARS[kit.ch].name
+		kit.skin = ""; sb.text = skin_txt.call()   # skins belong to one chef
 	cb.pressed.connect(next_chef)
 	for sw in [["god", "Can't die"], ["energy", "Endless energy"]]:
 		var b = button("%s: %s" % [sw[1], "ON" if kit[sw[0]] else "OFF"], MINT, 16, INK); r.add_child(b)
@@ -231,7 +245,7 @@ func show_test() -> void:
 		b.pressed.connect(flip)
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 12); v.add_child(h)
 	var grid = _weapon_grid(h)
-	grid.get_parent().custom_minimum_size.y = get_viewport_rect().size.y - 282
+	grid.get_parent().custom_minimum_size.y = get_viewport_rect().size.y - 326
 	_test_cells.clear()
 	for k in _weapon_order():
 		var c = _codex_cell(k, func(w): _test_info.text = "%s  ·  %s  ·  %s" % [D.WEAPONS[w].name, D.RARITY[D.WEAPONS[w].tier].name, D.WEAPONS[w].trait], false, true)
