@@ -863,7 +863,10 @@ func _test_hook(args: Array) -> void:
 		if g.state != "perk" or menu.screen != "perks": bad.append("no perk screen after floor 2: %s %s" % [g.state, menu.screen])
 		await _wait(1.2)
 		_grab().save_png(out + "/perks.png")
-		var first: String = g.perk_opts[0] if g.perk_opts.size() else ""
+		var tested = ["holster", "knives", "hands", "apron", "battery", "shoes", "coupon", "greedy", "saver", "slotclub"]
+		var first = "lunch"   # an offer the checks below don't measure: every buff can only be taken once
+		for o in g.perk_opts:
+			if not tested.has(o): first = o; break
 		pick_perk(first)
 		await _wait(0.2)
 		if g.state != "play" or g.trans == null or g.perk(first) != 1: bad.append("picking %s did not stick or go down" % first)
@@ -872,9 +875,8 @@ func _test_hook(args: Array) -> void:
 		var p = g.me
 		var e0 = {"slots": g.max_weapons(p), "dmg": p.dmg_mul, "rate": p.rate_mul, "hp": p.max_hp, "en": p.max_energy, "spd": p.speed,
 			"heal": g.make_shop_stock(0)[0].price, "hps": g.hp_scale(), "cost": g.shot_cost("meteor"), "slot": g.slot_cost()}
-		for id in ["holster", "knives", "hands", "apron", "battery", "shoes", "coupon", "greedy", "saver", "slotclub"]:
-			if g.perk(id) < D.PERKS[id].max: g.take_perk(id)
-		if g.max_weapons(p) != e0.slots + (0 if first == "holster" else 1): bad.append("holster: %d slots" % g.max_weapons(p))   # already taken if it was the first pick
+		for id in tested: g.take_perk(id)
+		if g.max_weapons(p) != e0.slots + 1: bad.append("holster: %d slots" % g.max_weapons(p))
 		if p.dmg_mul <= e0.dmg or p.rate_mul <= e0.rate or p.speed <= e0.spd: bad.append("knives/hands/shoes")
 		if p.max_hp != e0.hp + 2 or p.max_energy != e0.en + 50.0: bad.append("apron/battery: hp %d energy %s" % [p.max_hp, p.max_energy])
 		if g.make_shop_stock(0)[0].price >= e0.heal: bad.append("coupon: heal %d" % g.make_shop_stock(0)[0].price)
@@ -2438,13 +2440,13 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.5)
 		if menu.screen != "test": bad.append("the Test Kitchen screen did not open")
 		for i in 5: menu._logo_tap(InputEventMouseButton.new())   # not pressed: no taps counted
-		test_kit = {"ch": "rosa", "weapons": ["salt", "katana", "pizza"], "perks": {"knives": 2, "sharpen": 1}, "god": true, "energy": true}
+		test_kit = {"ch": "rosa", "weapons": ["salt", "katana", "pizza"], "perks": {"knives": 1, "sharpen": 1}, "god": true, "energy": true}
 		if out != "": menu.show_test(); await _wait(0.5); _grab().save_png(out + "/test_screen.png")
 		start_test()
 		var g = game
 		var p = g.me
 		if p.ch != "rosa" or p.weapons != ["salt", "katana", "pizza"]: bad.append("kit: %s %s" % [p.ch, p.weapons])
-		if g.perk("knives") != 2 or int(p.wlv.get("katana", 0)) != 1: bad.append("perks: knives %d, katana level %d" % [g.perk("knives"), int(p.wlv.get("katana", 0))])
+		if g.perk("knives") != 1 or int(p.wlv.get("katana", 0)) != 1: bad.append("perks: knives %d, katana level %d" % [g.perk("knives"), int(p.wlv.get("katana", 0))])
 		p.energy = 0.0
 		var kinds = []
 		for wave in range(1, 9):
