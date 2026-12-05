@@ -181,6 +181,7 @@ const FORTUNES = [
 ]
 const MEATBALL = {"kind": "blob", "col": "#9a5530", "r": 7.0, "life": 1.3, "homing": 3.5}
 
+const MOVE_MUL = 1.25   # every chef walks this much faster than the speed on their card (user: walking felt slow)
 const CHARS = {
 	"gusto": {"name": "Gusto", "title": "The Head Chef", "col": "#ef4b3f", "hp": 6, "speed": 230.0, "weapon": "ketchup", "ult_cost": 75.0,
 		"passive": "Head Chef: carries 3 weapons instead of 2.", "ult": "Order Up!", "ult_desc": "Slams a giant frying pan. Huge damage all around him and nearby bullets are wiped away."},
@@ -447,11 +448,11 @@ const FLOOR_POOL = [
 ]
 const ELITE_CHANCE = [0.06, 0.1, 0.14, 0.16, 0.18]
 const BOSS_DEF = [
-	{"name": "King Cabbage", "title": "Ruler of the Salad Bar", "kind": "cabbage", "hp": 260.0, "r": 44.0, "speed": 70.0, "attacks": ["spiral", "summon", "slam", "aimed", "slam"], "color": "#86cf6a", "bullet": "leaf"},
-	{"name": "Sundae Supreme", "title": "The Brain Freeze", "kind": "sundae", "hp": 420.0, "r": 44.0, "speed": 80.0, "attacks": ["ring", "mortar", "spiral2", "summon", "aimed"], "color": "#ffa6c4", "bullet": "sprinkle"},
-	{"name": "Chili Con Carnage", "title": "Too Hot To Handle", "kind": "chili", "hp": 600.0, "r": 42.0, "speed": 90.0, "attacks": ["dash", "floor", "ring", "split", "floor", "spiral", "dash"], "color": "#ff5a3c", "bullet": "fire"},
-	{"name": "Kraken Maki", "title": "The Eight-Armed Roll", "kind": "kraken", "hp": 700.0, "r": 44.0, "speed": 75.0, "attacks": ["ink", "tentacles", "dive", "summon", "ring", "aimed", "tentacles"], "color": "#e0607a", "bullet": "rice"},
-	{"name": "Le Grand Fromage", "title": "The Big Cheese", "kind": "fromage", "hp": 800.0, "r": 46.0, "speed": 75.0, "attacks": ["roll", "shell", "aimed", "mice", "swiss", "mortar", "shell"], "color": "#ffcf4a", "bullet": "wedge"},
+	{"name": "King Cabbage", "title": "Ruler of the Salad Bar", "kind": "cabbage", "hp": 400.0, "r": 44.0, "speed": 95.0, "attacks": ["spiral", "summon", "slam", "aimed", "slam"], "color": "#86cf6a", "bullet": "leaf"},
+	{"name": "Sundae Supreme", "title": "The Brain Freeze", "kind": "sundae", "hp": 620.0, "r": 44.0, "speed": 105.0, "attacks": ["ring", "mortar", "spiral2", "summon", "aimed"], "color": "#ffa6c4", "bullet": "sprinkle"},
+	{"name": "Chili Con Carnage", "title": "Too Hot To Handle", "kind": "chili", "hp": 850.0, "r": 42.0, "speed": 120.0, "attacks": ["dash", "floor", "ring", "split", "floor", "spiral", "dash"], "color": "#ff5a3c", "bullet": "fire"},
+	{"name": "Kraken Maki", "title": "The Eight-Armed Roll", "kind": "kraken", "hp": 950.0, "r": 44.0, "speed": 100.0, "attacks": ["ink", "tentacles", "dive", "summon", "ring", "aimed", "tentacles"], "color": "#e0607a", "bullet": "rice"},
+	{"name": "Le Grand Fromage", "title": "The Big Cheese", "kind": "fromage", "hp": 1100.0, "r": 46.0, "speed": 100.0, "attacks": ["roll", "shell", "aimed", "mice", "swiss", "mortar", "shell"], "color": "#ffcf4a", "bullet": "wedge"},
 ]
 const RECIPES = [
 	{"id": "chili", "name": "Ghost Pepper Chili", "desc": "+30% damage. Your eyes will water."},
@@ -562,7 +563,7 @@ const QUIPS_CLEAR = ["CLEAN PLATE!", "ORDER UP!", "CHEF'S KISS!", "NICE CHOP!"]
 const QUIPS_HURT = ["OUCH!", "YIKES!", "HOT HOT!", "OOF!"]
 const QUIPS_KILL = ["SPLAT!", "SQUISH!", "DICED!", "MASHED!"]
 const QUIPS_LOSE = ["The broccoli sends its regards.", "Back to dish duty.", "Even the onion is crying for you.", "Tough crowd tonight."]
-const BOSS_DPS_CAP = 0.055
+const BOSS_DPS_CAP = 0.045
 # Each kitchen is 3 floors: 2 normal floors that end at an exit hatch, then a 3rd floor with the boss.
 const FLOORS_PER_KITCHEN = 3
 

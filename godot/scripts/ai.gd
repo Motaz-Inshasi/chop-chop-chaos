@@ -336,7 +336,7 @@ static func _tentacle(g, e, dt: float, tg, d: float) -> void:
 	for pl in g.players:
 		var to: Vector2 = e.pos - pl.pos
 		var l = to.length()
-		if not pl.dead and l < 280 and l > 40: pl.pos = World.move_box(g.room, pl.pos, to / l * (55.0 if p2 else 40.0) * dt, 12)[0]
+		if not pl.dead and l < 280 and l > 40: pl.pos = World.move_box(g.room, pl.pos, to / l * (80.0 if p2 else 60.0) * dt, 12)[0]
 	e.st -= dt
 	match e.state:
 		"wind":

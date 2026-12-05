@@ -138,7 +138,7 @@ static func damage(g, dmg: float, crit: bool, dot = false, owner = null) -> void
 
 # ---------------------------------------------------------------- King Cabbage: leaf armour
 const LEAVES = 4         # layers wrapped round him; while any is left, hits only tear at the outer one
-const LEAF_HP = 0.05     # each layer, as a share of his health
+const LEAF_HP = 0.07     # each layer, as a share of his health
 const BARE_T = [5.0, 4.0]   # seconds bare (phase 1, 2) before the leaves grow back...
 const BARE_MUL = 2.0     # ...taking double damage
 
@@ -247,7 +247,7 @@ static func update(g, dt: float) -> void:
 		var s = 1.0 if d > 220 else -0.6
 		b.pos = World.move_box(g.room, b.pos, dv / d * b.speed * s * dt, b.cr)[0]
 		if b.st <= 0: _start(g)
-	else: _run(g, dt * (1.15 if b.phase2 else 1.0), tg)
+	else: _run(g, dt * (1.4 if b.phase2 else 1.2), tg)   # every attack plays out faster than it is written
 	if b.z < 20 and b.state != "intro": g.hurt_near(Vector2(b.pos.x, b.pos.y - b.r), b.r * 0.85 + 8, 2, 14)
 
 static func _start(g) -> void:
@@ -262,7 +262,7 @@ static func _start(g) -> void:
 
 static func _end(g, rest = 0.9) -> void:
 	var b = g.boss
-	b.state = "idle"; b.st = rest * (0.45 if b.phase2 else 1.0); b.atk = ""; b.z = 0.0
+	b.state = "idle"; b.st = rest * (0.35 if b.phase2 else 0.7); b.atk = ""; b.z = 0.0
 
 static func _move(g, b, d: Vector2) -> bool:
 	var res = World.move_box(g.room, b.pos, d, b.cr)
@@ -471,7 +471,7 @@ const MELT_AT = [0.75, 0.25]   # at these shares of her health she melts (once e
 const MELT_N = [3, 4]          # scoops (phase 1, 2)
 const MELT_FLEE = [5.0, 4.0]   # seconds they run before crawling home
 const MELT_SPEED = [1.0, 1.3]
-const MELT_HEAL = 0.05         # each scoop that gets home heals her this share
+const MELT_HEAL = 0.06         # each scoop that gets home heals her this share
 const MELT_MAX = 14.0          # she pulls herself together by then anyway
 const FROZEN_T = 3.5           # every scoop chopped: she reforms frozen solid, taking x2
 
@@ -508,7 +508,7 @@ static func _melt_step(g, b, dt: float) -> void:
 
 # ---------------------------------------------------------------- Chili Con Carnage: hot floor
 const TILE_N = [2, 3]          # waves per attack (phase 1, 2)
-const TILE_WARN = [1.1, 0.8]   # seconds the tiles glow first
+const TILE_WARN = [0.9, 0.65]   # seconds the tiles glow first
 const TILE_BURN = 1.3
 
 ## The hot blocks (2x2 floor tiles, by centre) of pattern `pat`: a checker either way, rows or columns.

@@ -1140,7 +1140,7 @@ func _steer(p: Player, dt: float) -> void:
 	elif not coast:
 		var k = 1 - exp(-(4.5 if theme.ice else 16.0) * dt)
 		var hw: Dictionary = D.WEAPONS[p.weapons[p.wi]]
-		var spd = p.speed * (1.4 if pw(p, "speed") else 1.0) * (1.5 if p.ult_kind == "sugar" else 1.0) * (0.55 if p.ink_t > 0 else 1.0) * (hw.flail.slow if hw.has("flail") and p.recoil > 0 else 1.0) * (hw.guard.slow if hw.has("guard") and p.inp.fire else 1.0)
+		var spd = p.speed * D.MOVE_MUL * (1.4 if pw(p, "speed") else 1.0) * (1.5 if p.ult_kind == "sugar" else 1.0) * (0.55 if p.ink_t > 0 else 1.0) * (hw.flail.slow if hw.has("flail") and p.recoil > 0 else 1.0) * (hw.guard.slow if hw.has("guard") and p.inp.fire else 1.0)
 		p.vel += (mv * spd - p.vel) * k
 	p.ink_t = maxf(0.0, p.ink_t - dt)
 	p.wake_t = maxf(0.0, p.wake_t - dt)
