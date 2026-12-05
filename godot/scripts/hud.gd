@@ -100,6 +100,7 @@ func _input(ev: InputEvent) -> void:
 					return
 			var b = _buttons()
 			for k in b:
+				if k == "belt" and (game.me == null or game.me.belt.is_empty()): continue
 				if p.distance_to(b[k][0]) < b[k][1] + 10:
 					if k == "belt": belt_id = ev.index; belt_pick = -1   # hold, slide to a potion, lift to drink it
 					elif k == "fire" and game.me != null and game.me.act != null: taps.append("use")   # something in reach: the fire button picks it up, buys it, goes down...
@@ -275,14 +276,12 @@ func _power_timers(at: Vector2) -> void:
 func _belt(at: Vector2) -> void:
 	_belt_rects.clear()
 	var me = game.me
-	for i in D.BELT_MAX:
+	for i in mini(me.belt.size(), D.BELT_MAX):
 		var r = Rect2(at.x + i * 42, at.y, 38, 38)
-		var has: bool = i < me.belt.size()
-		_shape(r, Color(0.11, 0.08, 0.13, 0.7 if has else 0.35), Color(1, 0.96, 0.88, 0.5 if has else 0.18), 2, 10)
-		if has:
-			game.ent_view.draw_item_icon(self, me.belt[i], r.get_center() + Vector2(0, 2), 0.72)
-			_belt_rects.append([r.grow(3), i])
-		if not touch: otext(r.position + Vector2(8, 8), str(i + 1), 10, Color(CREAM, 0.8 if has else 0.35), 0, 3)
+		_shape(r, Color(0.11, 0.08, 0.13, 0.7), Color(1, 0.96, 0.88, 0.5), 2, 10)
+		game.ent_view.draw_item_icon(self, me.belt[i], r.get_center() + Vector2(0, 2), 0.72)
+		_belt_rects.append([r.grow(3), i])
+		draw_string(Art.font_outlined, r.position + Vector2(4, 12), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, CREAM)
 
 ## Touch: the belt as one round button cut in four, a potion (or other item) in each quarter, clockwise from
 ## the top left. Holding it opens them big (_belt_menu).
@@ -645,18 +644,18 @@ func _tooltip_box(s: Vector2, a: Dictionary, key: String) -> void:
 		var afford: bool = g.stats.coins >= g.slot_cost()
 		foot = key + "SPIN  ·  %d tips" % g.slot_cost() + ("" if afford else "  (you have %d)" % g.stats.coins)
 		if not afford: foot_col = Color("#ff6a5e")
-	var w = 284.0
+	var w = 380.0
 	var lines = []
-	for b in body: lines.append_array(_wrap(b, 12, w - 24))
-	var h = 46 + lines.size() * 16 + 26
+	for b in body: lines.append_array(_wrap(b, 20, w - 24))
+	var h = 80 + lines.size() * 22
 	var sp: Vector2 = g.get_viewport().get_canvas_transform() * Vector2(a.x, a.y)
 	var x = clampf(sp.x - w / 2, 8, s.x - w - 8)
 	var y = clampf(sp.y - h - 8, 8, s.y - h - 8)
 	_shape(Rect2(x, y, w, h), Color(0.09, 0.06, 0.11, 0.92), tcol, 3, 14)
 	otext(Vector2(x + 12, y + 18), title, 17, tcol, -1, 3)
 	draw_string(font, Vector2(x + 12, y + 41), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, tcol)
-	for i in lines.size(): draw_string(font, Vector2(x + 12, y + 60 + i * 16), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CREAM)
-	draw_string(font, Vector2(x + 12, y + h - 11), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, foot_col)
+	for i in lines.size(): draw_string(font, Vector2(x + 12, y + 64 + i * 22), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, CREAM)
+	draw_string(font, Vector2(x + 12, y + h - 11), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, foot_col)
 
 func _tooltip(s: Vector2, a: Dictionary) -> void:
 	var g = game
@@ -698,11 +697,11 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		var afford: bool = g.stats.coins >= a.price
 		foot = key + "BUY  ·  %d tips" % a.price + ("" if afford else "  (you have %d)" % g.stats.coins)
 		if not afford: foot_col = Color("#ff6a5e")
-	var w = 284.0 if stats else 264.0
+	var w = 380.0 if stats else 360.0
 	var lines = []
-	for b in body: lines.append_array(_wrap(b, 12, w - 24))
+	for b in body: lines.append_array(_wrap(b, 20, w - 24))
 	var top = 94 if stats else 48   # where the text starts: under the header band, and under the stat row
-	var h = top - 2 + lines.size() * 16 + 26
+	var h = top + 33 + lines.size() * 22
 	var sp: Vector2 = g.get_viewport().get_canvas_transform() * Vector2(a.x, a.y)
 	var x = clampf(sp.x - w / 2, 8, s.x - w - 8)
 	var y = clampf(sp.y - h - 8, 8, s.y - h - 8)
@@ -716,15 +715,15 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		draw_rect(cr, Color(0, 0, 0, 0.35))
 		draw_rect(Rect2(cr.position.x, cr.end.y - 2, cw, 2), Color(stats[i][2], 0.6))
 		draw_string(font, cr.position + Vector2(0, 12), stats[i][0], HORIZONTAL_ALIGNMENT_CENTER, cw, 10, Color(CREAM, 0.6))
-		if stats[i][1] != "": draw_string(font, cr.position + Vector2(0, 29), stats[i][1], HORIZONTAL_ALIGNMENT_CENTER, cw, 13, stats[i][2])
+		if stats[i][1] != "": draw_string(font, cr.position + Vector2(0, 31), stats[i][1], HORIZONTAL_ALIGNMENT_CENTER, cw, 20, stats[i][2])
 		elif stats[i][0] == "MELEE":   # a little blade
 			draw_line(cr.get_center() + Vector2(-6, 10), cr.get_center() + Vector2(6, -2), CREAM, 3.0)
 			draw_line(cr.get_center() + Vector2(-8, 5), cr.get_center() + Vector2(-2, 11), Color("#c8a050"), 3.0)
 		else:   # a shot with its trail
 			draw_circle(cr.get_center() + Vector2(5, 5), 4.0, CREAM)
 			for dy in [2, 8]: draw_line(cr.get_center() + Vector2(-9, dy), cr.get_center() + Vector2(-1, dy), Color(CREAM, 0.5), 2.0)
-	for i in lines.size(): draw_string(font, Vector2(x + 12, y + top + 12 + i * 16), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CREAM)
-	draw_string(font, Vector2(x + 12, y + h - 11), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, foot_col)
+	for i in lines.size(): draw_string(font, Vector2(x + 12, y + top + 18 + i * 22), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, CREAM)
+	draw_string(font, Vector2(x + 12, y + h - 11), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, foot_col)
 
 ## A weapon's info box: the rarer, the richer the frame - Common plain, Uncommon a header band, Rare corner studs,
 ## Epic an inner line, Legendary pixel twinkles - and one pip per rarity step next to the rarity name.
@@ -787,7 +786,7 @@ func _combo(s: Vector2) -> void:
 	var col: Color = Color(tier[2]) if tier.size() else CREAM
 	var k = clampf(g.combo_t / D.COMBO_TIME, 0.0, 1.0)
 	var pop = 1.0 + 0.4 * _combo_k
-	var at = Vector2(s.x - 26, 168)
+	var at = Vector2(s.x - 26, 160)
 	draw_set_transform(at, -0.05, Vector2(pop, pop))
 	otext(Vector2(0, -6), "x%d" % g.combo, 36 + mini(g.combo, 50) / 5, col, 1, 5)
 	otext(Vector2(0, 22), tier[1] if tier.size() else "COMBO", 14, col, 1, 3)
@@ -799,7 +798,8 @@ func _combo(s: Vector2) -> void:
 func _lv_badge(c: Vector2, lv: int) -> void:
 	if lv <= 0: return
 	Px.circle(self, c, 9, INK); Px.circle(self, c, 7.5, Color("#ffdf5a"))
-	otext(c + Vector2(0, -1), "+%d" % lv, 11, INK, 0, 0)
+	var t = "+%d" % lv
+	draw_string(font, c + Vector2(-font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x / 2, 3), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, INK)
 
 ## First-run tutorial card under the floor title: the step, and what to do, worded for touch or keyboard.
 func _tutorial(s: Vector2) -> void:
@@ -822,6 +822,7 @@ func _touch_controls(s: Vector2) -> void:
 		var c: Vector2 = b[k][0]
 		var r: float = b[k][1]
 		if k == "belt":
+			if game.me.belt.is_empty() and belt_id < 0: continue   # nothing to drink: no empty circle
 			_belt_pie(c, r)
 			if belt_id >= 0: _belt_menu(c, r)
 			continue

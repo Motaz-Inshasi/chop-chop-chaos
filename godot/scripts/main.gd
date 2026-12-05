@@ -3901,6 +3901,7 @@ func _test_hook(args: Array) -> void:
 			var at: PackedStringArray = args[args.find("--at") + 1].split(",")
 			game.enemies.clear(); game.me.hp = 99
 			game.me.pos = (Vector2(float(at[0]), float(at[1])) + Vector2(0.5, 0.5)) * D.TILE; game.snap_camera()
+		if "--touch" in args: hud.touch = true   # set late: a stray mouse move on the new window turns it off
 		await get_tree().create_timer(0.5).timeout
 		var img = _grab()
 		var out: String = args[args.find("--shot") + 1]
