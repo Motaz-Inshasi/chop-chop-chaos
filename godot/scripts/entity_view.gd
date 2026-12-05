@@ -614,6 +614,11 @@ func _draw_flame(h: Dictionary) -> void:
 		ellipse(h.pos, h.r, h.r * 0.45, Color(0.14, 0.09, 0.2, 0.8 * k))
 		ellipse(h.pos + Vector2(-h.r * 0.35, -3), h.r * 0.25, h.r * 0.09, Color(0.5, 0.42, 0.66, 0.6 * k))
 		return
+	if h.get("gold", false):   # a golden soup puddle, shimmering
+		ellipse(h.pos, h.r, h.r * 0.45, Color(1.0, 0.78, 0.2, 0.55 * k))
+		ellipse(h.pos, h.r * 0.7, h.r * 0.3, Color(1.0, 0.88, 0.45, 0.5 * k))
+		Px.sparkle(self, h.pos + Vector2(sin(game.t * 2 + h.pos.x) * h.r * 0.5, -2), 2.5 + sin(game.t * 5 + h.pos.y), Color(1, 1, 0.85, 0.9 * k))
+		return
 	var t = game.t * 14 + h.pos.x
 	var p: Vector2 = h.pos
 	ellipse(p, h.r, h.r * 0.45, Color(1, 0.35, 0.12, 0.35 * k))

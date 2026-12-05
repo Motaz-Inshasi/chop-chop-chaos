@@ -3122,7 +3122,7 @@ func _test_hook(args: Array) -> void:
 				await get_tree().process_frame
 			_grab().save_png(out + "/trick_cutout_burst.png")
 			if g.turrets.has(dc) or absf(1e5 - bz.hp - D.WEAPONS.cutout.dmg) > 0.01 or bz.stun_t <= 1.0: bad.append("cutout: burst did %.1f, stun %.2f, still up %s" % [1e5 - bz.hp, bz.stun_t, g.turrets.has(dc)])
-		# Blood Orange Juicer: the 25th veggie it chops heals half a heart; a full glass waits while the chef is unhurt
+		# Blood Orange Juicer: the 25th veggie it chops heals half a heart and brings a fire-rate rush, even at full health
 		arm.call("juicer")
 		p.hp = 3; p.juice = 0
 		for k in 24: g._juice_kill(p, 25)
@@ -3135,9 +3135,9 @@ func _test_hook(args: Array) -> void:
 			if f == 4: _grab().save_png(out + "/trick_juicer.png")
 		var healed: bool = p.hp == 4 and p.juice == 0
 		p.hp = p.max_hp; p.juice = 24; g._juice_kill(p, 25)
-		var kept: bool = p.juice == 25 and p.hp == p.max_hp
-		p.hp = p.max_hp - 1; g._juice_kill(p, 25)
-		if j24 != 24 or not healed or not kept or p.hp != p.max_hp or p.juice != 0: bad.append("juicer: %d after 24, healed %s, kept %s, then hp %d juice %d" % [j24, healed, kept, p.hp, p.juice])
+		var kept: bool = p.juice == 0 and p.hp == p.max_hp and g.pw(p, "rapid")   # full health: the glass still pops for the rush
+		p.hp = p.max_hp - 1; p.juice = 24; g._juice_kill(p, 25)
+		if j24 != 24 or not healed or not kept or p.hp != p.max_hp or p.juice != 0: bad.append("juicer: %d after 24, healed %s, rush at full hp %s, then hp %d juice %d" % [j24, healed, kept, p.hp, p.juice])
 		print("TRICKS bad=", bad)
 		get_tree().quit()
 		return
@@ -3866,9 +3866,43 @@ func _test_hook(args: Array) -> void:
 		_grab().save_png(out + "/rare_mythic.png")
 		await _wait(2.5)
 		g.me.weapons = ["meteor"]; g.me.wi = 0; g.me.energy = 999.0
-		g.me.inp.fire = true
-		await _wait(0.5)
+		for f in 30:
+			if f % 6 == 0: g.fire_weapon(g.me)
+			await get_tree().process_frame
 		_grab().save_png(out + "/rare_held.png")
+		var p = g.me
+		# Phoenix Pepper: a fatal hit while carrying it brings the chef back on 2 hearts, once a run
+		p.weapons = ["phoenix"]; p.wi = 0; p.iframes = 0.0
+		g.hurt_player(p, p.hp + 4, p.pos + Vector2(40, 0))
+		await _wait(0.4)
+		_grab().save_png(out + "/rare_phoenix.png")
+		if not p.phoenix_used or p.hp != mini(4, p.max_hp) or g.state != "play": bad.append("phoenix: used %s hp %d state %s" % [p.phoenix_used, p.hp, g.state])
+		await _wait(2.6)
+		# Golden Ladle: its bomb leaves a golden puddle that heals whoever stands in it
+		p.weapons = ["ladle"]; p.wi = 0; p.aim = 0.0; p.hp = p.max_hp - 1
+		g.fire_weapon(p)
+		await _wait(1.0)
+		var soup = g.hazards.filter(func(h): return h.get("gold", false))
+		if soup.is_empty(): bad.append("ladle: no golden puddle")
+		else:
+			for f in 3.2 * 60:
+				p.pos = soup[0].pos; p.vel = Vector2.ZERO
+				soup[0].life = 2.0
+				await get_tree().process_frame
+			_grab().save_png(out + "/rare_ladle.png")
+			if p.hp != p.max_hp: bad.append("ladle: the soup did not heal (hp %d/%d)" % [p.hp, p.max_hp])
+		# Caviar Cannon: crits crack into pearls
+		g.hazards.clear()
+		p.weapons = ["caviar"]; p.wi = 0
+		var e = _test_veg(p.pos + Vector2(160, 0)); e.tame = true; e.hp = 1e6; e.max_hp = 1e6
+		var pearls = 0
+		for f in 90:
+			p.aim = (e.pos - p.pos).angle(); e.pos = p.pos + Vector2(160, 0)
+			if f % 3 == 0: g.fire_weapon(p)   # inp.fire would be overwritten by the real mouse
+			await get_tree().process_frame
+			pearls = maxi(pearls, g.pbul.filter(func(b): return b.key == "cloves").size())
+		_grab().save_png(out + "/rare_caviar.png")
+		if pearls == 0: bad.append("caviar: no pearls from crits (veggie hp %s, %d shots, energy %s)" % [e.hp, g.pbul.size(), p.energy])
 		print("RARE bad=%s" % [bad])
 		get_tree().quit()
 		return

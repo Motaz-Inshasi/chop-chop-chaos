@@ -90,6 +90,8 @@ class Player:
 	var skin = ""        # D.SKINS id: a legendary skin redraws the chef and restyles its ult (looks only)
 	var mitt = false      # Oven Mitts perk: blocks the first hit of a fight
 	var second_used = false   # Second Chance perk spent
+	var phoenix_used = false   # Phoenix Pepper's rebirth spent (once a run)
+	var soup_t = 0.0     # time stood in Golden Ladle soup toward the next half heart
 	var energy = D.ENERGY_MAX
 	var max_energy = D.ENERGY_MAX
 	var target = Vector2()     # guest: where the host says this chef is
@@ -231,7 +233,7 @@ var tut_n = 0.0      # progress inside the step (distance walked, dashes/ults wh
 var story = {}       # this run's story mission {ch, lv, key, need, n} (D.STORIES); {} in a normal run
 var story_src = ""   # the shot landing right now ("bank" once it bounced), for story missions
 const TUT = ["move", "shoot", "dash", "weapon", "ult", "go"]
-const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv", "outfit", "skin", "second_used"]   # the chef's kit a saved run keeps
+const RUN_FIELDS = ["hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv", "outfit", "skin", "second_used", "phoenix_used"]   # the chef's kit a saved run keeps
 var daily_seed = 0   # daily runs reseed every floor from this, so everyone gets the same floors
 var t = 0.0
 var hitstop = 0.0
@@ -1534,6 +1536,12 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 		p.second_used = true; p.hp = 2; p.iframes = 2.0; sfx("ready")
 		float_text(p.pos + Vector2(0, -90), "SECOND CHANCE!", Color("#ffdf5a"), 1.6, 22)
 		return true
+	if p.hp <= 0 and p.weapons.has("phoenix") and not p.phoenix_used:   # Phoenix Pepper: rise from the ashes, once a run
+		p.phoenix_used = true; p.hp = mini(4, p.max_hp); p.iframes = 2.5; sfx("legendary"); add_shake(8)
+		explode_at(p.pos, 170.0, 10.0 * p.dmg_mul, Color("#ffcf3a"), p)
+		float_text(p.pos + Vector2(0, -90), "REBORN FROM THE ASHES!", Color("#ffcf3a"), 1.8, 24)
+		for i in 30: add_part({"pos": p.pos + Vector2(rng.randf_range(-24, 24), -rng.randf_range(0, 50)), "vel": Vector2(rng.randf_range(-60, 60), rng.randf_range(-260, -90)), "type": "ember", "size": rng.randf_range(2.5, 5), "life": rng.randf_range(0.6, 1.2), "col": Color("#ffcf3a") if i % 2 else Color("#ff6a2a"), "drag": 1.0})
+		return true
 	if p.hp <= 0:
 		if players.size() > 1: _player_down(p)
 		else: game_over()
@@ -2360,11 +2368,35 @@ func _spill(from: Enemy, over: float, n: int, r: float, owner) -> void:
 		over = -best.hp; at = best; n -= 1
 
 ## Blood Orange Juicer: each veggie it chops fills the glass; a full glass is half a heart, kept till the chef is hurt.
+## Caviar Cannon: a crit cracks into pearls that fly off after other veggies (never the one just hit).
+func _pearls(b: Bullet, hit_key) -> void:
+	var pw: Dictionary = b.w.duplicate(); pw.erase("pearls"); pw.crit = 0.0
+	for i in b.w.pearls:
+		var a: float = i * TAU / b.w.pearls + rng.randf_range(-0.4, 0.4)
+		var nb = Bullet.new()
+		nb.pos = b.pos; nb.vel = Vector2.from_angle(a) * 420.0; nb.r = 4.5; nb.r0 = 4.5; nb.dmg = b.dmg * 0.5; nb.dmg_mul = b.dmg_mul
+		nb.life = 0.7; nb.kind = "pea"; nb.key = "cloves"; nb.w = pw; nb.col = Color("#f3ead0"); nb.owner = b.owner; nb.rot = a; nb.ang = a
+		nb.hits[hit_key] = true
+		pbul.append(nb)
+
+## Golden Ladle Cannon: half a heart back for every D.SOUP_HEAL seconds stood in its golden soup.
+func soup_heal(p: Player, dt: float) -> void:
+	p.soup_t += dt
+	if p.soup_t < D.SOUP_HEAL: return
+	p.soup_t = 0.0
+	if p.hp >= p.max_hp: return
+	p.hp += 1; sfx("drink")
+	float_text(p.pos + Vector2(0, -84), "+HALF A HEART", Color("#ffd23d"), 1.0, 16)
+	for i in 8: add_part({"pos": p.pos + Vector2(rng.randf_range(-16, 16), -rng.randf_range(10, 40)), "vel": Vector2(0, rng.randf_range(-90, -40)), "type": "star", "size": 3.0, "life": 0.6, "col": Color("#ffd23d")})
+
 func _juice_kill(p: Player, n: int) -> void:
 	p.juice = mini(n, p.juice + 1)
-	if p.juice < n or p.hp >= p.max_hp or p.dead: return
-	p.juice = 0; p.hp += 1; sfx("drink")
-	float_text(p.pos + Vector2(0, -84), "+HALF A HEART", Color("#ff7a4a"), 1.0, 16)
+	if p.juice < n or p.dead: return
+	p.juice = 0; sfx("drink")
+	p.pw["rapid"] = maxf(p.pw.get("rapid", 0.0), D.JUICE_RUSH)   # a full glass also brings a fire-rate rush
+	var heal: bool = p.hp < p.max_hp
+	if heal: p.hp += 1
+	float_text(p.pos + Vector2(0, -84), "JUICED UP!" + ("  +HALF A HEART" if heal else ""), Color("#ff7a4a"), 1.2, 18)
 	for i in 8: add_part({"pos": p.pos + Vector2(rng.randf_range(-16, 16), -rng.randf_range(10, 40)), "vel": Vector2(0, rng.randf_range(-90, -40)), "type": "dot", "size": 3.0, "life": 0.6, "col": Color("#ff7a4a")})
 
 ## Cardboard Chef Cutout: a veggie shot or bite chips it (with a short grace between); out of hits, it bursts.
@@ -2463,6 +2495,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	var crit = false
 	if (w.has("crit") and rng.randf() < w.crit) or rng.randf() < 0.1 * perk("strike"):
 		dmg *= 2; crit = true
+		if w.has("pearls"): _pearls(b, "boss" if is_boss else tg)
 	if w.has("ramp"):   # the stack fades if the target goes a second without a hit
 		var key = "boss" if is_boss else tg
 		var rr: Array = ramp.get(key, [0.0, -9.0])
@@ -2896,6 +2929,7 @@ func _bullet_end(b: Bullet) -> void:
 		nb.col = Color(w.col); nb.pierce = 999; nb.owner = b.owner; nb.w = {"col": w.col, "fear": sk.fear, "repeat": sk.repeat}
 		pbul.append(nb); sfx("splat")
 	if w.has("explode"): explode_at(b.pos, w.explode.r, w.explode.dmg * b.dmg_mul, b.col, b.owner, w.explode.get("stun", 0.0), w.explode.get("big", true))
+	if w.has("soup"): hazards.append({"pos": b.pos + Vector2(0, 14), "r": w.soup.r, "life": w.soup.t, "max": w.soup.t, "gold": true})   # Golden Ladle: a healing puddle
 	if w.has("tip"):   # Tip Flipper: the coin lands where the shot stopped (backed off a wall), to pick back up
 		room.pickups.append(_pickup("coin", "back", b.pos - b.vel.normalized() * 20.0, 180.0, Vector2.ZERO, 6.0))
 	if w.has("split"):
@@ -3355,7 +3389,7 @@ func _snapshot() -> Array:
 	var mo = []
 	for m in mortars: mo.append([m.s, m.e, m.t, m.dur, m.col.to_html()])
 	var hz = []
-	for h in hazards: hz.append([h.pos, h.r, h.life, h.max])
+	for h in hazards: hz.append([h.pos, h.r, h.life, h.max, "ink" if h.get("ink", false) else ("gold" if h.get("gold", false) else "")])
 	var ic = []
 	for c in icicles: ic.append([c.pos, c.t, c.dur, c.big])
 	var ve = []
@@ -3549,7 +3583,7 @@ func apply_snapshot(s: Array) -> void:
 	mortars = []
 	for a in s[20]: mortars.append({"s": a[0], "e": a[1], "t": a[2], "dur": a[3], "col": Color(a[4])})
 	hazards = []
-	for a in s[21]: hazards.append({"pos": a[0], "r": a[1], "life": a[2], "max": a[3]})
+	for a in s[21]: hazards.append({"pos": a[0], "r": a[1], "life": a[2], "max": a[3], "ink": a.size() > 4 and a[4] == "ink", "gold": a.size() > 4 and a[4] == "gold"})
 	icicles = []
 	for a in s[22]: icicles.append({"pos": a[0], "t": a[1], "dur": a[2], "big": a[3]})
 	vents = []
