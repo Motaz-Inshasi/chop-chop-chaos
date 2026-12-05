@@ -145,6 +145,7 @@ func _shape(r: Rect2, bg: Color, border: Color, bw = 3, radius = 12) -> void:
 	draw_style_box(sb, r)
 
 func otext(p: Vector2, s: String, size: int, col: Color, align = 0, outline = 4) -> void:
+	size = Art.fs(size)
 	var w = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var x = p.x - (w / 2 if align == 0 else (0.0 if align < 0 else w))
 	var at = Vector2(x, p.y + size * 0.35)
@@ -506,7 +507,7 @@ func _order(at: Vector2) -> void:
 	var d: Dictionary = D.DISHES.filter(func(x): return x.id == od.dish)[0]
 	var txt = ("SERVED!  " if od.done else "ORDER:  ") + d.name
 	otext(at, txt, 14, Color("#8be36a") if od.done else Color("#ffdf5a"), 1)   # right-aligned under the minimap
-	var x0 = at.x - font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x - 64
+	var x0 = at.x - font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.fs(14)).x - 64
 	for i in 3: Art.draw(self, "ing_" + d.combo[i], Vector2(x0 + i * 20, at.y), 0, false, 0, Vector2(0.8, 0.8), Color(1, 1, 1, 0.5 if od.done else 1.0))
 
 ## The pantry next to the tips: each ingredient kind you hold, with its count. Returns the width used.

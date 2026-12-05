@@ -26,6 +26,7 @@ func ellipse_ring(p: Vector2, rx: float, ry: float, col: Color, w: float, dashed
 	Px.ring(self, p, rx, ry, 0.0, TAU, col, w, TAU / 36.0 if dashed else 0.0)
 
 func text(p: Vector2, s: String, size: int, col: Color, outline = 4) -> void:
+	size = Art.fs(size)
 	var w = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var at = p + Vector2(-w / 2, size * 0.35)
 	draw_string(Art.font_outlined if outline > 0 else font, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
@@ -261,15 +262,15 @@ func _draw_vendor(v: Dictionary) -> void:
 
 func _draw_say(v: Dictionary) -> void:
 	var s: String = v.say
-	var size = 13
+	var size = 20
 	var tw = font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 22
 	var b = Vector2(v.x + 30, v.y - 196)
 	var a = minf(1.0, v.say_t * 4)
 	var sb = Art.box()
 	sb.bg_color = Color(CREAM, a); sb.border_color = Color(INK, a); sb.set_border_width_all(3); sb.set_corner_radius_all(6)
 	draw_colored_polygon(PackedVector2Array([b + Vector2(-14, 12), b + Vector2(-4, 12), b + Vector2(-16, 26)]), Color(CREAM, a))
-	draw_style_box(sb, Rect2(b.x - tw / 2, b.y - 15, tw, 30))
-	draw_string(font, Vector2(b.x - tw / 2 + 11, b.y + 5), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(INK, a))
+	draw_style_box(sb, Rect2(b.x - tw / 2, b.y - 18, tw, 36))
+	draw_string(font, Vector2(b.x - tw / 2 + 11, b.y + 7), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(INK, a))
 
 func _draw_shop_item(it: Dictionary) -> void:
 	var t: float = game.t

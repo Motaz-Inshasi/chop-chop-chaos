@@ -35,7 +35,7 @@ func _draw() -> void:
 			draw_rect(Rect2(ro + Vector2(48 * hw.mag.sweet[0], 0), Vector2(48 * (hw.mag.sweet[1] - hw.mag.sweet[0]), 6)), Color("#ffd23d"))
 			draw_rect(Rect2(ro + Vector2(snappedf(48 * rk, 2) - 1, -2), Vector2(2, 10)), Color.WHITE)
 		if (hw.has("guard") or hw.has("vac")) and p.held_shots > 0:   # Pot Lid, Crumb Vacuum: shots caught, to throw back
-			draw_string(Art.font_outlined, p.pos + Vector2(-12, -84), "x%d" % p.held_shots, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#cfe8ff"))
+			draw_string(Art.font_outlined, p.pos + Vector2(-12, -84), "x%d" % p.held_shots, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("#cfe8ff"))
 		var seen = {}
 		for uid in p.marks:   # Kitchen Katana: a red notch over each mark (stacked when a veggie is marked twice)
 			var at = null
@@ -76,7 +76,7 @@ func _draw() -> void:
 	for t in g.texts:
 		var k: float = t.life / t.max
 		var pop: float = 1.0 + (k - 0.85) * 3 if k > 0.85 else 1.0
-		var size = int(t.size * pop)
+		var size = int(Art.fs(t.size) * pop)
 		var a = minf(1, k * 3)
 		var w = font.get_string_size(t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		var at: Vector2 = t.pos + Vector2(-w / 2, size * 0.35)

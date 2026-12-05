@@ -36,6 +36,11 @@ func _ready() -> void:
 	dot_tex = _radial(32, [Color(1, 1, 1, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0)], [0.0, 0.8, 1.0])
 	light_tex = _radial(256, [Color(1, 1, 1, 1), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)], [0.0, 0.4, 1.0])
 
+## Text sizes snap to whole multiples of the 10 px pixel font (between them some strokes come out 1 px wide and
+## some 2 px, which tires the eye), and never below 20 so it reads on a phone.
+func fs(size: float) -> int:
+	return maxi(20, roundi(size / 10.0) * 10)
+
 func _radial(size: int, cols: Array, offs: Array) -> Texture2D:
 	var g = Gradient.new()
 	g.colors = PackedColorArray(cols)

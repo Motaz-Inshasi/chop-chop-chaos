@@ -110,7 +110,7 @@ func _springy(b: Control, big = 1.07) -> void:
 
 func label(txt: String, size: int, col = CREAM, outline = 8) -> Label:
 	var l = Label.new(); l.text = txt; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var ls = LabelSettings.new(); ls.font_size = size; ls.font_color = col; ls.outline_size = outline; ls.outline_color = INK
+	var ls = LabelSettings.new(); ls.font_size = Art.fs(size); ls.font_color = col; ls.outline_size = outline; ls.outline_color = INK
 	ls.shadow_size = 0; ls.shadow_color = INK; ls.shadow_offset = Vector2(0, outline * 0.5)
 	if outline > 0: ls.font = Art.font_outlined
 	l.label_settings = ls
@@ -126,7 +126,7 @@ func button(txt: String, col = TOMATO, size = 24, fg = CREAM) -> Button:
 		sb.shadow_color = INK; sb.shadow_size = 0; sb.shadow_offset = Vector2(0, 2 if st == "pressed" else 5)
 		sb.content_margin_left = 22; sb.content_margin_right = 22; sb.content_margin_top = 6; sb.content_margin_bottom = 8
 		b.add_theme_stylebox_override(st, sb)
-	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_size_override("font_size", Art.fs(size))
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: b.add_theme_color_override(c, fg)
 	if fg == CREAM: b.add_theme_font_override("font", Art.font_outlined)   # light text gets the ink-ringed font
 	b.pressed.connect(func(): Snd.sfx("swap"))
@@ -218,8 +218,7 @@ func show_test() -> void:
 	for k in _weapon_order():
 		var c = _codex_cell(k, func(w): _test_info.text = "%s  ·  %s  ·  %s" % [D.WEAPONS[w].name, D.RARITY[D.WEAPONS[w].tier].name, D.WEAPONS[w].trait], false, true)
 		c.pressed.connect(_test_weapon.bind(k)); grid.add_child(c); _test_cells[k] = c
-	var ps = ScrollContainer.new(); ps.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; ps.follow_focus = true
-	ps.custom_minimum_size = Vector2(230, grid.get_parent().custom_minimum_size.y); h.add_child(ps)
+	var ps = _scroller(h, grid.get_parent().custom_minimum_size.y); ps.custom_minimum_size.x = 230
 	var pv = VBoxContainer.new(); pv.add_theme_constant_override("separation", 3); ps.add_child(pv)
 	for id in D.PERKS:
 		var pb = button("%s  %d/%d" % [D.PERKS[id].name, int(kit.perks.get(id, 0)), D.PERKS[id].max], Color(D.PERK_TIERS[D.PERKS[id].tier].col), 13); pv.add_child(pb)
@@ -407,11 +406,16 @@ func show_codex() -> void:
 
 ## The 10-wide grid of weapon cells, in a box that scrolls: 121 weapons run past the bottom of the screen.
 func _weapon_grid(parent: Control) -> GridContainer:
-	var sc = ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.follow_focus = true
-	sc.custom_minimum_size = Vector2(0, get_viewport_rect().size.y - 190); parent.add_child(sc)
+	var sc = _scroller(parent, get_viewport_rect().size.y - 190)
 	var grid = GridContainer.new(); grid.columns = 10
 	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4); sc.add_child(grid)
 	return grid
+
+## A box h tall that scrolls (under a finger too, see _input), for lists taller than the screen.
+func _scroller(parent: Control, h: float) -> ScrollContainer:
+	var sc = ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.follow_focus = true
+	sc.custom_minimum_size = Vector2(0, h); parent.add_child(sc)
+	return sc
 
 ## Every weapon key, by rarity, in table order within a rarity.
 func _weapon_order() -> Array:
@@ -433,8 +437,9 @@ func show_resto() -> void:
 	var v = _column(7)
 	v.add_child(label("Your Restaurant", 32, MUSTARD, 8))
 	var n = Meta.cookbook.size()
-	var about = "%d dish%s on the menu  ·  %.1f ★ an hour  ·  the jar holds %d hours" % [n, "" if n == 1 else "es", Meta.resto_rate(), int(D.RESTO_CAP)]
-	v.add_child(label(about if n > 0 else "Cook a dish at a stove in a run to put it on the menu. Then ghosts come to eat here, even while you're away.", 14, CREAM, 4))
+	var about = "%d dish%s on the menu  ·  %.1f ★ an hour  ·  holds %d hours" % [n, "" if n == 1 else "es", Meta.resto_rate(), int(D.RESTO_CAP)]
+	var ab = label(about if n > 0 else "Cook a dish at a stove in a run to put it on the menu. Then ghosts come to eat here, even while you're away.", 14, CREAM, 4)
+	ab.custom_minimum_size.x = 640; v.add_child(ab)
 	v.add_child(_stars_label())
 	var w = Meta.resto_waiting()
 	var take = button("Collect %d ★" % w if w > 0 else "The tip jar is empty", TOMATO, 22); v.add_child(take)
@@ -713,7 +718,6 @@ func show_wardrobe(coop_role = "") -> void:
 	_clear(); screen = "wardrobe"; _scrim()
 	var v = _column(8)
 	v.add_child(label("Wardrobe  ·  " + D.CHARS[sel].name, 32, MUSTARD, 9))
-	v.add_child(label("Buy an outfit once, wear it on any chef. Just for looks!", 14, CREAM, 4))
 	v.add_child(_stars_label())
 	var focus_b = null
 	var own_skins = D.SKINS.keys().filter(func(k): return D.SKINS[k].chef == sel)
@@ -730,7 +734,7 @@ func show_wardrobe(coop_role = "") -> void:
 			card.add_theme_stylebox_override("panel", sb); sr.add_child(card)
 			var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 8); card.add_child(h)
 			h.add_child(_chef_pic(sel, "", Vector2(92, 104), 1.3, id))
-			var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 2); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.custom_minimum_size.x = 190; h.add_child(c)
+			var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 2); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.custom_minimum_size.x = 340; h.add_child(c)
 			c.add_child(label("LEGENDARY SKIN", 11, Color("#ff9a2e"), 3))
 			c.add_child(label(sd.name, 18, CREAM, 4))
 			c.add_child(label(sd.title, 11, Color(CREAM, 0.7), 3))
@@ -751,7 +755,7 @@ func show_wardrobe(coop_role = "") -> void:
 		sb.content_margin_left = 6; sb.content_margin_right = 6; sb.content_margin_top = 6; sb.content_margin_bottom = 8
 		card.add_theme_stylebox_override("panel", sb); r.add_child(card)
 		var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 4); card.add_child(c)
-		c.add_child(_chef_pic(sel, id, Vector2(124, 130), 1.45))
+		c.add_child(_chef_pic(sel, id, Vector2(124, 100), 1.2))
 		var nm = label(d.name, 15, CREAM, 4); nm.custom_minimum_size.x = 124; c.add_child(nm)
 		var txt = "Wearing" if wearing == id else ("Wear" if owned else "★ %d" % d.cost)
 		var b = button(txt, MUSTARD if wearing == id else (MINT if owned else CREAM), 17, INK)
@@ -811,7 +815,8 @@ func show_trophies() -> void:
 	v.add_child(label("Trophies", 32, MUSTARD, 8))
 	v.add_child(label("%d / %d earned" % [done, D.ACHIEVEMENTS.size()], 14, CREAM, 4))
 	var grid = GridContainer.new(); grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 6); v.add_child(grid)
+	grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 6)
+	_scroller(v, get_viewport_rect().size.y - 160).add_child(grid)
 	for a in D.ACHIEVEMENTS: grid.add_child(_trophy_cell(a))
 	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(_home)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; back.grab_focus()
@@ -968,7 +973,7 @@ func show_story(id: String) -> void:
 		var open = i <= done
 		var r = _row(10)
 		var t = label("Chapter %d: %s\n%s%s  ·  %s" % [i + 1, s.chapters[i].title if i < done else "???", lv.name.to_upper(), "  ·  SPICE %d" % lv.spice if lv.spice > 0 else "", s.text % s.goal[i]], 15, CREAM if open else Color(CREAM, 0.45), 4)
-		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.custom_minimum_size = Vector2(540, 0); r.add_child(t)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.custom_minimum_size = Vector2(680, 0); r.add_child(t)
 		if i < done:
 			var rd = button("Read", MUSTARD, 18, INK); r.add_child(rd); rd.pressed.connect(show_chapter.bind(id, i))
 		var b = button("Play" if open else "Locked", TOMATO if open else Color("#8a7f8c"), 18); r.add_child(b)
@@ -1019,7 +1024,7 @@ func show_perks(ids: Array, can_pick: bool) -> void:
 		var d: Dictionary = D.PERKS[id]
 		var tier: Dictionary = D.PERK_TIERS[d.tier]
 		var tc = Color(tier.col)
-		var b = Button.new(); b.custom_minimum_size = Vector2(200, 240); b.disabled = not can_pick
+		var b = Button.new(); b.custom_minimum_size = Vector2(230, 280); b.disabled = not can_pick
 		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 			var sb = Art.box(); sb.bg_color = CREAM.darkened(0.06) if st == "hover" else CREAM
 			sb.border_color = MUSTARD if (st == "focus" or st == "hover") else (INK if d.tier == "common" else tc)
@@ -1028,10 +1033,10 @@ func show_perks(ids: Array, can_pick: bool) -> void:
 		var col = VBoxContainer.new(); col.set_anchors_preset(Control.PRESET_FULL_RECT); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.alignment = BoxContainer.ALIGNMENT_CENTER; col.add_theme_constant_override("separation", 4)
 		col.offset_left = 10; col.offset_right = -10
-		col.add_child(_perk_pic(d.icon, Vector2(180, 96)))
+		col.add_child(_perk_pic(d.icon, Vector2(180, 84)))
 		var tl = label(tier.name + ("  ·  x%d" % (main.game.perk(id) + 1) if main.game.perk(id) > 0 else ""), 12, tc, 0); tl.mouse_filter = Control.MOUSE_FILTER_IGNORE; col.add_child(tl)
 		var nm = label(d.name, 18, INK, 0); nm.mouse_filter = Control.MOUSE_FILTER_IGNORE; col.add_child(nm)
-		var ds = label(d.desc, 13, INK, 0); ds.mouse_filter = Control.MOUSE_FILTER_IGNORE; ds.custom_minimum_size = Vector2(180, 0); col.add_child(ds)
+		var ds = label(d.desc, 13, INK, 0); ds.mouse_filter = Control.MOUSE_FILTER_IGNORE; ds.custom_minimum_size = Vector2(205, 0); col.add_child(ds)
 		b.add_child(col)
 		b.pressed.connect(main.pick_perk.bind(id))
 		r.add_child(b)
@@ -1160,7 +1165,8 @@ func _stove_refresh() -> void:
 		b.disabled = left <= 0 or _pot.size() >= 3
 		for c in b.get_children(): c.queue_free()
 		var col = _stove_pic("ing_" + id, Vector2(52, 44))
-		col.add_child(label("%s  x%d" % [D.INGREDIENTS[id].name, left], 13, INK, 0))
+		col.add_child(label("%s
+x%d" % [D.INGREDIENTS[id].name, left], 13, INK, 0))
 		var sty = []   # how many of them are Grilled, Frozen or Fresh
 		for s in D.STYLES:
 			var n = int(main.game.styles().get(id + ":" + s, 0))
@@ -1288,7 +1294,8 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 	v.add_child(label(title, 42, MUSTARD if win or won_story else TOMATO, 10))
 	if not st.is_empty(): v.add_child(label("%s  ·  %d/%d" % [D.STORIES[st.ch].text % st.need, st.n, st.need], 17, Color(D.CHARS[st.ch].col).lightened(0.45), 5))
 	elif not win: v.add_child(label(D.QUIPS_LOSE.pick_random(), 15, CREAM, 4))
-	v.add_child(label("Floor %s  ·  Veggies chopped %d  ·  Best combo x%d  ·  Bosses %d  ·  Time %d:%02d" % [D.floor_name(int(stats.get("floor", 1))), stats.kills, int(stats.get("combo", 0)), stats.bosses, int(stats.time) / 60, int(stats.time) % 60], 16, CREAM, 5))
+	var stl = label("Floor %s  ·  %d veggies  ·  combo x%d  ·  %d bosses  ·  %d:%02d" % [D.floor_name(int(stats.get("floor", 1))), stats.kills, int(stats.get("combo", 0)), stats.bosses, int(stats.time) / 60, int(stats.time) % 60], 16, CREAM, 5)
+	stl.custom_minimum_size.x = 860; v.add_child(stl)
 	if reward.has("earned"):
 		var parts = []
 		for p in reward.parts:
