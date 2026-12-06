@@ -1303,11 +1303,6 @@ func _stove_refresh() -> void:
 		var col = _stove_pic("ing_" + id, Vector2(52, 44))
 		col.add_child(label("%s
 x%d" % [D.INGREDIENTS[id].name, left], 13, INK, 0))
-		var sty = []   # how many of them are Grilled, Frozen or Fresh
-		for s in D.STYLES:
-			var n = int(main.game.styles().get(id + ":" + s, 0))
-			if n > 0: sty.append("%d %s" % [n, D.STYLES[s].name.to_lower()])
-		if not sty.is_empty(): col.add_child(label(" · ".join(sty), 11, Color("#a8502a"), 0))
 		b.add_child(col)
 	for i in 3:
 		var b: Button = _stove.pot[i]
@@ -1319,10 +1314,6 @@ x%d" % [D.INGREDIENTS[id].name, left], 13, INK, 0))
 		var d: Dictionary = D.dish_for(_pot)
 		if Meta.cookbook.has(d.id): _stove.name.text = d.name; _stove.desc.text = d.desc
 		else: _stove.name.text = "??? A new recipe"; _stove.desc.text = "Cook it to find out!  ★ %d" % Meta.COOK_STARS
-		var st = main.game.pot_style(_pot)
-		if st != "":
-			_stove.name.text = (D.STYLES[st].name + " " + d.name) if Meta.cookbook.has(d.id) else "??? A new %s recipe" % D.STYLES[st].name.to_lower()
-			_stove.desc.text += "   %s: %s." % [D.STYLES[st].name, D.STYLES[st].bonus]
 	_stove.cook.disabled = _pot.size() < 3
 
 func _stove_pic(key: String, size: Vector2) -> VBoxContainer:

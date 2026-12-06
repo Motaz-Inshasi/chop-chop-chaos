@@ -1872,7 +1872,7 @@ func _test_hook(args: Array) -> void:
 		await _wait(1.0)
 		if int(g.pantry().veg) != D.PANTRY_MAX or g.room.pickups.filter(func(k): return k.type == "ingredient").size() != 0: bad.append("a full shelf still dropped an ingredient")
 		g.pantry()["veg"] = D.PANTRY_MAX - 1
-		g.drop_ingredients(g.me.pos, "veg:grilled", 2)
+		g.drop_ingredients(g.me.pos, "veg", 2)
 		if g.room.pickups.filter(func(k): return k.type == "ingredient").size() != 1: bad.append("one spot left on the shelf but %d dropped" % g.room.pickups.filter(func(k): return k.type == "ingredient").size())
 		g.room.pickups = g.room.pickups.filter(func(k): return k.type != "ingredient"); g.pantry()["veg"] = D.PANTRY_MAX
 		g.save_run()
@@ -2268,7 +2268,7 @@ func _test_hook(args: Array) -> void:
 		if g.parts.any(func(p): return p.type == "half"): bad.append("halves still there after 0.9 s")
 		print("SLICE bad=", bad)
 		get_tree().quit()
-	if "--styletest" in args:   # how a veggie is chopped styles its ingredient; three of a style cook a better dish
+	if "--styletest" in args:   # the Grilled/Frozen/Fresh styles are gone (user): every weapon drops the same plain ingredient
 		var out: String = args[args.find("--styletest") + 1]
 		var bad = []
 		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
@@ -2276,44 +2276,26 @@ func _test_hook(args: Array) -> void:
 		_start_run()
 		var g = game
 		await _wait(3.0)
-		g.enemies.clear(); g.room.pickups.clear()
-		for t in [["flamer", "veg:grilled"], ["freezer", "veg:frozen"], ["katana", "veg:fresh"], ["ketchup", "veg"]]:
-			g.me.weapons = [t[0]]; g.me.wi = 0
+		g.enemies.clear(); g.room.pickups.clear(); g.stats.pantry = {}
+		for wk in ["flamer", "freezer", "katana", "ketchup"]:
+			g.me.weapons = [wk]; g.me.wi = 0
 			var e = g.spawn_enemy("tomato", g.me.pos + Vector2(150, 0), true); e.state = "idle"; e.tame = true; e.hp = 1.0
 			g.damage_enemy(e, 5.0, Vector2(300, 0), false, g.me)
 			var ids = g.room.pickups.filter(func(k): return k.type == "ingredient").map(func(k): return k.id)
-			if ids.is_empty() or ids.any(func(i): return i != t[1]): bad.append("%s dropped %s, wanted %s" % [t[0], ids, t[1]])
+			if ids.is_empty() or ids.any(func(i): return i != "veg"): bad.append("%s dropped %s" % [wk, ids])
 			for k in g.room.pickups: k.t = 1.0; k.pos = g.me.pos; k.z = 0.0
 			await _wait(0.2)
 			g.room.pickups.clear()
-		if int(g.pantry().get("veg", 0)) != 8 or g.styles() != {"veg:grilled": 2, "veg:frozen": 2, "veg:fresh": 2}: bad.append("picked up: pantry %s styles %s" % [g.pantry(), g.styles()])
-		g.stats.pantry = {"veg": 4}; g.stats.styles = {"veg:grilled": 3, "veg:frozen": 1}
+		if int(g.pantry().get("veg", 0)) != 8 or g.stats.has("styles"): bad.append("picked up: pantry %s, styles kept %s" % [g.pantry(), g.stats.has("styles")])
+		if D.INFO.has("styles"): bad.append("the styles card is still there")
 		g.state = "cook"
 		menu.show_stove(true)
 		for i in 3: menu._stove_add("veg")
 		await _wait(0.4)
-		if not "rilled" in menu._stove.name.text: bad.append("stove shows %s" % menu._stove.name.text)
 		if out != "": _grab().save_png(out + "/style_stove.png")
 		var dm: float = g.me.dmg_mul
 		cook(["veg", "veg", "veg"])
-		if absf(g.me.dmg_mul - dm * 1.05) > 0.001 or g.pantry().veg != 1 or g.styles().get("veg:grilled", -1) != 0 or g.styles().get("veg:frozen", -1) != 1: bad.append("grilled pot: dmg %.3f->%.3f pantry %s styles %s" % [dm, g.me.dmg_mul, g.pantry(), g.styles()])
-		g.stats.pantry = {"veg": 3}; g.stats.styles = {"veg:frozen": 1}
-		g.state = "cook"
-		if g.pot_style(["veg", "veg", "veg"]) != "": bad.append("one frozen made a frozen pot")
-		cook(["veg", "veg", "veg"])
-		if g.styles().get("veg:frozen", -1) != 0 or g.pantry().veg != 0: bad.append("mixed pot left %s %s" % [g.pantry(), g.styles()])
-		Meta.seen = {}
-		for id in D.INFO.keys() + D.GUIDE.keys(): Meta.seen[id] = true
-		Meta.seen.erase("styles")
-		g.cards = true
-		g.drop_ingredients(g.me.pos + Vector2(200, 0), "greens:fresh", 1)
-		for f in 120:
-			await get_tree().process_frame
-			if g.state == "info": break
-		if g.state != "info" or not Meta.seen.has("styles"): bad.append("no card for styled ingredients (state %s)" % g.state)
-		await _wait(0.3)
-		if out != "": _grab().save_png(out + "/style_card.png")
-		close_info()
+		if g.pantry().veg != 5 or absf(g.me.dmg_mul - dm) > 0.001: bad.append("plain pot: pantry %s, dmg %.3f->%.3f" % [g.pantry(), dm, g.me.dmg_mul])
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("STYLE bad=", bad)
 		get_tree().quit()

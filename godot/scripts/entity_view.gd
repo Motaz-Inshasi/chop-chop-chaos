@@ -200,10 +200,8 @@ func _draw_pickup(k: Dictionary) -> void:
 			Art.draw(self, "coin", p + Vector2(0, -8 - k.z), int((t * 12 + k.seed * 3)) % 8)
 		"ingredient":
 			shadow(p, 6, 2.5)
-			var st: String = k.id.get_slice(":", 1) if ":" in k.id else ""
 			var at = p + Vector2(0, -10 - k.z + sin(t * 5 + k.seed) * 2)
-			Art.draw(self, "ing_" + k.id.get_slice(":", 0), at, 0, false, 0, Vector2.ONE, Color(D.STYLES[st].mod) if st != "" else Color.WHITE)
-			if st != "": Px.sparkle(self, at + Vector2(10, -10), 4.0 + sin(t * 6 + k.seed) * 1.5, Color(D.STYLES[st].col))   # its style's colour
+			Art.draw(self, "ing_" + k.id.get_slice(":", 0), at)   # an old save's "veg:grilled" is just veg now
 		"energy":
 			shadow(p, 6, 2.5)
 			var c = p + Vector2(0, -9 - k.z + sin(t * 5 + k.seed) * 2)

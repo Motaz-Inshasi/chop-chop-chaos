@@ -159,7 +159,7 @@ class Enemy:
 	var fling_hit = {}
 	var salt = 0         # Salt & Pepper Duo: salt grains waiting for the pepper
 	var chill_n = 0      # Freezer Burn: hits toward freezing solid
-	var hit_w = ""       # the weapon in the hand of whoever hit it last (game._kill_style)
+	var hit_w = ""       # the weapon in the hand of whoever hit it last (mythic awakening)
 	var spore_t = 0.0    # Spore Puffer: infected
 	var spore_dps = 0.0
 	var spore_tick = 0.0
@@ -726,7 +726,6 @@ func _unseen() -> String:
 		if e.state == "spawn": continue
 		ids.append(e.type)
 		if e.elite: ids.append("elite")
-	if room.pickups.any(func(k): return k.type == "ingredient" and ":" in k.id): ids.append("styles")
 	if _inside(me.pos, me.r):   # in the room proper, where its things are in view
 		if room.type == "shop": ids += ["shop", "slot"]
 		if room.type == "secret": ids.append("secret")
@@ -1033,27 +1032,6 @@ func drop_coins(p: Vector2, n: int) -> void:
 func pantry() -> Dictionary:
 	if not stats.has("pantry"): stats.pantry = {}
 	return stats.pantry
-
-## How a chopped veggie's ingredient comes out (D.STYLES): frozen, grilled (burning or a fire weapon), fresh (a blade).
-func _kill_style(e: Enemy) -> String:
-	var w: Dictionary = D.WEAPONS.get(e.hit_w, {})
-	if e.frost_t > 0 or e.chill_n > 0 or D.FROZEN_KILL.has(e.hit_w): return "frozen"
-	if e.burn_t > 0 or w.has("burn"): return "grilled"
-	if w.get("melee", false): return "fresh"
-	return ""
-
-## "<kind>:<style>" -> how many of that pantry kind are that style (never more than the pantry holds).
-func styles() -> Dictionary:
-	if not stats.has("styles"): stats.styles = {}
-	return stats.styles
-
-## The style all three of a pot can share from the pantry ("" if none).
-func pot_style(pot: Array) -> String:
-	var need = {}
-	for k in pot: need[k] = int(need.get(k, 0)) + 1
-	for s in D.STYLES:
-		if pot.size() == 3 and need.keys().all(func(k): return int(styles().get(k + ":" + s, 0)) >= need[k]): return s
-	return ""
 
 ## Only as many as that pantry shelf still has room for, counting the ones already lying here (user: they piled up when full).
 func drop_ingredients(p: Vector2, id: String, n: int) -> void:
@@ -2002,7 +1980,6 @@ func update_pickups(dt: float) -> void:
 						stats.cook_hint = true
 						toast_for(p, "INGREDIENT!", "Cook 3 at the stove by the exit hatch.", Color("#ffdf5a"), 3.2)
 					room.pickups.remove_at(i); pantry()[kind] = int(pantry().get(kind, 0)) + 1; sfx("pip")
-					if kind != k.id: styles()[k.id] = int(styles().get(k.id, 0)) + 1
 					add_part({"pos": k.pos + Vector2(0, -10), "type": "star", "size": 6.0, "life": 0.3, "col": Color(D.INGREDIENTS[kind].col)})
 			"energy":
 				if k.t > 0.45 and d < (260 if p.ch == "pip" else 110): k.pos = k.pos.lerp(p.pos, minf(1, dt * 9.0))
@@ -2223,14 +2200,7 @@ func cook(pot: Array) -> void:
 	for k in pot: need[k] = int(need.get(k, 0)) + 1
 	for k in need:
 		if int(pantry().get(k, 0)) < need[k]: return
-	var style = pot_style(pot)
-	for k in need:
-		pantry()[k] = int(pantry()[k]) - need[k]
-		if style != "": styles()[k + ":" + style] = int(styles()[k + ":" + style]) - need[k]
-		var over = D.STYLES.keys().reduce(func(a, s): return a + int(styles().get(k + ":" + s, 0)), 0) - int(pantry()[k])
-		for s in D.STYLES:   # plain ones go in the pot first; if it needed more, styled ones make up the rest
-			var take = mini(over, int(styles().get(k + ":" + s, 0)))
-			if take > 0: styles()[k + ":" + s] = int(styles()[k + ":" + s]) - take; over -= take
+	for k in need: pantry()[k] = int(pantry()[k]) - need[k]
 	state = "play"
 	var dish: Dictionary = D.dish_for(pot)
 	var od: Dictionary = stats.get("order", {})
@@ -2242,23 +2212,15 @@ func cook(pot: Array) -> void:
 	var fresh: bool = Meta.cooked(dish.id)   # a new page in the Cookbook
 	if fresh: sfx("ready")
 	var said: String = dish.desc if dish.id != "stew" else ["Surprise: +4% damage.", "Surprise: +4% fire rate.", "Surprise: +3% move speed.", "Surprise: 1 heart healed."][stew]
-	if style != "": said += "   %s: %s." % [D.STYLES[style].name, D.STYLES[style].bonus]
 	for p in players:
 		_eat(p, dish.id, stew)
-		if style != "": _eat_style(p, style)
 		if served: p.hp = mini(p.max_hp, p.hp + 2)
 		p.buffs.append(dish.id)
-		toast_for(p, ((D.STYLES[style].name + " ") if style != "" else "").to_upper() + dish.name.to_upper() + "!", said + ("   New recipe! +%d ★" % Meta.COOK_STARS if fresh and p == me else ""), Color("#ffdf5a"), 3.2)
+		toast_for(p, dish.name.to_upper() + "!", said + ("   New recipe! +%d ★" % Meta.COOK_STARS if fresh and p == me else ""), Color("#ffdf5a"), 3.2)
 	if room.stove:
 		for i in 10: puff(Vector2(room.stove.x + rng.randf_range(-16, 16), room.stove.y - 40), Color.WHITE, 1.2)
 		if served: float_text(Vector2(room.stove.x + 60, room.stove.y - 110), "ORDER UP!  +%d" % D.ORDER_TIPS, Color("#ffdf5a"), 1.8, 22); sfx("coin")
 	sfx("buff"); save_run()
-
-func _eat_style(p: Player, style: String) -> void:
-	match style:
-		"grilled": p.dmg_mul *= 1.05
-		"frozen": p.max_energy += 30.0; p.energy = minf(p.max_energy, p.energy + 30.0)
-		"fresh": p.hp = mini(p.max_hp, p.hp + 2)
 
 func _eat(p: Player, id: String, stew: int) -> void:
 	match id:
@@ -3565,8 +3527,7 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	_story_kill(e)
 	var ing: String = D.INGREDIENT_OF.get(e.type, "")
 	if ing != "" and opened >= D.OPEN_AT.cook and (e.elite or rng.randf() < D.INGREDIENT_DROP):
-		var st = _kill_style(e)
-		drop_ingredients(e.pos, ing + (":" + st if st != "" else ""), 2 if e.elite else 1)
+		drop_ingredients(e.pos, ing, 2 if e.elite else 1)
 	combo += 1; combo_t = D.COMBO_TIME + perk("combo"); stats.combo = maxi(int(stats.get("combo", 0)), combo)
 	_combo_payout()
 	match e.type:
