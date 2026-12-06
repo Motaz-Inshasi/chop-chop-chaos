@@ -1574,5 +1574,189 @@
   "oy": 11,
   "frames": 1,
   "fps": 6
+ },
+ "perk_holster": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_sharpen": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_ladle": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_saver": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_apron": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_recipe": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_lunch": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_mitts": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_second": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_knives": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_hands": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_chili": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_portion": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_splash": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_heavy": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_charge": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_warm": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_shoes": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_lasting": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_treats": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_vip": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_hunter": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "perk_reckless": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
  }
 }

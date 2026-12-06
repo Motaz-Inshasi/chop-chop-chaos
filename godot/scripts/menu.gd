@@ -1397,10 +1397,29 @@ func show_pause() -> void:
 	var v = _column(12)
 	v.add_child(label("Paused", 44, TOMATO, 10))
 	var pk: Dictionary = main.game.stats.get("perks", {})
-	if pk.size():
-		var names = []
-		for id in pk: names.append(D.PERKS[id].name + (" x%d" % pk[id] if int(pk[id]) > 1 else ""))
-		var pl = label("Perks: " + ",  ".join(names), 14, MUSTARD, 4); pl.custom_minimum_size.x = 480; v.add_child(pl)
+	if pk.size():   # the perks taken, each as its picture; tap one to read what it does
+		var info = label("Your perks: tap one to see what it does.", 14, MUSTARD, 4); info.custom_minimum_size.x = 520
+		var flow = HFlowContainer.new(); flow.alignment = FlowContainer.ALIGNMENT_CENTER; flow.custom_minimum_size.x = 520
+		flow.add_theme_constant_override("h_separation", 6); flow.add_theme_constant_override("v_separation", 6)
+		v.add_child(flow); v.add_child(info)
+		for id in pk:
+			var d: Dictionary = D.PERKS[id]
+			var n = int(pk[id])
+			var b = Button.new(); b.custom_minimum_size = Vector2(60, 60); b.focus_mode = Control.FOCUS_ALL
+			for st in ["normal", "hover", "pressed", "focus"]:
+				var sb = Art.box(); sb.bg_color = CREAM.darkened(0.08) if st == "pressed" else CREAM
+				sb.border_color = MUSTARD if st == "focus" else Color(D.PERK_TIERS[d.tier].col); sb.set_border_width_all(4); sb.set_corner_radius_all(6)
+				b.add_theme_stylebox_override(st, sb)
+			var cc = CenterContainer.new(); cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cc.add_child(_perk_pic(d.icon, Vector2(44, 44))); b.add_child(cc)
+			if n > 1:
+				var cl = label("x%d" % n, 11, INK, 0); cl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				cl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 4)
+				cl.grow_horizontal = Control.GROW_DIRECTION_BEGIN; cl.grow_vertical = Control.GROW_DIRECTION_BEGIN; b.add_child(cl)
+			var say = func(): info.text = "%s%s:  %s" % [d.name, " x%d" % n if n > 1 else "", d.desc]
+			b.pressed.connect(say); b.focus_entered.connect(say)
+			b.set_meta("perk", id)
+			flow.add_child(b)
 	var res = button("Resume", TOMATO, 28); v.add_child(res); res.pressed.connect(main.toggle_pause)
 	if main.game.tut_step >= 0:
 		var sk = button("Skip tutorial", MUSTARD, 20, INK); v.add_child(sk); sk.pressed.connect(main.skip_tutorial)

@@ -905,6 +905,18 @@ func _test_hook(args: Array) -> void:
 		g.room.locked = false
 		_set_paused(true)
 		await _wait(0.6)
+		# every perk has its own picture, and the pause screen shows the ones taken; a tap reads it out
+		var icons = D.PERKS.keys().map(func(id): return D.PERKS[id].icon)
+		for id in D.PERKS:
+			if D.PERKS[id].icon != "perk_" + id or not Art.px_raw.has(D.PERKS[id].icon) or icons.count(D.PERKS[id].icon) != 1: bad.append("%s has no picture of its own" % id)
+		var pbs = menu.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("perk"))
+		if pbs.size() != g.stats.perks.size(): bad.append("pause shows %d perks of %d" % [pbs.size(), g.stats.perks.size()])
+		var mb = pbs.filter(func(b): return b.get_meta("perk") == "mitts")
+		if mb.is_empty(): bad.append("no Oven Mitts on the pause screen")
+		else:
+			mb[0].pressed.emit()
+			if menu.find_children("*", "Label", true, false).filter(func(l): return D.PERKS.mitts.desc in l.text).is_empty(): bad.append("tapping a perk did not say what it does")
+		await _wait(0.2)
 		_grab().save_png(out + "/pause.png")
 		print("PERK bad=", bad, " offered=", r3, " first=", first)
 		get_tree().quit()
