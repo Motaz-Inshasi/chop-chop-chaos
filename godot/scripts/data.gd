@@ -559,6 +559,7 @@ const QUIPS_LOSE = ["The broccoli sends its regards.", "Back to dish duty.", "Ev
 const BOSS_DPS_CAP = 0.045
 # Each kitchen is 3 floors: 2 normal floors that end at an exit hatch, then a 3rd floor with the boss.
 const FLOORS_PER_KITCHEN = 3
+const PERK_EVERY = 2   # a perk on the way out of floors 2, 4, 6 ... 14: 7 in a whole run
 
 # Combo: veggies chopped in a chain, each within COMBO_TIME of the last. Reaching a tier pays out once per chain
 # (past the last tier, every 25 more pays it again).

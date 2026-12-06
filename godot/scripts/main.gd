@@ -853,6 +853,18 @@ func _test_hook(args: Array) -> void:
 		var g = game
 		var r3 = g.roll_perks(3)
 		if r3.size() != 3 or r3[0] == r3[1] or r3[1] == r3[2] or r3[0] == r3[2]: bad.append("roll %s" % [r3])
+		var perk_at = []   # 7 a run, every 2nd floor (the last boss ends the run, no hatch)
+		for f in D.THEMES.size() * D.FLOORS_PER_KITCHEN - 1:
+			g.fi = f / D.FLOORS_PER_KITCHEN; g.floor_n = f % D.FLOORS_PER_KITCHEN
+			if g.perk_floor(): perk_at.append(f + 1)
+		if perk_at != [2, 4, 6, 8, 10, 12, 14]: bad.append("perks after floors %s" % [perk_at])
+		g.start_floor(0, 0)
+		await _wait(0.4)
+		g.room.hatch = {"x": g.me.pos.x, "y": g.me.pos.y, "t": 1.0, "used": false}
+		g.me.inp.use = true
+		await _wait(0.3)
+		if g.state == "perk": bad.append("a perk after floor 1")
+		await _wait(1.5)
 		g.start_floor(0, 1)
 		await _wait(0.4)
 		g.room.hatch = {"x": g.me.pos.x, "y": g.me.pos.y, "t": 1.0, "used": false}

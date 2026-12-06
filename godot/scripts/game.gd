@@ -1754,7 +1754,9 @@ func _do_interact(p: Player, a: Dictionary) -> void:
 	elif a.kind == "slot": spin_slot()
 	elif a.kind == "stove": open_stove(p)
 	elif a.kind == "hatch" and room.hatch and not room.hatch.used:
-		room.hatch.used = true; open_perks()   # a perk on the way out of every normal floor
+		room.hatch.used = true
+		if perk_floor(): open_perks()   # a perk on the way out of every 2nd floor (7 in a whole run)
+		else: next_floor()
 	elif a.kind == "station": station_opened.emit(a.id)
 
 ## Altar: pay the pact's price, get its gift. Heart prices need a heart to spare; greed needs 30 tips.
@@ -2133,7 +2135,11 @@ func roll_perks(n: int) -> Array:
 				break
 	return out
 
-## The hatch after a kitchen's 2nd and 4th floor: pick a perk (the host picks for a co-op team), then go down.
+## Floors count 1..15 across the run; the hatch out of every D.PERK_EVERY-th one offers a perk (user: 7 a run, spread evenly).
+func perk_floor() -> bool:
+	return (fi * D.FLOORS_PER_KITCHEN + floor_n + 1) % D.PERK_EVERY == 0
+
+## The hatch out of a perk floor: pick a perk (the host picks for a co-op team), then go down.
 func open_perks() -> void:
 	perk_opts = roll_perks(3)
 	if perk_opts.is_empty():
