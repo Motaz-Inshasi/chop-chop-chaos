@@ -359,6 +359,7 @@ const INGREDIENT_OF = {"tomato": "veg", "onion": "veg", "carrot": "veg", "brocco
 const ORDER_TIPS = 10   # a ghost customer's order cooked on its floor (game.stats.order): tips, and a heart for everyone
 const INGREDIENT_DROP = 0.35   # chance a chopped veggie drops one; elites always drop two, bosses three
 const CRATE_INGREDIENT = 0.4   # chance a broken crate or sack drops one, mostly of a kind this kitchen's veggies don't drop
+const DISH_REPEAT = [1.0, 0.5, 0.25]   # a dish's bonus the 1st, 2nd, 3rd+ time the same chef eats it in a run
 const PANTRY_MAX = 9           # of each kind
 # What 3 ingredients cook into at a stove (the order in the pot doesn't matter). Every dish is a small bonus for the rest
 # of the run: there is a stove on every normal floor, so they add up. Any other mix is Mystery Stew (the last entry).

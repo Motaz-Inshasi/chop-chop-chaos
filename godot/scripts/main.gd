@@ -2048,7 +2048,7 @@ func _test_hook(args: Array) -> void:
 					await _wait(4.0)
 					if g.stats.coins - c0 < 3: bad.append("peep fetched %d of 3 coins" % (g.stats.coins - c0))
 				"whisk", "buzz":
-					var e = _test_veg(c + Vector2(150 if id == "whisk" else 260, -20))
+					var e = _test_veg(c + Vector2(150, -20))   # close enough that a random pillar is rarely in the way
 					e.tame = true
 					await _wait(3.0)
 					if e.hp >= e.max_hp: bad.append(id + " never hit the veggie")
@@ -2308,6 +2308,22 @@ func _test_hook(args: Array) -> void:
 		var dm: float = g.me.dmg_mul
 		cook(["veg", "veg", "veg"])
 		if g.pantry().veg != 5 or absf(g.me.dmg_mul - dm) > 0.001: bad.append("plain pot: pantry %s, dmg %.3f->%.3f" % [g.pantry(), dm, g.me.dmg_mul])
+		# the same dish again does less: half, then a quarter; soup's extra half heart only the first time
+		var mh: int = g.me.max_hp
+		g.state = "cook"; cook(["veg", "veg", "veg"])
+		if g.me.max_hp != mh: bad.append("a second soup added a heart (%d -> %d)" % [mh, g.me.max_hp])
+		g.stats.pantry["protein"] = 9
+		var gains = []
+		for i in 3:
+			var d0: float = g.me.dmg_mul
+			g.state = "cook"; cook(["protein", "protein", "protein"])
+			gains.append(snappedf(g.me.dmg_mul / d0 - 1.0, 0.0001))
+		if gains != [0.08, 0.04, 0.02]: bad.append("mixed grill gains %s" % [gains])
+		g.state = "cook"; menu.show_stove(true)
+		for i in 3: menu._stove_add("protein")
+		await _wait(0.2)
+		if not "quarter" in menu._stove.desc.text: bad.append("the stove did not warn: %s" % menu._stove.desc.text)
+		g.state = "play"; menu.hide_all()
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("STYLE bad=", bad)
 		get_tree().quit()

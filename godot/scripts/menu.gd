@@ -1312,7 +1312,7 @@ x%d" % [D.INGREDIENTS[id].name, left], 13, INK, 0))
 		_stove.name.text = "Add %d more" % (3 - _pot.size()); _stove.desc.text = " "
 	else:
 		var d: Dictionary = D.dish_for(_pot)
-		if Meta.cookbook.has(d.id): _stove.name.text = d.name; _stove.desc.text = d.desc
+		if Meta.cookbook.has(d.id): _stove.name.text = d.name; _stove.desc.text = d.desc + main.game.dish_note(main.game.me, d.id)
 		else: _stove.name.text = "??? A new recipe"; _stove.desc.text = "Cook it to find out!  ★ %d" % Meta.COOK_STARS
 	_stove.cook.disabled = _pot.size() < 3
 

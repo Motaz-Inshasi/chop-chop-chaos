@@ -2213,35 +2213,52 @@ func cook(pot: Array) -> void:
 	if fresh: sfx("ready")
 	var said: String = dish.desc if dish.id != "stew" else ["Surprise: +4% damage.", "Surprise: +4% fire rate.", "Surprise: +3% move speed.", "Surprise: 1 heart healed."][stew]
 	for p in players:
+		var note = dish_note(p, dish.id)
 		_eat(p, dish.id, stew)
 		if served: p.hp = mini(p.max_hp, p.hp + 2)
 		p.buffs.append(dish.id)
-		toast_for(p, dish.name.to_upper() + "!", said + ("   New recipe! +%d ★" % Meta.COOK_STARS if fresh and p == me else ""), Color("#ffdf5a"), 3.2)
+		toast_for(p, dish.name.to_upper() + "!", said + note + ("   New recipe! +%d ★" % Meta.COOK_STARS if fresh and p == me else ""), Color("#ffdf5a"), 3.2)
 	if room.stove:
 		for i in 10: puff(Vector2(room.stove.x + rng.randf_range(-16, 16), room.stove.y - 40), Color.WHITE, 1.2)
 		if served: float_text(Vector2(room.stove.x + 60, room.stove.y - 110), "ORDER UP!  +%d" % D.ORDER_TIPS, Color("#ffdf5a"), 1.8, 22); sfx("coin")
 	sfx("buff"); save_run()
 
+## The same dish cooked again does less (user): D.DISH_REPEAT by how many times this chef ate it this run.
+## Healing and refills stay whole; the extra half heart of Tomato Soup and Custard Pudding comes the first time only.
+func dish_strength(p: Player, id: String) -> float:
+	return D.DISH_REPEAT[mini(p.buffs.count(id), D.DISH_REPEAT.size() - 1)]
+
+## What the stove and the toast add when a dish was cooked before ("" the first time).
+func dish_note(p: Player, id: String) -> String:
+	var n: int = p.buffs.count(id)
+	if n == 0: return ""
+	var heart = "  No extra heart." if id in ["tomato_soup", "pudding"] else ""
+	return ("   Cooked before: half as strong." if n == 1 else "   Cooked %d times: a quarter as strong." % n) + heart
+
 func _eat(p: Player, id: String, stew: int) -> void:
+	var k: float = dish_strength(p, id)
+	var first: bool = p.buffs.count(id) == 0
 	match id:
-		"tomato_soup": p.max_hp += 1; p.hp = mini(p.max_hp, p.hp + 2)
-		"green_salad": p.speed *= 1.06
-		"mixed_grill": p.dmg_mul *= 1.08
-		"layer_cake": p.max_energy += 40.0; p.energy = p.max_energy
-		"inferno_chili": p.dmg_mul *= 1.12; p.max_hp = maxi(2, p.max_hp - 1); p.hp = mini(p.hp, p.max_hp)
-		"salsa": p.rate_mul *= 1.06
-		"ramen": p.hp = mini(p.max_hp, p.hp + 2); p.speed *= 1.03; p.dmg_mul *= 1.03
-		"stir_fry": p.rate_mul *= 1.08
-		"bbq": p.dmg_mul *= 1.1
-		"kimchi": p.dash_cd_max *= 0.88
-		"taco": p.bullet_scale *= 1.1
-		"pudding": p.max_hp += 1; p.hp += 1
-		"matcha": p.max_energy += 30.0; p.rate_mul *= 1.03
+		"tomato_soup": p.max_hp += 1 if first else 0; p.hp = mini(p.max_hp, p.hp + 2)
+		"green_salad": p.speed *= 1.0 + 0.06 * k
+		"mixed_grill": p.dmg_mul *= 1.0 + 0.08 * k
+		"layer_cake": p.max_energy += 40.0 * k; p.energy = p.max_energy
+		"inferno_chili": p.dmg_mul *= 1.0 + 0.12 * k; p.max_hp = maxi(2, p.max_hp - 1); p.hp = mini(p.hp, p.max_hp)
+		"salsa": p.rate_mul *= 1.0 + 0.06 * k
+		"ramen": p.hp = mini(p.max_hp, p.hp + 2); p.speed *= 1.0 + 0.03 * k; p.dmg_mul *= 1.0 + 0.03 * k
+		"stir_fry": p.rate_mul *= 1.0 + 0.08 * k
+		"bbq": p.dmg_mul *= 1.0 + 0.1 * k
+		"kimchi": p.dash_cd_max *= 1.0 - 0.12 * k
+		"taco": p.bullet_scale *= 1.0 + 0.1 * k
+		"pudding":
+			if first: p.max_hp += 1; p.hp += 1
+			else: p.hp = mini(p.max_hp, p.hp + 1)
+		"matcha": p.max_energy += 30.0 * k; p.rate_mul *= 1.0 + 0.03 * k
 		_:   # Mystery Stew
 			match stew:
-				0: p.dmg_mul *= 1.04
-				1: p.rate_mul *= 1.04
-				2: p.speed *= 1.03
+				0: p.dmg_mul *= 1.0 + 0.04 * k
+				1: p.rate_mul *= 1.0 + 0.04 * k
+				2: p.speed *= 1.0 + 0.03 * k
 				_: p.hp = mini(p.max_hp, p.hp + 2)
 
 func open_recipes() -> void:
