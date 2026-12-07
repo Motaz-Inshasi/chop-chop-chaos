@@ -493,8 +493,6 @@ func _draw_station(s: Dictionary) -> void:
 	else: Art.draw(self, "station_" + s.id, p)
 	var info: Dictionary = D.STATION_INFO[s.id]
 	text(p + Vector2(0, -84 if s.id == "wardrobe" else -76), info.name.to_upper(), 12, Color(info.col), 3)
-	if s.id == "bench" and Meta.craft != "":
-		Art.draw(self, "weapon_" + Meta.craft, p + Vector2(-14, -36 + sin(game.t * 3) * 3), 0, false, 0, Vector2(0.8, 0.8))
 
 func _draw_stove(sv: Dictionary) -> void:
 	var t: float = game.t

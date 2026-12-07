@@ -97,6 +97,7 @@ static func make_floor(fi: int, rng: RandomNumberGenerator, boss_floor = true, o
 	while rooms.size() < want and guard < 4000:
 		guard += 1
 		var base: Room = rooms[rng.randi_range(0, rooms.size() - 1)]
+		if base == start: continue   # one way out of the start room: the chef lands and walks one way (user)
 		var dk: String = DIRS.keys()[rng.randi_range(0, 3)]
 		var n: Vector2i = Vector2i(base.gx, base.gy) + DIRS[dk]
 		if map.has(n): continue

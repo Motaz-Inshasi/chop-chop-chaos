@@ -737,6 +737,7 @@ func _test_hook(args: Array) -> void:
 						if not dist.has(r0.doors[dd]): dist[r0.doors[dd]] = dist[r0] + 1; q.append(r0.doors[dd])
 				var goal = rs.filter(func(r): return r.type in ["exit", "boss"])
 				if goal.size() != 1 or dist[goal[0]] < D.EXIT_DIST: bad.append("kitchen %d: exit %s rooms in" % [f + 1, goal.map(func(r): return dist[r])])
+				if st0.doors.size() != 1: bad.append("kitchen %d: %d ways out of the start" % [f + 1, st0.doors.size()])
 				for dd in st0.doors:
 					if st0.doors[dd].type != "combat": bad.append("kitchen %d: a %s next to the start" % [f + 1, st0.doors[dd].type])
 				for ty in ["shop", "treasure"]:
@@ -1323,6 +1324,11 @@ func _test_hook(args: Array) -> void:
 		var bhp: float = g.boss.hp
 		Bosses.damage(g, 4.0, false)
 		if g.boss.glaze_t <= 0 or bhp - g.boss.hp < 4.0 * D.GLAZE_DMG - 0.01: bad.append("boss glaze: %s dmg %s" % [g.boss.glaze_t, bhp - g.boss.hp])
+		var w0 = g.me.weapons.duplicate(); var wi0: int = g.me.wi   # a mythic wakes from boss damage too (user: kills alone never did it)
+		g.me.weapons = ["mirror"]; g.me.wi = 0; g.me.wake = 0.0; g.me.wake_t = 0.0; g.boss.recent = 0.0
+		Bosses.damage(g, g.boss.max_hp * 0.02, false, true, g.me)
+		if g.me.wake <= 0.0: bad.append("boss damage did not feed the mythic awakening")
+		g.me.weapons = w0; g.me.wi = wi0; g.me.wake = 0.0
 		leave_to_title()
 		Meta.unlocked["coco"] = true
 		menu.sel = "coco"; menu.show_chars("")
@@ -2101,6 +2107,22 @@ func _test_hook(args: Array) -> void:
 		await _swipe(_mid_cell(sc), -300)
 		var top = int(sc.get_v_scroll_bar().max_value - sc.get_v_scroll_bar().page)   # as far down as it goes
 		if sc.scroll_vertical < mini(250, top): bad.append("the weapon grid didn't scroll under a finger (%d of %d)" % [sc.scroll_vertical, top])
+		# a tap leaves the list where it was, and no description, long or short, reshapes the page (user)
+		var y0: int = sc.scroll_vertical
+		await _swipe(_mid_cell(sc), 0)
+		await _wait(0.2)
+		if absi(sc.scroll_vertical - y0) > 40: bad.append("a tap moved the codex list (%d to %d)" % [y0, sc.scroll_vertical])
+		var kc = Meta.codex; Meta.codex = {}
+		for k in D.WEAPONS: Meta.codex[k] = 1
+		var r0: Rect2 = sc.get_global_rect()
+		var moved = []
+		for k in D.WEAPONS:
+			menu._codex_show(k)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if not sc.get_global_rect().is_equal_approx(r0): moved.append(k)
+		Meta.codex = kc
+		if moved.size(): bad.append("these descriptions reshape the codex: %s" % [moved.slice(0, 6)])
 		await _swipe(_mid_cell(sc), 120)
 		if sc.scroll_vertical > 200: bad.append("the grid didn't scroll back up (%d)" % sc.scroll_vertical)
 		sc.scroll_vertical = 100000
@@ -2108,6 +2130,20 @@ func _test_hook(args: Array) -> void:
 		var last: Control = sc.get_child(0).get_child(-1)
 		if not sc.get_global_rect().grow(1).encloses(last.get_global_rect()): bad.append("the last weapon can't be scrolled into view")
 		_grab().save_png(out + "/codex_bottom.png")
+		# building at the workbench keeps the list where it was (user: it jumped back to the top)
+		var craft0 = Meta.craft; Meta.craft = ""; Meta.stars = 99999
+		menu.show_workbench()
+		await _wait(0.5)
+		var wsc: ScrollContainer = menu.find_children("*", "ScrollContainer", true, false)[0]
+		wsc.scroll_vertical = 200
+		await _wait(0.1)
+		var wy: int = wsc.scroll_vertical
+		menu._build("drone")
+		await _wait(0.3)
+		wsc = menu.find_children("*", "ScrollContainer", true, false)[0]
+		if Meta.craft != "drone" or absi(wsc.scroll_vertical - wy) > 40: bad.append("building: craft %s, list %d to %d" % [Meta.craft, wy, wsc.scroll_vertical])
+		_grab().save_png(out + "/bench_built.png")
+		Meta.craft = craft0
 		# five taps on the logo open the Test Kitchen; its grid and perk list scroll too, and a swipe doesn't take the weapon it started on
 		leave_to_title()
 		await _wait(0.3)
@@ -2761,9 +2797,20 @@ func _test_hook(args: Array) -> void:
 		p.iframes = 0.0
 		g.hurt_player(p, 1, p.pos + Vector2(10, 0))
 		if p.ult > 0.0: bad.append("a hit charged the ult: %s" % p.ult)
-		var locked0 = g.room.locked; g.room.locked = true
-		Ults.update(g, p, 1.0)
-		g.room.locked = locked0
+		g.enemies.clear()
+		Ults.update(g, p, 1.0)   # no veggie around: it charges all the same
+		e = _test_veg(at); e.tame = true
+		var ch0 = p.ch; var ult0: float = p.ult
+		for uc in D.CHAR_ORDER:   # every chef's ult charges again once it's over (user: Brutus's never did)
+			p.ch = uc; p.ult = 1.0; p.ult_t = 0.0; p.ult_kind = ""; p.ult_seq = null
+			e.hp = 500.0
+			Ults.activate(g, p)
+			for f in 200:
+				if p.ult_seq != null: Ults.omakase_tick(g, p, 0.1)
+				else: Ults.update(g, p, 0.1)
+			if p.ult <= 0.0: bad.append("%s's ult did not charge after use (ult_t %.1f kind %s seq %s)" % [uc, p.ult_t, p.ult_kind, p.ult_seq != null])
+		g.turrets.clear(); p.ch = ch0; p.ult = ult0; p.ult_t = 0.0; p.ult_kind = ""; p.ult_seq = null
+		g.enemies.clear()
 		if absf(p.ult * D.CHARS[p.ch].ult_cost - D.ULT_FIGHT * pow(1.25, g.perk("charge"))) > 0.001: bad.append("a second of fighting gave %s pts" % (p.ult * D.CHARS[p.ch].ult_cost))
 		var was = p.ch
 		p.ch = "nonna"; p.ult = 1.0; p.iframes = 0.0
@@ -4046,6 +4093,12 @@ func _test_hook(args: Array) -> void:
 		g.banner = null
 		g.room.pickups.append(g._pickup("weapon", "phoenix", at + Vector2(0, 60)))
 		if g.banner != null: bad.append("the same legendary was revealed twice")
+		g.me.weapons = ["dragon"]; g.me.wi = 0   # held from the start, never revealed: swapping it out drops it with no slow-mo (user)
+		while g.me.weapons.size() < g.max_weapons(g.me): g.me.weapons.append("cutter")
+		g.me.wi = 0; g.hitstop = 0.0
+		g.equip_weapon(g.me, "fork")
+		if g.banner != null or g.hitstop > 0.0: bad.append("a dropped legendary got the reveal moment again")
+		g.room.pickups = g.room.pickups.filter(func(q): return q.id != "dragon")
 		g.room.pickups.append(g._pickup("weapon", "katana", at + Vector2(-180, 0)))
 		if g.banner == null or g.banner.title != "MYTHIC!": bad.append("no mythic moment")
 		await _wait(0.35)
@@ -4215,6 +4268,12 @@ func _test_hook(args: Array) -> void:
 		await _wait(2.0)
 		_grab().save_png(out + "/rare_gingerbread.png")
 		if allies.call("house") == 0: bad.append("gingerbread: no house")
+		for k in 3: g.ally(p, p.pos + Vector2(200, 0), "house", D.WEAPONS.gingerbread.house)   # same spot: they step apart, up to 4 (user saw only 2)
+		var hs = g.turrets.filter(func(q): return q.get("look", "") == "house")
+		if hs.size() != 4: bad.append("gingerbread: %d houses" % hs.size())
+		for a in hs.size():
+			for c in range(a + 1, hs.size()):
+				if hs[a].pos.distance_to(hs[c].pos) < 20: bad.append("gingerbread: two houses stacked")
 		# Dragon Chili Breath: enough fire and a dragon's fireball roars out
 		g.enemies.clear(); g.pbul.clear(); g.turrets.clear(); g.texts.clear(); p.pos = home
 		p.weapons = ["dragon"]; p.wi = 0; p.heat_n = 0
@@ -4222,6 +4281,16 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.25)
 		_grab().save_png(out + "/rare_dragon.png")
 		if not g.pbul.any(func(b): return b.w.has("giant") and b.key == "dragon"): bad.append("dragon chili: no fireball")
+		# a Mirror Glaze Beam kill counts toward its awakening (its beam hits as dot, which once left it out)
+		g.enemies.clear(); g.pbul.clear(); p.pos = home; p.weapons = ["mirror"]; p.wi = 0; p.wake = 0.0; p.wake_t = 0.0; p.aim = 0.0
+		var mk = tvegs.call(1, g.muzzle(p) + Vector2(150, 0), Vector2.ZERO)[0]
+		mk.hp = 0.01
+		for f in 10:
+			if mk.dead: break
+			mk.pos = g.muzzle(p) + Vector2(150, mk.r); p.aim = 0.0
+			g.fire_weapon(p); p.fire_cd = 0.0
+			await get_tree().process_frame
+		if not mk.dead or p.wake <= 0.0: bad.append("mirror kill: dead %s, wake %.3f" % [mk.dead, p.wake])
 		# Mythic awakening: the 25th kill with a mythic wakes it for 10 seconds
 		g.enemies.clear(); g.pbul.clear(); g.turrets.clear(); g.texts.clear(); g.banner = null; p.pos = home
 		p.weapons = ["katana"]; p.wi = 0; p.wake = 1.0 - 1.0 / D.WAKE_KILLS

@@ -137,6 +137,7 @@ class Enemy:
 	var burn_tick = 0.0
 	var cleave_cd = 0.0
 	var stun_t = 0.0     # dizzy: no AI, no contact damage
+	var calm_t = 0.0     # no biting yet (a mimic just revealed right next to the chef)
 	var charm_t = 0.0    # fights other veggies
 	var pup_n = 0        # Puppet Master Ladle: strings tied so far
 	var strung = false   # ...cut loose to join a chef (its kill leaves no halves)
@@ -1868,6 +1869,7 @@ func equip_weapon(p: Player, id: String) -> void:
 	else:
 		var old: String = p.weapons[p.wi]
 		p.weapons[p.wi] = id
+		rare_seen[old] = true   # a weapon the chef already held is no surprise: no slow-mo when it hits the floor
 		room.pickups.append(_pickup("weapon", old, p.pos + Vector2(rng.randf_range(-10, 10), 12), 220.0, Vector2(rng.randf_range(-80, 80), rng.randf_range(40, 90)), 8.0))
 	sfx("equip"); float_text(p.pos + Vector2(0, -88), d.name.to_upper() + "!", col, 1.5, 20)
 	for i in 12: add_part({"pos": p.pos + Vector2(0, -24), "vel": Vector2(rng.randf_range(-150, 150), rng.randf_range(-150, 60)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.5, "col": col, "drag": 3.0})
@@ -1916,7 +1918,7 @@ func _luck() -> float:
 func _mimic_reveal(ch: Dictionary) -> void:
 	room.chest = null
 	var e = spawn_enemy("mimic", Vector2(ch.x, ch.y + 4))
-	e.state = "idle"; e.cd = 1.2; e.pop_t = 0.3
+	e.state = "idle"; e.cd = 1.2; e.pop_t = 0.3; e.calm_t = 1.0   # (user: it always bit half a heart the moment it was found)
 	room.locked = true; room.lock_t = 0.0; room.ambush = true
 	sfx("roar"); add_shake(8); buzz_all(90)
 	float_text(Vector2(ch.x, ch.y - 74), "IT'S A MIMIC!", Color("#ff6a5e"), 1.5, 26)
@@ -2459,6 +2461,10 @@ func ally(p: Player, at: Vector2, look: String, cfg: Dictionary) -> void:
 		for q in mine:
 			if q.t < old.t: old = q
 		turrets.erase(old)
+	var at0 = at
+	for k in 8:   # two blasts on one veggie would stack two helpers in one spot: step this one aside
+		if not mine.any(func(q): return q in turrets and q.pos.distance_to(at) < 30): break
+		at = at0 + Vector2.from_angle(rng.randf() * TAU) * (36 + 10 * k)
 	var spot: Vector2 = p.pos if room.solid(int(at.x / T), int(at.y / T)) else at   # never inside a wall
 	turrets.append({"kind": "helper", "look": look, "pos": spot, "t": cfg.life, "max": cfg.life, "cd": 0.4, "recoil": 0.0, "owner": p, "ang": rng.randf() * TAU,
 		"still": cfg.get("still", false), "rate": cfg.rate, "shot": cfg.shot, "skin": ""})
@@ -2540,8 +2546,8 @@ func puppet_pop(tt: Dictionary) -> void:
 
 ## Mythic weapons wake after D.WAKE_KILLS kills with them: D.WAKE_T seconds of their awakened form (katana marks the
 ## whole room, the mirror beam splits in three and keeps bouncing, the pantry cannon fires every ingredient at once).
-func _wake_feed(p: Player) -> void:
-	p.wake = minf(1.0, p.wake + 1.0 / D.WAKE_KILLS)
+func _wake_feed(p: Player, k: float = 1.0 / D.WAKE_KILLS) -> void:
+	p.wake = minf(1.0, p.wake + k)
 	if p.wake < 1.0: return
 	p.wake = 0.0; p.wake_t = D.WAKE_T
 	sfx("mythic"); hitstop = maxf(hitstop, 0.35); add_shake(8); Haptic.buzz(120)
@@ -3408,7 +3414,8 @@ func update_enemies(dt: float) -> void:
 			continue
 		EnemyAI.run(self, e, dt * minf(0.5 if e.slow_t > 0 or e.shrink_t > 0 else 1.0, _stew_k(e.pos)), tg, dv, d)
 		if e.dead: continue
-		hurt_near(e.pos + Vector2(0, -e.r), e.r * 0.8 + 9, 1, 14)
+		e.calm_t -= dt
+		if e.calm_t <= 0: hurt_near(e.pos + Vector2(0, -e.r), e.r * 0.8 + 9, 1, 14)
 		if tg is Dictionary and e.pos.distance_to(tg.pos) < e.r + 22: _decoy_hit(tg)   # biting the cutout
 		if e.type == "onion" and rng.randf() < dt * 4: add_part({"pos": e.pos + Vector2(rng.randf_range(-6, 6), -12), "vel": Vector2(0, 20), "type": "dot", "size": 2.0, "life": 0.4, "col": Color("#7fd0ff")})
 	for i in enemies.size():
@@ -3460,9 +3467,9 @@ func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null,
 			if o != e and not o.dead and o.link_t > 0: damage_enemy(o, dmg * D.WEAPONS.fondue.link.share, Vector2.ZERO, false, owner, true)
 		_linking = false
 	if e.flash < -0.2: e.flash = 0.04 if dot else 0.09   # flash counts down past 0: at most one flash every ~0.3 s
+	if owner is Player and owner.wi < owner.weapons.size(): e.hit_w = owner.weapons[owner.wi]   # beams hit as dot too: their kills still count (Mirror Glaze Beam never woke)
 	if not dot:
 		e.hit_t = 0.12
-		if owner is Player and owner.wi < owner.weapons.size(): e.hit_w = owner.weapons[owner.wi]
 		if push.length() > 0:
 			e.cut = push
 			var kb = 0.0 if e.type == "cone" else (90.0 if (e.type == "broccoli" or e.type == "burger" or e.elite) else 170.0)

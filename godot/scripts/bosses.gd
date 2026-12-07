@@ -127,6 +127,8 @@ static func damage(g, dmg: float, crit: bool, dot = false, owner = null) -> void
 	if not b.phase2 and b.hp - eff < b.max_hp * 0.5: eff = maxf(0, b.hp - b.max_hp * 0.5 + 0.01)
 	if mult < 0.6: b.resist_t = 1.2
 	b.hp -= eff
+	if owner is Game.Player and not owner.dead and owner.wake_t <= 0 and owner.wi < owner.weapons.size() and D.WEAPONS.get(owner.weapons[owner.wi], {}).get("tier", 0) >= 5:
+		g._wake_feed(owner, eff / b.max_hp / D.WAKE_BOSS)   # a mythic wakes in a boss fight too
 	if b.flash < -0.2: b.flash = 0.03 if dot else 0.07   # at most one flash every ~0.3 s: steady fire blinks, not a white glow
 	if not dot: g.sfx("tink" if mult < 0.6 else "hit")
 	var col = Color("#b9c4d0") if mult < 0.6 else (Color("#ffa04a") if dot else Color.WHITE)

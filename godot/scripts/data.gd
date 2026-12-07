@@ -155,7 +155,7 @@ const WEAPONS = {
 	"vacuum": {"name": "Crumb Vacuum", "tier": 3, "rate": 5.0, "dmg": 0.7, "speed": 640.0, "spread": 0.0, "count": 1, "fan": 0.7, "life": 0.9, "kind": "crumb", "col": "#d8b890", "r": 5.0, "vac": {"r": 170.0, "arc": 1.3, "max": 20, "ret": 2.5}, "sfx": "", "kick": 1.0, "trait": "Hold to suck up veggie shots (and nibble veggies) in front. Let go to blow them all back."},
 	"flipper": {"name": "Pancake Flipper", "tier": 2, "rate": 1.4, "dmg": 2.6, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "swing", "col": "#e8c070", "r": 9.0, "melee": true, "swing": {"r": 90.0, "arc": 1.9}, "flip": {"t": 0.9, "mul": 1.5}, "sfx": "whir", "kick": 7.0, "trait": "Flips veggies into the air: they can't move or fight, and take 50% more damage till they land."},
 	"cooker": {"name": "Slow Cooker", "tier": 3, "rate": 0.3, "dmg": 1.7, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "pot", "col": "#c8643a", "r": 8.0, "cooker": {"r": 130.0, "life": 6.0, "max": 1, "slow": 0.35, "tick": 0.5, "dist": 150.0}, "sfx": "clang", "kick": 4.0, "trait": "Sets down a slow cooker. Veggies and their shots crawl through its steam, and simmer in it."},
-	"gingerbread": {"name": "Gingerbread Squad", "tier": 4, "rate": 1.0, "dmg": 2.0, "speed": 230.0, "spread": 0.1, "count": 2, "fan": 0.6, "life": 3.0, "kind": "gingerman", "col": "#c87a3a", "r": 8.0, "homing": 5.0, "explode": {"r": 80.0, "dmg": 3.5, "big": false}, "house": {"life": 7.0, "max": 3, "rate": 0.5, "still": true, "shot": {"key": "gingerbread", "kind": "blob", "col": "#c87a3a", "dmg": 1.3}}, "sfx": "pop", "kick": 3.0, "trait": "Two gingerbread men run at the nearest veggies and blow up in a crumbly blast. LEGEND: each blast leaves a little gingerbread house that shoots crumbs."},
+	"gingerbread": {"name": "Gingerbread Squad", "tier": 4, "rate": 1.0, "dmg": 2.0, "speed": 230.0, "spread": 0.1, "count": 2, "fan": 0.6, "life": 3.0, "kind": "gingerman", "col": "#c87a3a", "r": 8.0, "homing": 5.0, "explode": {"r": 80.0, "dmg": 3.5, "big": false}, "house": {"life": 7.0, "max": 4, "rate": 0.5, "still": true, "shot": {"key": "gingerbread", "kind": "blob", "col": "#c87a3a", "dmg": 1.3}}, "sfx": "pop", "kick": 3.0, "trait": "Two gingerbread men run at the nearest veggies and blow up in a crumbly blast. LEGEND: each blast leaves a little gingerbread house that shoots crumbs."},
 	# batch 5: kitchen tricks
 	"stinkbomb": {"name": "Stinky Cheese Bomb", "tier": 1, "rate": 0.8, "dmg": 2.0, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.6, "kind": "stinkbomb", "col": "#e8d050", "r": 9.0, "lob": {"t": 0.6, "h": 75.0, "min": 110.0, "max": 300.0, "r": 30.0}, "stink": {"r": 85.0, "t": 3.0, "dps": 0.8, "fear": 2.0, "repeat": 0.5}, "sfx": "pop", "kick": 3.0, "trait": "Lob a ripe cheese. Veggies in its stink cloud run away for 2 seconds and can't fight back."},
 	"cutter": {"name": "Cookie Cutter Shuriken", "tier": 2, "rate": 3.0, "dmg": 1.0, "speed": 620.0, "spread": 0.05, "count": 1, "life": 0.8, "kind": "cutter", "col": "#e8b070", "r": 7.0, "cutter": {"pct": 0.05, "boss": 0.004, "cap": 1.2}, "sfx": "pip", "kick": 2.0, "trait": "Spinning cookie cutters. Every hit also takes 5% of a veggie's full health: great against big ones."},
@@ -571,6 +571,7 @@ const LV_DMG = 0.25
 const LV_RATE = 0.10
 const WAKE_KILLS = 25   # Mythic weapons: kills with one to wake it...
 const WAKE_T = 10.0     # ...for this many seconds
+const WAKE_BOSS = 0.25  # ...or this share of a boss's health dealt with it (user: kills alone never woke it in a boss fight)
 const WAKE_BOUNCE = 4   # Mirror Glaze Beam awakened: extra bounces on each of its three beams
 const SOUP_HEAL = 2.5   # Golden Ladle: seconds in its soup per half heart
 const JUICE_RUSH = 4.0   # Blood Orange Juicer: seconds of double fire rate from a full glass
@@ -626,7 +627,7 @@ const PETS = {
 	"shelly": {"name": "Shelly", "what": "Turtle", "cost": 150, "col": "#6cc456", "desc": "Blocks an enemy bullet every few seconds."},
 }
 
-# Ultimate charge, in points: only time charges it, ULT_FIGHT a second while a fight is on (user: not per kill),
+# Ultimate charge, in points: only time charges it, ULT_FIGHT a second, fight or no fight (user: not per kill),
 # so the average chef (ULT_BASE) is ready every 25 s. CHARS[*].ult_cost comes from --ultbench.
 const ULT_FIGHT = 4.4
 const ULT_BASE = 110.0   # the average chef's ult_cost. Each cost = ULT_BASE x that ult's value / the average value, where value =

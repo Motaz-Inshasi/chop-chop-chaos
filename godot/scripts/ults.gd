@@ -98,7 +98,7 @@ static func update(g, p, dt: float) -> void:
 			g.add_part({"pos": p.pos + Vector2(g.rng.randf_range(-16, 16), -g.rng.randf_range(5, 50)), "vel": Vector2(g.rng.randf_range(-40, 40), g.rng.randf_range(-80, -20)), "type": "star", "size": g.rng.randf_range(3, 6), "life": 0.6, "col": Color(D.SKINS.get(p.skin, {}).get("dust", D.SPRINKLES).pick_random()), "drag": 2.0})
 		if p.ult_t <= 0:
 			p.ult_t = 0.0; p.ult_kind = ""
-	elif g.room.locked: g.add_ult(p, dt * D.ULT_FIGHT)   # a slow trickle, only while fighting
+	else: g.add_ult(p, dt * D.ULT_FIGHT)   # time alone charges it, fight or no fight (user's choice)
 
 static func pan_slam(g, p) -> void:
 	var c: Vector2 = p.pos

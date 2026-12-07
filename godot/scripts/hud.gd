@@ -618,7 +618,7 @@ func _tooltip_box(s: Vector2, a: Dictionary, key: String) -> void:
 		var si: Dictionary = D.STATION_INFO[a.id]
 		title = si.name; tcol = Color(si.col); tag = si.tag
 		body = [si.desc]
-		if a.id == "bench" and Meta.craft != "": body.append("Ready on the bench: " + D.WEAPONS[Meta.craft].name)
+		if a.id == "bench" and Meta.craft != "": body.append("Ready for your next run: " + D.WEAPONS[Meta.craft].name)
 		foot = key + "OPEN"
 	elif a.kind == "challenge":
 		var cd: Dictionary = D.CHALLENGES[g.room.challenge.kind]

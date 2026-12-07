@@ -425,7 +425,7 @@ func show_codex() -> void:
 	v.add_child(label("%d / %d found   ·   ★ %d for each new one" % [found, keys.size(), Meta.CODEX_STARS], 14, MUSTARD, 4))
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
 	var grid = _weapon_grid(h)
-	_codex_info = VBoxContainer.new(); _codex_info.custom_minimum_size = Vector2(280, 0); h.add_child(_codex_info)
+	_info_column(h)
 	var first = null
 	for k in keys:
 		var b = _codex_cell(k); grid.add_child(b)
@@ -442,6 +442,12 @@ func _weapon_grid(parent: Control) -> GridContainer:
 	var grid = GridContainer.new(); grid.columns = 10
 	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4); sc.add_child(grid)
 	return grid
+
+## The info column beside a weapon grid: as tall as the grid, and it scrolls on its own, so a long description
+## never makes the page taller and shifts everything (user).
+func _info_column(h: HBoxContainer) -> void:
+	var sc = _scroller(h, get_viewport_rect().size.y - 222); sc.custom_minimum_size.x = 292
+	_codex_info = VBoxContainer.new(); _codex_info.custom_minimum_size = Vector2(280, 0); sc.add_child(_codex_info)
 
 ## A box h tall that scrolls (under a finger too, see _input), for lists taller than the screen.
 func _scroller(parent: Control, h: float) -> ScrollContainer:
@@ -502,7 +508,7 @@ func show_workbench() -> void:
 	var keys = _weapon_order().filter(func(k): return not Meta._starters().has(k))
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
 	var grid = _weapon_grid(h)
-	_codex_info = VBoxContainer.new(); _codex_info.custom_minimum_size = Vector2(280, 0); h.add_child(_codex_info)
+	_info_column(h)
 	for k in keys: grid.add_child(_codex_cell(k, _bench_show, false))   # no hover: the pointer crosses cells on its way to Build
 	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(_home)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -525,8 +531,14 @@ func _bench_show(k: String) -> void:
 		var l = label(why, 12, MUSTARD, 3); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; _codex_info.add_child(l)
 
 func _build(k: String) -> void:
-	if Meta.craft_weapon(k): Snd.sfx("buy"); show_workbench()
-	else: Snd.sfx("deny")
+	if not Meta.craft_weapon(k):
+		Snd.sfx("deny"); return
+	Snd.sfx("buy")
+	var y: int = find_children("*", "ScrollContainer", true, false)[0].scroll_vertical
+	show_workbench()
+	await get_tree().process_frame   # the new grid needs its size before it can scroll back to where the chef was (user: it jumped to the top)
+	var sc = find_children("*", "ScrollContainer", true, false).filter(func(c): return not c.is_queued_for_deletion())
+	if sc.size(): sc[0].scroll_vertical = y
 
 func _codex_cell(k: String, show := Callable(), hover := true, all := false) -> Button:
 	var known = all or Meta.codex.has(k)
