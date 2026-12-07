@@ -1600,6 +1600,7 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 		float_text(p.pos + Vector2(0, -70), "MITTS!", Color("#cfe8ff"), 0.8, 16)
 		return true
 	p.hp -= dmg; p.iframes = 1.0; sfx("hurt"); floor_hit = true
+	if p.hp > 0: sfx("voice_%s_hurt%d" % [p.ch, 1 + rng.randi() % 2])   # the chef's own "ow" (tools/voice)
 	if p == me:
 		add_shake(9); hitstop = 0.05; hurt_flash = 0.35; Haptic.buzz(70 if p.hp > 2 else 140)
 	elif Lan.role == "host": Lan.send(["fx", "hurt", p.hp <= 2, (p.pos - src).normalized() * 320])
@@ -1617,6 +1618,7 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 		for i in 30: add_part({"pos": p.pos + Vector2(rng.randf_range(-24, 24), -rng.randf_range(0, 50)), "vel": Vector2(rng.randf_range(-60, 60), rng.randf_range(-260, -90)), "type": "ember", "size": rng.randf_range(2.5, 5), "life": rng.randf_range(0.6, 1.2), "col": Color("#ffcf3a") if i % 2 else Color("#ff6a2a"), "drag": 1.0})
 		return true
 	if p.hp <= 0:
+		sfx("voice_%s_down" % p.ch)
 		if players.size() > 1: _player_down(p)
 		else: game_over()
 	return true

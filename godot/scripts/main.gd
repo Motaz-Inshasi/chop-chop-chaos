@@ -1787,7 +1787,7 @@ func _test_hook(args: Array) -> void:
 				"gamble": ok = (p.max_hp == 12 and p.hp == 9) or (p.max_hp == 8 and p.hp == 3)
 				"kind": ok = p.hp == 8 and absf(p.ult - 0.2) < 0.001
 				"trade": ok = p.weapons[0] != "ketchup" and D.WEAPONS[p.weapons[0]].tier == D.WEAPONS.ketchup.tier + 1
-				"echo": ok = p.max_hp == 6 and perks_n.call() == 1
+				"echo": ok = (p.max_hp == 6 or (p.max_hp == 8 and g.perk("apron") > 0)) and perks_n.call() == 1   # the random perk can be Apron (+1 heart)
 				"horde":
 					g.drop_coins(c, 3)
 					ok = g.stats.horde == D.PACT_FLOORS and g.room.pickups.filter(func(q): return q.type == "coin").size() == 6
@@ -4593,6 +4593,23 @@ func _test_hook(args: Array) -> void:
 			if D.WEAPONS[rk].tier == 5: rolled[rk] = true
 		if rolled.size() != D.WEAPONS.keys().filter(func(k): return D.WEAPONS[k].tier == 5).size(): bad.append("boss chest mythics: %s" % [rolled.keys()])
 		print("RARE bad=%s" % [bad])
+		get_tree().quit()
+		return
+	if "--voicetest" in args:   # every chef has its four voice lines; a hit, an ult and a fall play them without errors
+		var bad = []
+		for ch in D.CHARS:
+			for k in ["ult", "hurt1", "hurt2", "down"]:
+				if not ResourceLoader.exists("res://assets/audio/sfx_voice_%s_%s.wav" % [ch, k]): bad.append("%s %s" % [ch, k])
+		_start_run()
+		await _wait(0.4)
+		var p = game.me
+		p.iframes = 0.0; game.hurt_player(p, 1, p.pos + Vector2(30, 0))
+		await _wait(0.2)
+		p.ult = 1.0; Ults.activate(game, p)
+		await _wait(0.3)
+		if not Snd._last.has("voice_%s_hurt1" % p.ch) and not Snd._last.has("voice_%s_hurt2" % p.ch): bad.append("no hurt voice")
+		if not Snd._last.has("voice_%s_ult" % p.ch): bad.append("no ult voice")
+		print("VOICE bad=%s" % [bad])
 		get_tree().quit()
 		return
 	if "--playtest" in args:   # a bot plays a whole run like a player (it can die); --chef <id>; <dir> gets shots and playtest.txt

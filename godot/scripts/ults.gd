@@ -26,6 +26,7 @@ static func activate(g, p) -> void:
 			g.sfx("deny"); g.float_text(p.pos + Vector2(0, -84), "NO TARGETS", Color("#d8cfe0"), 0.9, 15)
 			return
 	p.ult = 0.0
+	g.sfx("voice_%s_ult" % p.ch)   # each chef's own cartoon shout (tools/voice)
 	var col = Color(ch.col)
 	var sk: Dictionary = D.SKINS.get(p.skin, {})   # a legendary skin calls its ult by its own name
 	g.toast_for(p, D.ult_name(p).to_upper(), sk.get("name", ch.name) + " · " + sk.get("title", ch.title), col, 1.6)
