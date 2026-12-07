@@ -57,7 +57,7 @@ const WEAPONS = {
 	# Common
 	"cocoa": {"name": "Cocoa Cannon", "tier": 0, "rate": 4.5, "dmg": 1.3, "speed": 520.0, "spread": 0.05, "count": 1, "life": 0.85, "kind": "blob", "col": "#6b3a22", "r": 7.0, "slow": 0.8, "sfx": "squirt", "kick": 3.0, "trait": "Warm cocoa globs that make veggies sluggish."},
 	"stirfry": {"name": "Stir-Fry Flinger", "tier": 0, "rate": 3.2, "dmg": 0.9, "speed": 540.0, "spread": 0.05, "count": 2, "fan": 0.18, "life": 0.95, "kind": "blob", "col": "#e8a23a", "r": 6.0, "sfx": "squirt", "kick": 3.0, "trait": "Two sizzling bites of stir-fry per toss."},
-	"foam": {"name": "Foam Blaster", "tier": 0, "rate": 5.0, "dmg": 1.0, "speed": 500.0, "spread": 0.06, "count": 1, "life": 0.9, "kind": "blob", "col": "#bfefff", "r": 6.5, "slow": 0.6, "sfx": "squirt", "kick": 2.0, "trait": "Fizzy foam that makes veggies sluggish."},
+	"foam": {"name": "Foam Blaster", "tier": 0, "rate": 6.0, "dmg": 1.1, "speed": 500.0, "spread": 0.06, "count": 1, "life": 0.9, "kind": "blob", "col": "#bfefff", "r": 6.5, "slow": 0.6, "sfx": "squirt", "kick": 2.0, "trait": "Fizzy foam that makes veggies sluggish."},
 	"bbq": {"name": "BBQ Sauce Splasher", "tier": 0, "rate": 5.0, "dmg": 1.4, "speed": 540.0, "spread": 0.06, "count": 1, "life": 0.85, "kind": "blob", "col": "#7a3a1e", "r": 7.0, "knock": 1.8, "sfx": "squirt", "kick": 4.0, "trait": "Smoky globs that shove veggies back."},
 	"olive": {"name": "Olive Pitter", "tier": 0, "rate": 9.0, "dmg": 0.75, "speed": 680.0, "spread": 0.08, "count": 1, "life": 0.8, "kind": "pea", "col": "#4b5d23", "r": 4.5, "sfx": "pip", "kick": 2.0, "trait": "Rapid-fire olive pits."},
 	"spatula": {"name": "Spatula Slapper", "tier": 0, "rate": 1.8, "dmg": 1.8, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "swing", "col": "#b9c2cc", "r": 10.0, "knock": 3.0, "melee": true, "bat": true, "swing": {"r": 100.0, "arc": 2.2}, "sfx": "whir", "kick": 5.0, "trait": "Swing to slap veggies away and bat their shots straight back."},
@@ -614,11 +614,12 @@ const SOUP_HEAL = 2.5   # Golden Ladle: seconds in its soup per half heart
 const JUICE_RUSH = 4.0   # Blood Orange Juicer: seconds of double fire rate from a full glass
 const UPGRADE_DROP = 0.08   # was 0.25: copies of a carried weapon came up far too often
 # Tips: about 20 a floor on average (~16 in kitchen 1, ~25 in kitchen 5), so the vendor stays a real choice.
-const COIN_KILL = 0.02     # chance a chopped veggie drops a coin
+const COIN_KILL = 0.03     # chance a chopped veggie drops a coin (fewer veggies a room since the playtest: same tips)
 const COIN_ELITE = 0.15    # chance an elite drops one (x2 with Big Game Hunter)
 const COIN_CRATE = 0.05    # chance a broken crate or sack drops one
 const KILLS_PER_STAR = 15  # end-of-run stars for veggies chopped (10 before fights had 20+ veggies)
-const ROOM_VEGGIES = 20    # veggies in a fight room on the first floor of kitchen 1, over 2+ waves (game.lock_room)
+const CLEAR_TIPS = 2      # tips a cleared fight room drops
+const ROOM_VEGGIES = 14    # (was 20: a floor took 3-5 minutes, a run over an hour) veggies in a fight room on the first floor of kitchen 1, over 2+ waves (game.lock_room)
 const FOOT_RY = 6.0        # half-height of a chef's footprint against walls and obstacles (its half-width stays p.r)
 const EXIT_DIST = 5        # the exit or boss room is at least this many rooms from the start (World.make_floor)
 const MAXED_TIPS = 6

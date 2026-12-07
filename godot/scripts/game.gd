@@ -696,6 +696,7 @@ func room_cleared() -> void:
 	sfx("open"); World.compute_flow(room, me.pos)
 	revive_all()
 	float_text(me.pos + Vector2(0, -84), D.QUIPS_CLEAR.pick_random(), Color("#ffdf5a"), 1.2, 24)
+	if room.type == "combat": drop_coins(Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T), D.CLEAR_TIPS)   # a cleared fight pays a little (playtest: shops were out of reach)
 	if rng.randf() < D.HEART_DROP_ROOM * (1 + perk("garden")): room.pickups.append(_pickup("heart", "", Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T), 200.0))
 	later(0.5, _room_chest.bind(room))
 
@@ -2112,7 +2113,7 @@ func update_interact(dt: float) -> void:
 			h.used = true; lobby_left.emit()
 
 func make_shop_stock(f: int) -> Array:
-	var mul = (1.0 + 0.15 * f + 0.03 * floor_n) * (0.5 if mod == "sale" else 1.0) * (1.25 if spice >= 3 else 1.0) * pow(0.75, perk("coupon")) * (1.2 if stats.get("curses", []).has("pricey") else 1.0)
+	var mul = (1.0 + 0.15 * f + 0.03 * floor_n) * (0.75 if f == 0 else 1.0) * (0.5 if mod == "sale" else 1.0) * (1.25 if spice >= 3 else 1.0) * pow(0.75, perk("coupon")) * (1.2 if stats.get("curses", []).has("pricey") else 1.0)
 	var xs = [3, 5, 7, 9, 11, 13, 15]
 	var y = (D.CY + 1) * T + 6
 	var pws = D.POWERUPS.keys()

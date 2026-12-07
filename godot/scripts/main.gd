@@ -4595,6 +4595,18 @@ func _test_hook(args: Array) -> void:
 		print("RARE bad=%s" % [bad])
 		get_tree().quit()
 		return
+	if "--playtest" in args:   # a bot plays a whole run like a player (it can die); --chef <id>; <dir> gets shots and playtest.txt
+		if "--chef" in args: my_char = args[args.find("--chef") + 1]
+		_start_run()
+		if "--ptboss" in args:   # jump straight to kitchen k's boss floor
+			game.start_floor(int(args[args.find("--ptboss") + 1]), D.FLOORS_PER_KITCHEN - 1)
+			if "--ptdirect" in args:
+				for r in game.rooms:
+					if r.type == "boss": game.enter_room(r, "")
+		await _wait(0.6)
+		await _playtest(args[args.find("--playtest") + 1])
+		get_tree().quit()
+		return
 	if "--shot" in args:
 		if "--chef" in args: my_char = args[args.find("--chef") + 1]
 		_start_run()
@@ -4662,3 +4674,319 @@ func _test_hook(args: Array) -> void:
 		img.save_png(out)
 		print("SHOT ", out, " players=", game.players.size(), " enemies=", game.enemies.size(), " room=", game.room.type, " fps=", Engine.get_frames_per_second(), " ult=%d%%" % int(game.me.ult * 100))
 		get_tree().quit()
+
+# ------------------------------------------------------------------ --playtest: a bot plays a whole run like a player
+## It can die: auto-aim, keep its distance, sidestep shots, dash at the last moment, loot, shop, pacts, bells, perks.
+## <dir> gets shots of the big moments and playtest.txt (room by room). A stuck bot hops to its goal (counted as tele).
+func _pt_mouth(dir: String) -> Vector2:
+	var T = D.TILE
+	match dir:
+		"E": return Vector2((D.RW - 1.5) * T, (D.CY + 0.5) * T + 8)
+		"W": return Vector2(1.5 * T, (D.CY + 0.5) * T + 8)
+		"N": return Vector2((D.CX + 0.5) * T, 1.5 * T)
+	return Vector2((D.CX + 0.5) * T, (D.RH - 1.5) * T)
+
+## First door toward the nearest room `want` accepts ("" if none can be reached).
+func _pt_route(want: Callable) -> String:
+	var start = game.room
+	var via = {start: ""}
+	var q = [start]
+	while not q.is_empty():
+		var r = q.pop_front()
+		if r != start and want.call(r): return via[r]
+		for d in r.doors:
+			if d == r.secret: continue
+			var n = r.doors[d]
+			if via.has(n): continue
+			via[n] = d if r == start else via[r]
+			q.append(n)
+	return ""
+
+func _pt_tier(id: String) -> int:
+	return int(D.WEAPONS[id].tier) if D.WEAPONS.has(id) else 0
+
+func _pt_worst(p) -> int:
+	var lo = 9
+	for w in p.weapons: lo = mini(lo, _pt_tier(w))
+	return lo
+
+func _playtest(out: String) -> void:
+	var g = game
+	var lines: Array = []
+	var shots = [0]
+	var snap = func(tag: String):
+		if DisplayServer.get_name() == "headless": return
+		shots[0] += 1
+		_grab().save_png(out + "/%03d_%s.png" % [shots[0], tag])
+	var t = 0.0
+	var tele = 0
+	var p = g.me
+	var cur = null
+	var room_t = 0.0
+	var room_hp0 = p.hp
+	var room_k0 = 0
+	var fkey = -1
+	var floor_t = 0.0
+	var floor_hits = 0
+	var hits = 0
+	var last_hp = p.hp
+	var tried = {}
+	var tgt_key = ""
+	var tgt_t = 0.0
+	var still_t = 0.0
+	var last_pos = p.pos
+	var strafe = 1.0
+	var once = {}
+	var lock_at = -1.0
+	var boss_seen = false
+	var boss_t = 0.0
+	var spent = 0
+	var pacts = []
+	var perks = []
+	var recipes = []
+	var chals = []
+	var guns = [p.weapons.duplicate()]
+	var kitchens_t = []
+	lines.append("RUN chef=%s weapons=%s hp=%d spice=%d" % [p.ch, p.weapons, p.max_hp, g.spice])
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0
+	var dump_t = 0.0
+	var real0 = Time.get_ticks_msec()
+	while t < 3600.0:
+		await get_tree().process_frame
+		var dt = get_process_delta_time()
+		t += dt
+		p = g.me
+		dump_t += dt
+		if dump_t > 20.0:
+			dump_t = 0.0
+			var fl = FileAccess.open(out + "/playtest.txt", FileAccess.WRITE)
+			fl.store_string("
+".join(lines) + "
+(live: game %ds, real %ds)" % [int(t), (Time.get_ticks_msec() - real0) / 1000]); fl.close()
+		if g.state == "over" or g.state == "win":
+			if g.boss: lines.append("  BOSS %s left at %d%% hp after %ds" % [g.boss.kind, int(100 * g.boss.hp / g.boss.max_hp), int(t - boss_t)])
+			lines.append("END %s at %s t=%dm%02ds kills=%d tips=%d hits=%d tele=%d" % [g.state, D.floor_name(g.abs_floor() + 1), int(t) / 60, int(t) % 60, g.stats.kills, g.stats.tips_earned, hits, tele])
+			await _wait(2.5)
+			snap.call("end_" + g.state)
+			break
+		if g.state == "info": close_info(); continue
+		if g.state == "perk":
+			await _wait(0.5)
+			if perks.size() < 2: snap.call("perk_screen")
+			var pk: String = g.perk_opts.pick_random()
+			perks.append(pk); lines.append("  PERK %s from %s" % [pk, g.perk_opts])
+			pick_perk(pk); continue
+		if g.state == "recipe":
+			await _wait(0.5)
+			if recipes.is_empty(): snap.call("recipe_screen")
+			var rc: String = g.recipe_opts.pick_random()
+			recipes.append(rc); lines.append("  RECIPE %s from %s" % [rc, g.recipe_opts])
+			pick_recipe(rc); continue
+		if g.state == "cook":
+			var pot = []
+			var pan: Dictionary = g.pantry()
+			for k in pan:
+				for i in int(pan[k]):
+					if pot.size() < 3: pot.append(k)
+			lines.append("  STOVE pantry=%s" % [pan])
+			if pot.size() == 3: cook(pot); lines.append("  COOKED %s" % [pot])
+			else: leave_stove()
+			continue
+		if g.state != "play" or g.trans != null: continue
+		# ---- bookkeeping
+		if p.hp < last_hp: hits += 1; floor_hits += 1
+		last_hp = p.hp
+		for w in p.weapons:
+			if not guns[-1].has(w): guns.append(p.weapons.duplicate()); lines.append("  WEAPONS %s" % [p.weapons]); break
+		var fk = g.abs_floor()
+		if fk != fkey:
+			if fkey >= 0: lines.append("FLOOR DONE %s in %ds, hits=%d, hp %d/%d, tips %d" % [D.floor_name(fkey + 1), int(floor_t), floor_hits, p.hp, p.max_hp, g.stats.coins])
+			fkey = fk; floor_t = 0.0; floor_hits = 0; tried = {}
+			lines.append("FLOOR %s (%s)" % [D.floor_name(fk + 1), g.theme.key])
+			await _wait(1.2)
+			if fk % D.FLOORS_PER_KITCHEN == 0 or fk < 2: snap.call("floor%02d_start" % fk)
+			continue
+		floor_t += dt
+		if g.room != cur:
+			if cur != null: lines.append("  room %-9s %4.1fs  hp %d->%d  kills %d" % [cur.type, room_t, room_hp0, p.hp, g.stats.kills - room_k0])
+			cur = g.room; room_t = 0.0; room_hp0 = p.hp; room_k0 = g.stats.kills; lock_at = -1.0; tgt_key = ""
+			if cur.type == "shop" and not once.has("shop"): once.shop = true; await _wait(0.6); snap.call("shop")
+			if cur.altar and not once.has("altar"): once.altar = true; await _wait(0.6); snap.call("altar")
+			if cur.challenge and not once.has("chal"): once.chal = true; await _wait(0.6); snap.call("challenge_room")
+		room_t += dt
+		var mv = Vector2.ZERO
+		var fight = g.room.locked or (g.room.challenge and g.room.challenge.state == "running")
+		test_fire = fight
+		if fight:
+			if lock_at < 0: lock_at = t
+			var key = "fight%d" % fk
+			if t - lock_at > 2.5 and not once.has(key) and (fk % 3 == 1 or fk < 2): once[key] = true; snap.call("fight_f%02d" % fk)
+			if g.boss and not g.boss.dying:
+				if not boss_seen: boss_seen = true; boss_t = t
+				var bk = "boss%d" % fk
+				if t - lock_at > 7.0 and t - float(once.get(bk, -99.0)) > 5.0 and int(once.get(bk + "n", 0)) < 10:
+					once[bk] = t; once[bk + "n"] = int(once.get(bk + "n", 0)) + 1
+					snap.call("boss_f%02d_%s_hp%d_%d" % [fk, g.boss.kind, p.hp, int(100 * g.boss.hp / g.boss.max_hp)])
+			# keep ~240 px from the nearest threat, circle it, push off anything close
+			var foe = null
+			var fd = INF
+			var push = Vector2.ZERO
+			for e in g.enemies:
+				if e.dead or e.tame: continue
+				var d = p.pos.distance_to(e.pos)
+				if d < fd: fd = d; foe = e.pos
+				if d < 150: push += (p.pos - e.pos).normalized() * (150 - d) / 150.0
+			if g.boss and not g.boss.dying:
+				var bd = p.pos.distance_to(g.boss.pos)
+				if bd < fd + 80: fd = bd; foe = g.boss.pos
+				if bd < 220: push += (p.pos - g.boss.pos).normalized() * 1.5 * (220 - bd) / 220.0
+			if foe != null:
+				var to: Vector2 = (foe - p.pos).normalized()
+				var side = Vector2(-to.y, to.x) * strafe
+				if fd < 200: mv = -to * 0.8 + side * 0.6
+				elif fd > 330: mv = to * 0.8 + side * 0.4
+				else: mv = side
+				mv += push
+			else:
+				mv = (Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE) - p.pos).normalized() * 0.5
+			# sidestep the shots that would hit, dash when one is about to
+			var dodge = Vector2.ZERO
+			var soon = INF
+			for b in g.ebul:
+				var rel: Vector2 = p.pos - b.pos
+				if rel.length() > 220 or b.vel.length() < 1: continue
+				var vn: Vector2 = b.vel.normalized()
+				var along = rel.dot(vn)
+				if along < 0: continue
+				var miss = rel - vn * along
+				if miss.length() < p.r + b.r + 14:
+					dodge += (miss.normalized() if miss.length() > 0.1 else Vector2(-vn.y, vn.x)) * 2.0
+					soon = minf(soon, along / b.vel.length())
+			mv += dodge
+			var cen: Vector2 = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE) - p.pos   # stay off the walls and out of corners
+			var edge = maxf(absf(cen.x) - 5.5 * D.TILE, 0.0) / (2.5 * D.TILE) + maxf(absf(cen.y) - 3.2 * D.TILE, 0.0) / (1.8 * D.TILE)
+			if edge > 0: mv += cen.normalized() * edge * 1.6
+			if soon < 0.18 and p.dash_cd <= 0: p.inp.dash = true; tried["dashes"] = int(tried.get("dashes", 0)) + 1
+			var best = 0
+			for i in p.weapons.size():
+				if _pt_tier(p.weapons[i]) > _pt_tier(p.weapons[best]) and (p.energy > 15 or g.shot_cost(p.weapons[i]) <= 0): best = i
+			if best != p.wi: p.inp.wi = best
+			if p.ult >= 1.0 and (g.boss != null or g.enemies.size() >= 4): p.inp.ult = true
+			if p.hp <= 2 and not p.belt.is_empty():
+				for i in p.belt.size():
+					if p.belt[i] in ["heal", "bigheal"] and not tried.has("pot_t"): p.inp.item = i; lines.append("  POTION %s at hp %d" % [p.belt[i], p.hp]); tried["pot_t"] = true; later_clear(tried, "pot_t"); break
+			if mv.length() > 1: mv = mv.normalized()
+			if p.pos.distance_to(last_pos) < 1.0 and mv.length() > 0.3: still_t += dt
+			else: still_t = 0.0
+			if still_t > 0.4: strafe = -strafe; still_t = 0.0
+			last_pos = p.pos
+			test_move = mv if mv.length() > 0.05 else Vector2(0, 0.01)
+			continue
+		# ---- calm room: pick the next thing a player would walk to
+		var goal = null
+		var gkey = ""
+		var use_kind = ""
+		var rm = g.room
+		if rm.chest and not rm.chest.open and not tried.has("chest%d" % rm.idx):
+			goal = Vector2(rm.chest.x, rm.chest.y); gkey = "chest%d" % rm.idx
+		if goal == null:
+			for k in rm.pickups:
+				var kk = "pk%d" % k.uid
+				if tried.has(kk) or k.t < 0.6: continue
+				if k.type == "weapon":
+					var have = p.weapons.has(k.id)
+					if tried.has("drop_" + k.id): continue
+					if have or p.weapons.size() < g.max_weapons(p) or _pt_tier(k.id) > _pt_worst(p):
+						goal = k.pos; gkey = kk; use_kind = "weapon"; break
+				elif k.type in ["heart", "item", "power"]:
+					goal = k.pos; gkey = kk; break
+		if goal == null and rm.shop:
+			for i in rm.shop.size():
+				var it = rm.shop[i]
+				var kk = "buy%d_%d" % [rm.idx, i]
+				if it.sold or tried.has(kk) or it.price > g.stats.coins: continue
+				var good = false
+				if it.kind == "weapon": good = _pt_tier(it.id) > _pt_worst(p)
+				elif it.id == "heart": good = true
+				elif it.id in ["heal", "bigheal"]: good = p.belt.size() < D.BELT_MAX and p.hp < p.max_hp
+				if good: goal = Vector2(it.x, it.y + 14); gkey = kk; use_kind = "buy"; break
+		if goal == null and rm.altar and not rm.altar.used and not tried.has("altar%d" % rm.idx):
+			goal = Vector2(rm.altar.x, rm.altar.y + 30); gkey = "altar%d" % rm.idx; use_kind = "altar"
+		if goal == null and rm.challenge:
+			var c = rm.challenge
+			if c.state == "ready" and not tried.has("bell%d" % rm.idx):
+				goal = Vector2(c.x, c.y + 30); gkey = "bell%d" % rm.idx; use_kind = "challenge"
+			elif c.state == "offer":
+				var dbl = not tried.has("dbl%d" % rm.idx) and hash(rm.idx) % 3 == 0
+				if dbl: goal = Vector2(c.x, c.y + 30); gkey = "dbl%d" % rm.idx; use_kind = "double"
+				else: goal = Vector2(c.x, c.y + 80); gkey = "prize%d" % rm.idx; use_kind = "prize"
+			elif c.state in ["won", "lost"] and not tried.has("cres%d" % rm.idx):
+				tried["cres%d" % rm.idx] = true
+				chals.append("%s %s%s" % [c.kind, c.state, " (double)" if c.get("double", false) else ""]); lines.append("  CHALLENGE %s" % chals[-1])
+		if goal == null and rm.stove and not rm.stove.used and not tried.has("stove%d" % rm.idx):
+			var n = 0
+			for k in g.pantry(): n += int(g.pantry()[k])
+			if n >= 3: goal = Vector2(rm.stove.x, rm.stove.y + 30); gkey = "stove%d" % rm.idx; use_kind = "stove"
+		if goal == null and rm.pending_lock:   # step in so the doors shut and the fight starts
+			goal = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE); gkey = "in%d" % rm.idx
+		if goal == null and rm.cloche and not rm.cloche.open:
+			goal = Vector2(rm.cloche.x, rm.cloche.y); gkey = "cloche"
+		var door = ""
+		if goal == null:
+			door = _pt_route(func(r): return not r.visited and r.type != "boss")
+			if door == "": door = _pt_route(func(r): return not r.cleared and r.type == "boss")
+			if door == "" and not (rm.hatch and not rm.hatch.used): door = _pt_route(func(r): return r.hatch != null and not r.hatch.used)
+			if door == "" and rm.hatch and not rm.hatch.used:
+				goal = Vector2(rm.hatch.x, rm.hatch.y); gkey = "hatch%d_%d" % [fk, rm.idx]; use_kind = "hatch"
+			elif door != "":
+				gkey = "door%d_%s" % [rm.idx, door]
+		if gkey != tgt_key: tgt_key = gkey; tgt_t = 0.0
+		tgt_t += dt
+		if door != "":
+			var m = _pt_mouth(door)
+			var dv = Vector2(World.DIRS[door])
+			var past = (p.pos - m).dot(dv) > -8
+			if past:
+				mv = dv
+				var off = (p.pos - m) - dv * (p.pos - m).dot(dv)
+				mv -= off.normalized() * minf(off.length() / 30.0, 0.6) if off.length() > 2 else Vector2.ZERO
+			else: mv = (m - p.pos).normalized()
+			if tgt_t > 5.0: p.pos = m + dv * 4; g.snap_camera(); tele += 1; tgt_t = 0.0
+		elif goal != null:
+			var to: Vector2 = goal - p.pos
+			mv = to.normalized() if to.length() > 14 else Vector2.ZERO
+			if use_kind != "" and p.act != null and p.act.kind == use_kind:
+				if use_kind == "altar": pacts.append(rm.altar.pact); lines.append("  PACT %s (hp %d/%d tips %d)" % [rm.altar.pact, p.hp, p.max_hp, g.stats.coins])
+				if use_kind == "buy": spent += int(p.act.price); lines.append("  BUY %s %s for %d" % [p.act.item_kind, p.act.id, p.act.price])
+				if use_kind == "weapon":
+					lines.append("  TAKE %s (tier %d) %s" % [p.act.id, _pt_tier(p.act.id), p.act.verb])
+					if p.act.verb == "SWAP":   # swap out the weakest held gun
+						var wk = 0
+						for i in p.weapons.size():
+							if _pt_tier(p.weapons[i]) < _pt_tier(p.weapons[wk]): wk = i
+						p.wi = wk; tried["drop_" + p.weapons[wk]] = true
+				if use_kind == "challenge": lines.append("  RING %s" % rm.challenge.kind)
+				if use_kind in ["double", "prize"]: lines.append("  %s" % use_kind.to_upper())
+				p.inp.use = true; tried[gkey] = true
+				if use_kind == "double": tried["dbl%d" % rm.idx] = true
+			if gkey.begins_with("pk") and to.length() < 20: tried[gkey] = true
+			if tgt_t > 4.0:
+				if tgt_t > 7.0: tried[gkey] = true; lines.append("  gave up on %s" % gkey)
+				else: p.pos = goal + Vector2(0, 12); g.snap_camera(); tele += 1; tgt_t = 4.01
+		else:
+			mv = Vector2.ZERO
+			if tgt_t > 3.0: lines.append("  STUCK: nothing to do in %s room" % rm.type); tgt_t = 0.0; t += 0.0
+		if mv.length() > 1: mv = mv.normalized()
+		test_move = mv if mv.length() > 0.05 else Vector2(0, 0.001)
+	test_fire = false; test_move = Vector2.ZERO
+	if t >= 3600.0: lines.append("TIMEOUT at %s" % D.floor_name(g.abs_floor()))
+	lines.append("SUMMARY pacts=%s perks=%s recipes=%s challenges=%s spent=%d" % [pacts, perks, recipes, chals, spent])
+	lines.append("GUNS %s" % [guns])
+	var f = FileAccess.open(out + "/playtest.txt", FileAccess.WRITE)
+	f.store_string("\n".join(lines)); f.close()
+	for l in lines:
+		if not l.begins_with("  room"): print("PT " + l)
+
+func later_clear(d: Dictionary, k: String) -> void:
+	await get_tree().create_timer(1.0).timeout
+	d.erase(k)
