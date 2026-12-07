@@ -1784,7 +1784,7 @@ func _test_hook(args: Array) -> void:
 				"haste": ok = p.max_hp == 6 and absf(p.rate_mul - 1.25) < 0.001
 				"greed": ok = g.stats.coins == 0 and g.room.pickups.any(func(q): return q.type == "weapon" and D.WEAPONS[q.id].tier == 4)
 				"storm": ok = p.max_energy == 140.0 and p.max_hp == 10 and p.hp == 10
-				"gamble": ok = (p.max_hp == 12 and p.hp == 9) or (p.max_hp == 8 and p.hp == 3)
+				"gamble": ok = (p.max_hp == 12 and p.hp == 9) or (p.max_hp == 6 and p.hp == 5)   # tails: a whole heart container
 				"kind": ok = p.hp == 8 and absf(p.ult - 0.2) < 0.001
 				"trade": ok = p.weapons[0] != "ketchup" and D.WEAPONS[p.weapons[0]].tier == D.WEAPONS.ketchup.tier + 1
 				"echo": ok = (p.max_hp == 6 or (p.max_hp == 8 and g.perk("apron") > 0)) and perks_n.call() == 1   # the random perk can be Apron (+1 heart)
@@ -1801,7 +1801,7 @@ func _test_hook(args: Array) -> void:
 					g.enemies.clear()
 					await _wait(0.3)
 					_grab().save_png(out + "/altar_cursed.png")
-					ok = wave == 6 and elites == 2 and g.room.chest != null and g.room.chest.get("cursed", false) and not g.room.locked
+					ok = wave == D.CURSED_WAVE and elites == D.CURSED_ELITES and g.room.chest != null and g.room.chest.get("cursed", false) and not g.room.locked
 					if ok:
 						g.open_chest(g.room.chest)
 						ok = g.room.pickups.any(func(q): return q.type == "weapon" and D.WEAPONS[q.id].tier >= 4)
@@ -2213,7 +2213,10 @@ func _test_hook(args: Array) -> void:
 		game.equip_weapon(game.me, "meteor")
 		if Meta.codex.get("meteor", 0) != 1 or Meta.stars != s0 + Meta.CODEX_STARS: bad.append("first meteor: %s, stars +%d" % [Meta.codex.get("meteor"), Meta.stars - s0])
 		game.equip_weapon(game.me, "meteor")
-		if Meta.codex.get("meteor", 0) != 2 or Meta.stars != s0 + Meta.CODEX_STARS: bad.append("second meteor paid again or wasn't counted")
+		if Meta.codex.get("meteor", 0) != 1 or Meta.stars != s0 + Meta.CODEX_STARS: bad.append("second meteor in one run counted again or paid (user: once a run)")
+		Meta.run_found.clear()   # as a new run does
+		game.equip_weapon(game.me, "meteor")
+		if Meta.codex.get("meteor", 0) != 2 or Meta.stars != s0 + Meta.CODEX_STARS: bad.append("meteor in the next run paid again or wasn't counted")
 		for k in ["gum", "drone", "ghost", "honey", "goldegg", "tesla"]: game.equip_weapon(game.me, k)
 		var saved = JSON.parse_string(FileAccess.get_file_as_string("user://meta.json"))
 		if not saved.get("codex", {}).has("drone"): bad.append("codex not saved")
@@ -4560,6 +4563,29 @@ func _test_hook(args: Array) -> void:
 		var ket_cd: float = p.fire_cd
 		g._switch(p, 0)
 		if cut_cd < 3.0 or ket_cd > 0.01 or p.fire_cd < cut_cd - 0.1: bad.append("switch: cutout cd %.2f, ketchup after it %.2f, cutout back %.2f" % [cut_cd, ket_cd, p.fire_cd])
+		# ...and its own awakening: an awake katana does not wake the mirror (user)
+		p.weapons = ["katana", "mirror"]; p.wi = 0; p.wake = 0.5; p.wake_t = 6.0; p.wakes.clear()
+		g._switch(p, 1)
+		var mirror_wake = [p.wake, p.wake_t]
+		g._switch(p, 0)
+		if mirror_wake[0] != 0.0 or mirror_wake[1] > 0.0 or p.wake_t < 5.9 or p.wake != 0.5: bad.append("wake: mirror got %s, katana back %.2f/%.1f" % [mirror_wake, p.wake, p.wake_t])
+		p.wake = 0.0; p.wake_t = 0.0
+		# Gambler's Altar tails costs a whole heart container (user)
+		var mhp: int = p.max_hp
+		g.rng.seed = 0
+		for i in 20:
+			var hp0: int = p.max_hp
+			g.room.altar = {"x": p.pos.x, "y": p.pos.y, "pact": "gamble", "used": false}
+			g.take_pact(p)
+			if p.max_hp < hp0 and p.max_hp != hp0 - 2: bad.append("gamble tails: max hp %d -> %d" % [hp0, p.max_hp])
+			if p.max_hp < hp0: break
+		if p.max_hp >= mhp + 40: bad.append("gamble: never came up tails")
+		p.max_hp = mhp; p.hp = mhp; g.room.altar = null
+		# a held stick lets go when the game pauses: the lift never reaches the HUD then (user: stuck after Settings)
+		hud.joy_id = 3; hud.fire_id = 4; paused = true
+		hud._input(InputEventScreenTouch.new())
+		paused = false
+		if hud.joy_id != -1 or hud.fire_id != -1: bad.append("pause kept the stick held")
 		g.turrets.clear(); p.weapons = ["puppet"]; p.wi = 0
 		# Grilled Cheese Obama Sandwich: one coated veggie waits (slowed); three coated pop at once; awakened, one pops
 		var gsplash = func(vs: Array):
@@ -4610,11 +4636,8 @@ func _test_hook(args: Array) -> void:
 		print("RARE bad=%s" % [bad])
 		get_tree().quit()
 		return
-	if "--voicetest" in args:   # every chef has its four voice lines; a hit, an ult and a fall play them without errors
+	if "--voicetest" in args:   # chef voices were taken out (user: embarrassing); a hit and an ult play none
 		var bad = []
-		for ch in D.CHARS:
-			for k in ["ult", "hurt1", "hurt2", "down"]:
-				if not ResourceLoader.exists("res://assets/audio/sfx_voice_%s_%s.wav" % [ch, k]): bad.append("%s %s" % [ch, k])
 		_start_run()
 		await _wait(0.4)
 		var p = game.me
@@ -4622,8 +4645,8 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.2)
 		p.ult = 1.0; Ults.activate(game, p)
 		await _wait(0.3)
-		if not Snd._last.has("voice_%s_hurt1" % p.ch) and not Snd._last.has("voice_%s_hurt2" % p.ch): bad.append("no hurt voice")
-		if not Snd._last.has("voice_%s_ult" % p.ch): bad.append("no ult voice")
+		for k in Snd._last:
+			if str(k).begins_with("voice_"): bad.append("a voice played: %s" % k)
 		print("VOICE bad=%s" % [bad])
 		get_tree().quit()
 		return

@@ -85,7 +85,9 @@ func _buttons() -> Dictionary:
 	}
 
 func _input(ev: InputEvent) -> void:
-	if not main.in_play(): return
+	if not main.in_play():   # paused or in a menu: the finger's lift never reaches us, so let go of everything held (user: the stick stayed stuck after Settings)
+		joy_id = -1; fire_id = -1; belt_id = -1; belt_pick = -1
+		return
 	if ev is InputEventScreenTouch:
 		touch = true
 		var p: Vector2 = ev.position

@@ -12,7 +12,8 @@ var tutorial_done = false
 var gfx_low = false   # Settings > Graphics: Low drops glow, the screen shader, light shadows and some particles
 var shake_on = true
 var buttons = 1.0     # touch button scale: 0.85 / 1.0 / 1.2
-var codex = {}       # Weapon Codex: weapon key -> times picked up
+var codex = {}       # Weapon Codex: weapon key -> runs it was picked up in
+var run_found = {}   # weapons counted this run: once a run each (user); game.new_run clears it
 var pet = "peep"     # the pet that comes along on runs
 var pets_owned = {"peep": true}
 var spice = 0       # Spice level picked for the next run
@@ -91,6 +92,8 @@ func load_run() -> Dictionary:
 ## True when that happened, so the game can cheer.
 func discover(k: String) -> bool:
 	var first = not codex.has(k)
+	if run_found.has(k) and not first: return false
+	run_found[k] = true
 	codex[k] = int(codex.get(k, 0)) + 1
 	var paid = first and not _starters().has(k)
 	if paid: stars += CODEX_STARS

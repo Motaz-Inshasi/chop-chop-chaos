@@ -185,7 +185,7 @@ const FORTUNES = [
 ]
 const MEATBALL = {"kind": "blob", "col": "#9a5530", "r": 7.0, "life": 1.3, "homing": 3.5}
 
-const EXTRA_SHOT_DMG = 0.35   # each extra projectile (Extra Portion, Pancake Stack, Popcorn Party) adds this share of a shot, not a whole one (user: too strong)
+const EXTRA_SHOT_DMG = 0.2    # (was 0.35, user: still too strong) each extra projectile (Extra Portion, Pancake Stack, Popcorn Party) adds this share of a shot, not a whole one (user: too strong)
 const MOVE_MUL = 1.25   # every chef walks this much faster than the speed on their card (user: walking felt slow)
 const CHARS = {
 	"gusto": {"name": "Gusto", "title": "The Head Chef", "col": "#ef4b3f", "hp": 6, "speed": 230.0, "weapon": "ketchup", "ult_cost": 75.0,
@@ -456,7 +456,7 @@ const RECIPES = [
 	{"id": "espresso", "name": "Triple Espresso", "desc": "+18% move speed and a faster dash."},
 	{"id": "soup", "name": "Grandma's Soup", "desc": "+1 heart and a full heal."},
 	{"id": "garlic", "name": "Garlic Bread", "desc": "Shots pierce through one more veggie."},
-	{"id": "pancakes", "name": "Pancake Stack", "desc": "+1 extra projectile on every shot."},
+	{"id": "pancakes", "name": "Pancake Stack", "desc": "+1 projectile on every shot (they share the damage, +20% in all)."},
 	{"id": "sushi", "name": "Sushi Platter", "desc": "+25% fire rate."},
 	{"id": "casserole", "name": "Mystery Casserole", "desc": "Bigger, juicier shots. Probably safe."},
 ]
@@ -505,7 +505,7 @@ const PERKS = {
 	"knives": {"name": "Sharp Knives", "desc": "+15% damage.", "tier": "common", "max": 1, "icon": "perk_knives"},
 	"hands": {"name": "Fast Hands", "desc": "+12% fire rate.", "tier": "common", "max": 1, "icon": "perk_hands"},
 	"chili": {"name": "Chili Glaze", "desc": "Shots have a 15% chance to set veggies on fire.", "tier": "rare", "max": 1, "icon": "perk_chili"},
-	"portion": {"name": "Extra Portion", "desc": "One more projectile on every shot.", "tier": "epic", "max": 1, "icon": "perk_portion"},
+	"portion": {"name": "Extra Portion", "desc": "One more projectile on every shot (they share the damage, +20% in all).", "tier": "epic", "max": 1, "icon": "perk_portion"},
 	"splash": {"name": "Big Splash", "desc": "Shots are 20% bigger.", "tier": "common", "max": 1, "icon": "perk_splash"},
 	"strike": {"name": "Lucky Strike", "desc": "10% chance to hit for double damage.", "tier": "rare", "max": 1, "icon": "perk_strike"},
 	"heavy": {"name": "Heavy Hand", "desc": "Melee hits twice as hard and gives twice the energy.", "tier": "common", "max": 1, "icon": "perk_heavy"},
@@ -636,16 +636,19 @@ const PACTS = {
 	"haste": {"name": "Pact of Haste", "cost": "Lose 1 max heart", "gain": "+25% fire rate for the rest of the run", "col": "#ffdf5a"},
 	"greed": {"name": "Pact of Greed", "cost": "All your tips (at least 30)", "gain": "A legendary weapon", "col": "#ffc23d"},
 	"storm": {"name": "Pact of Storms", "cost": "60 max energy, for good", "gain": "+1 max heart and full health", "col": "#4fc3ff"},
-	"gamble": {"name": "Gambler's Altar", "cost": "Flip a coin", "gain": "Heads: +2 max hearts. Tails: lose 1 heart", "col": "#b48cff"},
+	"gamble": {"name": "Gambler's Altar", "cost": "Flip a coin", "gain": "Heads: +2 max hearts. Tails: lose 1 max heart", "col": "#b48cff"},
 	"kind": {"name": "Kind Altar", "cost": "Nothing at all", "gain": "Full health and +20% ult charge", "col": "#8fdcc8"},
 	"trade": {"name": "Altar of Trade", "cost": "The weapon in your hand", "gain": "A random weapon one rarity higher", "col": "#ff9a3c"},
 	"echo": {"name": "Altar of Echoes", "cost": "Lose 1 max heart", "gain": "Another copy of a perk you have", "col": "#c890ff"},
 	"horde": {"name": "Altar of the Horde", "cost": "More veggies in every fight, this floor and the next 2", "gain": "Double tips and ingredients on those floors", "col": "#6cc456"},
 	"wind": {"name": "Altar of the Wind", "cost": "Veggies 15% faster for the rest of the run", "gain": "You run 25% faster and dash twice as often", "col": "#9fe0ff"},
 	"silence": {"name": "Altar of Silence", "cost": "Your ultimate stops charging, this floor and the next 2", "gain": "Every weapon you carry +1 level", "col": "#a89aaa"},
-	"cursed": {"name": "Cursed Chest", "cost": "A wave of tough veggies comes for you", "gain": "Beat it: a chest with a good shot at a mythic", "col": "#ff3045"},
+	"cursed": {"name": "Cursed Chest", "cost": "A wave of tough veggies comes for you", "gain": "Beat it: a legendary chest, now and then a mythic", "col": "#ff3045"},
 	"fate": {"name": "Altar of Fate", "cost": "A random curse for the rest of the run", "gain": "A random perk", "col": "#ffd23d"},
 }
+const CURSED_WAVE = 10     # Cursed Chest: veggies in its wave (was 6) ...
+const CURSED_ELITES = 4    # ...how many of them elite (was 2)
+const CURSED_MYTHIC = 0.15 # ...and the chest's mythic chance (was 0.4; user: too easy)
 const PACT_FLOORS = 3   # Horde and Silence: the floor they're taken on and the next 2
 const CURSES = {"pricey": "Shops cost 20% more", "tough": "Veggies have 10% more health", "weak": "25 less max energy"}   # Altar of Fate
 # Slot machine in every shop: pay, three reels spin; three alike win big, a pair refunds a little.

@@ -96,7 +96,8 @@ class Player:
 	var crepe_n = 0      # Crepe Shuriken: throws caught in a row (faster each; the 3rd brings a giant crepe)
 	var crepe_last = -9.0
 	var wake = 0.0       # Mythic awakening: 0..1, filled by kills with a mythic weapon
-	var wake_t = 0.0     # ...and the seconds left once it wakes
+	var wake_t = 0.0     # ...and the seconds left once it wakes (both for the weapon in hand)
+	var wakes = {}       # mythic -> [wake, game time its awakening ends], kept while another weapon is in hand (game._stash)
 	var heat_n = 0       # Dragon Chili Breath: flames since its last dragon fireball
 	var trail = []       # Sauce Circle Brush: Vector3(x, y, time) of each wet dab, oldest first
 	var meteor_n = 0     # Chili Meteor Shower: calls so far (every 4th brings a giant meteor)
@@ -325,6 +326,7 @@ func _light(col: Color, energy: float, scl: float, shadows: bool) -> PointLight2
 ## chars: chef per player; ups: each player's kitchen upgrades (from their own phone).
 ## saved: a run from save_run to pick back up (then the chef's kit, stats and floor come from it).
 func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, saved = {}) -> void:
+	Meta.run_found.clear()
 	guest = is_guest
 	players.clear()
 	mod = daily.mod.id if daily.has("mod") else ""
@@ -1260,12 +1262,20 @@ func _yuki_dash_cut(p: Player) -> void:
 			p.dash_hit[e] = true; damage_enemy(e, 2.2 * p.dmg_mul, p.dash_dir, false, p); sfx("slice"); story_add("slice")
 			add_part({"pos": e.pos + Vector2(0, -e.r), "type": "slash", "size": e.r * 3, "life": 0.22, "rot": p.dash_dir.angle(), "col": Color.WHITE})
 
-## Each weapon keeps its own cooldown: switching away from a slow one (the Cardboard Chef Cutout waits 4 s)
-## no longer stops the next weapon firing (user), and switching back does not skip the wait.
+## Each weapon keeps its own cooldown and its own mythic awakening (user): switching away from a slow one (the
+## Cardboard Chef Cutout waits 4 s) no longer stops the next weapon firing, switching back does not skip the wait,
+## and one mythic's awakening (or its charge) does not carry over to another.
 func _switch(p: Player, i: int) -> void:
-	p.cds[p.weapons[p.wi]] = t + p.fire_cd
-	p.wi = i
-	p.fire_cd = maxf(0.0, p.cds.get(p.weapons[i], 0.0) - t)
+	_stash(p); p.wi = i; _unstash(p)
+
+func _stash(p: Player) -> void:
+	var k: String = p.weapons[p.wi]
+	p.cds[k] = t + p.fire_cd; p.wakes[k] = [p.wake, t + p.wake_t]
+
+func _unstash(p: Player) -> void:
+	var k: String = p.weapons[p.wi]
+	var wk: Array = p.wakes.get(k, [0.0, 0.0])
+	p.fire_cd = maxf(0.0, p.cds.get(k, 0.0) - t); p.wake = wk[0]; p.wake_t = maxf(0.0, wk[1] - t)
 
 func max_weapons(p: Player) -> int:
 	return (3 if p.ch == "gusto" else 2) + perk("holster")
@@ -1335,7 +1345,7 @@ func fire_weapon(p: Player, page := "") -> void:
 	p.fire_cd = 1.0 / (w.rate * spin_k * p.rate_mul * (1.0 + D.LV_RATE * lv) * (2.0 if pw(p, "rapid") else 1.0) * (3.0 if p.ult_kind == "sugar" else 1.0) * (1.0 + w.crepe.rate * mini(p.crepe_n, w.crepe.n - 1) if w.has("crepe") else 1.0))
 	var extra = 2 if pw(p, "spread") else 0
 	var n: int = w.count + p.multishot + extra
-	var fan: float = w.get("fan", 0.0) + p.multishot * 0.12 + extra * 0.16
+	var fan: float = w.get("fan", 0.0) + p.multishot * 0.2 + extra * 0.16   # wide enough that both rarely hit one veggie
 	var dmul: float = p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * (1.0 + D.LV_DMG * lv) * (D.WEAPONS.cookbook.chaos.mul if page != "" else 1.0)
 	if n > w.count: dmul *= (w.count + D.EXTRA_SHOT_DMG * (n - w.count)) / float(n)   # extra projectiles share the damage
 	var rmul: float = p.bullet_scale * (1.25 if pw(p, "power") else 1.0)
@@ -1653,7 +1663,6 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 		p.stars -= 1; p.star_hits = 0
 		if D.WEAPONS[p.weapons[p.wi]].has("stars"): float_text(p.pos + Vector2(0, -100), "STAR LOST", Color("#ffd23d"), 1.0, 16)
 	p.star_hits = 0
-	if p.hp > 0: sfx("voice_%s_hurt%d" % [p.ch, 1 + rng.randi() % 2])   # the chef's own "ow" (tools/voice)
 	if p == me:
 		add_shake(9); hitstop = 0.05; hurt_flash = 0.35; Haptic.buzz(70 if p.hp > 2 else 140)
 	elif Lan.role == "host": Lan.send(["fx", "hurt", p.hp <= 2, (p.pos - src).normalized() * 320])
@@ -1671,7 +1680,6 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 		for i in 30: add_part({"pos": p.pos + Vector2(rng.randf_range(-24, 24), -rng.randf_range(0, 50)), "vel": Vector2(rng.randf_range(-60, 60), rng.randf_range(-260, -90)), "type": "ember", "size": rng.randf_range(2.5, 5), "life": rng.randf_range(0.6, 1.2), "col": Color("#ffcf3a") if i % 2 else Color("#ff6a2a"), "drag": 1.0})
 		return true
 	if p.hp <= 0:
-		sfx("voice_%s_down" % p.ch)
 		if players.size() > 1: _player_down(p)
 		else: game_over()
 	return true
@@ -1857,7 +1865,7 @@ func take_pact(p: Player) -> void:
 	if al == null or al.used: return
 	var pact: Dictionary = D.PACTS[al.pact]
 	var at = Vector2(al.x, al.y)
-	if (al.pact == "fire" or al.pact == "haste") and p.max_hp <= 2:
+	if (al.pact == "fire" or al.pact == "haste" or al.pact == "gamble") and p.max_hp <= 2:
 		sfx("deny"); float_text(at + Vector2(0, -90), "NO HEART TO SPARE", Color("#ff6a5e"), 1.0, 15)
 		return
 	if al.pact == "echo" and p.max_hp <= 2:
@@ -1884,14 +1892,14 @@ func take_pact(p: Player) -> void:
 			if rng.randf() < 0.5:
 				p.max_hp += 4; p.hp += 4; said = "HEADS! +2 max hearts"
 			else:
-				p.hp = maxi(1, p.hp - 2); said = "TAILS... lost a heart"
+				p.max_hp = maxi(2, p.max_hp - 2); p.hp = mini(p.hp, p.max_hp); said = "TAILS... lost a heart for good"   # a whole heart container (user)
 		"kind":
 			p.hp = p.max_hp; p.ult = minf(1.0, p.ult + 0.2)
 		"trade":
 			var old: String = p.weapons[p.wi]
 			var tier: int = D.WEAPONS[old].tier + 1
 			var nw: String = D.WEAPONS.keys().filter(func(k): return D.WEAPONS[k].tier == tier).pick_random()   # exactly one rarity up
-			p.weapons[p.wi] = nw; rare_seen[nw] = true; p.charge = 0.0; p.spin = 0.0; p.marks.clear()
+			_stash(p); p.weapons[p.wi] = nw; _unstash(p); rare_seen[nw] = true; p.charge = 0.0; p.spin = 0.0; p.marks.clear()
 			if p == me: Meta.discover(nw)
 			said = "%s became %s" % [D.WEAPONS[old].name, D.WEAPONS[nw].name]
 		"echo":
@@ -1907,11 +1915,11 @@ func take_pact(p: Player) -> void:
 			for w in p.weapons: p.wlv[w] = mini(D.WEAPON_MAX_LV, int(p.wlv.get(w, 0)) + 1)
 		"cursed":
 			al.wave = true
-			for i in 6:
+			for i in D.CURSED_WAVE:
 				var pool: Array = D.FLOOR_POOL[fi]
 				var ty: String = pool[rng.randi_range(0, pool.size() - 1)]
 				if ty == "cone": ty = "tomato"
-				spawn_enemy(ty, World.random_floor_spot(room, p.pos, 220, rng), i < 2)
+				spawn_enemy(ty, World.random_floor_spot(room, p.pos, 220, rng), i < D.CURSED_ELITES)
 			room.locked = true; room.lock_t = 0.0; room.ambush = true; World.compute_flow(room, p.pos)
 		"fate":
 			var left = D.CURSES.keys().filter(func(c): return not stats.get("curses", []).has(c))
@@ -1991,7 +1999,7 @@ func equip_weapon(p: Player, id: String) -> void:
 	var d: Dictionary = D.WEAPONS[id]
 	var col: Color = D.RARITY[d.tier].col
 	if p.weapons.has(id):   # a copy: level it up, or cash it in once it's maxed
-		p.wi = p.weapons.find(id)
+		_switch(p, p.weapons.find(id))
 		var lv = int(p.wlv.get(id, 0))
 		if lv >= D.WEAPON_MAX_LV:
 			stats.coins += D.MAXED_TIPS; stats.tips_earned += D.MAXED_TIPS; sfx("coin")
@@ -2005,10 +2013,10 @@ func equip_weapon(p: Player, id: String) -> void:
 		for i in 16: add_part({"pos": p.pos + Vector2(0, -24), "vel": Vector2(rng.randf_range(-170, 170), rng.randf_range(-200, 40)), "type": "star", "size": rng.randf_range(3, 7), "life": 0.6, "col": Color("#ffdf5a"), "drag": 3.0})
 		return
 	elif p.weapons.size() < max_weapons(p):
-		p.weapons.append(id); p.wi = p.weapons.size() - 1
+		p.weapons.append(id); _switch(p, p.weapons.size() - 1)
 	else:
 		var old: String = p.weapons[p.wi]
-		p.weapons[p.wi] = id
+		_stash(p); p.weapons[p.wi] = id; _unstash(p)
 		rare_seen[old] = true   # a weapon the chef already held is no surprise: no slow-mo when it hits the floor
 		room.pickups.append(_pickup("weapon", old, p.pos + Vector2(rng.randf_range(-10, 10), 12), 220.0, Vector2(rng.randf_range(-80, 80), rng.randf_range(40, 90)), 8.0))
 	sfx("equip"); float_text(p.pos + Vector2(0, -88), d.name.to_upper() + "!", col, 1.5, 20)
@@ -2078,8 +2086,8 @@ func open_chest(ch: Dictionary) -> void:
 	Meta.pity += 1
 	if rng.randf() < pity:
 		room.pickups.append(_pickup("weapon", roll_weapon(5, 0.0, [], true), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 2)
-	elif ch.get("cursed", false):   # Cursed Chest: a legendary, or a mythic 4 times in 10
-		room.pickups.append(_pickup("weapon", roll_weapon(5, 0.0, [], true) if rng.randf() < 0.4 else roll_weapon(4), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 3)
+	elif ch.get("cursed", false):   # Cursed Chest: a legendary, now and then a mythic
+		room.pickups.append(_pickup("weapon", roll_weapon(5, 0.0, [], true) if rng.randf() < D.CURSED_MYTHIC else roll_weapon(4), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 3)
 	elif ch.tier == "boss":
 		room.pickups.append(_pickup("weapon", roll_weapon(3, 0.5 + _luck(), [], true), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 2); drop_energy(cp + Vector2(0, 30), 8)
 	elif ch.tier == "treasure":
