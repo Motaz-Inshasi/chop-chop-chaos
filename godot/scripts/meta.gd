@@ -82,7 +82,7 @@ func load_run() -> Dictionary:
 	if not FileAccess.file_exists(RUN_PATH): return {}
 	var f = FileAccess.open(RUN_PATH, FileAccess.READ)
 	var d = f.get_var() if f else null   # objects stay off: the file is plain data
-	if not (d is Dictionary) or d.get("v", 0) != 3 or not D.CHARS.has(d.get("ch", "")): return {}   # v2 floors were laid out another way
+	if not (d is Dictionary) or d.get("v", 0) != 4 or not D.CHARS.has(d.get("ch", "")): return {}   # older saves laid floors out another way
 	if d.daily and d.day != today(): return {}
 	if int(d.floor_n) >= D.FLOORS_PER_KITCHEN: d.floor_n = D.FLOORS_PER_KITCHEN - 1   # kitchens were 5 floors long: go on at the boss
 	return d

@@ -77,7 +77,7 @@ static func floor_variant(theme_key: String, x: int, y: int, idx: int) -> int:
 ## A floor of kitchen `fi`. Boss floors are bigger and end in the boss room; normal floors are small and end
 ## in an exit room with the hatch down. Every floor has a shop and a treasure room with a free chest.
 static func make_floor(fi: int, rng: RandomNumberGenerator, boss_floor = true, opened = 99) -> Array:
-	var want: int = [9, 9, 10, 10, 11][min(fi, 4)] if boss_floor else (8 if fi < 2 else 9)
+	var want: int = D.MAX_FIGHTS + 4   # start, exit (or boss), treasure, shop and the fights (user: 4 at most)
 	var map = {}
 	var rooms: Array = []
 	var add = func(gx: int, gy: int) -> Room:

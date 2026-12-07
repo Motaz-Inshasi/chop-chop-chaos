@@ -45,6 +45,7 @@ class Player:
 	var weapons = ["ketchup"]
 	var wi = 0
 	var fire_cd = 0.0
+	var cds = {}         # weapon -> game time its cooldown ends, kept while another weapon is in hand (game._switch)
 	var melee_cd = 0.0
 	var dead = false
 	var ko_t = 0.0
@@ -171,6 +172,7 @@ class Enemy:
 	var salt = 0         # Salt & Pepper Duo: salt grains waiting for the pepper
 	var chill_n = 0      # Freezer Burn: hits toward freezing solid
 	var hit_w = ""       # the weapon in the hand of whoever hit it last (mythic awakening)
+	var hit_by = null    # ...and that chef (a Puppet Master Ladle kill joins them)
 	var spore_t = 0.0    # Spore Puffer: infected
 	var spore_dps = 0.0
 	var spore_tick = 0.0
@@ -567,7 +569,7 @@ func save_run() -> void:
 	if not autosave or guest or Lan.role != "" or players.size() != 1 or state != "play": return
 	var rs = []
 	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type, r.secret, r.altar, r.challenge, r.stove])
-	var d = {"v": 3, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
+	var d = {"v": 4, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
 		"rng": floor_rng, "opened": opened, "room": room.idx, "pos": me.pos, "stats": stats, "rooms": rs, "ch": me.ch}
 	for k in RUN_FIELDS: d[k] = me.get(k)
 	Meta.save_run(d)
@@ -1186,12 +1188,12 @@ func update_player(p: Player, dt: float) -> void:
 	p.blink_t -= dt
 	if p.blink_t < -0.12: p.blink_t = rng.randf_range(2, 4.5)
 	if p.inp.swap and p.weapons.size() > 1:
-		p.wi = (p.wi + 1) % p.weapons.size(); sfx("swap"); p.charge = 0.0; p.spin = 0.0; p.marks.clear()
+		_switch(p, (p.wi + 1) % p.weapons.size()); sfx("swap"); p.charge = 0.0; p.spin = 0.0; p.marks.clear()
 		_swap_name(p)
 	p.inp.swap = false
 	if p.inp.wi >= 0:
 		if p.inp.wi < p.weapons.size() and p.inp.wi != p.wi:
-			p.wi = p.inp.wi; sfx("swap"); p.charge = 0.0; p.spin = 0.0; p.marks.clear()
+			_switch(p, p.inp.wi); sfx("swap"); p.charge = 0.0; p.spin = 0.0; p.marks.clear()
 			_swap_name(p)
 		p.inp.wi = -1
 	if p.inp.item >= 0:
@@ -1257,6 +1259,13 @@ func _yuki_dash_cut(p: Player) -> void:
 		if (p.pos + Vector2(0, -14)).distance_to(e.pos + Vector2(0, -e.r)) < e.r + 18:
 			p.dash_hit[e] = true; damage_enemy(e, 2.2 * p.dmg_mul, p.dash_dir, false, p); sfx("slice"); story_add("slice")
 			add_part({"pos": e.pos + Vector2(0, -e.r), "type": "slash", "size": e.r * 3, "life": 0.22, "rot": p.dash_dir.angle(), "col": Color.WHITE})
+
+## Each weapon keeps its own cooldown: switching away from a slow one (the Cardboard Chef Cutout waits 4 s)
+## no longer stops the next weapon firing (user), and switching back does not skip the wait.
+func _switch(p: Player, i: int) -> void:
+	p.cds[p.weapons[p.wi]] = t + p.fire_cd
+	p.wi = i
+	p.fire_cd = maxf(0.0, p.cds.get(p.weapons[i], 0.0) - t)
 
 func max_weapons(p: Player) -> int:
 	return (3 if p.ch == "gusto" else 2) + perk("holster")
@@ -2718,14 +2727,18 @@ func _brush_loop(p: Player, cfg: Dictionary, poly: PackedVector2Array, dmul: flo
 	else: sfx("fizz")
 
 ## Puppet Master Ladle: each hit ties a string; at cfg.n (one while awakened) the veggie is cut loose (a kill: drops,
-## combo, the ladle's awakening) and dangles behind the chef as a "puppet" turret. At the cap the oldest one pops.
+## combo, the ladle's awakening). Any veggie the ladle kills (user) dangles behind the chef as a "puppet" turret
+## (kill_enemy -> _puppet_join). At the cap the oldest one pops.
 func _string(e: Enemy, p: Player, cfg: Dictionary) -> void:
 	e.pup_n += 1
 	add_part({"pos": e.pos + Vector2(0, -e.r * 2.2), "vel": Vector2(0, -40), "type": "star", "size": 4.0, "life": 0.4, "col": Color("#c890ff")})
 	if e.pup_n < (1 if p.wake_t > 0 else cfg.n): return
-	e.strung = true
+	e.hit_w = "puppet"; e.hit_by = p
 	kill_enemy(e)
-	var mine = turrets.filter(func(q): return q.get("kind", "") == "puppet" and q.owner == p)
+
+func _puppet_join(e: Enemy, p: Player) -> void:
+	var cfg: Dictionary = D.WEAPONS.puppet.puppet
+	var mine = turrets.filter(func(q): return q.get("kind", "") == "puppet" and q.owner == p and q.t > 0)
 	if mine.size() >= (cfg.awake_max if p.wake_t > 0 else cfg.max):
 		mine[0].t = 0.0   # update_turrets pops it next frame
 	turrets.append({"kind": "puppet", "look": e.type, "pos": e.pos, "t": cfg.life, "max": cfg.life, "cd": 0.0, "recoil": 0.0, "owner": p, "ang": rng.randf() * TAU, "skin": ""})
@@ -3757,7 +3770,7 @@ func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null,
 			if o != e and not o.dead and o.link_t > 0: damage_enemy(o, dmg * D.WEAPONS.fondue.link.share, Vector2.ZERO, false, owner, true)
 		_linking = false
 	if e.flash < -0.2: e.flash = 0.04 if dot else 0.09   # flash counts down past 0: at most one flash every ~0.3 s
-	if owner is Player and owner.wi < owner.weapons.size(): e.hit_w = owner.weapons[owner.wi]   # beams hit as dot too: their kills still count (Mirror Glaze Beam never woke)
+	if owner is Player and owner.wi < owner.weapons.size(): e.hit_w = owner.weapons[owner.wi]; e.hit_by = owner   # beams hit as dot too: their kills still count (Mirror Glaze Beam never woke)
 	if not dot:
 		e.hit_t = 0.12
 		if push.length() > 0:
@@ -3831,6 +3844,8 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	if e.dead: return
 	if room.challenge and room.challenge.state == "running": room.challenge.n += 1
 	e.dead = true; stats.kills += 1; stats.by[e.type] = stats.by.get(e.type, 0) + 1
+	if e.hit_w == "puppet" and e.hit_by is Player and not e.tame:
+		e.strung = true; _puppet_join(e, e.hit_by)
 	if D.WEAPONS.get(e.hit_w, {}).get("tier", 0) >= 5:   # a mythic kill feeds its holder's awakening
 		for p in players:
 			if not p.dead and p.wi < p.weapons.size() and p.weapons[p.wi] == e.hit_w and p.wake_t <= 0: _wake_feed(p)

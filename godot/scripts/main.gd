@@ -4546,6 +4546,21 @@ func _test_hook(args: Array) -> void:
 		g._bullet_hit(b0, av, false)
 		if not av.dead or puppets.call().size() != 3: bad.append("awake puppet: one hit, dead %s, %d puppets" % [av.dead, puppets.call().size()])
 		g.turrets.clear(); p.wake_t = 0.0
+		# ...and any veggie the ladle kills joins too (user), even one that falls to a single hit
+		var one_v = tvegs.call(1, p.pos + Vector2(150, -18), Vector2.ZERO)[0]
+		one_v.tame = false; one_v.hp = 0.5
+		g._bullet_hit(b0, one_v, false)
+		if not one_v.dead or puppets.call().size() != 1: bad.append("puppet: a one-hit kill made %d puppets (dead %s)" % [puppets.call().size(), one_v.dead])
+		g.turrets.clear()
+		# each weapon keeps its own cooldown: the cutout's 4 s wait must not stop Gusto's ketchup (user)
+		p.weapons = ["cutout", "ketchup"]; p.wi = 0; p.fire_cd = 0.0; p.cds.clear()
+		g.fire_weapon(p)
+		var cut_cd: float = p.fire_cd
+		g._switch(p, 1)
+		var ket_cd: float = p.fire_cd
+		g._switch(p, 0)
+		if cut_cd < 3.0 or ket_cd > 0.01 or p.fire_cd < cut_cd - 0.1: bad.append("switch: cutout cd %.2f, ketchup after it %.2f, cutout back %.2f" % [cut_cd, ket_cd, p.fire_cd])
+		g.turrets.clear(); p.weapons = ["puppet"]; p.wi = 0
 		# Grilled Cheese Obama Sandwich: one coated veggie waits (slowed); three coated pop at once; awakened, one pops
 		var gsplash = func(vs: Array):
 			g.pbul.clear(); g.texts.clear(); p.aim = 0.0; p.fire_cd = 0.0
