@@ -101,6 +101,15 @@ class Player:
 	var meteor_n = 0     # Chili Meteor Shower: calls so far (every 4th brings a giant meteor)
 	var rainbow = []     # Rainbow Sprinkle Storm: the sprinkle colours landed since the last burst
 	var sprinkle_i = 0   # ...and the colour of its next shot: they go round in order
+	var stars = 0        # Michelin Star Wand: stars earned (0..3); a hit costs one
+	var star_hits = 0    # ...hits toward the next star
+	var hist = []        # Yesterday's Special: [time, pos, aim, facing, moving, dashing, walk_t] a frame, the last few seconds
+	var ghosts = []      # ...a Player per ghost, holding what the chef did `delay` ago (dead = nothing to replay yet)
+	var ghost_hit = {}   # ...veggie -> game time a ghost last bonked it
+	var beat_n = 0       # Pots & Pans Drum Kit: taps on the beat in a row (a CRASH at beat.n)
+	var beat_tap = false # ...the shot being fired is a fresh tap, judged against the beat
+	var beat_i = -1      # ...the last beat the metronome ticked
+	var shot_t = -9.0    # ...game time of its last shot (taps can't come faster than beat.gap)
 	var energy = D.ENERGY_MAX
 	var max_energy = D.ENERGY_MAX
 	var target = Vector2()     # guest: where the host says this chef is
@@ -586,6 +595,7 @@ func enter_room(r: World.Room, moved: String, who: Player = null) -> void:
 	for d in r.doors:
 		if d != r.secret: r.doors[d].seen = true   # the secret room stays off the map until its wall breaks
 	enemies.clear(); pbul.clear(); ebul.clear(); mortars.clear(); hazards.clear(); turrets.clear(); strikes.clear(); icicles.clear(); vents.clear(); hazard_t = 2.0; ramp.clear()
+	for q in players: q.hist.clear(); q.ghosts.clear(); q.ghost_hit.clear()   # Yesterday's Special: yesterday was another room
 	var shift = Vector2(World.DIRS[moved]) * World.stride() if moved != "" else Vector2.ZERO
 	var w: Player = who if who else me
 	if moved != "" and World.box_free(r, w.pos - shift, w.r, D.FOOT_RY):
@@ -1022,6 +1032,7 @@ func buzz_all(ms: int) -> void:
 
 func _pickup(type: String, id: String, p: Vector2, vz = 260.0, vel = Vector2.ZERO, z = 10.0) -> Dictionary:
 	if type == "weapon" and D.WEAPONS.has(id) and D.WEAPONS[id].tier >= 4 and not rare_seen.has(id): _rare_reveal(id, p)
+	if type == "weapon" and D.WEAPONS.has(id) and D.WEAPONS[id].tier >= 5: Meta.pity = 0   # a mythic showed up: the pity starts over
 	return {"type": type, "id": id, "pos": p, "z": z, "vel": vel, "vz": vz, "t": 0.0, "seed": rng.randf() * 10, "uid": _next_uid()}
 
 ## A legendary or mythic weapon shows up for the first time this run: its own sound, a burst of light, a slow-motion beat and a banner.
@@ -1158,6 +1169,7 @@ func update_player(p: Player, dt: float) -> void:
 		return
 	p.remote_t -= dt
 	_steer(p, dt)
+	_replay_tick(p)
 	p.iframes -= dt; p.recoil = maxf(0, p.recoil - dt * 40); p.muzzle_t -= dt
 	Ults.update(self, p, dt)
 	for id in p.pw.keys():
@@ -1211,6 +1223,11 @@ func update_player(p: Player, dt: float) -> void:
 		if cw.has("vac") and p.dash_t <= 0:   # Crumb Vacuum: held, it sucks shots in; let go, they all fly back
 			if p.inp.fire: _vac_catch(p, cw)
 			elif p.fire_was and p.held_shots > 0: p.fire_cd = 0.0; fire_weapon(p)
+		if cw.has("beat") and p == me:   # Pots & Pans Drum Kit: a quiet metronome tick on every beat
+			var bi: int = floori(t * cw.beat.bpm / 60.0)
+			if bi != p.beat_i: p.beat_i = bi; Snd.sfx("tink", -14.0)
+		if cw.has("beat") and p.inp.fire and not p.fire_was and p.dash_t <= 0 and t - p.shot_t >= cw.beat.gap:   # a fresh tap fires now, judged on the beat
+			p.beat_tap = true; fire_weapon(p)
 		if cw.has("charge"):
 			if p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0:
 				p.charge = minf(cw.charge, p.charge + dt)
@@ -1283,7 +1300,7 @@ func _melee(p: Player, dt: float) -> void:
 	add_shake(2)
 
 ## Weapons the Chaos Cookbook never turns to: they need the gun held (charge, heat, spin, a held shield...) or aren't shots.
-const CHAOS_SKIP = ["melee", "charge", "beam", "katana", "guard", "vac", "mag", "tip", "heat", "spin", "drone", "turret", "cooker", "decoy", "whip", "dynamo", "chaos", "puppet", "brush"]
+const CHAOS_SKIP = ["replay", "beat", "melee", "charge", "beam", "katana", "guard", "vac", "mag", "tip", "heat", "spin", "drone", "turret", "cooker", "decoy", "whip", "dynamo", "chaos", "puppet", "brush"]
 
 ## `page`: a Chaos Cookbook shot fired as that weapon (its own speed and look, the book's level, D.ENERGY_PER_SEC[5]).
 func fire_weapon(p: Player, page := "") -> void:
@@ -1337,6 +1354,16 @@ func fire_weapon(p: Player, page := "") -> void:
 	if w.has("feed"):   # Sourdough Starter: fed by this floor's kills
 		var fk: float = minf(w.feed.max, p.dough * w.feed.per)
 		dmul *= 1.0 + fk; rmul *= 1.0 + 0.4 * fk / w.feed.max
+	var onbeat = false
+	if w.has("beat"):   # Pots & Pans Drum Kit: a fresh tap near the beat (awakened: every shot) hits harder and counts toward the CRASH
+		var per: float = 60.0 / w.beat.bpm
+		var ph: float = fmod(t, per)
+		onbeat = p.wake_t > 0 or (p.beat_tap and minf(ph, per - ph) <= w.beat.win)
+		if p.beat_tap and not onbeat: p.beat_n = 0   # an off-beat tap breaks the run (held fire doesn't count either way)
+		p.beat_tap = false; p.shot_t = t
+		if onbeat: dmul *= w.beat.mul; rmul *= 1.35; p.beat_n += 1
+	var stars_on: int = (w.stars.max if p.wake_t > 0 else p.stars) if w.has("stars") else 0   # Michelin Star Wand
+	if stars_on >= 2: n += w.stars.fork; fan = maxf(fan, w.stars.fan)   # two stars: three full shots
 	if w.has("dynamo"):   # Egg Beater Dynamo: the wind-up goes into this shot
 		dmul *= 1.0 + w.dynamo.mul * p.wind; rmul *= 1.0 + 0.6 * p.wind; p.wind = 0.0
 	if w.has("fury"):   # Dragon Chili Breath: the fire builds; when it peaks a dragon's fireball roars out too
@@ -1392,6 +1419,9 @@ func fire_weapon(p: Player, page := "") -> void:
 					b.key = "pantry_" + ik; b.col = Color(D.INGREDIENTS[ik].col); b.w = w.merged(fx, true)
 					b.bounce += fx.get("bounce", 0); b.pierce += fx.get("pierce", 0); b.dmg *= fx.get("mul", 1.0)
 			if w.has("streak") and combo >= w.streak.burn: b.w = w.merged({"burn": {"t": 2.0, "dps": 1.5}}, true)
+			if onbeat: b.w = b.w.merged({"dung": true}, true); b.col = Color("#fff4c8")
+			if stars_on >= 1: b.pierce += w.stars.pierce
+			if stars_on >= 3: b.w = b.w.merged({"starburst": true}, true)
 			if w.has("lob"):   # thrown in an arc over walls and veggies; lands on the veggie it's aimed at (or a spot ahead)
 				var dir = Vector2.from_angle(a)
 				var tg = nearest_foe(hand + dir * 200, 170)
@@ -1411,11 +1441,21 @@ func fire_weapon(p: Player, page := "") -> void:
 				pbul.append(m)
 			pbul.append(b)
 			if w.has("puppet"): _puppet_shots(p, b, hand)
+			if w.has("replay"):   # Yesterday's Special: each ghost fires this same shot from this same spot, `delay` later
+				for d in (w.replay.awake if p.wake_t > 0 else w.replay.delay):
+					var c = Bullet.new()
+					c.pos = b.pos; c.vel = b.vel; c.r = b.r; c.r0 = b.r; c.dmg = b.dmg; c.dmg_mul = b.dmg_mul; c.life = b.life; c.kind = b.kind; c.key = "yesterday_ghost"
+					c.w = b.w; c.col = b.col; c.pierce = b.pierce; c.bounce = b.bounce; c.rot = b.rot; c.ang = b.ang; c.owner = p
+					later(d, _echo_shot.bind(c, room))
 			if w.has("echo"):   # Double Boiler: the same shot again, from the same spot, a moment later
 				var c = Bullet.new()
 				c.pos = b.pos; c.vel = b.vel; c.r = b.r; c.r0 = b.r; c.dmg = b.dmg * w.echo.mul; c.dmg_mul = dmul * w.echo.mul; c.life = b.life; c.kind = b.kind; c.key = "boiler_ghost"
 				c.w = w; c.col = b.col; c.pierce = b.pierce; c.bounce = b.bounce; c.rot = b.rot; c.ang = b.ang; c.owner = p
 				later(w.echo.delay, _echo_shot.bind(c, room))
+	if onbeat:
+		sfx("clang"); add_shake(3)
+		add_part({"pos": p.pos + Vector2(0, 4), "type": "ring", "size": 40.0, "life": 0.25, "col": Color("#ffe28a")})
+		if p.beat_n >= w.beat.n: p.beat_n = 0; _drum_crash(p, w, dmul / w.beat.mul)
 	p.recoil = w.kick; p.muzzle_t = 0.0 if w.has("melee") else 0.06   # a melee weapon's swing reads p.recoil
 	if w.has("shake") and p == me: add_shake(w.shake * ck)
 	if pw(p, "rapid"): add_part({"pos": hand, "vel": Vector2(cos(p.aim) * 60 + rng.randf_range(-30, 30), -rng.randf_range(40, 90)), "type": "ember", "size": rng.randf_range(2, 3.5), "life": 0.35, "col": Color("#ff7a2f"), "drag": 1.0})
@@ -1600,6 +1640,10 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 		float_text(p.pos + Vector2(0, -70), "MITTS!", Color("#cfe8ff"), 0.8, 16)
 		return true
 	p.hp -= dmg; p.iframes = 1.0; sfx("hurt"); floor_hit = true
+	if p.stars > 0:   # Michelin Star Wand: a hit costs a star
+		p.stars -= 1; p.star_hits = 0
+		if D.WEAPONS[p.weapons[p.wi]].has("stars"): float_text(p.pos + Vector2(0, -100), "STAR LOST", Color("#ffd23d"), 1.0, 16)
+	p.star_hits = 0
 	if p.hp > 0: sfx("voice_%s_hurt%d" % [p.ch, 1 + rng.randi() % 2])   # the chef's own "ow" (tools/voice)
 	if p == me:
 		add_shake(9); hitstop = 0.05; hurt_flash = 0.35; Haptic.buzz(70 if p.hp > 2 else 140)
@@ -1970,8 +2014,8 @@ func roll_weapon(min_tier: int, bonus = 0.0, avoid = [], mythic = false) -> Stri
 	var total = 0.0
 	for v in wts: total += v
 	var r = rng.randf() * total
-	var tier = min_tier
-	for i in wts.size():
+	var tier = min_tier   # a row with no weight at or above min_tier (a mythic asked for in the first kitchen) still gives min_tier
+	for i in (wts.size() if total > 0 else 0):
 		r -= wts[i]
 		if r <= 0:
 			tier = i; break
@@ -2021,7 +2065,11 @@ func open_chest(ch: Dictionary) -> void:
 	for i in (10 if ch.tier == "room" else 20): add_part({"pos": cp + Vector2(rng.randf_range(-20, 20), -30), "vel": Vector2(rng.randf_range(-80, 80), rng.randf_range(-140, -40)), "type": "star", "size": rng.randf_range(4, 7), "life": 0.8, "col": col})
 	flash_light(cp + Vector2(0, -20), col, 1.2, 1.6)
 	var wp = cp + Vector2(0, 48)
-	if ch.get("cursed", false):   # Cursed Chest: a legendary, or a mythic 4 times in 10
+	var pity: float = maxf(0.0, Meta.pity - D.PITY_FREE) * D.PITY_STEP   # every chest with no mythic, across runs, brings one closer
+	Meta.pity += 1
+	if rng.randf() < pity:
+		room.pickups.append(_pickup("weapon", roll_weapon(5, 0.0, [], true), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 2)
+	elif ch.get("cursed", false):   # Cursed Chest: a legendary, or a mythic 4 times in 10
 		room.pickups.append(_pickup("weapon", roll_weapon(5, 0.0, [], true) if rng.randf() < 0.4 else roll_weapon(4), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 3)
 	elif ch.tier == "boss":
 		room.pickups.append(_pickup("weapon", roll_weapon(3, 0.5 + _luck(), [], true), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 2); drop_energy(cp + Vector2(0, 30), 8)
@@ -2727,6 +2775,63 @@ func reflect_near(c: Vector2, r: float, p: Player, dmg: float, from: Vector2) ->
 	if n > 0: sfx("clang"); add_part({"pos": c, "type": "wave", "size": 40.0, "life": 0.25, "col": Color("#ffb03a")})
 	return n
 
+## Michelin Star Wand: every stars.hits landed shots (no hit taken meanwhile) earn a star, up to stars.max.
+func _star_hit(p: Player, w: Dictionary) -> void:
+	if p.stars >= w.stars.max: return
+	p.star_hits += 1
+	if p.star_hits < w.stars.hits: return
+	p.star_hits = 0; p.stars += 1
+	sfx("legendary")
+	float_text(p.pos + Vector2(0, -100), ["", "ONE STAR!", "TWO STARS!", "THREE STARS!"][p.stars], Color("#ffd23d"), 1.3, 22)
+	for i in 10: add_part({"pos": p.pos + Vector2(0, -60), "vel": Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(60, 160), "type": "star", "size": rng.randf_range(4, 7), "life": 0.6, "col": Color("#ffd23d")})
+
+## ...three stars: a veggie it finishes bursts into golden stars that hit the veggies round it (awakened, it pays a coin).
+func _star_burst(p: Player, at: Vector2, w: Dictionary, dmul: float) -> void:
+	explode_at(at, w.stars.burst.r, w.stars.burst.dmg * dmul, Color("#ffd23d"), p, 0.0, false)
+	for i in 8: add_part({"pos": at, "vel": Vector2.from_angle(i * TAU / 8) * 220.0, "type": "star", "size": 6.0, "life": 0.4, "col": Color("#ffe28a"), "drag": 3.0})
+	if p.wake_t > 0: drop_coins(at, 1)
+
+## Pots & Pans Drum Kit: beat.n taps on the beat in a row bring the cymbal down on the whole room.
+func _drum_crash(p: Player, w: Dictionary, dmul: float) -> void:
+	for e in enemies.duplicate():
+		if not e.dead and e.state != "spawn": damage_enemy(e, w.beat.crash * dmul, e.pos - p.pos, true, p); e.stun_t = maxf(e.stun_t, w.beat.stun)
+	if boss_hittable(): Bosses.damage(self, w.beat.crash * dmul, true, false, p)
+	sfx("bigslam"); add_shake(10); white_flash = 0.25; buzz_all(120)
+	add_part({"pos": p.pos, "type": "wave", "size": 900.0, "life": 0.6, "col": Color("#ffe28a")})
+	float_text(p.pos + Vector2(0, -110), "CRASH!", Color("#ffe28a"), 1.4, 30)
+
+## Yesterday's Special: keeps the last few seconds of the chef, and moves each ghost to where the chef was `delay` ago.
+## On the host a ghost bonks the veggies it walks through (harder on a replayed dash). The guest only draws them.
+func _replay_tick(p: Player) -> void:
+	var w: Dictionary = D.WEAPONS[p.weapons[p.wi]]
+	if not w.has("replay") or p.dead:
+		if not p.hist.is_empty() or not p.ghosts.is_empty(): p.hist.clear(); p.ghosts.clear(); p.ghost_hit.clear()
+		return
+	p.hist.append([t, p.pos, p.aim, p.facing, p.moving, p.dash_t > 0, p.walk_t])
+	while p.hist.size() > 2 and p.hist[1][0] < t - 3.3: p.hist.pop_front()
+	var ds: Array = w.replay.awake if p.wake_t > 0 else w.replay.delay
+	while p.ghosts.size() < ds.size():
+		var gp = Player.new()
+		gp.pid = 1000 + p.pid * 10 + p.ghosts.size(); gp.ch = p.ch; gp.skin = p.skin; gp.outfit = p.outfit
+		p.ghosts.append(gp)
+	while p.ghosts.size() > ds.size(): p.ghosts.pop_back()
+	for i in ds.size():
+		var gp = p.ghosts[i]
+		var h = null
+		for k in range(p.hist.size() - 1, -1, -1):
+			if p.hist[k][0] <= t - ds[i]: h = p.hist[k]; break
+		gp.dead = h == null
+		if h == null: continue
+		gp.weapons = p.weapons; gp.wi = p.wi
+		gp.pos = h[1]; gp.aim = h[2]; gp.facing = h[3]; gp.moving = h[4]; gp.dash_t = 0.1 if h[5] else 0.0; gp.walk_t = h[6]
+		if guest: continue
+		for e in enemies:
+			if e.dead or e.state == "spawn" or t - p.ghost_hit.get(e, -9.0) < w.replay.every: continue
+			if (gp.pos + Vector2(0, -16)).distance_to(e.pos + Vector2(0, -e.r)) < e.r + 18:
+				p.ghost_hit[e] = t
+				damage_enemy(e, (w.replay.dash if h[5] else w.replay.touch) * p.dmg_mul * D.MYTHIC_DMG, e.pos - gp.pos, h[5], p)
+				add_part({"pos": e.pos + Vector2(0, -e.r), "type": "ring", "size": 22.0, "life": 0.2, "col": Color("#b8a0ff")})
+
 ## Grilled Cheese Obama Sandwich: the splash coats veggies (and the boss) in melted cheese, slowing them; once cfg.n
 ## are coated they all pop at once for cfg.pop each (the boss x cfg.boss). Awakened, every splash pops them on the spot.
 func _melt(b: Bullet) -> void:
@@ -2910,6 +3015,9 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 		if is_boss: Bosses.damage(self, dmg, crit, false, b.owner)
 		else: damage_enemy(tg, dmg, b.vel, crit, b.owner)
 		story_src = ""
+		if w.has("stars") and b.owner != null: _star_hit(b.owner, w)
+		if w.has("starburst") and not is_boss and tg.dead and b.owner != null: _star_burst(b.owner, tg.pos + Vector2(0, -tg.r), w, b.dmg_mul)
+		if w.has("dung"): explode_at(b.pos, w.beat.r, b.dmg * 0.35, Color("#ffe28a"), b.owner, w.beat.stun, false)   # the pan's ring knocks the veggies round it dizzy
 		if w.has("feed") and not is_boss and tg.dead and b.owner != null:   # Sourdough Starter: one more kill to feed on
 			b.owner.dough += 1
 			if b.owner.dough * w.feed.per <= w.feed.max: float_text(tg.pos + Vector2(0, -tg.r * 2 - 30), "+DOUGH", Color("#f0e0b8"), 0.7, 14)
@@ -4070,6 +4178,7 @@ func guest_step(dt: float) -> void:
 			if p.moving: p.walk_t += dt
 		p.muzzle_t -= dt; p.blink_t -= dt
 		if p.blink_t < -0.12: p.blink_t = rng.randf_range(2, 4.5)
+		_replay_tick(p)
 	for e in enemies:
 		e.t += dt; e.pos = e.pos.lerp(e.target, k)
 	if boss:

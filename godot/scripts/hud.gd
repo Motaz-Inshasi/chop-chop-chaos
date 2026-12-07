@@ -226,6 +226,8 @@ func _draw() -> void:
 	elif D.WEAPONS[wk].has("fury"): etxt += "  FURY %d%%" % roundi(100.0 * me.heat_n / D.WEAPONS[wk].fury.n)
 	elif D.WEAPONS[wk].has("tip"): etxt = "1 TIP A SHOT" if g.stats.coins >= 1 else "NO TIPS!"
 	elif D.WEAPONS[wk].has("mag"): etxt = "RELOAD" if me.reload_t > 0 else "%d/%d" % [me.ammo if me.ammo > 0 else D.WEAPONS[wk].mag.n, D.WEAPONS[wk].mag.n]
+	if D.WEAPONS[wk].has("stars"): etxt += "  STARS %d/3" % (3 if me.wake_t > 0 else me.stars)
+	elif D.WEAPONS[wk].has("beat"): etxt += "  BEAT %d/%d" % [me.beat_n, D.WEAPONS[wk].beat.n]
 	otext(Vector2(L + 140, ey + 6), etxt, 12, Color("#ff9a8a") if etxt in ["MELEE ONLY", "TOO HOT!", "RELOAD", "NO TIPS!"] else Color("#9fe0ff"), -1, 3)
 	if touch: _belt_rects.clear()   # on a phone the belt is the round button over the fire button
 	else: _belt(Vector2(L, wy + 70))

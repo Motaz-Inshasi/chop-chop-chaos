@@ -1774,5 +1774,61 @@
   "oy": 11,
   "frames": 1,
   "fps": 6
+ },
+ "weapon_michelin": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_yesterday": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_drum": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_michelin": {
+  "w": 26,
+  "h": 26,
+  "ox": 13,
+  "oy": 13,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_yesterday": {
+  "w": 22,
+  "h": 22,
+  "ox": 11,
+  "oy": 11,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_yesterday_ghost": {
+  "w": 22,
+  "h": 22,
+  "ox": 11,
+  "oy": 11,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_drum": {
+  "w": 22,
+  "h": 18,
+  "ox": 11,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
  }
 }

@@ -4612,6 +4612,159 @@ func _test_hook(args: Array) -> void:
 		print("VOICE bad=%s" % [bad])
 		get_tree().quit()
 		return
+	if "--newmythtest" in args:   # Michelin Star Wand, Yesterday's Special, Pots & Pans Drum Kit; <dir> gets shots
+		var out: String = args[args.find("--newmythtest") + 1]
+		var bad = []
+		_start_run()
+		await _wait(0.6)
+		var g = game
+		var p = g.me
+		var home: Vector2 = p.pos
+		var said = func(tx: String): return g.texts.any(func(x): return x.txt.begins_with(tx))
+		var veg = func(at: Vector2, hp: float):
+			var v = _test_veg(at); v.tame = true; v.hp = hp; v.max_hp = hp
+			return v
+		var shot = func(k: String, extra: Dictionary):
+			var b = Game.Bullet.new(); b.w = D.WEAPONS[k].merged(extra, true); b.dmg = 1.0; b.owner = p; b.vel = Vector2.RIGHT; b.key = k
+			return b
+		p.energy = 999.0; p.max_energy = 999.0
+		# Michelin Star Wand: 10 hits a star, up to 3; a hit taken costs one; 1 star pierces, 2 fork into three, 3 burst on kills
+		g.enemies.clear(); g.pbul.clear(); p.weapons = ["michelin"]; p.wi = 0; p.stars = 0; p.star_hits = 0
+		var sv = veg.call(home + Vector2(150, -18), 1e5)
+		for k in 45:
+			var b = shot.call("michelin", {}); b.pos = sv.pos
+			g._bullet_hit(b, sv, false)
+			if k == 9 and p.stars != 1: bad.append("michelin: %d stars after 10 hits" % p.stars)
+		if p.stars != 3: bad.append("michelin: %d stars after 45 hits (max 3)" % p.stars)
+		var fired = func():
+			g.pbul.clear(); p.fire_cd = 0.0; p.aim = 0.0; g.fire_weapon(p)
+			return g.pbul.filter(func(q): return q.key == "michelin")
+		for st in [1, 2]:
+			p.stars = st
+			var fs: Array = fired.call()
+			if fs.size() != (1 if st == 1 else 3) or fs[0].pierce < D.WEAPONS.michelin.stars.pierce: bad.append("michelin %d stars: %d shots, pierce %d" % [st, fs.size(), fs[0].pierce])
+		p.stars = 3; p.iframes = 0.0; p.hp = p.max_hp
+		g.hurt_player(p, 1, p.pos + Vector2(20, 0))
+		p.hp = p.max_hp
+		if p.stars != 2 or not said.call("STAR LOST"): bad.append("michelin: a hit left %d stars" % p.stars)
+		p.stars = 3; g.enemies.clear()
+		var weak = veg.call(home + Vector2(150, -18), 1.0)
+		var near = veg.call(home + Vector2(150, 22), 1e5)
+		var sb = shot.call("michelin", {"starburst": true}); sb.dmg = 5.0; sb.pos = weak.pos
+		g._bullet_hit(sb, weak, false)
+		if not weak.dead or near.max_hp - near.hp < D.WEAPONS.michelin.stars.burst.dmg * 0.9: bad.append("michelin: no star burst (%.1f)" % (near.max_hp - near.hp))
+		p.stars = 0; p.wake_t = 5.0
+		if fired.call().size() != 3: bad.append("awake michelin: not three shots")
+		var coins0: int = g.room.pickups.filter(func(q): return q.type == "coin").size()
+		g.enemies.clear()
+		var weak2 = veg.call(home + Vector2(150, -18), 1.0)
+		var sb2 = shot.call("michelin", {"starburst": true}); sb2.dmg = 5.0; sb2.pos = weak2.pos
+		g._bullet_hit(sb2, weak2, false)
+		if g.room.pickups.filter(func(q): return q.type == "coin").size() <= coins0: bad.append("awake michelin: a kill paid no coin")
+		p.wake_t = 0.0; p.stars = 2; g.enemies.clear()
+		veg.call(home + Vector2(180, -18), 1e5); veg.call(home + Vector2(200, 30), 1e5)
+		for f in 20:
+			p.hp = p.max_hp; p.fire_cd = 0.0; p.aim = 0.0; g.fire_weapon(p)
+			await get_tree().process_frame
+		_grab().save_png(out + "/myth_michelin.png")
+		# Yesterday's Special: a ghost 2 s behind walks the chef's path, bonks what it walks through and fires the shots again
+		g.enemies.clear(); g.pbul.clear(); g.texts.clear(); p.weapons = ["yesterday"]; p.wi = 0; p.stars = 0; p.pos = home; p.vel = Vector2.ZERO
+		p.hist.clear(); p.ghosts.clear()
+		for f in 140:
+			p.pos = home; p.hp = p.max_hp
+			await get_tree().process_frame
+		var b_spot: Vector2 = home + Vector2(-120, 0)
+		var gv = veg.call(home + Vector2(0, 0), 1e5)
+		var follow = func(frames: int):
+			for f in frames:
+				p.pos = b_spot; p.vel = Vector2.ZERO; p.hp = p.max_hp; p.melee_cd = 1.0; gv.pos = home + Vector2(0, 10)
+				await get_tree().process_frame
+		await follow.call(30)
+		if p.ghosts.size() != 1 or p.ghosts[0].dead or p.ghosts[0].pos.distance_to(home) > 4.0: bad.append("yesterday: ghost not where the chef was 2 s ago (%s)" % [p.ghosts.map(func(q): return q.pos)])
+		await follow.call(60)
+		if gv.max_hp - gv.hp < D.WEAPONS.yesterday.replay.touch: bad.append("yesterday: the ghost bonked nothing (%.1f)" % (gv.max_hp - gv.hp))
+		await follow.call(60)
+		if p.ghosts[0].pos.distance_to(b_spot) > 4.0: bad.append("yesterday: the ghost didn't follow to the new spot")
+		g.enemies.clear(); g.pbul.clear(); p.fire_cd = 0.0; p.aim = 0.0; g.fire_weapon(p)
+		var ghost_shot = false
+		for f in 160:
+			p.pos = b_spot; p.hp = p.max_hp; p.inp.fire = false
+			await get_tree().process_frame
+			if g.pbul.any(func(q): return q.key == "yesterday_ghost"): ghost_shot = true; break
+		if not ghost_shot: bad.append("yesterday: the ghost never fired the shot again")
+		p.wake_t = 8.0
+		for f in 90:
+			p.pos = b_spot + Vector2(sin(f * 0.1) * 90, cos(f * 0.07) * 50); p.hp = p.max_hp
+			if f % 8 == 0: p.fire_cd = 0.0; p.aim = f * 0.2; g.fire_weapon(p)
+			await get_tree().process_frame
+		_grab().save_png(out + "/myth_yesterday.png")
+		if p.ghosts.size() != 3: bad.append("awake yesterday: %d ghosts" % p.ghosts.size())
+		p.wake_t = 0.0
+		# Pots & Pans Drum Kit: a tap on the beat hits x3 and stuns round it; off the beat breaks the run; 8 in a row CRASH
+		g.enemies.clear(); g.pbul.clear(); g.texts.clear(); p.weapons = ["drum"]; p.wi = 0; p.pos = home; p.beat_n = 0
+		var per: float = 60.0 / D.WEAPONS.drum.beat.bpm
+		var tap = func(at_t: float, fresh: bool):
+			g.t = at_t; g.pbul.clear(); p.fire_cd = 0.0; p.aim = 0.0; p.beat_tap = fresh; g.fire_weapon(p)
+			return g.pbul.filter(func(q): return q.key == "drum")[0]
+		var d1 = tap.call(per * 100.0, true)
+		if not d1.w.has("dung") or p.beat_n != 1: bad.append("drum: an on-beat tap wasn't a DUNG (beat %d)" % p.beat_n)
+		var d2 = tap.call(per * 100.5, true)
+		if d2.w.has("dung") or p.beat_n != 0: bad.append("drum: an off-beat tap counted (beat %d)" % p.beat_n)
+		var d3 = tap.call(per * 101.0, false)
+		if d3.w.has("dung"): bad.append("drum: held fire on the beat counted as a tap")
+		if d1.dmg < d3.dmg * 2.9: bad.append("drum: on-beat %.2f vs held %.2f" % [d1.dmg, d3.dmg])
+		var dv = veg.call(home + Vector2(150, -18), 1e5)
+		var dn = veg.call(home + Vector2(150, 30), 1e5)
+		d1.pos = dv.pos + Vector2(0, -dv.r)
+		g._bullet_hit(d1, dv, false)
+		if dn.stun_t <= 0 or dn.max_hp - dn.hp <= 0: bad.append("drum: the DUNG didn't stun the veggie next to it")
+		var far = veg.call(home + Vector2(-200, 120), 1e5)
+		p.beat_n = 0
+		for k in D.WEAPONS.drum.beat.n: tap.call(per * (200.0 + k), true)
+		if not said.call("CRASH") or p.beat_n != 0 or far.max_hp - far.hp < D.WEAPONS.drum.beat.crash: bad.append("drum: 8 on the beat, no CRASH (far took %.1f)" % (far.max_hp - far.hp))
+		p.wake_t = 5.0
+		if not tap.call(per * 300.25, false).w.has("dung"): bad.append("awake drum: a held shot wasn't on the beat")
+		p.wake_t = 0.0; p.beat_n = 5; g.t = per * 400.0 + per * 0.8
+		await _wait(0.1)
+		_grab().save_png(out + "/myth_drum.png")
+		print("NEWMYTH bad=%s" % [bad])
+		get_tree().quit()
+		return
+	if "--pitytest" in args:   # mythic pity: no mythic from the first PITY_FREE chests, a sure one at the top, reset after; and how many runs it takes
+		var bad = []
+		_start_run()
+		await _wait(0.4)
+		var g = game
+		var p0: int = Meta.pity
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		var myth = func(): return g.room.pickups.filter(func(q): return q.type == "weapon" and D.WEAPONS[q.id].tier >= 5).size()
+		Meta.pity = 0
+		for i in D.PITY_FREE:
+			g.room.pickups.clear(); g.open_chest({"x": c.x, "y": c.y, "open": false, "t": 0.0, "tier": "room"})
+			if myth.call() > 0: bad.append("mythic from room chest %d" % i)
+		if Meta.pity != D.PITY_FREE: bad.append("pity %d after %d chests" % [Meta.pity, D.PITY_FREE])
+		Meta.pity = D.PITY_FREE + int(ceil(1.0 / D.PITY_STEP))
+		g.room.pickups.clear(); g.open_chest({"x": c.x, "y": c.y, "open": false, "t": 0.0, "tier": "room"})
+		if myth.call() != 1: bad.append("no sure mythic at the top")
+		if Meta.pity != 0: bad.append("pity not reset: %d" % Meta.pity)
+		# chests in a run up to the first boss (a room chest per fight, the treasure room), then runs to a first mythic
+		var per = 0
+		for f in D.FLOORS_PER_KITCHEN:
+			g.start_floor(0, f)
+			per += g.rooms.filter(func(r): return r.type == "combat" or r.type == "treasure").size()
+		var rng = RandomNumberGenerator.new(); rng.seed = 5
+		var runs = []
+		for t in 2000:
+			var n = 0
+			while true:
+				var ch = maxf(0.0, n - D.PITY_FREE) * D.PITY_STEP; n += 1
+				if rng.randf() < ch: break
+			runs.append(int(ceil(float(n) / per)))
+		runs.sort()
+		Meta.pity = p0
+		print("PITY bad=%s chests_to_boss1=%d runs_to_mythic median=%d worst=%d" % [bad, per, runs[1000], runs[-1]])
+		get_tree().quit()
+		return
 	if "--playtest" in args:   # a bot plays a whole run like a player (it can die); --chef <id>; <dir> gets shots and playtest.txt
 		if "--chef" in args: my_char = args[args.find("--chef") + 1]
 		_start_run()

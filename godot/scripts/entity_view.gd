@@ -105,6 +105,8 @@ func _draw_all() -> void:
 			for x in [4.6, 14.4]: list.append([10.2 * T, 21, {"x": x * T, "y": 10.2 * T}])
 	for p in g.players:
 		list.append([p.pos.y, 4, p])
+		for gp in p.ghosts:   # Yesterday's Special: the ghosts walking the chef's path
+			if not gp.dead: list.append([gp.pos.y, 22, gp])
 		if p.ult_kind == "cleavers": list.append([p.pos.y + 0.6, 10, p])
 		if p.ult_kind == "pan": list.append([p.pos.y + 0.7, 11, p])
 		if p.pw.get("shield", 0.0) > 0 and p.shield_hits > 0 and not p.dead: list.append([p.pos.y + 0.5, 12, p])
@@ -142,6 +144,7 @@ func _draw_all() -> void:
 			19: _draw_station(it[2])
 			20: _draw_table(it[2])
 			21: _draw_plant(it[2])
+			22: _draw_ghost(it[2])
 	_draw_telegraphs()
 	_draw_falling()
 	for st in g.strikes:
@@ -824,6 +827,7 @@ func _star(c: Vector2, r: float, col: Color) -> void:
 func _draw_chef(p) -> void:
 	var g = game
 	if g.holds_mythic(p) and not p.dead: _draw_mythic_aura(p)
+	if not p.dead and p.wi < p.weapons.size() and D.WEAPONS[p.weapons[p.wi]].has("beat"): _draw_beat(p)
 	shadow(p.pos, 17, 6)
 	var mod = Color.WHITE
 	if p.ult_kind == "sugar": mod = Color(1.3, 1.05, 1.2)
@@ -835,6 +839,33 @@ func _draw_chef(p) -> void:
 	Puppet.chef_draw(self, rg, p, g.t, mod, func(b, _behind): _draw_weapon(p, b, mod))
 	if pixies: _draw_pixies(p, false)
 	if g.players.size() > 1: _draw_tag(p)
+	if not p.dead and p.wi < p.weapons.size() and D.WEAPONS[p.weapons[p.wi]].has("stars"): _draw_stars(p)
+
+## Yesterday's Special: a see-through violet copy of the chef, where it was a moment ago.
+func _draw_ghost(gp) -> void:
+	shadow(gp.pos, 15, 5, 0.1)
+	var rg = _rig("g%d" % gp.pid)
+	Puppet.chef_update(rg, gp, game, get_process_delta_time())
+	var mod = Color(0.78, 0.66, 1.0, 0.42 + 0.08 * sin(game.t * 7 + gp.pid))
+	Puppet.chef_draw(self, rg, gp, game.t, mod, func(b, _behind): _draw_weapon(gp, b, mod))
+
+## Michelin Star Wand: three little stars over the chef's head, gold for each one earned.
+func _draw_stars(p) -> void:
+	var n: int = 3 if p.wake_t > 0 else p.stars
+	for i in 3:
+		var c: Vector2 = p.pos + Vector2((i - 1) * 16, -86 + (sin(game.t * 5 + i) * 2 if i < n else 0.0))
+		_star(c, 8.5, INK)
+		_star(c, 6.5, Color("#ffd23d") if i < n else Color(0.35, 0.3, 0.36, 0.8))
+
+## Pots & Pans Drum Kit: a ring closes in on the chef and meets the gold one on each beat (tap fire then).
+func _draw_beat(p) -> void:
+	var bt: Dictionary = D.WEAPONS[p.weapons[p.wi]].beat
+	var per: float = 60.0 / bt.bpm
+	var ph: float = fmod(game.t, per) / per
+	var near: bool = minf(ph, 1.0 - ph) * per <= bt.win or p.wake_t > 0
+	ellipse_ring(p.pos, 30, 12, Color("#ffe28a") if near else Color(1, 0.96, 0.88, 0.45), 3 if near else 2)
+	ellipse_ring(p.pos, lerpf(84, 30, ph), lerpf(84, 30, ph) * 0.4, Color(1, 0.89, 0.54, 0.25 + 0.6 * ph), 2)
+	if p.beat_n > 0: text(p.pos + Vector2(0, 34), "%d" % p.beat_n, 14, Color("#ffe28a"))
 
 ## A mythic in hand: a red glow on the floor round the chef, and a ring that fills with the awakening (full and
 ## pulsing while awake, blinking when it's nearly there).
