@@ -1830,5 +1830,85 @@
   "oy": 9,
   "frames": 1,
   "fps": 6
+ },
+ "weapon_katana_evo": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_mirror_evo": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_pantry_evo": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_cookbook_evo": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_puppet_evo": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_grilled_evo": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_brush_evo": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_michelin_evo": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_yesterday_evo": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_drum_evo": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
  }
 }

@@ -82,7 +82,7 @@ func _buttons() -> Dictionary:
 		"swap": [s - Vector2(74, 188) * k, 28.0 * k, "SWAP", Color("#ffc23d")],
 		"belt": [s - Vector2(86, 290) * k, 42.0 * k, "", CREAM],   # the potions, one per quarter (_belt_pie)
 		"pause": [Vector2(s.x - 34 * k, 34 * k), 24.0 * k, "II", CREAM],
-	}
+	}.merged({"fin": [s - Vector2(290, 120) * k, 34.0 * k, "", Color("#ff3045")]} if main.game.me != null and main.game.fin_ready(main.game.me) else {})   # an evolved mythic's finisher, while a boss is up
 
 func _input(ev: InputEvent) -> void:
 	if not main.in_play():   # paused or in a menu: the finger's lift never reaches us, so let go of everything held (user: the stick stayed stuck after Settings)
@@ -199,19 +199,19 @@ func _draw() -> void:
 	draw_set_transform(Vector2(wx + 23, wy + 23), 0, Vector2(sp, sp))
 	_shape(Rect2(-23, -23, 46, 46), Color(0.11, 0.08, 0.13, 0.75), rc, 3, 12)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	Art.draw(self, "weapon_" + wk, Vector2(wx + 8, wy + 23), 0, false, -_swap_k * 0.8, Vector2(0.86, 0.86) * sp)
+	Art.draw(self, g.wkey(me, wk), Vector2(wx + 8, wy + 23), 0, false, -_swap_k * 0.8, Vector2(0.86, 0.86) * sp)
 	_lv_badge(Vector2(wx + 42, wy + 4), int(me.wlv.get(wk, 0)))
 	var sx = wx + 52
 	for i in me.weapons.size():
 		if i == me.wi: continue
 		var r = Rect2(sx, wy + 5, 36, 36)
 		_shape(r, Color(0.11, 0.08, 0.13, 0.55), D.RARITY[D.WEAPONS[me.weapons[i]].tier].col, 2, 10)
-		Art.draw(self, "weapon_" + me.weapons[i], Vector2(sx + 5, wy + 23), 0, false, 0, Vector2(0.68, 0.68))
+		Art.draw(self, g.wkey(me, me.weapons[i]), Vector2(sx + 5, wy + 23), 0, false, 0, Vector2(0.68, 0.68))
 		_lv_badge(Vector2(sx + 34, wy + 7), int(me.wlv.get(me.weapons[i], 0)))
 		_slot_rects.append([r.grow(4), i])
 		sx += 42
 	var lvk = int(me.wlv.get(wk, 0))
-	if not touch: otext(Vector2(sx + 4, wy + 23), D.WEAPONS[wk].name + (" +%d" % lvk if lvk > 0 else ""), 13, rc, -1, 3)
+	if not touch: otext(Vector2(sx + 4, wy + 23), (D.EVOLVE[wk].name if me.evolved.has(wk) else D.WEAPONS[wk].name) + (" +%d" % lvk if lvk > 0 else ""), 13, rc, -1, 3)
 	# energy: blinks red when the held weapon can't afford a shot (the free starter fires instead, or only melee is left)
 	var ey = wy + 52
 	var dry = g.shot_weapon(me) != wk
@@ -224,16 +224,17 @@ func _draw() -> void:
 	elif D.WEAPONS[wk].has("feed") and me.dough > 0: etxt += "  DOUGH +%d%%" % roundi(100 * minf(D.WEAPONS[wk].feed.max, me.dough * D.WEAPONS[wk].feed.per))
 	elif D.WEAPONS[wk].has("dynamo"): etxt += "  WIND %d%%" % roundi(me.wind * 100)
 	elif D.WEAPONS[wk].has("juice"): etxt += "  JUICE %d/%d" % [me.juice, D.WEAPONS[wk].juice.n]
-	elif D.WEAPONS[wk].tier >= 5: etxt += ("  AWAKE %ds" % ceili(me.wake_t)) if me.wake_t > 0 else ("  WAKE %d%%" % roundi(me.wake * 100))
+	elif D.EVOLVE.has(wk): etxt += "  EVOLVED" if me.evolved.has(wk) else "  EVO %d%%" % roundi(g.evo_charge(me, wk) * 100)
 	elif D.WEAPONS[wk].has("fury"): etxt += "  FURY %d%%" % roundi(100.0 * me.heat_n / D.WEAPONS[wk].fury.n)
 	elif D.WEAPONS[wk].has("tip"): etxt = "1 TIP A SHOT" if g.stats.coins >= 1 else "NO TIPS!"
 	elif D.WEAPONS[wk].has("mag"): etxt = "RELOAD" if me.reload_t > 0 else "%d/%d" % [me.ammo if me.ammo > 0 else D.WEAPONS[wk].mag.n, D.WEAPONS[wk].mag.n]
-	if D.WEAPONS[wk].has("stars"): etxt += "  STARS %d/3" % (3 if me.wake_t > 0 else me.stars)
-	elif D.WEAPONS[wk].has("beat"): etxt += "  BEAT %d/%d" % [me.beat_n, D.WEAPONS[wk].beat.n]
+	if D.WEAPONS[wk].has("stars"): etxt += "  STARS %d/%d" % [me.stars, 4 if me.evolved.has(wk) else 3]
+	elif D.WEAPONS[wk].has("beat"): etxt += "  BEAT %d/%d" % [me.beat_n, g.drum_n(me)]
 	otext(Vector2(L + 140, ey + 6), etxt, 12, Color("#ff9a8a") if etxt in ["MELEE ONLY", "TOO HOT!", "RELOAD", "NO TIPS!"] else Color("#9fe0ff"), -1, 3)
 	if touch: _belt_rects.clear()   # on a phone the belt is the round button over the fire button
 	else: _belt(Vector2(L, wy + 70))
 	if not touch: _ult_gauge(Vector2(L + 30, s.y - 44), 26.0, true)
+	if not touch and g.fin_ready(me): otext(Vector2(L + 66, s.y - 44), "G  " + D.EVOLVE[wk].fin, 16, Color("#ff3045").lightened(0.2 + 0.2 * sin(t * 8)), -1, 4)
 	_partner(L + hearts * 30 + 34, Tp)
 	_challenge_bar(s, Tp)
 	_story_bar(s, Tp)
@@ -261,9 +262,9 @@ func _draw() -> void:
 		var h: float = g.trans.dur / 2
 		var a: float = g.trans.t / h if g.trans.t < h else 1.0 - (g.trans.t - h) / h
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0.09, 0.06, 0.1, clampf(a, 0, 1)))
-	if g.me and g.me.wake_t > 0 and not g.cine:   # awakened: the screen's edges glow red
+	if g.me and g.me.evo_t > 0 and not g.cine:   # evolving: the screen's edges glow red
 		var pk: float = 0.75 + 0.25 * sin(g.t * 8.0)
-		for i in 10: draw_rect(Rect2(Vector2(i, i) * 5.0, s - Vector2(i, i) * 10.0), Color(1, 0.19, 0.27, 0.22 * (1.0 - i / 10.0) * pk * minf(1.0, g.me.wake_t)), false, 5.0)
+		for i in 10: draw_rect(Rect2(Vector2(i, i) * 5.0, s - Vector2(i, i) * 10.0), Color(1, 0.19, 0.27, 0.3 * (1.0 - i / 10.0) * pk * minf(1.0, g.me.evo_t)), false, 5.0)
 	if g.white_flash > 0: draw_rect(Rect2(Vector2.ZERO, s), Color(1, 0.98, 0.92, minf(0.35, g.white_flash * 0.35)))   # soft, never a full white-out
 	if touch: _touch_controls(s)
 
@@ -850,6 +851,12 @@ func _touch_controls(s: Vector2) -> void:
 		if k == hint: Px.arc(self, c, r + 9 + 4 * sin(Time.get_ticks_msec() / 150.0), 0, TAU, 40, Color("#ffdf5a"), 4)   # the tutorial points at it
 		if k == "ult":
 			_ult_gauge(c, r, false)
+			continue
+		if k == "fin":   # the evolution finisher: a pulsing red button with the evolved weapon on it
+			var pf: float = 0.5 + 0.5 * sin(game.t * 8)
+			Px.circle(self, c + Vector2(0, 4), r, INK); Px.circle(self, c, r - 2, Color("#ff3045").darkened(0.2 * pf))
+			Px.arc(self, c, r + 5 + 4 * pf, 0, TAU, 40, Color(1, 0.85, 0.3, 0.8), 3)
+			Art.draw(self, game.wkey(game.me, game.me.weapons[game.me.wi]), c + Vector2(-r * 0.45, 2), 0, false, -0.6, Vector2.ONE * 0.6 * r / 34.0)
 			continue
 		var pressed: bool = (k == "fire" and fire_id >= 0)
 		var use: bool = k == "fire" and game.me.act != null   # the fire button turns into a grabbing hand

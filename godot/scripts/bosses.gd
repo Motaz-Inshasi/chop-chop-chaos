@@ -17,6 +17,7 @@ static func spawn(g) -> void:
 		"cleave_cd": 0.0, "target": Vector2(), "leaves": LEAVES if d.kind == "cabbage" else 0, "leaf_hp": 0.0, "bare_t": 0.0,
 		"melt_i": 0, "tile_pat": -1, "tile_t": 0.0, "tile_last": 0}
 	g.boss.leaf_hp = _leaf_hp(g.boss)
+	for q in g.players: q.fin_spent = false   # every boss fight gets its own evolution finisher
 	g.cine = {"kind": "intro", "t": 0.0, "dur": 3.6}
 	g.banner = null
 	g.later(0.5, g.sfx.bind("fall"))
@@ -109,9 +110,16 @@ static func _rewards(g, rr) -> void:
 	if g.room == rr: g.save_run()   # a beaten boss stays beaten
 
 ## Boss armor: a boss loses at most ~5.5% of its max health per second, and phase 1 can't be skipped.
-static func damage(g, dmg: float, crit: bool, dot = false, owner = null) -> void:
+## `raw` (an evolution finisher) goes through the leaves and the cap.
+static func damage(g, dmg: float, crit: bool, dot = false, owner = null, raw = false) -> void:
 	var b = g.boss
 	if b == null or b.dead or b.dying or b.state in ["melt", "dive"]: return
+	if raw:
+		var hit: float = dmg if b.phase2 else minf(dmg, maxf(0, b.hp - b.max_hp * 0.5 + 0.01))
+		b.hp -= hit; b.flash = 0.07; g.sfx("hit")
+		g.float_text(b.pos + Vector2(g.rng.randf_range(-20, 20), -b.r * 2.3), "CRIT " + g.fmt(hit), Color("#ff3045"), 0.8, 22)
+		if b.hp <= 0: _kill(g)
+		return
 	if b.leaves > 0:
 		_peel(g, b, dmg)
 		return
@@ -127,8 +135,8 @@ static func damage(g, dmg: float, crit: bool, dot = false, owner = null) -> void
 	if not b.phase2 and b.hp - eff < b.max_hp * 0.5: eff = maxf(0, b.hp - b.max_hp * 0.5 + 0.01)
 	if mult < 0.6: b.resist_t = 1.2
 	b.hp -= eff
-	if owner is Game.Player and not owner.dead and owner.wake_t <= 0 and owner.wi < owner.weapons.size() and D.WEAPONS.get(owner.weapons[owner.wi], {}).get("tier", 0) >= 5:
-		g._wake_feed(owner, eff / b.max_hp / D.WAKE_BOSS)   # a mythic wakes in a boss fight too
+	if owner is Game.Player and owner.wi < owner.weapons.size() and D.EVOLVE.has(owner.weapons[owner.wi]):
+		g.evo_add(owner, owner.weapons[owner.wi], eff / b.max_hp / D.EVO_BOSS_DMG, true)   # hurting a boss with a mythic evolves it too
 	if b.flash < -0.2: b.flash = 0.03 if dot else 0.07   # at most one flash every ~0.3 s: steady fire blinks, not a white glow
 	if not dot: g.sfx("tink" if mult < 0.6 else "hit")
 	var col = Color("#b9c4d0") if mult < 0.6 else (Color("#ffa04a") if dot else Color.WHITE)

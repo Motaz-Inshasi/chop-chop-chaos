@@ -147,6 +147,10 @@ func _draw_all() -> void:
 			22: _draw_ghost(it[2])
 	_draw_telegraphs()
 	_draw_falling()
+	for fd in g.fin_drops:   # an evolution finisher's things falling on the boss
+		var fk: float = fd.t / fd.dur
+		Px.ellipse(self, fd.pos, 16 * fd.s * (1.0 - fk), 6 * fd.s * (1.0 - fk), Color(0, 0, 0, 0.3))
+		Art.draw(self, fd.key, fd.pos + Vector2(0, -12 - fk * 480), 0, false, g.t * 3.0, Vector2.ONE * fd.s)
 	for st in g.strikes:
 		var k: float = 1.0 - st.t / st.dur
 		if k < 0.35: continue
@@ -851,9 +855,10 @@ func _draw_ghost(gp) -> void:
 
 ## Michelin Star Wand: three little stars over the chef's head, gold for each one earned.
 func _draw_stars(p) -> void:
-	var n: int = 3 if p.wake_t > 0 else p.stars
-	for i in 3:
-		var c: Vector2 = p.pos + Vector2((i - 1) * 16, -86 + (sin(game.t * 5 + i) * 2 if i < n else 0.0))
+	var n: int = p.stars
+	var m: int = 4 if game.evolved(p, "michelin") else 3
+	for i in m:
+		var c: Vector2 = p.pos + Vector2((i - (m - 1) / 2.0) * 16, -86 + (sin(game.t * 5 + i) * 2 if i < n else 0.0))
 		_star(c, 8.5, INK)
 		_star(c, 6.5, Color("#ffd23d") if i < n else Color(0.35, 0.3, 0.36, 0.8))
 
@@ -862,23 +867,25 @@ func _draw_beat(p) -> void:
 	var bt: Dictionary = D.WEAPONS[p.weapons[p.wi]].beat
 	var per: float = 60.0 / bt.bpm
 	var ph: float = fmod(game.t, per) / per
-	var near: bool = minf(ph, 1.0 - ph) * per <= bt.win or p.wake_t > 0
+	var near: bool = minf(ph, 1.0 - ph) * per <= bt.win * (2.0 if game.evolved(p, "drum") else 1.0)
 	ellipse_ring(p.pos, 30, 12, Color("#ffe28a") if near else Color(1, 0.96, 0.88, 0.45), 3 if near else 2)
 	ellipse_ring(p.pos, lerpf(84, 30, ph), lerpf(84, 30, ph) * 0.4, Color(1, 0.89, 0.54, 0.25 + 0.6 * ph), 2)
 	if p.beat_n > 0: text(p.pos + Vector2(0, 34), "%d" % p.beat_n, 14, Color("#ffe28a"))
 
-## A mythic in hand: a red glow on the floor round the chef, and a ring that fills with the awakening (full and
-## pulsing while awake, blinking when it's nearly there).
+## A mythic in hand: a red glow on the floor round the chef, and a ring that fills toward its evolution (full and
+## pulsing once evolved, blinking when it's nearly there).
 func _draw_mythic_aura(p) -> void:
 	var t: float = game.t
 	var red = Color("#ff3045")
-	var k: float = 0.5 + 0.5 * sin(t * (9.0 if p.wake_t > 0 else 4.0))
-	Px.ellipse(self, p.pos, 30 + 4 * k, 12 + 1.5 * k, Color(red, 0.16 + 0.12 * k + (0.15 if p.wake_t > 0 else 0.0)))
+	var k_id: String = p.weapons[p.wi]
+	var evo: bool = p.evolved.has(k_id)
+	var k: float = 0.5 + 0.5 * sin(t * (9.0 if evo else 4.0))
+	Px.ellipse(self, p.pos, 30 + 4 * k, 12 + 1.5 * k, Color(red, 0.16 + 0.12 * k + (0.15 if evo else 0.0)))
 	draw_set_transform(p.pos, 0, Vector2(1, 0.4))
 	Px.arc(self, Vector2.ZERO, 34, 0, TAU, 32, Color(0.17, 0.11, 0.18, 0.55), 4)
-	var fill: float = 1.0 if p.wake_t > 0 else p.wake
-	var near: bool = p.wake_t <= 0 and p.wake >= 0.8 and int(t * 6) % 2 == 0
-	if fill > 0.01: Px.arc(self, Vector2.ZERO, 34, -PI / 2, -PI / 2 + TAU * fill, 32, red.lightened(0.35 if near or p.wake_t > 0 else 0.0), 3)
+	var fill: float = 1.0 if evo else float(p.evo.get(k_id, 0.0))
+	var near: bool = not evo and fill >= 0.8 and int(t * 6) % 2 == 0
+	if fill > 0.01: Px.arc(self, Vector2.ZERO, 34, -PI / 2, -PI / 2 + TAU * fill, 32, red.lightened(0.35 if near or evo else 0.0), 3)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 ## A skin in the party can recolour what its ult leaves on veggies (Captain Coco's gold, Cosmo Fizz's space frost).
@@ -912,8 +919,11 @@ func _draw_weapon(p, bob: float, mod: Color) -> void:
 		var s: float = 1.0 - clampf(p.recoil / w.kick, 0, 1)
 		var arc: float = w.get("swing", {"arc": 1.6}).arc * 0.6 * (1.0 if cos(p.aim) >= 0 else -1.0)
 		a += lerpf(-arc, arc, s / 0.6) if s < 0.6 else lerpf(arc, 0.0, (s - 0.6) / 0.4)
-	Art.draw(self, "weapon_" + p.weapons[p.wi], o, 0, false, a, Vector2(1, -1 if cos(p.aim) < 0 else 1), mod)
-	if p.wake_t > 0:   # an awakened mythic: red sparks swirl round the chef
+	if p.evo_t > 0 and p.evo_k == p.weapons[p.wi]:
+		_draw_evolving(p)
+		return
+	Art.draw(self, game.wkey(p, p.weapons[p.wi]), o, 0, false, a, Vector2(1, -1 if cos(p.aim) < 0 else 1), mod)
+	if game.evolved(p):   # an evolved mythic: red sparks swirl round the chef
 		for i in 6:
 			var f = fmod(game.t * 0.9 + i / 6.0, 1.0)
 			var sa: float = game.t * 4.0 + i * TAU / 6
@@ -928,6 +938,27 @@ func _draw_weapon(p, bob: float, mod: Color) -> void:
 			var q: Vector2 = o.lerp(head, (i + 1) / 6.0)
 			Px.circle(self, q, 5, INK); Px.circle(self, q, 3, Color("#d8705a"))
 		Px.circle(self, head, 11, INK); Px.circle(self, head, 9, Color(w.col)); Px.circle(self, head + Vector2(-3, -3), 3, Color("#ffb0a0"))
+
+## The evolution moment (D.EVO_SHOW s): the weapon rises over the chef spinning ever faster, bursts into shards,
+## and the shards fly back together as its evolved self.
+func _draw_evolving(p) -> void:
+	var ph: float = 1.0 - p.evo_t / D.EVO_SHOW
+	var red = Color("#ff3045")
+	var c: Vector2 = p.pos + Vector2(0, -60 - 70 * minf(1.0, ph * 2.5))
+	Px.circle(self, c, 34 + 8 * sin(game.t * 12), Color(red, 0.18 + 0.2 * ph))
+	for i in 8:   # light rays
+		var ra: float = game.t * 1.5 + i * TAU / 8
+		draw_line(c + Vector2.from_angle(ra) * 20, c + Vector2.from_angle(ra) * (60 + 40 * ph), Color(1, 0.85, 0.4, 0.35 * ph), 3)
+	if ph < 0.45:
+		Art.draw(self, "weapon_" + p.evo_k, c, 0, false, game.t * (3.0 + ph * 40.0), Vector2.ONE * 1.6)
+	elif ph < 0.62:
+		var f: float = (ph - 0.45) / 0.17
+		for i in 10:
+			var d: Vector2 = Vector2.from_angle(i * TAU / 10 + 0.3) * (10 + 70 * sin(f * PI))
+			Px.sparkle(self, c + d, 3.0 + 3.0 * (1.0 - f), Color("#ffd23d") if i % 2 else red)
+	else:
+		var f: float = (ph - 0.62) / 0.38
+		Art.draw(self, "weapon_" + p.evo_k + "_evo", c, 0, false, 0, Vector2.ONE * (2.4 - 0.6 * f))
 
 func _draw_tag(p) -> void:
 	var col = Color(D.CHARS[p.ch].col)

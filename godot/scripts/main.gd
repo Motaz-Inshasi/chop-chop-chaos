@@ -498,6 +498,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		elif k == KEY_Q: _act("swap")
 		elif k == KEY_E or k == KEY_F or k == KEY_ENTER or k == KEY_KP_ENTER: _act("use")
 		elif k == KEY_R or k == KEY_X: _act("ult")
+		elif k == KEY_G: _act("fin")
 		elif k >= KEY_1 and k <= KEY_4: _act("item%d" % (k - KEY_1))
 	elif ev is InputEventMouseButton and ev.pressed and in_play():
 		if ev.button_index == MOUSE_BUTTON_RIGHT: _act("dash")
@@ -513,6 +514,7 @@ func _act(a: String) -> void:
 	elif a == "swap": p.inp.swap = true
 	elif a == "use": p.inp.use = true
 	elif a == "ult": p.inp.ult = true
+	elif a == "fin": p.inp.fin = true
 	elif a.begins_with("wi"): p.inp.wi = int(a.substr(2))
 	elif a.begins_with("item"): p.inp.item = int(a.substr(4))
 
@@ -1421,11 +1423,31 @@ func _test_hook(args: Array) -> void:
 		var bhp: float = g.boss.hp
 		Bosses.damage(g, 4.0, false)
 		if g.boss.glaze_t <= 0 or bhp - g.boss.hp < 4.0 * D.GLAZE_DMG - 0.01: bad.append("boss glaze: %s dmg %s" % [g.boss.glaze_t, bhp - g.boss.hp])
-		var w0 = g.me.weapons.duplicate(); var wi0: int = g.me.wi   # a mythic wakes from boss damage too (user: kills alone never did it)
-		g.me.weapons = ["mirror"]; g.me.wi = 0; g.me.wake = 0.0; g.me.wake_t = 0.0; g.boss.recent = 0.0
+		var w0 = g.me.weapons.duplicate(); var wi0: int = g.me.wi   # hurting a boss with a mythic fills its evolution too (user)
+		g.me.weapons = ["mirror"]; g.me.wi = 0; g.me.evo.clear(); g.me.evolved.clear(); g.boss.recent = 0.0
+		var e0: float = g.evo_charge(g.me, "mirror")
 		Bosses.damage(g, g.boss.max_hp * 0.02, false, true, g.me)
-		if g.me.wake <= 0.0: bad.append("boss damage did not feed the mythic awakening")
-		g.me.weapons = w0; g.me.wi = wi0; g.me.wake = 0.0
+		if g.me.evo.mirror <= e0: bad.append("boss damage did not feed the mythic's evolution")
+		# every evolved mythic's finisher: the button shows while a boss is up, and it takes ~FIN_PCT of the boss once
+		for k in D.EVOLVE:
+			g.me.weapons = [k]; g.me.wi = 0; g.me.evolved = {k: true}; g.me.fin_spent = false; g.me.hp = g.me.max_hp
+			g.boss.hp = g.boss.max_hp; g.boss.phase2 = false; g.boss.leaves = 0; g.boss.state = "idle"; g.boss.z = 0.0; g.boss.bare_t = 0.0; g.cine = null
+			if not g.fin_ready(g.me) or not hud._buttons().has("fin"): bad.append("finisher %s: not offered" % k)
+			_act("fin")
+			for f in 60:
+				g.me.hp = g.me.max_hp; g.me.iframes = 1.0
+				await get_tree().process_frame
+				if f == 40 and k in ["katana", "pantry", "brush", "puppet"]: _grab().save_png(out + "/fin_%s.png" % k)
+			for f in 300:
+				g.me.hp = g.me.max_hp; g.me.iframes = 1.0
+				if g.boss.max_hp - g.boss.hp >= g.boss.max_hp * D.FIN_PCT * 0.9: break
+				await get_tree().process_frame
+			var took: float = (g.boss.max_hp - g.boss.hp) / g.boss.max_hp
+			if not g.me.fin_spent or took < D.FIN_PCT * 0.9 or g.fin_ready(g.me): bad.append("finisher %s: took %.2f of the boss, spent %s" % [k, took, g.me.fin_spent])
+		g.fin_drops.clear(); g.boss.hp = g.boss.max_hp; g.boss.bare_t = 0.0
+		Bosses.spawn(g); g.cine = null
+		if g.me.fin_spent: bad.append("a new boss did not give the finisher back")
+		g.me.weapons = w0; g.me.wi = wi0; g.me.evo.clear(); g.me.evolved.clear()
 		leave_to_title()
 		Meta.unlocked["coco"] = true
 		menu.sel = "coco"; menu.show_chars("")
@@ -4462,8 +4484,8 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.25)
 		_grab().save_png(out + "/rare_dragon.png")
 		if not g.pbul.any(func(b): return b.w.has("giant") and b.key == "dragon"): bad.append("dragon chili: no fireball")
-		# a Mirror Glaze Beam kill counts toward its awakening (its beam hits as dot, which once left it out)
-		g.enemies.clear(); g.pbul.clear(); p.pos = home; p.weapons = ["mirror"]; p.wi = 0; p.wake = 0.0; p.wake_t = 0.0; p.aim = 0.0
+		# a Mirror Glaze Beam kill (its beam hits as dot)
+		g.enemies.clear(); g.pbul.clear(); p.pos = home; p.weapons = ["mirror"]; p.wi = 0; p.evolved.clear(); p.aim = 0.0
 		var mk = tvegs.call(1, g.muzzle(p) + Vector2(150, 0), Vector2.ZERO)[0]
 		mk.hp = 0.01
 		for f in 10:
@@ -4471,26 +4493,34 @@ func _test_hook(args: Array) -> void:
 			mk.pos = g.muzzle(p) + Vector2(150, mk.r); p.aim = 0.0
 			g.fire_weapon(p); p.fire_cd = 0.0
 			await get_tree().process_frame
-		if not mk.dead or p.wake <= 0.0: bad.append("mirror kill: dead %s, wake %.3f" % [mk.dead, p.wake])
-		# Mythic awakening: the 25th kill with a mythic wakes it for 10 seconds
+		if not mk.dead: bad.append("mirror kill: not dead")
+		# Mythic EVOLUTION: a full bar evolves it for good, with a banner and its new look; later kitchens need less
 		g.enemies.clear(); g.pbul.clear(); g.turrets.clear(); g.texts.clear(); g.banner = null; p.pos = home
-		p.weapons = ["katana"]; p.wi = 0; p.wake = 1.0 - 1.0 / D.WAKE_KILLS
-		var kv = tvegs.call(1, p.pos + Vector2(120, -18), Vector2.ZERO)[0]
-		kv.hp = 0.5; kv.max_hp = 0.5
-		g.damage_enemy(kv, 5.0, Vector2.ZERO, false, p)
-		if p.wake_t <= 0 or g.banner == null or g.banner.title != "AWAKENED!": bad.append("wake: a mythic kill did not wake it (wake %.2f, t %.1f)" % [p.wake, p.wake_t])
-		await _wait(0.4)
-		_grab().save_png(out + "/rare_awake.png")
-		# awakened katana: marks every veggie in the room, past the usual 5
-		var kvs = tvegs.call(7, p.pos + Vector2(-240, -120), Vector2(80, 30))
+		p.weapons = ["katana"]; p.wi = 0; p.evo.clear(); p.evolved.clear()
+		var fi0: int = g.fi
+		g.fi = 0; var k0: float = g.evo_charge(p, "katana"); g.evo_add(p, "katana", 1.0); var step0: float = p.evo.katana - k0
+		g.fi = 3; k0 = p.evo.katana; g.evo_add(p, "katana", 1.0); var step3: float = p.evo.katana - k0
+		g.fi = fi0
+		if absf(step0 - 1.0 / D.EVOLVE.katana.goal) > 0.001 or absf(step3 - 1.0 / (D.EVOLVE.katana.goal * D.EVO_KITCHEN[3])) > 0.001: bad.append("evolve: steps %.3f / %.3f" % [step0, step3])
+		g.evo_add(p, "katana", 0.98, true)
+		if not p.evolved.has("katana") or g.banner == null or g.banner.title != "EVOLVED!" or p.evo_t <= 0: bad.append("evolve: a full bar did not evolve the katana")
+		if not Meta.evolved.has("katana") or g.wkey(p, "katana") != "weapon_katana_evo": bad.append("evolve: not kept in Meta, or no new look")
+		await _wait(0.5)
+		_grab().save_png(out + "/rare_evolving.png")
+		await _wait(1.3)
+		_grab().save_png(out + "/rare_evolved.png")
+		p.evo.erase("katana")
+		if absf(g.evo_charge(p, "katana") - D.EVO_MASTERY) > 0.001: bad.append("evolve: an evolved-before mythic didn't start at %.2f" % D.EVO_MASTERY)
+		# evolved katana: up to 8 marks, from farther
+		var kvs = tvegs.call(9, p.pos + Vector2(-200, -80), Vector2(45, 18))
 		var most = 0
-		for f in 30:   # straight calls: the frame's own katana step lets go (no fire held) and clears the marks
+		for f in 100:   # straight calls: the frame's own katana step lets go (no fire held) and clears the marks
 			g._katana_mark(p, D.WEAPONS.katana, 1.0 / 60.0)
 			most = maxi(most, p.marks.size())
-		if most < 7: bad.append("awake katana: %d marks" % most)
+		if most != 8: bad.append("evolved katana: %d marks" % most)
 		p.marks.clear()
-		# awakened mirror: three beams
-		g.enemies.clear(); p.weapons = ["mirror"]; p.wi = 0; p.pos = home
+		# evolved mirror: three beams
+		g.enemies.clear(); p.weapons = ["mirror"]; p.wi = 0; p.pos = home; p.evolved = {"mirror": true}
 		var mv = []
 		for a in [-0.3, 0.0, 0.3]:
 			var v = tvegs.call(1, g.muzzle(p) + Vector2.from_angle(a) * 170 + Vector2(0, 0), Vector2.ZERO)[0]
@@ -4501,31 +4531,35 @@ func _test_hook(args: Array) -> void:
 			g.fire_weapon(p); p.fire_cd = 0.0
 			await get_tree().process_frame
 		_grab().save_png(out + "/rare_mirror.png")
-		if mv.any(func(v): return v.hp >= v.max_hp): bad.append("awake mirror: not all three beams hit (%s)" % [mv.map(func(v): return v.max_hp - v.hp)])
-		# awakened pantry: one of every ingredient at once
-		g.enemies.clear(); g.pbul.clear(); p.weapons = ["pantry"]; p.wi = 0; p.aim = 0.0
+		if mv.any(func(v): return v.hp >= v.max_hp): bad.append("evolved mirror: not all three beams hit (%s)" % [mv.map(func(v): return v.max_hp - v.hp)])
+		# evolved pantry: two ingredients in every shot
+		var pan0: Dictionary = g.pantry().duplicate()
+		g.pantry().clear(); g.pantry()["veg"] = 1; g.pantry()["greens"] = 1
+		g.enemies.clear(); g.pbul.clear(); p.weapons = ["pantry"]; p.wi = 0; p.aim = 0.0; p.evolved = {"pantry": true}
 		g.fire_weapon(p)
-		var kinds = g.pbul.filter(func(b): return b.key.begins_with("pantry_")).map(func(b): return b.key)
+		var pb: Array = g.pbul.filter(func(b): return b.key.begins_with("pantry_"))
 		await _wait(0.15)
 		_grab().save_png(out + "/rare_pantry.png")
-		if kinds.size() != D.INGREDIENTS.size(): bad.append("awake pantry: %s" % [kinds])
-		# Chaos Cookbook: every shot a random page; awakened, three legendary or mythic pages at once, free
-		g.enemies.clear(); g.pbul.clear(); g.turrets.clear(); p.weapons = ["cookbook"]; p.wi = 0; p.wake_t = 0.0; p.energy = 999.0
+		if pb.is_empty() or pb[0].bounce < 2 or pb[0].pierce < 2: bad.append("evolved pantry: not both ingredients (%s)" % [pb.map(func(b): return [b.bounce, b.pierce])])
+		g.pantry().clear(); g.pantry().merge(pan0); p.evolved.clear()
+		# Chaos Cookbook: every shot a random page, each new page charging it; evolved, two rare-or-better pages a shot
+		g.enemies.clear(); g.pbul.clear(); g.turrets.clear(); p.weapons = ["cookbook"]; p.wi = 0; p.energy = 999.0; p.pages.clear(); p.evo.clear()
 		var pages = {}
 		for k in 40:
 			p.aim = 0.0; g.fire_weapon(p)
 			for b in g.pbul: pages[b.key] = true
 			g.pbul.clear()
 		if pages.size() < 10 or pages.has("cookbook"): bad.append("cookbook: pages %s" % [pages.keys()])
-		p.wake_t = 5.0; p.energy = 50.0; g.turrets.clear(); g.strikes.clear()
+		if p.pages.size() < 10 or float(p.evo.get("cookbook", 0.0)) <= 0.0: bad.append("cookbook: %d new pages charged %.2f" % [p.pages.size(), p.evo.get("cookbook", 0.0)])
+		p.evolved = {"cookbook": true}; p.energy = 50.0; g.turrets.clear(); g.strikes.clear(); g.pbul.clear()
 		for k in 3: p.aim = 0.0; g.fire_weapon(p)
-		var low = g.pbul.filter(func(b): return D.WEAPONS.get(b.key, D.WEAPONS.pantry).tier < 4).map(func(b): return b.key)
-		if g.pbul.size() + g.strikes.size() + g.turrets.size() < 3 or low.size() or p.energy != 50.0: bad.append("awake cookbook: %d shots, low %s, energy %.1f" % [g.pbul.size(), low, p.energy])
+		var low = g.pbul.filter(func(b): return D.WEAPONS.get(b.key, D.WEAPONS.pantry).tier < 2).map(func(b): return b.key)
+		if g.pbul.size() + g.strikes.size() + g.turrets.size() < 3 or low.size() or p.energy >= 50.0: bad.append("evolved cookbook: %d shots, low %s, energy %.1f" % [g.pbul.size(), low, p.energy])
 		await _wait(0.2)
 		_grab().save_png(out + "/rare_cookbook.png")
-		# Puppet Master Ladle: three hits make a veggie a puppet that fires a copy of each ladle shot; awakened, one hit
+		# Puppet Master Ladle: three hits make a veggie a puppet that fires a copy of each ladle shot
 		g.enemies.clear(); g.pbul.clear(); g.turrets.clear(); g.strikes.clear(); g.texts.clear(); g.banner = null
-		p.pos = home; p.weapons = ["puppet"]; p.wi = 0; p.wake_t = 0.0; p.energy = 999.0
+		p.pos = home; p.weapons = ["puppet"]; p.wi = 0; p.evolved.clear(); p.evo.clear(); p.energy = 999.0
 		var pv = tvegs.call(2, p.pos + Vector2(170, -18), Vector2(0, 50))
 		for v in pv: v.tame = false   # the ladle leaves tame dummies alone; these are pinned below instead
 		var puppets = func(): return g.turrets.filter(func(q): return q.get("kind", "") == "puppet")
@@ -4541,14 +4575,23 @@ func _test_hook(args: Array) -> void:
 		tvegs.call(3, p.pos + Vector2(200, -60), Vector2(0, 50))
 		await _wait(0.3)
 		_grab().save_png(out + "/rare_puppet.png")
-		g.enemies.clear(); g.pbul.clear(); p.wake_t = 5.0
-		var av = tvegs.call(1, p.pos + Vector2(150, -18), Vector2.ZERO)[0]
-		av.tame = false
-		g.pbul.clear()
-		var b0 = Game.Bullet.new(); b0.w = D.WEAPONS.puppet; b0.dmg = 1.0; b0.owner = p; b0.vel = Vector2.RIGHT; b0.pos = av.pos
-		g._bullet_hit(b0, av, false)
-		if not av.dead or puppets.call().size() != 3: bad.append("awake puppet: one hit, dead %s, %d puppets" % [av.dead, puppets.call().size()])
-		g.turrets.clear(); p.wake_t = 0.0
+		# a puppet's shot that kills charges the ladle; evolved, up to 5 puppets that last the whole floor
+		g.enemies.clear(); g.pbul.clear()
+		var pk = tvegs.call(1, p.pos + Vector2(150, -18), Vector2.ZERO)[0]
+		pk.tame = false; pk.hp = 0.5
+		var pup_b = Game.Bullet.new(); pup_b.w = D.WEAPONS.ketchup; pup_b.dmg = 5.0; pup_b.owner = p; pup_b.vel = Vector2.RIGHT; pup_b.pos = pk.pos; pup_b.pup = true
+		g._bullet_hit(pup_b, pk, false)
+		if not pk.dead or float(p.evo.get("puppet", 0.0)) <= 0.0: bad.append("puppet: a puppet's kill didn't charge it (dead %s)" % pk.dead)
+		g.turrets.clear(); p.evolved = {"puppet": true}
+		var b0 = Game.Bullet.new(); b0.w = D.WEAPONS.puppet; b0.dmg = 1.0; b0.owner = p; b0.vel = Vector2.RIGHT
+		for k in 6:
+			var av = tvegs.call(1, p.pos + Vector2(150, -75 + 30 * k), Vector2.ZERO)[0]
+			av.tame = false; av.hp = 0.5; b0.pos = av.pos
+			g._bullet_hit(b0, av, false)
+		await get_tree().process_frame
+		var pups: Array = puppets.call().filter(func(q): return q.t > 0)
+		if pups.size() != D.WEAPONS.puppet.puppet.evo_max or pups.any(func(q): return q.t < 1000): bad.append("evolved puppet: %d puppets, lives %s" % [pups.size(), pups.map(func(q): return q.t)])
+		g.turrets.clear(); p.evolved.clear()
 		# ...and any veggie the ladle kills joins too (user), even one that falls to a single hit
 		var one_v = tvegs.call(1, p.pos + Vector2(150, -18), Vector2.ZERO)[0]
 		one_v.tame = false; one_v.hp = 0.5
@@ -4563,13 +4606,13 @@ func _test_hook(args: Array) -> void:
 		var ket_cd: float = p.fire_cd
 		g._switch(p, 0)
 		if cut_cd < 3.0 or ket_cd > 0.01 or p.fire_cd < cut_cd - 0.1: bad.append("switch: cutout cd %.2f, ketchup after it %.2f, cutout back %.2f" % [cut_cd, ket_cd, p.fire_cd])
-		# ...and its own awakening: an awake katana does not wake the mirror (user)
-		p.weapons = ["katana", "mirror"]; p.wi = 0; p.wake = 0.5; p.wake_t = 6.0; p.wakes.clear()
+		# ...and its own evolution: an evolved katana does not evolve the mirror (user)
+		p.weapons = ["katana", "mirror"]; p.wi = 0; p.evolved = {"katana": true}
 		g._switch(p, 1)
-		var mirror_wake = [p.wake, p.wake_t]
+		var mirror_evo: bool = g.evolved(p)
 		g._switch(p, 0)
-		if mirror_wake[0] != 0.0 or mirror_wake[1] > 0.0 or p.wake_t < 5.9 or p.wake != 0.5: bad.append("wake: mirror got %s, katana back %.2f/%.1f" % [mirror_wake, p.wake, p.wake_t])
-		p.wake = 0.0; p.wake_t = 0.0
+		if mirror_evo or not g.evolved(p): bad.append("evolve: mirror evolved %s, katana back %s" % [mirror_evo, g.evolved(p)])
+		p.evolved.clear()
 		# Gambler's Altar tails costs a whole heart container (user)
 		var mhp: int = p.max_hp
 		g.rng.seed = 0
@@ -4587,7 +4630,7 @@ func _test_hook(args: Array) -> void:
 		paused = false
 		if hud.joy_id != -1 or hud.fire_id != -1: bad.append("pause kept the stick held")
 		g.turrets.clear(); p.weapons = ["puppet"]; p.wi = 0
-		# Grilled Cheese Obama Sandwich: one coated veggie waits (slowed); three coated pop at once; awakened, one pops
+		# Grilled Cheese Obama Sandwich: one coated veggie waits (slowed); three coated pop at once; evolved, two pop
 		var gsplash = func(vs: Array):
 			g.pbul.clear(); g.texts.clear(); p.aim = 0.0; p.fire_cd = 0.0
 			g.fire_weapon(p)
@@ -4595,7 +4638,7 @@ func _test_hook(args: Array) -> void:
 				if g.pbul.is_empty(): break
 				for v in vs: v.pos = p.pos + Vector2(150, 0) + Vector2(0, 26 * vs.find(v))
 				await get_tree().process_frame
-		g.enemies.clear(); p.pos = home; p.weapons = ["grilled"]; p.wi = 0; p.wake_t = 0.0; p.energy = 999.0
+		g.enemies.clear(); p.pos = home; p.weapons = ["grilled"]; p.wi = 0; p.evolved.clear(); p.energy = 999.0
 		var gc = tvegs.call(1, p.pos + Vector2(150, 0), Vector2.ZERO)
 		await gsplash.call(gc)
 		if gc[0].melt_t <= 0 or gc[0].max_hp - gc[0].hp > 20: bad.append("grilled: one veggie coated %.1f, hit %.1f" % [gc[0].melt_t, gc[0].max_hp - gc[0].hp])
@@ -4604,12 +4647,12 @@ func _test_hook(args: Array) -> void:
 		await gsplash.call(gv3)
 		_grab().save_png(out + "/rare_grilled.png")
 		if not g.texts.any(func(x): return x.txt == "MELTDOWN!") or gv3.any(func(v): return v.max_hp - v.hp < D.WEAPONS.grilled.melt.pop or v.melt_t > 0): bad.append("grilled: three coated did not pop (%s)" % [gv3.map(func(v): return v.max_hp - v.hp)])
-		g.enemies.clear(); p.wake_t = 5.0
-		var gva = tvegs.call(1, p.pos + Vector2(150, 0), Vector2.ZERO)
+		g.enemies.clear(); p.evolved = {"grilled": true}
+		var gva = tvegs.call(2, p.pos + Vector2(150, 0), Vector2(0, 26))
 		await gsplash.call(gva)
-		if gva[0].max_hp - gva[0].hp < D.WEAPONS.grilled.melt.pop: bad.append("awake grilled: one coated veggie did not pop")
-		g.enemies.clear(); p.wake_t = 0.0
-		# Sauce Circle Brush: walking a circle while firing closes a loop that hits every veggie inside; awakened, wipes them out
+		if gva.any(func(v): return v.max_hp - v.hp < D.WEAPONS.grilled.melt.pop): bad.append("evolved grilled: two coated veggies did not pop")
+		g.enemies.clear(); p.evolved.clear()
+		# Sauce Circle Brush: walking a circle while firing closes a loop that hits every veggie inside; evolved, sets them on fire
 		var ring = func(c: Vector2, frames: int, shot_at: int):
 			for f in frames:
 				p.pos = c + Vector2.from_angle(f * 0.1) * Vector2(110, 80); p.vel = Vector2.ZERO; p.hp = p.max_hp
@@ -4620,12 +4663,11 @@ func _test_hook(args: Array) -> void:
 		var bv = tvegs.call(2, home + Vector2(-25, 0), Vector2(50, 0))
 		await ring.call(home, 70, 58)
 		if bv.any(func(v): return v.hp > 1e5 - 10.0) or not said.call("SAUCED"): bad.append("brush: loop hits %s" % [bv.map(func(v): return 1e5 - v.hp)])
-		g.enemies.clear(); g.pbul.clear(); g.texts.clear(); p.trail.clear(); p.wake_t = 5.0
+		g.enemies.clear(); g.pbul.clear(); g.texts.clear(); p.trail.clear(); p.evolved = {"brush": true}
 		var wv = tvegs.call(3, home + Vector2(-40, 0), Vector2(40, 0))
-		for v in wv: v.hp = 300.0; v.max_hp = 300.0
 		await ring.call(home, 70, -1)
-		if wv.any(func(v): return not v.dead) or not said.call("WIPED OUT"): bad.append("awake brush: %d of 3 wiped out" % wv.filter(func(v): return v.dead).size())
-		p.wake_t = 0.0; p.trail.clear()
+		if wv.any(func(v): return v.burn_t <= 0) or not said.call("ABLAZE"): bad.append("evolved brush: %d of 3 on fire" % wv.filter(func(v): return v.burn_t > 0).size())
+		p.evolved.clear(); p.trail.clear()
 		# boss chests can roll every mythic, the three new ones included
 		var rolled = {}
 		g.room.pickups.clear(); p.weapons = ["phoenix"]; g.fi = 4   # the first kitchen never rolls a mythic
@@ -4691,15 +4733,12 @@ func _test_hook(args: Array) -> void:
 		var sb = shot.call("michelin", {"starburst": true}); sb.dmg = 5.0; sb.pos = weak.pos
 		g._bullet_hit(sb, weak, false)
 		if not weak.dead or near.max_hp - near.hp < D.WEAPONS.michelin.stars.burst.dmg * 0.9: bad.append("michelin: no star burst (%.1f)" % (near.max_hp - near.hp))
-		p.stars = 0; p.wake_t = 5.0
-		if fired.call().size() != 3: bad.append("awake michelin: not three shots")
-		var coins0: int = g.room.pickups.filter(func(q): return q.type == "coin").size()
-		g.enemies.clear()
-		var weak2 = veg.call(home + Vector2(150, -18), 1.0)
-		var sb2 = shot.call("michelin", {"starburst": true}); sb2.dmg = 5.0; sb2.pos = weak2.pos
-		g._bullet_hit(sb2, weak2, false)
-		if g.room.pickups.filter(func(q): return q.type == "coin").size() <= coins0: bad.append("awake michelin: a kill paid no coin")
-		p.wake_t = 0.0; p.stars = 2; g.enemies.clear()
+		p.stars = 3; p.star_hits = 0; p.evolved = {"michelin": true}   # Golden Star Wand: a 4th star, and its shots home in
+		for k in D.WEAPONS.michelin.stars.hits: g._star_hit(p, D.WEAPONS.michelin)
+		if p.stars != 4: bad.append("evolved michelin: %d stars" % p.stars)
+		var f4: Array = fired.call()
+		if f4.is_empty() or not f4[0].w.has("homing"): bad.append("evolved michelin: 4 stars didn't home in")
+		p.evolved.clear(); p.stars = 2; g.enemies.clear()
 		veg.call(home + Vector2(180, -18), 1e5); veg.call(home + Vector2(200, 30), 1e5)
 		for f in 20:
 			p.hp = p.max_hp; p.fire_cd = 0.0; p.aim = 0.0; g.fire_weapon(p)
@@ -4730,14 +4769,18 @@ func _test_hook(args: Array) -> void:
 			await get_tree().process_frame
 			if g.pbul.any(func(q): return q.key == "yesterday_ghost"): ghost_shot = true; break
 		if not ghost_shot: bad.append("yesterday: the ghost never fired the shot again")
-		p.wake_t = 8.0
+		p.evolved = {"yesterday": true}
 		for f in 90:
 			p.pos = b_spot + Vector2(sin(f * 0.1) * 90, cos(f * 0.07) * 50); p.hp = p.max_hp
 			if f % 8 == 0: p.fire_cd = 0.0; p.aim = f * 0.2; g.fire_weapon(p)
 			await get_tree().process_frame
 		_grab().save_png(out + "/myth_yesterday.png")
-		if p.ghosts.size() != 3: bad.append("awake yesterday: %d ghosts" % p.ghosts.size())
-		p.wake_t = 0.0
+		if p.ghosts.size() != D.WEAPONS.yesterday.replay.evo.size(): bad.append("evolved yesterday: %d ghosts" % p.ghosts.size())
+		g.ebul.clear(); p.block_t = 0.0; p.iframes = 0.0; p.hp = p.max_hp   # ...and a ghost catches a shot every 5 s
+		g.eshoot(p.pos + Vector2(30, -14), PI, 200, "fire")
+		await _wait(0.3)
+		if p.hp != p.max_hp or p.block_t < 4.0: bad.append("evolved yesterday: the shot wasn't caught (hp %d, block %.1f)" % [p.hp, p.block_t])
+		p.evolved.clear()
 		# Pots & Pans Drum Kit: a tap on the beat hits x3 and stuns round it; off the beat breaks the run; 8 in a row CRASH
 		g.enemies.clear(); g.pbul.clear(); g.texts.clear(); p.weapons = ["drum"]; p.wi = 0; p.pos = home; p.beat_n = 0
 		var per: float = 60.0 / D.WEAPONS.drum.beat.bpm
@@ -4760,9 +4803,12 @@ func _test_hook(args: Array) -> void:
 		p.beat_n = 0
 		for k in D.WEAPONS.drum.beat.n: tap.call(per * (200.0 + k), true)
 		if not said.call("CRASH") or p.beat_n != 0 or far.max_hp - far.hp < D.WEAPONS.drum.beat.crash: bad.append("drum: 8 on the beat, no CRASH (far took %.1f)" % (far.max_hp - far.hp))
-		p.wake_t = 5.0
-		if not tap.call(per * 300.25, false).w.has("dung"): bad.append("awake drum: a held shot wasn't on the beat")
-		p.wake_t = 0.0; p.beat_n = 5; g.t = per * 400.0 + per * 0.8
+		p.evolved = {"drum": true}; p.beat_n = 0   # Thunder Drum: a beat twice as wide, a CRASH every 5
+		if not tap.call(per * 300.0 + D.WEAPONS.drum.beat.win * 1.6, true).w.has("dung"): bad.append("evolved drum: a tap just off the beat missed")
+		g.texts.clear(); p.beat_n = 0
+		for k in 5: tap.call(per * (500.0 + k), true)
+		if not said.call("CRASH") or p.beat_n != 0: bad.append("evolved drum: 5 on the beat, no CRASH")
+		p.evolved.clear(); p.beat_n = 5; g.t = per * 400.0 + per * 0.8
 		await _wait(0.1)
 		_grab().save_png(out + "/myth_drum.png")
 		print("NEWMYTH bad=%s" % [bad])

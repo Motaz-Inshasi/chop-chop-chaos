@@ -19,7 +19,7 @@ func _draw() -> void:
 		var hw: Dictionary = D.WEAPONS.get(p.weapons[p.wi], {}) if p.wi < p.weapons.size() else {}
 		if p.beam_t > 0:
 			if hw.get("beam", {}).has("bounce"):
-				for a in g.mirror_aims(p): _mirror(g.beam_path(hand, a, p.beam_len, hw.beam.bounce + (D.WAKE_BOUNCE if p.wake_t > 0 else 0)), g.t)
+				for a in g.mirror_aims(p): _mirror(g.beam_path(hand, a, p.beam_len, hw.beam.bounce + (D.EVO_BOUNCE if g.evolved(p, "mirror") else 0)), g.t)
 			else: _beam(hand, p.aim, p.beam_len, g.t)
 		if p.charge > 0:
 			var k: float = minf(1.0, p.charge / hw.get("charge", D.WEAPONS.pressure.charge))

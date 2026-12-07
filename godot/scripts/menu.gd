@@ -597,6 +597,15 @@ func _codex_show(k: String) -> void:
 		lines.append(["COST  1 tip per shot" if d.has("tip") else ("ENERGY  free (a chef's starter)" if cost == 0 else "ENERGY  %d a second of fire" % roundi(D.ENERGY_PER_SEC[d.tier])), 14, Color("#9fe0ff")])
 		lines.append([d.trait, 14, CREAM])
 		lines.append(["Picked up %d time%s" % [Meta.codex[k], "" if int(Meta.codex[k]) == 1 else "s"], 12, MUSTARD])
+		if D.EVOLVE.has(k):   # its evolution: what fills it, what it gives and its boss finisher
+			var ev: Dictionary = D.EVOLVE[k]
+			var red = Color("#ff6a7a")
+			if Meta.evolved.has(k): _codex_info.add_child(_pic("weapon_" + k + "_evo", Vector2(160, 70)))
+			lines.append(["EVOLVES INTO  " + ev.name.to_upper(), 15, red])
+			lines.append(["Charge: " + ev.how, 12, CREAM])
+			lines.append(["Power: " + ev.power, 12, CREAM])
+			lines.append(["Boss finisher, " + ev.fin + ": " + ev.fin_desc, 12, CREAM])
+			lines.append(["Evolved before: starts every run %d%% charged" % roundi(D.EVO_MASTERY * 100) if Meta.evolved.has(k) else "Never evolved yet", 12, MUSTARD])
 	else:
 		lines.append(["Not found yet. Look in chests, shops and on the floor.", 14, CREAM])
 	for ln in lines:
