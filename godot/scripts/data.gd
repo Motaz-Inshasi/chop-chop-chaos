@@ -520,18 +520,37 @@ const PERK_TIERS = {"common": {"w": 60.0, "col": "#8a7f8c", "name": "COMMON"}, "
 	"epic": {"w": 8.0, "col": "#a35ee8", "name": "EPIC"}, "cursed": {"w": 7.0, "col": "#e0402f", "name": "CURSED"}}
 # Challenge rooms: ring the service bell for one timed try; win it for a treasure chest (game.start_challenge).
 const CHALLENGE_CHANCE = 0.4
-const CHALLENGES = {
-	"survive": {"name": "Untouchable", "t": 20.0, "goal": 0, "col": "#8fdcc8"},
-	"speed": {"name": "Rush Order", "t": 22.0, "goal": 14, "col": "#ffc23d"},
-	"knife": {"name": "Knife Fight", "t": 30.0, "goal": 7, "col": "#ef4b3f"},
+const CHALLENGES = {   # goal 0: hold out till the clock runs down. Each has its own prize (D.PRIZES).
+	"survive": {"name": "Untouchable", "t": 20.0, "goal": 0, "col": "#8fdcc8", "prize": "chest"},
+	"speed": {"name": "Rush Order", "t": 22.0, "goal": 14, "col": "#ffc23d", "prize": "coins"},
+	"knife": {"name": "Knife Fight", "t": 30.0, "goal": 7, "col": "#ef4b3f", "prize": "level"},
+	"hot": {"name": "Hot Floor", "t": 20.0, "goal": 0, "col": "#ff7a2a", "prize": "chest"},
+	"pot": {"name": "Guard the Pot", "t": 25.0, "goal": 0, "col": "#c8945a", "prize": "perk", "hp": 16},
+	"golden": {"name": "Golden Veggie", "t": 15.0, "goal": 1, "col": "#ffd23d", "prize": "coins"},
+	"combo": {"name": "Combo King", "t": 25.0, "goal": 15, "col": "#ff8ad8", "prize": "heart"},
+	"ammo": {"name": "Short on Ammo", "t": 30.0, "goal": 10, "col": "#9fe0ff", "prize": "level", "shots": 20},
+	"elite": {"name": "Elite Duel", "t": 25.0, "goal": 2, "col": "#b48cff", "prize": "perk"},
 }
+const PRIZES = {"coins": "25 tips", "heart": "Full health", "perk": "Pick a perk", "level": "Your weapon +1 level", "chest": "A treasure chest"}
+const PRIZE_COINS = 25
+## Double or nothing: ring the bell again after a win; goals x1.5 in 85% of the time (hold-outs last 30% longer).
+## Win: the prize twice (a golden chest for a chest, +1 max heart with the heal). Lose: nothing.
+const DOUBLE = {"goal": 1.5, "t": 0.85, "hold": 1.3}
 
-static func challenge_text(kind: String) -> String:
+static func challenge_text(kind: String, goal := -1, t := -1.0) -> String:
 	var d: Dictionary = CHALLENGES[kind]
+	var g: int = d.goal if goal < 0 else goal
+	var s: int = int(d.t if t < 0 else t)
 	match kind:
-		"survive": return "Survive %d seconds without getting hit." % int(d.t)
-		"speed": return "Chop %d veggies in %d seconds." % [d.goal, int(d.t)]
-	return "Guns are off! Chop %d veggies with your kitchen tool in %d seconds." % [d.goal, int(d.t)]
+		"survive": return "Survive %d seconds without getting hit." % s
+		"speed": return "Chop %d veggies in %d seconds." % [g, s]
+		"hot": return "The floor bursts into flames. Don't get burnt for %d seconds." % s
+		"pot": return "The veggies go for the soup pot. Keep it standing for %d seconds." % s
+		"golden": return "A golden veggie runs from you. Catch it within %d seconds!" % s
+		"combo": return "Reach a x%d combo within %d seconds." % [g, s]
+		"ammo": return "Only %d shots! Chop %d veggies with them." % [d.shots, g]
+		"elite": return "%d elite veggies. Chop them all within %d seconds." % [g, s]
+	return "Guns are off! Chop %d veggies with your kitchen tool in %d seconds." % [g, s]
 
 const HEART_DROP_KILL = 0.02
 # Power-ups were everywhere (13% per veggie, 20% per broccoli): now 4% (6%), elites 35%, props 3%, chests 25%.
@@ -612,7 +631,16 @@ const PACTS = {
 	"storm": {"name": "Pact of Storms", "cost": "60 max energy, for good", "gain": "+1 max heart and full health", "col": "#4fc3ff"},
 	"gamble": {"name": "Gambler's Altar", "cost": "Flip a coin", "gain": "Heads: +2 max hearts. Tails: lose 1 heart", "col": "#b48cff"},
 	"kind": {"name": "Kind Altar", "cost": "Nothing at all", "gain": "Full health and +20% ult charge", "col": "#8fdcc8"},
+	"trade": {"name": "Altar of Trade", "cost": "The weapon in your hand", "gain": "A random weapon one rarity higher", "col": "#ff9a3c"},
+	"echo": {"name": "Altar of Echoes", "cost": "Lose 1 max heart", "gain": "Another copy of a perk you have", "col": "#c890ff"},
+	"horde": {"name": "Altar of the Horde", "cost": "More veggies in every fight, this floor and the next 2", "gain": "Double tips and ingredients on those floors", "col": "#6cc456"},
+	"wind": {"name": "Altar of the Wind", "cost": "Veggies 15% faster for the rest of the run", "gain": "You run 25% faster and dash twice as often", "col": "#9fe0ff"},
+	"silence": {"name": "Altar of Silence", "cost": "Your ultimate stops charging, this floor and the next 2", "gain": "Every weapon you carry +1 level", "col": "#a89aaa"},
+	"cursed": {"name": "Cursed Chest", "cost": "A wave of tough veggies comes for you", "gain": "Beat it: a chest with a good shot at a mythic", "col": "#ff3045"},
+	"fate": {"name": "Altar of Fate", "cost": "A random curse for the rest of the run", "gain": "A random perk", "col": "#ffd23d"},
 }
+const PACT_FLOORS = 3   # Horde and Silence: the floor they're taken on and the next 2
+const CURSES = {"pricey": "Shops cost 20% more", "tough": "Veggies have 10% more health", "weak": "25 less max energy"}   # Altar of Fate
 # Slot machine in every shop: pay, three reels spin; three alike win big, a pair refunds a little.
 const SLOT_COST = 10
 const SLOT_SYMBOLS = ["cherry", "coin", "heart", "bolt", "star"]

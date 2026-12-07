@@ -819,8 +819,24 @@ func _test_hook(args: Array) -> void:
 				await get_tree().process_frame
 			await _wait(1.2)
 			_grab().save_png(out + "/won.png")
-			if ch.state != "won" or g.room.locked or g.room.chest == null: bad.append("speed win: %s locked %s chest %s" % [ch.state, g.room.locked, g.room.chest != null])
-			ch.state = "ready"; ch.kind = "survive"; g.room.chest = null
+			if ch.state != "offer" or g.room.locked: bad.append("speed win: %s locked %s" % [ch.state, g.room.locked])
+			# double or nothing: the bell again, a harder round; won, the prize twice (Rush Order: tips)
+			g.room.pickups.clear()
+			g._do_interact(g.me, {"kind": "double"})
+			if ch.state != "running" or ch.goal != int(ceil(D.CHALLENGES.speed.goal * D.DOUBLE.goal)): bad.append("double: %s goal %s" % [ch.state, ch.get("goal")])
+			for i in 60:
+				for e in g.enemies.duplicate(): g.kill_enemy(e)
+				if ch.state != "running": break
+				ch.spawn = 0.0
+				await get_tree().process_frame
+			var tips = g.room.pickups.filter(func(q): return q.type == "coin").size()
+			if ch.state != "won" or tips < D.PRIZE_COINS * 2: bad.append("double win: %s, %d tips" % [ch.state, tips])
+			ch.state = "offer"; ch.double = false
+			g._do_interact(g.me, {"kind": "double"})
+			ch.t = 0.05
+			await _wait(0.3)
+			if ch.state != "lost": bad.append("double loss: %s" % ch.state)
+			ch.state = "ready"; ch.double = false; ch.kind = "survive"; g.room.chest = null
 			g.start_challenge()
 			await _wait(1.5)
 			_grab().save_png(out + "/running.png")
@@ -831,7 +847,9 @@ func _test_hook(args: Array) -> void:
 			g.start_challenge()
 			ch.t = 0.05
 			await _wait(0.3)
-			if ch.state != "won": bad.append("survive clock did not win: %s" % ch.state)
+			if ch.state != "offer": bad.append("survive clock did not win: %s" % ch.state)
+			g._do_interact(g.me, {"kind": "prize"})
+			if ch.state != "won" or g.room.chest == null: bad.append("survive prize: %s chest %s" % [ch.state, g.room.chest != null])
 			ch.state = "ready"; ch.kind = "knife"; g.room.chest = null
 			g.me.energy = 200.0; g.pbul.clear()
 			g.start_challenge()
@@ -842,6 +860,85 @@ func _test_hook(args: Array) -> void:
 			ch.t = 0.05
 			await _wait(0.3)
 			if ch.state != "lost": bad.append("knife clock: %s" % ch.state)
+			var again = func(kind: String):
+				ch.state = "ready"; ch.double = false; ch.kind = kind; g.room.chest = null; g.room.pickups.clear()
+				g.me.pos = Vector2(ch.x, ch.y + 40); g.me.iframes = 0.0; g.me.dash_t = 0.0
+				g.start_challenge()
+			# Hot Floor: flames burst under the chef; one burn fails it
+			again.call("hot")
+			await _wait(1.3)
+			_grab().save_png(out + "/hot.png")
+			if g.vents.is_empty() and g.hazards.is_empty(): bad.append("hot floor: no flames")
+			await _wait(2.5)
+			if ch.state != "lost": bad.append("hot floor: standing in the fire didn't fail it (%s)" % ch.state)
+			# Guard the Pot: the veggies go for it; lost if it breaks, won on the clock (prize: pick a perk, then stay)
+			again.call("pot")
+			await _wait(1.5)
+			_grab().save_png(out + "/pot.png")
+			var pot = g.turrets.filter(func(q): return q.get("pot", false))
+			if pot.size() != 1: bad.append("no soup pot")
+			else:
+				pot[0].t = 0.0
+				await _wait(0.2)
+				if ch.state != "lost": bad.append("broken pot: %s" % ch.state)
+			again.call("pot")
+			ch.t = 0.05
+			await _wait(0.3)
+			g._do_interact(g.me, {"kind": "prize"})
+			var fl0 = [g.fi, g.floor_n]
+			if g.state != "perk" or g.perk_opts.size() == 0: bad.append("pot prize: no perk choice (%s)" % g.state)
+			else:
+				pick_perk(g.perk_opts[0])
+				await _wait(0.3)
+				if g.state != "play" or [g.fi, g.floor_n] != fl0 or g.trans != null: bad.append("the perk prize moved the chef on: %s %s" % [g.state, [g.fi, g.floor_n]])
+			# Golden Veggie: it runs away; catch it
+			again.call("golden")
+			var gold = g.enemies.filter(func(e): return e.gold)
+			if gold.size() != 1: bad.append("golden: %d gold veggies" % gold.size())
+			else:
+				var d0: float = gold[0].pos.distance_to(g.me.pos)
+				g.me.pos = gold[0].pos + Vector2(-90, 0)
+				d0 = gold[0].pos.distance_to(g.me.pos)
+				await _wait(0.8)
+				_grab().save_png(out + "/golden.png")
+				if gold[0].pos.distance_to(g.me.pos) <= d0: bad.append("the golden veggie didn't run")
+				g.kill_enemy(gold[0])
+				await _wait(0.2)
+				if ch.state != "offer": bad.append("caught golden: %s" % ch.state)
+			# Combo King: the chain decides
+			again.call("combo")
+			g.combo = D.CHALLENGES.combo.goal; g.combo_t = 5.0
+			await _wait(0.2)
+			if ch.state != "offer": bad.append("combo: %s" % ch.state)
+			g._do_interact(g.me, {"kind": "prize"})
+			if g.me.hp != g.me.max_hp: bad.append("combo prize didn't heal")
+			# Short on Ammo: every shot counts; spent, the gun clicks and the clock runs short
+			again.call("ammo")
+			g.me.energy = 200.0
+			g.me.fire_cd = 0.0; g.fire_weapon(g.me)
+			if ch.shots != 1: bad.append("ammo: a shot counted %d" % ch.shots)
+			ch.shots = D.CHALLENGES.ammo.shots - 1
+			g.me.fire_cd = 0.0; g.fire_weapon(g.me)
+			if ch.t > 2.6: bad.append("ammo: the last shot left %.1f s" % ch.t)
+			g.pbul.clear()
+			test_fire = true
+			await _wait(0.5)
+			test_fire = false
+			if g.pbul.size() > 0: bad.append("a gun fired with no ammo left")
+			await _wait(2.5)
+			if ch.state != "lost": bad.append("ammo spent: %s" % ch.state)
+			# Elite Duel: two elites, nothing else; both chopped wins it
+			again.call("elite")
+			await _wait(0.5)
+			_grab().save_png(out + "/elite.png")
+			if g.enemies.size() != 2 or not g.enemies.all(func(e): return e.elite): bad.append("elite duel: %d veggies" % g.enemies.size())
+			for e in g.enemies.duplicate(): g.kill_enemy(e)
+			await _wait(0.2)
+			if ch.state != "offer": bad.append("elite duel: %s" % ch.state)
+			g.me.pos = Vector2(ch.x, ch.y + 80)
+			await _wait(0.5)
+			_grab().save_png(out + "/offer.png")
+			if g.me.act == null or g.me.act.kind != "prize": bad.append("no TAKE PRIZE by the gift")
 		print("CHALLENGE bad=", bad, " rooms in 12 floors=", found)
 		get_tree().quit()
 		return
@@ -1672,12 +1769,16 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.3)
 		var p = g.me
 		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		var sp0: float = p.speed
 		for k in D.PACTS:
 			p.max_hp = 8; p.hp = 5; p.dmg_mul = 1.0; p.rate_mul = 1.0; p.max_energy = 200.0; p.energy = 200.0; p.ult = 0.0
-			g.stats.coins = 50; g.room.pickups.clear()
+			p.speed = sp0; p.dash_cd_max = 0.8; p.weapons = ["ketchup"]; p.wi = 0; p.wlv = {}
+			for sk in ["horde", "silence", "wind", "curses"]: g.stats.erase(sk)
+			g.stats.perks = {}; g.stats.coins = 50; g.room.pickups.clear(); g.enemies.clear(); g.room.chest = null
 			g.room.altar = {"x": c.x, "y": c.y, "pact": k, "used": false}
 			g.take_pact(p)
 			var ok = true
+			var perks_n = func(): return g.stats.perks.values().reduce(func(a, b): return a + b, 0)
 			match k:
 				"fire": ok = p.max_hp == 6 and absf(p.dmg_mul - 1.3) < 0.001
 				"haste": ok = p.max_hp == 6 and absf(p.rate_mul - 1.25) < 0.001
@@ -1685,7 +1786,29 @@ func _test_hook(args: Array) -> void:
 				"storm": ok = p.max_energy == 140.0 and p.max_hp == 10 and p.hp == 10
 				"gamble": ok = (p.max_hp == 12 and p.hp == 9) or (p.max_hp == 8 and p.hp == 3)
 				"kind": ok = p.hp == 8 and absf(p.ult - 0.2) < 0.001
+				"trade": ok = p.weapons[0] != "ketchup" and D.WEAPONS[p.weapons[0]].tier == D.WEAPONS.ketchup.tier + 1
+				"echo": ok = p.max_hp == 6 and perks_n.call() == 1
+				"horde":
+					g.drop_coins(c, 3)
+					ok = g.stats.horde == D.PACT_FLOORS and g.room.pickups.filter(func(q): return q.type == "coin").size() == 6
+				"wind": ok = g.stats.wind and absf(p.speed - sp0 * 1.25) < 0.01 and absf(p.dash_cd_max - 0.4) < 0.001
+				"silence":
+					g.add_ult(p, 500.0)
+					ok = g.stats.silence == D.PACT_FLOORS and int(p.wlv.get("ketchup", 0)) == 1 and p.ult == 0.0
+				"cursed":
+					var wave: int = g.enemies.size()
+					var elites: int = g.enemies.filter(func(e): return e.elite).size()
+					g.enemies.clear()
+					await _wait(0.3)
+					_grab().save_png(out + "/altar_cursed.png")
+					ok = wave == 6 and elites == 2 and g.room.chest != null and g.room.chest.get("cursed", false) and not g.room.locked
+					if ok:
+						g.open_chest(g.room.chest)
+						ok = g.room.pickups.any(func(q): return q.type == "weapon" and D.WEAPONS[q.id].tier >= 4)
+				"fate": ok = g.stats.get("curses", []).size() == 1 and perks_n.call() == 1
 			if not ok or not g.room.altar.used: bad.append("pact %s: hp %d/%d dmg %s rate %s energy %s" % [k, p.hp, p.max_hp, p.dmg_mul, p.rate_mul, p.max_energy])
+		for sk in ["horde", "silence", "wind", "curses"]: g.stats.erase(sk)
+		g.stats.perks = {}; p.weapons = ["ketchup"]; p.wi = 0; p.speed = sp0; p.dash_cd_max = 0.8
 		p.max_hp = 2; p.hp = 2
 		g.room.altar = {"x": c.x, "y": c.y, "pact": "fire", "used": false}
 		g.take_pact(p)

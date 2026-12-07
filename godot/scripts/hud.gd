@@ -447,11 +447,16 @@ func _challenge_bar(s: Vector2, Tp: float) -> void:
 	var d: Dictionary = D.CHALLENGES[ch.kind]
 	var col = Color(d.col)
 	var secs = maxi(0, int(ceil(ch.t)))
-	var txt = "%s  ·  %d/%d  ·  %ds" % [d.name.to_upper(), ch.n, d.goal, secs] if d.goal > 0 else "%s  ·  %ds" % [d.name.to_upper(), secs]
-	var w = 300.0
+	var goal: int = ch.get("goal", d.goal)
+	var txt = "%s  ·  %d/%d  ·  %ds" % [d.name.to_upper(), ch.n, goal, secs] if goal > 0 else "%s  ·  %ds" % [d.name.to_upper(), secs]
+	if ch.kind == "ammo": txt += "  ·  %d SHOTS" % maxi(0, d.shots - int(ch.get("shots", 0)))
+	if ch.kind == "pot":
+		var pot = game.turrets.filter(func(q): return q.get("pot", false))
+		if pot.size(): txt += "  ·  POT %d" % pot[0].hp
+	var w = 380.0
 	var r = Rect2(s.x / 2 - w / 2, Tp + 34, w, 34)
 	_shape(r, Color(0.09, 0.06, 0.11, 0.88), col, 3, 12)
-	var k = clampf(ch.t / d.t, 0, 1)
+	var k = clampf(ch.t / ch.get("dur", d.t), 0, 1)
 	draw_rect(Rect2(r.position.x + 8, r.end.y - 9, (w - 16) * k, 4), Color("#ff6a5e") if secs <= 5 else col)
 	otext(Vector2(s.x / 2, r.position.y + 14), txt, 15, Color("#ff6a5e") if secs <= 5 and int(game.t * 4) % 2 == 0 else CREAM, 0, 3)
 
@@ -626,8 +631,14 @@ func _tooltip_box(s: Vector2, a: Dictionary, key: String) -> void:
 	elif a.kind == "challenge":
 		var cd: Dictionary = D.CHALLENGES[g.room.challenge.kind]
 		title = cd.name; tcol = Color(cd.col); tag = "CHALLENGE ROOM  ·  ONE TRY"
-		body = [D.challenge_text(g.room.challenge.kind), "Win: a treasure chest."]
+		var chl = g.room.challenge
+		body = [D.challenge_text(chl.kind, chl.get("goal", -1) if chl.get("double", false) else -1, chl.get("dur", -1.0) if chl.get("double", false) else -1.0), "Win: " + D.PRIZES[cd.prize] + ("  (twice: double or nothing)" if chl.get("double", false) else "")]
 		foot = key + "RING THE BELL"
+	elif a.kind == "double" or a.kind == "prize":
+		var cd: Dictionary = D.CHALLENGES[g.room.challenge.kind]
+		title = "Double or nothing?" if a.kind == "double" else "Your prize"; tcol = Color(cd.col); tag = cd.name.to_upper() + "  ·  WON"
+		body = ["Ring the bell again: a harder round. Win it for the prize twice; lose it and you get nothing."] if a.kind == "double" else [D.PRIZES[cd.prize]]
+		foot = key + ("RING AGAIN" if a.kind == "double" else "TAKE IT")
 	elif a.kind == "stove":
 		var have: int = g.pantry().values().reduce(func(x, y): return x + y, 0)
 		title = "The Stove"; tcol = Color("#ffdf5a"); tag = "COOK ONE DISH  ·  LASTS THE RUN"
@@ -673,7 +684,7 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 	var foot_col = Color("#ffdf5a")
 	var key = "TAP " if touch else "[E] "
 	var wid = ""
-	if a.kind in ["altar", "slot", "challenge", "stove", "station", "hatch"]:
+	if a.kind in ["altar", "slot", "challenge", "double", "prize", "stove", "station", "hatch"]:
 		_tooltip_box(s, a, key)
 		return
 	if a.kind == "weapon": wid = a.id

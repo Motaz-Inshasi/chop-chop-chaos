@@ -305,7 +305,7 @@ static func update_turrets(g, dt: float) -> void:
 		var tt: Dictionary = g.turrets[i]
 		tt.t -= dt; tt.cd -= dt; tt.recoil = maxf(0, tt.recoil - dt * 6)
 		if tt.t <= 0:
-			if tt.get("kind", "") == "decoy": _decoy_burst(g, tt)
+			if tt.get("kind", "") == "decoy" and not tt.get("pot", false): _decoy_burst(g, tt)
 			if tt.get("kind", "") == "puppet": g.puppet_pop(tt)
 			for k in 8: g.puff(tt.pos + Vector2(g.rng.randf_range(-20, 20), -10 + g.rng.randf_range(-10, 10)), Color.WHITE, 1.0)
 			g.turrets.remove_at(i)

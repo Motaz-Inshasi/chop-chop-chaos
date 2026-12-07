@@ -431,6 +431,15 @@ func _draw_challenge(ch: Dictionary) -> void:
 	Art.draw(self, "bell_grey" if ch.state == "lost" else "bell_gold", b)
 	if ch.state == "won":
 		Px.arc(self, b + Vector2(0, -8), 26 + sin(t * 4.0) * 2, 0, TAU, 32, Color(1, 0.9, 0.4, 0.5), 3)
+	elif ch.state == "offer":   # won: the prize waits in a gift box below; the bell glows for double or nothing
+		Px.arc(self, b + Vector2(0, -8), 26 + sin(t * 6.0) * 3, 0, TAU, 32, Color(col, 0.7), 3)
+		text(p + Vector2(0, -82 + sin(t * 2.0) * 2), "DOUBLE OR NOTHING?", 12, col)
+		var g0 = p + Vector2(0, 80 - round(absf(sin(t * 3.0)) * 3.0))
+		shadow(p + Vector2(0, 82), 16, 5, 0.3)
+		draw_rect(Rect2(g0 + Vector2(-14, -24), Vector2(28, 22)), INK); draw_rect(Rect2(g0 + Vector2(-12, -22), Vector2(24, 18)), col)
+		draw_rect(Rect2(g0 + Vector2(-16, -30), Vector2(32, 8)), INK); draw_rect(Rect2(g0 + Vector2(-14, -28), Vector2(28, 4)), col.lightened(0.25))
+		draw_rect(Rect2(g0 + Vector2(-2, -30), Vector2(4, 28)), Color("#fff4d8"))
+		text(g0 + Vector2(0, -40), D.PRIZES[D.CHALLENGES[ch.kind].prize], 11, Color("#fff4d8"))
 	elif ch.state == "ready":
 		text(p + Vector2(0, -82 + sin(t * 2.0) * 2), D.CHALLENGES[ch.kind].name, 13, col)
 
@@ -597,6 +606,16 @@ func _draw_cooker(tt: Dictionary) -> void:
 ## Cardboard Chef Cutout: a flat chef on a stand that wobbles when hit, with its time running out over it.
 func _draw_decoy(tt: Dictionary) -> void:
 	var p: Vector2 = tt.pos
+	if tt.get("pot", false):   # Guard the Pot: a big soup pot, steaming, with its health in pips above
+		var sh: float = sin(game.t * 40) * tt.recoil * 2.0
+		shadow(p, 26, 7, 0.35)
+		Px.ellipse(self, p + Vector2(sh, -18), 26, 20, INK); Px.ellipse(self, p + Vector2(sh, -18), 24, 18, Color("#6a6a78"))
+		Px.ellipse(self, p + Vector2(sh, -34), 26, 8, INK); Px.ellipse(self, p + Vector2(sh, -34), 23, 6, Color("#e8702a"))
+		Px.ellipse(self, p + Vector2(sh - 8, -35), 6, 2, Color("#ffb070"))
+		for i in 2: Px.circle(self, p + Vector2(-14 + i * 22, -48 - fmod(game.t * 20 + i * 9, 18.0)), 4.0, Color(1, 1, 1, 0.35))
+		var n: int = int(D.CHALLENGES.pot.hp)
+		for i in n: draw_rect(Rect2(p + Vector2(-n * 3.5 + i * 7, -70), Vector2(5, 6)), Color("#ef4b3f") if i < tt.hp else Color(0.2, 0.15, 0.2, 0.7))
+		return
 	var a = clampf(tt.t / 0.3, 0, 1)
 	shadow(p, 16, 5, 0.3 * a)
 	Art.draw(self, "pb_cutout", p + Vector2(0, -30), 0, false, sin(game.t * 40) * tt.recoil * 0.2, Vector2.ONE, Color(1, 1, 1, a))
@@ -730,6 +749,7 @@ func _draw_enemy(e) -> void:
 		elif e.glaze_t > 0: mod = _tint("glaze", Color(1.25, 0.85, 0.55))   # caramel
 		elif e.charm_t > 0: mod = Color(1.15, 0.8, 1.4)
 		elif e.melt_t > 0: mod = Color(1.35, 1.15, 0.55)   # coated in melted cheese
+		if e.gold: mod = Color(1.7, 1.4, 0.4)   # Golden Veggie challenge
 		elif e.spore_t > 0: mod = Color(0.85, 1.25, 0.65)   # spores
 		elif e.burn_t > 0: mod = Color(1.35, 0.9, 0.7)
 		elif e.slow_t > 0 or game.any_pw("freeze"): mod = Color(0.75, 0.95, 1.3)

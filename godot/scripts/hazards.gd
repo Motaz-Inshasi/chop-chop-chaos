@@ -78,6 +78,7 @@ static func _mortars(g, dt: float) -> void:
 static func _flames(g, dt: float) -> void:
 	var soaked = {}   # a chef in two soup puddles still heals at one puddle's pace
 	for i in range(g.hazards.size() - 1, -1, -1):
+		if i >= g.hazards.size(): continue   # a burn that ends a challenge clears them all
 		var h: Dictionary = g.hazards[i]
 		h.life -= dt
 		if h.life <= 0:

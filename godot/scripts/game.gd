@@ -171,6 +171,7 @@ class Enemy:
 	var shred_t = 0.0
 	var link_t = 0.0     # Fondue Fountain: stuck in cheese, linked to the others (they share hits)
 	var melt_t = 0.0     # Grilled Cheese Obama Sandwich: coated in melted cheese (slowed), waiting to pop
+	var gold = false     # Golden Veggie challenge: it only runs
 	var timer_t = 0.0    # Kitchen Timer: rings when this runs out, dealing timer_dmg (every hit since it went on) again
 	var timer_dmg = 0.0
 	var timer_owner = null
@@ -466,6 +467,9 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 		if saved.is_empty():
 			p.energy = minf(p.max_energy, p.energy + p.max_energy * 0.5)
 			if perk("warm") > 0: p.ult = maxf(p.ult, minf(1.0, 0.3 * perk("warm")))
+	if saved.is_empty():   # Horde and Silence pacts wear off a floor at a time
+		for k in ["horde", "silence"]:
+			if int(stats.get(k, 0)) > 0: stats[k] = int(stats[k]) - 1
 	if saved.is_empty() and perk("savings") > 0:   # Savings Account
 		var gain = mini(20, int(stats.coins * 0.1 * perk("savings")))
 		if gain > 0: stats.coins += gain; stats.tips_earned += gain
@@ -658,6 +662,7 @@ func lock_room() -> void:
 		room.wave = 0; room.waves = 2 if fi < 2 else rng.randi_range(2, 3); room.wave_t = 0.35
 		room.left = D.ROOM_VEGGIES + 2 * fi + floor_n + (4 if players.size() > 1 else 0)
 		if mod == "horde": room.left = int(room.left * 1.5)
+		if int(stats.get("horde", 0)) > 0: room.left += 5   # Altar of the Horde
 	elif room.type == "boss":
 		Snd.play(D.BOSS_DEF[fi].kind); pbul.clear(); Bosses.spawn(self)
 
@@ -796,7 +801,12 @@ func _process(delta: float) -> void:
 	if room.pending_lock and _inside(me.pos, me.r): lock_room()
 	if room.locked: room.lock_t += dt
 	if room.ambush and enemies.is_empty():
-		room.ambush = false; room.locked = false; sfx("open"); World.compute_flow(room, me.pos); save_run()
+		room.ambush = false; room.locked = false; sfx("open"); World.compute_flow(room, me.pos)
+		if room.altar and room.altar.get("wave", false):   # Cursed Chest: its wave beaten, the chest
+			room.altar.wave = false
+			room.chest = {"x": room.altar.x, "y": room.altar.y + 84, "open": false, "t": 0.0, "tier": "boss", "cursed": true}
+			sfx("chest"); float_text(Vector2(room.altar.x, room.altar.y - 70), "THE CURSE IS LIFTED!", Color("#ff3045"), 1.6, 22)
+		save_run()
 	if room.locked and room.type == "combat" and enemies.is_empty():
 		room.wave_t -= dt
 		if room.wave_t <= 0:
@@ -1027,6 +1037,7 @@ func _rare_reveal(id: String, at: Vector2) -> void:
 	banner = {"title": "MYTHIC!" if myth else "LEGENDARY!", "sub": d.name, "t": 0.3, "dur": 2.7, "col": col}   # starts fully shown: the slow-mo would slow its fade-in
 
 func drop_coins(p: Vector2, n: int) -> void:
+	if int(stats.get("horde", 0)) > 0: n *= 2   # Altar of the Horde
 	if perk("greedy") > 0:   # Greedy Chef: each coin may bring a friend
 		for i in n:
 			if rng.randf() < 0.6: n += 1
@@ -1039,6 +1050,7 @@ func pantry() -> Dictionary:
 
 ## Only as many as that pantry shelf still has room for, counting the ones already lying here (user: they piled up when full).
 func drop_ingredients(p: Vector2, id: String, n: int) -> void:
+	if int(stats.get("horde", 0)) > 0: n *= 2   # Altar of the Horde
 	var kind = id.get_slice(":", 0)
 	var lying = room.pickups.filter(func(k): return k.type == "ingredient" and k.id.get_slice(":", 0) == kind).size()
 	for i in mini(n, D.PANTRY_MAX - int(pantry().get(kind, 0)) - lying): room.pickups.append(_pickup("ingredient", id, p, rng.randf_range(180, 300), Vector2(rng.randf_range(-100, 100), rng.randf_range(-100, 100)), 4.0))
@@ -1178,12 +1190,14 @@ func update_player(p: Player, dt: float) -> void:
 	if p.jam_t > 0:
 		p.jam_t -= dt; p.heat = maxf(0.0, p.jam_t / hcfg.jam)
 	else: p.heat = maxf(0.0, p.heat - hcfg.cool * dt)
-	var knives = room.challenge != null and room.challenge.state == "running" and room.challenge.kind == "knife"
-	var sk = "" if knives else shot_weapon(p)
+	var chr = room.challenge if room.challenge != null and room.challenge.state == "running" else null
+	var knives = chr != null and chr.kind == "knife"
+	var dry = chr != null and chr.kind == "ammo" and chr.shots >= D.CHALLENGES.ammo.shots   # Short on Ammo: the shots are spent
+	var sk = "" if knives or dry else shot_weapon(p)
 	if sk == "":   # dry and the free starter was dropped (or a Knife Fight): the gun just clicks, the melee swing still works
 		if p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0:
 			p.fire_cd = 0.8; p.charge = 0.0; sfx("deny")
-			float_text(p.pos + Vector2(0, -84), "KNIVES ONLY!" if knives else "OUT OF ENERGY!  GET CLOSE!", Color("#ef4b3f") if knives else Color("#4fc3ff"), 1.0, 16)
+			float_text(p.pos + Vector2(0, -84), "KNIVES ONLY!" if knives else ("OUT OF AMMO!" if dry else "OUT OF ENERGY!  GET CLOSE!"), Color("#ef4b3f") if knives or dry else Color("#4fc3ff"), 1.0, 16)
 	else:
 		var cw: Dictionary = D.WEAPONS[sk]
 		if cw.has("spin") and p.inp.fire and p.dash_t <= 0: p.spin = minf(1.0, p.spin + dt / cw.spin.t)
@@ -1274,6 +1288,10 @@ const CHAOS_SKIP = ["melee", "charge", "beam", "katana", "guard", "vac", "mag", 
 func fire_weapon(p: Player, page := "") -> void:
 	var wk = page if page != "" else shot_weapon(p)
 	if wk == "": return
+	var chr = room.challenge if room.challenge != null and room.challenge.state == "running" and room.challenge.kind == "ammo" else null
+	if chr != null and page == "":   # Short on Ammo: count the shot; the last one leaves a moment for the shots in the air
+		chr.shots += 1
+		if chr.shots >= D.CHALLENGES.ammo.shots: chr.t = minf(chr.t, 2.5)
 	var w: Dictionary = D.WEAPONS[wk]
 	if w.has("chaos"):   # Chaos Cookbook: a random page each shot; awakened, three legendary or mythic pages at once
 		var awake: bool = p.wake_t > 0
@@ -1575,7 +1593,7 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 		for i in 8: add_part({"pos": p.pos + Vector2(0, -24), "vel": Vector2(rng.randf_range(-160, 160), rng.randf_range(-160, 160)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.35, "col": Color.WHITE})
 		if p.shield_hits <= 0: p.pw.shield = 0.0
 		return true
-	if room.challenge and room.challenge.state == "running" and room.challenge.kind == "survive": _end_challenge(false)
+	if room.challenge and room.challenge.state == "running" and room.challenge.kind in ["survive", "hot"]: _end_challenge(false)
 	if p.mitt:   # Oven Mitts
 		p.mitt = false; p.iframes = 0.7; sfx("clang")
 		float_text(p.pos + Vector2(0, -70), "MITTS!", Color("#cfe8ff"), 0.8, 16)
@@ -1666,6 +1684,7 @@ func _emit_end(win: bool) -> void:
 
 func add_ult(p, v: float) -> void:
 	if p == null or p.ult_t > 0 or p.ult_seq != null or state != "play" or p.ult >= 1: return
+	if int(stats.get("silence", 0)) > 0: return   # Altar of Silence
 	p.ult = minf(1.0, p.ult + v * pow(1.25, perk("charge")) / D.CHARS[p.ch].ult_cost)   # v in ult points (see D.ULT_*)
 	if p.ult >= 1:
 		sfx("ready"); float_text(p.pos + Vector2(0, -92), "ULTIMATE READY!", Color(D.CHARS[p.ch].col), 1.4, 20)
@@ -1729,6 +1748,11 @@ func _find_interact(p: Player) -> void:
 	var chl = room.challenge
 	if chl and chl.state == "ready" and p.pos.distance_squared_to(Vector2(chl.x, chl.y)) < 64 * 64:
 		bd = p.pos.distance_squared_to(Vector2(chl.x, chl.y)); p.act = {"kind": "challenge", "x": chl.x, "y": chl.y - 90, "verb": "RING"}
+	if chl and chl.state == "offer":   # a won challenge: the prize beside the bell, or the bell again for double or nothing
+		var db = p.pos.distance_squared_to(Vector2(chl.x, chl.y))
+		var pz = p.pos.distance_squared_to(Vector2(chl.x, chl.y + 80))
+		if db < 64 * 64 and db < pz: bd = db; p.act = {"kind": "double", "x": chl.x, "y": chl.y - 90, "verb": "DOUBLE OR NOTHING"}
+		elif pz < 56 * 56: bd = pz; p.act = {"kind": "prize", "x": chl.x, "y": chl.y + 30, "verb": "TAKE PRIZE"}
 	var sl = room.slot
 	if sl and sl.spin <= 0 and p.pos.distance_squared_to(Vector2(sl.x, sl.y + 20)) < 60 * 60:
 		bd = p.pos.distance_squared_to(Vector2(sl.x, sl.y + 20)); p.act = {"kind": "slot", "x": sl.x, "y": sl.y - 80, "verb": "SPIN %d" % slot_cost(), "price": slot_cost()}
@@ -1759,6 +1783,10 @@ func _do_interact(p: Player, a: Dictionary) -> void:
 	elif a.kind == "buy": buy_item(p, room.shop[a.i])
 	elif a.kind == "altar": take_pact(p)
 	elif a.kind == "challenge": start_challenge()
+	elif a.kind == "double" and room.challenge and room.challenge.state == "offer":
+		room.challenge.double = true; room.challenge.state = "ready"; start_challenge()
+	elif a.kind == "prize" and room.challenge and room.challenge.state == "offer":
+		room.challenge.state = "won"; _challenge_prize(room.challenge, 1); save_run()
 	elif a.kind == "slot": spin_slot()
 	elif a.kind == "stove": open_stove(p)
 	elif a.kind == "hatch" and room.hatch and not room.hatch.used:
@@ -1775,6 +1803,12 @@ func take_pact(p: Player) -> void:
 	var at = Vector2(al.x, al.y)
 	if (al.pact == "fire" or al.pact == "haste") and p.max_hp <= 2:
 		sfx("deny"); float_text(at + Vector2(0, -90), "NO HEART TO SPARE", Color("#ff6a5e"), 1.0, 15)
+		return
+	if al.pact == "echo" and p.max_hp <= 2:
+		sfx("deny"); float_text(at + Vector2(0, -90), "NO HEART TO SPARE", Color("#ff6a5e"), 1.0, 15)
+		return
+	if al.pact == "trade" and D.WEAPONS[p.weapons[p.wi]].tier >= 5:
+		sfx("deny"); float_text(at + Vector2(0, -90), "IT'S ALREADY MYTHIC", Color("#ff6a5e"), 1.0, 15)
 		return
 	if al.pact == "greed" and stats.coins < 30:
 		sfx("deny"); float_text(at + Vector2(0, -90), "BRING 30 TIPS", Color("#ff6a5e"), 1.0, 15)
@@ -1797,6 +1831,42 @@ func take_pact(p: Player) -> void:
 				p.hp = maxi(1, p.hp - 2); said = "TAILS... lost a heart"
 		"kind":
 			p.hp = p.max_hp; p.ult = minf(1.0, p.ult + 0.2)
+		"trade":
+			var old: String = p.weapons[p.wi]
+			var tier: int = D.WEAPONS[old].tier + 1
+			var nw: String = D.WEAPONS.keys().filter(func(k): return D.WEAPONS[k].tier == tier).pick_random()   # exactly one rarity up
+			p.weapons[p.wi] = nw; rare_seen[nw] = true; p.charge = 0.0; p.spin = 0.0; p.marks.clear()
+			if p == me: Meta.discover(nw)
+			said = "%s became %s" % [D.WEAPONS[old].name, D.WEAPONS[nw].name]
+		"echo":
+			p.max_hp -= 2; p.hp = mini(p.hp, p.max_hp)
+			var mine = D.PERKS.keys().filter(func(id): return perk(id) > 0 and perk(id) < D.PERKS[id].max)
+			var pid: String = mine.pick_random() if mine.size() else (roll_perks(1) + [""])[0]
+			if pid != "": take_perk(pid); said = "Another %s!" % D.PERKS[pid].name
+		"horde": stats.horde = D.PACT_FLOORS
+		"wind":
+			stats.wind = true; p.speed *= 1.25; p.dash_cd_max *= 0.5
+		"silence":
+			stats.silence = D.PACT_FLOORS
+			for w in p.weapons: p.wlv[w] = mini(D.WEAPON_MAX_LV, int(p.wlv.get(w, 0)) + 1)
+		"cursed":
+			al.wave = true
+			for i in 6:
+				var pool: Array = D.FLOOR_POOL[fi]
+				var ty: String = pool[rng.randi_range(0, pool.size() - 1)]
+				if ty == "cone": ty = "tomato"
+				spawn_enemy(ty, World.random_floor_spot(room, p.pos, 220, rng), i < 2)
+			room.locked = true; room.lock_t = 0.0; room.ambush = true; World.compute_flow(room, p.pos)
+		"fate":
+			var left = D.CURSES.keys().filter(func(c): return not stats.get("curses", []).has(c))
+			var cu: String = left.pick_random() if left.size() else D.CURSES.keys().pick_random()
+			if not stats.has("curses"): stats.curses = []
+			stats.curses.append(cu)
+			if cu == "weak":
+				for q in players: q.max_energy = maxf(50.0, q.max_energy - 25.0); q.energy = minf(q.energy, q.max_energy)
+			var got = roll_perks(1)
+			if got.size(): take_perk(got[0])
+			said = "%s  ·  but %s" % [D.PERKS[got[0]].name if got.size() else "No perk left", D.CURSES[cu].to_lower()]
 	al.used = true; stats.pacts = int(stats.get("pacts", 0)) + 1
 	sfx("ult"); add_shake(5); buzz_for(p, 80)
 	toast_for(p, pact.name.to_upper(), said, Color(pact.col), 2.6)
@@ -1948,7 +2018,9 @@ func open_chest(ch: Dictionary) -> void:
 	for i in (10 if ch.tier == "room" else 20): add_part({"pos": cp + Vector2(rng.randf_range(-20, 20), -30), "vel": Vector2(rng.randf_range(-80, 80), rng.randf_range(-140, -40)), "type": "star", "size": rng.randf_range(4, 7), "life": 0.8, "col": col})
 	flash_light(cp + Vector2(0, -20), col, 1.2, 1.6)
 	var wp = cp + Vector2(0, 48)
-	if ch.tier == "boss":
+	if ch.get("cursed", false):   # Cursed Chest: a legendary, or a mythic 4 times in 10
+		room.pickups.append(_pickup("weapon", roll_weapon(5, 0.0, [], true) if rng.randf() < 0.4 else roll_weapon(4), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 3)
+	elif ch.tier == "boss":
 		room.pickups.append(_pickup("weapon", roll_weapon(3, 0.5 + _luck(), [], true), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 2); drop_energy(cp + Vector2(0, 30), 8)
 	elif ch.tier == "treasure":
 		room.pickups.append(_pickup("weapon", roll_weapon(2, _luck()), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 2); drop_energy(cp + Vector2(0, 30), 5)
@@ -2040,7 +2112,7 @@ func update_interact(dt: float) -> void:
 			h.used = true; lobby_left.emit()
 
 func make_shop_stock(f: int) -> Array:
-	var mul = (1.0 + 0.15 * f + 0.03 * floor_n) * (0.5 if mod == "sale" else 1.0) * (1.25 if spice >= 3 else 1.0) * pow(0.75, perk("coupon"))
+	var mul = (1.0 + 0.15 * f + 0.03 * floor_n) * (0.5 if mod == "sale" else 1.0) * (1.25 if spice >= 3 else 1.0) * pow(0.75, perk("coupon")) * (1.2 if stats.get("curses", []).has("pricey") else 1.0)
 	var xs = [3, 5, 7, 9, 11, 13, 15]
 	var y = (D.CY + 1) * T + 6
 	var pws = D.POWERUPS.keys()
@@ -2090,25 +2162,49 @@ func start_challenge() -> void:
 	var ch = room.challenge
 	if ch == null or ch.state != "ready": return
 	var d: Dictionary = D.CHALLENGES[ch.kind]
-	ch.state = "running"; ch.t = d.t; ch.n = 0; ch.spawn = 0.6
+	var dbl: bool = ch.get("double", false)
+	ch.goal = int(ceil(d.goal * D.DOUBLE.goal)) if dbl and d.goal > 1 else d.goal
+	ch.dur = d.t * (D.DOUBLE.hold if d.goal == 0 else D.DOUBLE.t) if dbl else d.t
+	ch.state = "running"; ch.t = ch.dur; ch.n = 0; ch.spawn = 0.6; ch.shots = 0
 	lock_room()
+	var pool: Array = D.FLOOR_POOL[fi].filter(func(ty): return ty != "cone")   # a cone never comes to you
+	match ch.kind:
+		"pot":   # a soup pot the veggies go for (a decoy, like the Cardboard Chef Cutout)
+			turrets.append({"kind": "decoy", "pot": true, "pos": Vector2(ch.x, ch.y + 100), "t": ch.dur + 5.0, "max": ch.dur + 5.0, "cd": 0.0, "recoil": 0.0, "owner": me, "ang": 0.0, "dmg": 0.0, "hp": d.hp, "inv": 0.0})
+		"golden":
+			var e = spawn_enemy("tomato", World.random_floor_spot(room, me.pos, 260, rng))
+			e.gold = true; e.speed *= 1.7; e.hp = 8.0 * hp_scale(); e.max_hp = e.hp
+		"elite":
+			for i in ch.goal: spawn_enemy(pool[rng.randi_range(0, pool.size() - 1)], World.random_floor_spot(room, me.pos, 240, rng), true)
 	sfx("ready")
-	banner = {"title": d.name.to_upper() + "!", "sub": D.challenge_text(ch.kind), "t": 0.0, "dur": 2.4}
+	banner = {"title": ("DOUBLE OR NOTHING: " if dbl else "") + d.name.to_upper() + "!", "sub": D.challenge_text(ch.kind, ch.goal, ch.dur), "t": 0.0, "dur": 2.4}
 
 ## Veggies keep coming while the clock runs; the goal (or, for Untouchable, the clock) decides it.
 func _challenge_tick(dt: float) -> void:
 	var ch = room.challenge
 	ch.t -= dt; ch.spawn -= dt
-	if ch.spawn <= 0:
+	if ch.kind == "hot":   # Hot Floor: no veggies; flames burst where the chef stands (and around), warned first
+		if ch.spawn <= 0:
+			ch.spawn = 0.8 if ch.get("double", false) else 1.0
+			for i in 3:
+				var off = Vector2.ZERO if i == 0 else Vector2(rng.randf_range(-130, 130), rng.randf_range(-90, 90))
+				var tp = Vector2(clampf(me.pos.x + off.x, T * 1.5, (D.RW - 1.5) * T), clampf(me.pos.y + off.y, T * 1.8, (D.RH - 1.4) * T))
+				vents.append({"pos": tp, "t": 0.0, "warn": 0.9})
+	elif ch.kind in ["golden", "elite"]: pass   # only the veggies it started with
+	elif ch.spawn <= 0:
 		ch.spawn = 1.1 if ch.kind == "survive" else 0.8
 		if enemies.filter(func(e): return not e.dead).size() < (7 if ch.kind == "survive" else 6):
 			var pool: Array = D.FLOOR_POOL[fi]
 			var type: String = pool[rng.randi_range(0, pool.size() - 1)]
 			if type == "cone": type = "tomato"   # a cone never comes to you
 			spawn_enemy(type, World.random_floor_spot(room, me.pos, 200, rng))
-	var goal: int = D.CHALLENGES[ch.kind].goal
+	if ch.kind == "combo": ch.n = combo   # Combo King counts the chain, not the kills
+	if ch.kind == "pot" and not turrets.any(func(q): return q.get("pot", false) and q.t > 0):
+		_end_challenge(false)
+		return
+	var goal: int = ch.get("goal", D.CHALLENGES[ch.kind].goal)
 	if goal > 0 and ch.n >= goal: _end_challenge(true)
-	elif ch.t <= 0: _end_challenge(ch.kind == "survive")
+	elif ch.t <= 0: _end_challenge(goal == 0)
 
 func _end_challenge(won: bool) -> void:
 	var ch = room.challenge
@@ -2117,18 +2213,54 @@ func _end_challenge(won: bool) -> void:
 	for e in enemies:
 		if not e.dead:
 			for i in 3: puff(e.pos + Vector2(rng.randf_range(-8, 8), -e.r), Color.WHITE, 1.1)
-	enemies.clear(); ebul.clear(); mortars.clear(); hazards.clear()
+	enemies.clear(); ebul.clear(); mortars.clear(); hazards.clear(); vents.clear()
+	turrets = turrets.filter(func(q): return not q.get("pot", false))
 	room.locked = false; sfx("open"); World.compute_flow(room, me.pos)
+	var dbl: bool = ch.get("double", false)
+	var prize: String = D.PRIZES[D.CHALLENGES[ch.kind].prize]
 	if won:
 		stats.challenges = int(stats.get("challenges", 0)) + 1
-		room.chest = {"x": ch.x, "y": ch.y + 74, "open": false, "t": 0.0, "tier": "treasure"}
-		banner = {"title": "CHALLENGE COMPLETE!", "sub": "A treasure chest for the chef", "t": 0.0, "dur": 2.2}
 		sfx("buff"); add_shake(5)
 		for i in 24: add_part({"pos": Vector2(ch.x, ch.y - 50), "vel": Vector2(rng.randf_range(-220, 220), rng.randf_range(-280, -60)), "type": "confetti", "size": rng.randf_range(5, 9), "life": 1.0, "col": [Color("#ffdf5a"), Color("#ef4b3f"), Color("#8fdcc8")].pick_random(), "drag": 1.5})
+		if dbl:
+			ch.state = "won"
+			banner = {"title": "DOUBLE WIN!", "sub": "The prize, twice: " + prize, "t": 0.0, "dur": 2.4}
+			_challenge_prize(ch, 2)
+		else:
+			ch.state = "offer"   # the prize waits beside the bell; ringing it again is double or nothing
+			banner = {"title": "CHALLENGE COMPLETE!", "sub": "Take the prize, or ring again: double or nothing!", "t": 0.0, "dur": 2.6}
+	elif dbl:
+		ch.state = "lost"
+		banner = {"title": "...NOTHING!", "sub": "Double or nothing, and it was nothing", "t": 0.0, "dur": 2.2}
+		sfx("deny")
 	else:
+		ch.state = "lost"
 		banner = {"title": "CHALLENGE FAILED", "sub": "No prize this time", "t": 0.0, "dur": 2.0}
 		sfx("deny")
 	save_run()
+
+## A won challenge's prize, n times over (n = 2 after double or nothing).
+func _challenge_prize(ch: Dictionary, n: int) -> void:
+	var at = Vector2(ch.x, ch.y + 80)
+	match D.CHALLENGES[ch.kind].prize:
+		"coins": drop_coins(at, D.PRIZE_COINS * n)
+		"heart":
+			for q in players:
+				if n > 1: q.max_hp += 2
+				q.hp = q.max_hp
+			for i in 10: add_part({"pos": me.pos + Vector2(rng.randf_range(-20, 20), -30), "vel": Vector2(rng.randf_range(-60, 60), rng.randf_range(-160, -60)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.6, "col": Color("#ff6a8a")})
+			sfx("heal")
+		"perk":
+			perk_stay = n
+			if not _offer_perks(): drop_coins(at, D.PRIZE_COINS * n); perk_stay = 0
+		"level":
+			for q in players:
+				var wk: String = q.weapons[q.wi]
+				var lv: int = int(q.wlv.get(wk, 0))
+				if lv >= D.WEAPON_MAX_LV: drop_coins(at, 15 * n)
+				else: q.wlv[wk] = mini(D.WEAPON_MAX_LV, lv + n); float_text(q.pos + Vector2(0, -88), "%s +%d!" % [D.WEAPONS[wk].name.to_upper(), q.wlv[wk]], Color("#ffdf5a"), 1.6, 20)
+			sfx("powerup")
+		"chest": room.chest = {"x": ch.x, "y": ch.y + 74, "open": false, "t": 0.0, "tier": "boss" if n > 1 else "treasure"}
 
 # ================================================================ perks
 var perk_opts = []
@@ -2157,18 +2289,27 @@ func perk_floor() -> bool:
 
 ## The hatch out of a perk floor: pick a perk (the host picks for a co-op team), then go down.
 func open_perks() -> void:
+	if not _offer_perks(): next_floor()
+
+var perk_stay = 0   # perk choices still owed by a challenge prize: picking one keeps the chef in the room
+
+## Three perks to pick from; false when none are left to offer.
+func _offer_perks() -> bool:
 	perk_opts = roll_perks(3)
-	if perk_opts.is_empty():
-		next_floor()
-		return
+	if perk_opts.is_empty(): return false
 	state = "perk"
 	for p in players: p.inp.fire = false
 	perks_offered.emit(perk_opts)
+	return true
 
 func choose_perk(id: String) -> void:
 	if state != "perk" or not D.PERKS.has(id): return
 	state = "play"
 	take_perk(id)
+	if perk_stay > 0:
+		perk_stay -= 1
+		if perk_stay > 0 and not _offer_perks(): perk_stay = 0
+		return
 	next_floor()
 
 ## Count a perk and apply the ones that change the chefs at once; the rest are read where they matter (perk()).
@@ -2639,7 +2780,7 @@ func _juice_kill(p: Player, n: int) -> void:
 ## Cardboard Chef Cutout: a veggie shot or bite chips it (with a short grace between); out of hits, it bursts.
 func _decoy_hit(tt: Dictionary) -> void:
 	if tt.inv > 0: return
-	tt.hp -= 1; tt.inv = 0.25; tt.recoil = 1.0; sfx("bonk")
+	tt.hp -= 1; tt.inv = 0.5 if tt.get("pot", false) else 0.25; tt.recoil = 1.0; sfx("bonk")
 	if tt.hp <= 0: tt.t = 0.0
 
 ## String Cheese Bolas: the string between the two balls cuts (and slows) each veggie it crosses, once.
@@ -3374,6 +3515,8 @@ func spawn_enemy(type: String, p: Vector2, elite = false) -> Enemy:
 	if elite: e.r = d.r * 1.2; e.hp *= 2.2
 	if mod == "fast": e.speed *= 1.3
 	if spice >= 4: e.speed *= 1.15
+	if stats.get("wind", false): e.speed *= 1.15   # Altar of the Wind
+	if stats.get("curses", []).has("tough"): e.hp *= 1.1   # Altar of Fate's curse
 	e.max_hp = e.hp
 	enemies.append(e)
 	return e
@@ -3442,6 +3585,7 @@ func update_enemies(dt: float) -> void:
 			e.charm_t -= dt; _charmed(e, dt)
 			continue
 		e.slow_t -= dt
+		if e.gold: e.fear_t = 1.0; e.fear_from = nearest_player(e.pos).pos   # Golden Veggie: always running from the chef
 		if e.fear_t > 0:   # Stinky Cheese Bomb: running from the stink, no shooting, no biting
 			e.fear_t -= dt
 			var away: Vector2 = e.pos - e.fear_from
