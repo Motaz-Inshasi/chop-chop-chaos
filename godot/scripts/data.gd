@@ -162,7 +162,7 @@ const WEAPONS = {
 	"cutter": {"name": "Cookie Cutter Shuriken", "tier": 2, "rate": 3.0, "dmg": 1.0, "speed": 620.0, "spread": 0.05, "count": 1, "life": 0.8, "kind": "cutter", "col": "#e8b070", "r": 7.0, "cutter": {"pct": 0.05, "boss": 0.004, "cap": 1.2}, "sfx": "pip", "kick": 2.0, "trait": "Spinning cookie cutters. Every hit also takes 5% of a veggie's full health: great against big ones."},
 	"saucepan": {"name": "Spill-Over Saucepan", "tier": 2, "rate": 1.2, "dmg": 4.5, "speed": 500.0, "spread": 0.03, "count": 1, "life": 0.8, "kind": "sauce", "col": "#d8442a", "r": 8.0, "spill": {"r": 220.0, "n": 4}, "sfx": "squirt", "kick": 5.0, "trait": "Heavy sauce shots. Damage left over from a chop spills onto the next veggie, and the next."},
 	"dynamo": {"name": "Egg Beater Dynamo", "tier": 2, "rate": 2.0, "dmg": 1.6, "speed": 560.0, "spread": 0.03, "count": 1, "life": 0.8, "kind": "dynamo", "col": "#ffe8a0", "r": 6.0, "dynamo": {"dist": 300.0, "mul": 2.5}, "sfx": "whir", "kick": 3.0, "trait": "Walking and dashing wind it up for free. The farther you moved since the last shot, the harder it hits."},
-	"boiler": {"name": "Double Boiler", "tier": 3, "rate": 2.5, "dmg": 1.7, "speed": 540.0, "spread": 0.03, "count": 1, "life": 0.85, "kind": "boil", "col": "#9fd8ff", "r": 7.0, "echo": {"delay": 0.4, "mul": 0.7}, "sfx": "pip", "kick": 3.0, "trait": "Every shot boils over: a ghost copy fires again from the same spot 0.4 seconds later."},
+	"boiler": {"name": "Double Boiler", "tier": 3, "rate": 2.5, "dmg": 1.7, "speed": 540.0, "spread": 0.03, "count": 1, "life": 0.85, "kind": "boil", "col": "#9fd8ff", "r": 7.0, "echo": {"delay": 0.4, "mul": 0.7}, "sfx": "pip", "kick": 3.0, "trait": "Every shot boils over: a ghost copy fires again from the same spot a split second later."},
 	"reduction": {"name": "Reduction Sauce", "tier": 3, "rate": 3.0, "dmg": 2.2, "speed": 540.0, "spread": 0.04, "count": 1, "life": 0.8, "kind": "reduce", "col": "#8a3a5a", "r": 7.0, "reduce": {"n": 3, "t": 6.0, "k": 0.55, "boss": 1.5}, "sfx": "squirt", "kick": 3.0, "trait": "3 hits boil a veggie down to half size and half speed. Then just step on it. Bosses only slow down."},
 	"cutout": {"name": "Cardboard Chef Cutout", "tier": 3, "rate": 0.25, "dmg": 22.0, "speed": 0.0, "spread": 0.0, "count": 1, "life": 0.2, "kind": "pot", "col": "#c89a60", "r": 8.0, "decoy": {"life": 5.0, "hp": 6, "max": 1, "dist": 110.0, "r": 120.0, "stun": 1.5}, "sfx": "clang", "kick": 3.0, "trait": "Puts up a cardboard chef. Veggies chase and shoot it instead of you, then it bursts into dazing confetti."},
 	"juicer": {"name": "Blood Orange Juicer", "tier": 4, "rate": 4.0, "dmg": 1.5, "speed": 600.0, "spread": 0.04, "count": 2, "fan": 0.15, "life": 0.75, "kind": "juice", "col": "#e8502a", "r": 6.0, "pierce": 1, "juice": {"n": 25}, "sfx": "squirt", "kick": 3.0, "trait": "Twin squirts of blood orange. LEGEND: every 25 veggies it chops fill the glass: half a heart back and a 4-second fire-rate rush."},
@@ -686,7 +686,8 @@ static func ult_speed(c: Dictionary) -> String:
 
 # Energy: every weapon except a chef's starter spends it per shot; veggies drop orbs, each new floor refills half.
 const ENERGY_MAX = 200.0
-const ENERGY_PER_SEC = [2.0, 3.0, 4.0, 5.5, 7.0, 8.5]   # what holding fire drains per second, by rarity
+const ENERGY_PER_SEC = [2.0, 3.0, 4.0, 5.0, 7.0, 8.0]   # what holding fire drains per second, by rarity (whole: the stat screens show it; was 5.5 and 8.5)
+const NUM_X = 10   # every damage number the player sees is x10, so all are whole (a tomato takes 30, Ketchup hits 10); the data underneath stays small
 const ENERGY_ORB = 6.0
 
 ## Energy one shot of weapon k costs: priced so weapons of a rarity drain alike per second of fire. Starters are free.

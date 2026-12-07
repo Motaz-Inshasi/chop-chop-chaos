@@ -3002,7 +3002,7 @@ func _test_hook(args: Array) -> void:
 		if D.shot_cost("pressure") <= D.ENERGY_PER_SEC[3] / D.WEAPONS.pressure.rate: bad.append("charge weapon priced per tap, not per charge")
 		e = _test_veg(at); e.hp = 999.0; g.texts.clear()   # ten quick hits make one damage number, not ten
 		for i in 10: g.damage_enemy(e, 1.0, Vector2.ZERO, false, p)
-		if g.texts.size() != 1 or g.texts[0].txt != "1": bad.append("damage numbers not merged: %s" % [g.texts.map(func(tx): return tx.txt)])
+		if g.texts.size() != 1 or g.texts[0].txt != "10": bad.append("damage numbers not merged: %s" % [g.texts.map(func(tx): return tx.txt)])
 		if e.flash <= 0.0: bad.append("a fresh veggie did not flash when hit")
 		print("WEIRD bad=", bad)
 		get_tree().quit()

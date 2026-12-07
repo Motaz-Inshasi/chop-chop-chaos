@@ -219,7 +219,7 @@ func _draw() -> void:
 	var etxt = "FREE" if D.shot_cost(wk) == 0 else str(int(me.energy))
 	if g.shot_weapon(me) == "": etxt = "MELEE ONLY"
 	elif me.jam_t > 0 and D.WEAPONS[wk].has("heat"): etxt = "TOO HOT!"
-	elif D.WEAPONS[wk].has("feed") and me.dough > 0: etxt += "  DOUGH x%s" % g.fmt(1.0 + minf(D.WEAPONS[wk].feed.max, me.dough * D.WEAPONS[wk].feed.per))
+	elif D.WEAPONS[wk].has("feed") and me.dough > 0: etxt += "  DOUGH +%d%%" % roundi(100 * minf(D.WEAPONS[wk].feed.max, me.dough * D.WEAPONS[wk].feed.per))
 	elif D.WEAPONS[wk].has("dynamo"): etxt += "  WIND %d%%" % roundi(me.wind * 100)
 	elif D.WEAPONS[wk].has("juice"): etxt += "  JUICE %d/%d" % [me.juice, D.WEAPONS[wk].juice.n]
 	elif D.WEAPONS[wk].tier >= 5: etxt += ("  AWAKE %ds" % ceili(me.wake_t)) if me.wake_t > 0 else ("  WAKE %d%%" % roundi(me.wake * 100))
@@ -694,9 +694,9 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		var d: Dictionary = D.WEAPONS[wid]
 		title = d.name; tcol = D.RARITY[d.tier].col; tag = D.RARITY[d.tier].name.to_upper()
 		var cost = D.shot_cost(wid)
-		stats = [["DMG", g.fmt(d.dmg) + ("x%d" % d.count if d.count > 1 else ""), Color("#ff8a6a")],
-			["TIPS" if d.has("tip") else "ENERGY", "1" if d.has("tip") else ("FREE" if cost == 0 else g.fmt(cost)), Color("#ffd23d") if d.has("tip") else Color("#4fc3ff")],
-			["RATE", g.fmt(d.rate) + "/s", Color("#ffdf5a")],
+		stats = [["DMG", str(roundi(d.dmg * D.NUM_X)) + ("x%d" % d.count if d.count > 1 else ""), Color("#ff8a6a")],
+			["TIPS" if d.has("tip") else "ENERGY", "1" if d.has("tip") else ("FREE" if cost == 0 else "%d/s" % roundi(D.ENERGY_PER_SEC[d.tier])), Color("#ffd23d") if d.has("tip") else Color("#4fc3ff")],
+			["DPS", str(g.dps(d)), Color("#ffdf5a")],
 			["CRIT", "%d%%" % roundi(100 * (d.get("crit", 0.0) + 0.1 * g.perk("strike"))), Color("#ffb03a")],
 			["MELEE" if d.has("melee") else "RANGED", "", CREAM]]
 		body.append(d.trait)

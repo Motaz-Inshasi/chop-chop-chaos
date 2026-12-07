@@ -3679,8 +3679,13 @@ func _combo_end() -> void:
 	if combo >= D.COMBO_TIERS[0][0]: float_text(me.pos + Vector2(0, -100), "COMBO x%d" % combo, Color("#fff4e0"), 1.2, 20)
 	combo = 0; combo_t = 0.0
 
+## A damage number as the player sees it: x10 and whole (D.NUM_X), never 0.
 func fmt(v: float) -> String:
-	return str(snappedf(v, 0.1)).trim_suffix(".0")
+	return str(maxi(1, roundi(v * D.NUM_X)))
+
+## A weapon's damage a second as the stat screens show it (shots x count x damage, x10).
+func dps(d: Dictionary) -> int:
+	return roundi(d.dmg * d.count * d.rate * D.NUM_X)
 
 ## Story run: the chef's mission, counted by story_add; reaching the goal wins it (and ends the run).
 func start_story(ch: String, lv: int) -> void:

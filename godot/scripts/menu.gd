@@ -500,7 +500,7 @@ func show_resto() -> void:
 	var v = _column(7)
 	v.add_child(label("Your Restaurant", 32, MUSTARD, 8))
 	var n = Meta.cookbook.size()
-	var about = "%d dish%s on the menu  ·  %.1f ★ an hour  ·  holds %d hours" % [n, "" if n == 1 else "es", Meta.resto_rate(), int(D.RESTO_CAP)]
+	var about = "%d dish%s on the menu  ·  %d ★ a day  ·  holds %d hours" % [n, "" if n == 1 else "es", roundi(Meta.resto_rate() * 24), int(D.RESTO_CAP)]
 	var ab = label(about if n > 0 else "Cook a dish at a stove in a run to put it on the menu. Then ghosts come to eat here, even while you're away.", 14, CREAM, 4)
 	ab.custom_minimum_size.x = 640; v.add_child(ab)
 	v.add_child(_stars_label())
@@ -593,8 +593,8 @@ func _codex_show(k: String) -> void:
 	var lines = [[d.name if known else "???", 22, rc], [D.RARITY[d.tier].name.to_upper(), 12, rc]]
 	if known:
 		var cost = D.shot_cost(k)
-		lines.append(["DMG %s%s   ·   RATE %s/s" % [main.game.fmt(d.dmg), (" x%d" % d.count) if d.count > 1 else "", main.game.fmt(d.rate)], 14, CREAM])
-		lines.append(["COST  1 tip per shot" if d.has("tip") else ("ENERGY  free (a chef's starter)" if cost == 0 else "ENERGY  %s per shot" % main.game.fmt(cost)), 14, Color("#9fe0ff")])
+		lines.append(["DMG %s%s   ·   DPS %d" % [str(roundi(d.dmg * D.NUM_X)), (" x%d" % d.count) if d.count > 1 else "", main.game.dps(d)], 14, CREAM])
+		lines.append(["COST  1 tip per shot" if d.has("tip") else ("ENERGY  free (a chef's starter)" if cost == 0 else "ENERGY  %d a second of fire" % roundi(D.ENERGY_PER_SEC[d.tier])), 14, Color("#9fe0ff")])
 		lines.append([d.trait, 14, CREAM])
 		lines.append(["Picked up %d time%s" % [Meta.codex[k], "" if int(Meta.codex[k]) == 1 else "s"], 12, MUSTARD])
 	else:
