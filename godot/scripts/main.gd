@@ -2163,6 +2163,61 @@ func _test_hook(args: Array) -> void:
 		Meta.codex = keep[0]; Meta.stars = keep[1]; Meta.save()
 		print("CODEX bad=", bad)
 		get_tree().quit()
+	if "--loretest" in args:   # the story: its pages open the first PLAY, every boss has a line, the win screen tells the end
+		var out: String = args[args.find("--loretest") + 1]
+		var bad = []
+		var seen0: bool = Meta.lore_seen
+		Meta.lore_seen = false
+		leave_to_title()
+		await _wait(0.3)
+		var press = func(txt: String):
+			var bs = menu.find_children("*", "Button", true, false).filter(func(b): return b.text == txt and b.is_visible_in_tree())
+			if bs.is_empty(): bad.append("no %s button on %s" % [txt, menu.screen]); return
+			bs[0].pressed.emit()
+		press.call("PLAY" if Meta.load_run().is_empty() else "NEW RUN")
+		await _wait(0.4)
+		if menu.screen != "lore": bad.append("the first PLAY didn't open the story (screen %s)" % menu.screen)
+		_grab().save_png(out + "/lore_1.png")
+		for i in D.LORE.size() - 1:
+			press.call("Next")
+			await _wait(0.3)
+			_grab().save_png(out + "/lore_%d.png" % (i + 2))
+		press.call("Let's cook!")
+		await _wait(0.5)
+		if not in_lobby or not Meta.lore_seen: bad.append("after the story: lobby %s, seen %s" % [in_lobby, Meta.lore_seen])
+		leave_to_title()
+		await _wait(0.3)
+		press.call("PLAY" if Meta.load_run().is_empty() else "NEW RUN")
+		await _wait(0.4)
+		if not in_lobby: bad.append("the second PLAY showed the story again")
+		leave_to_title()
+		await _wait(0.3)
+		menu.show_codex()
+		await _wait(0.3)
+		press.call("Story")
+		await _wait(0.3)
+		if menu.screen != "lore": bad.append("the Codex's Story button didn't open it")
+		press.call("Skip")
+		await _wait(0.3)
+		if menu.screen != "codex": bad.append("skipping the story from the Codex went to %s" % menu.screen)
+		for bd in D.BOSS_DEF:
+			if D.BOSS_LINES.get(bd.name, "") == "": bad.append("%s has no line" % bd.name)
+		_start_run()
+		await _wait(0.3)
+		game.start_floor(0, D.FLOORS_PER_KITCHEN - 1)
+		await _wait(0.3)
+		Bosses.spawn(game)
+		await _wait(2.0)
+		_grab().save_png(out + "/lore_boss.png")
+		leave_to_title()
+		await _wait(0.3)
+		menu.show_end(true, {"kills": 900, "combo": 30, "bosses": D.BOSS_DEF.size(), "time": 1500.0, "floor": 15}, false)
+		await _wait(0.4)
+		_grab().save_png(out + "/lore_end.png")
+		if not menu.find_children("*", "Label", true, false).any(func(l): return l.text == D.LORE_END): bad.append("the win screen has no ending")
+		Meta.lore_seen = seen0; Meta.save()
+		print("LORE bad=", bad)
+		get_tree().quit()
 	if "--musictest" in args:   # a song never loops: near its end the next song of its album fades in
 		var bad = []
 		for pair in [["diner", 0], ["chili", 1], ["boss_p2", 1]]:
@@ -4176,13 +4231,13 @@ func _test_hook(args: Array) -> void:
 		await _wait(1.2)
 		_grab().save_png(out + "/rare_meteor.png")
 		if not big or not g.pbul.any(func(b): return b.key == "meteor_puddle"): bad.append("meteor: giant %s, lava %s" % [big, g.pbul.any(func(b): return b.key == "meteor_puddle")])
-		# Rainbow Sprinkle Storm: six colours in a row set off the burst
+		# Rainbow Sprinkle Storm: all six colours landed set off the burst
 		p.pos = home; p.vel = Vector2.ZERO
 		g.pbul.clear(); p.weapons = ["sprinkle"]; p.wi = 0; e.pos = p.pos + Vector2(160, 0)
 		var burst = false
-		for f in 480:   # each landing sprinkle has a 1-in-6 chance to be the missing colour
-			if p.rainbow.size() != D.SPRINKLES.size() - 1: p.rainbow = D.SPRINKLES.slice(0, 5).map(func(c): return Color(c).to_html(false))
-			if f % 4 == 0: g.fire_weapon(p)
+		p.rainbow = []
+		for f in 120:   # the shots go round the six colours: the burst comes within a few shots (user: random ones hardly ever did)
+			if f % 4 == 0: g.fire_weapon(p); p.fire_cd = 0.0
 			e.pos = p.pos + Vector2(160, 0)
 			await get_tree().process_frame
 			if g.texts.any(func(tx): return tx.txt == "RAINBOW!"): burst = true; break
@@ -4368,6 +4423,28 @@ func _test_hook(args: Array) -> void:
 		g._bullet_hit(b0, av, false)
 		if not av.dead or puppets.call().size() != 3: bad.append("awake puppet: one hit, dead %s, %d puppets" % [av.dead, puppets.call().size()])
 		g.turrets.clear(); p.wake_t = 0.0
+		# Grilled Cheese Obama Sandwich: one coated veggie waits (slowed); three coated pop at once; awakened, one pops
+		var gsplash = func(vs: Array):
+			g.pbul.clear(); g.texts.clear(); p.aim = 0.0; p.fire_cd = 0.0
+			g.fire_weapon(p)
+			for f in 60:
+				if g.pbul.is_empty(): break
+				for v in vs: v.pos = p.pos + Vector2(150, 0) + Vector2(0, 26 * vs.find(v))
+				await get_tree().process_frame
+		g.enemies.clear(); p.pos = home; p.weapons = ["grilled"]; p.wi = 0; p.wake_t = 0.0; p.energy = 999.0
+		var gc = tvegs.call(1, p.pos + Vector2(150, 0), Vector2.ZERO)
+		await gsplash.call(gc)
+		if gc[0].melt_t <= 0 or gc[0].max_hp - gc[0].hp > 20: bad.append("grilled: one veggie coated %.1f, hit %.1f" % [gc[0].melt_t, gc[0].max_hp - gc[0].hp])
+		g.enemies.clear()
+		var gv3 = tvegs.call(3, p.pos + Vector2(150, 0), Vector2(0, 26))
+		await gsplash.call(gv3)
+		_grab().save_png(out + "/rare_grilled.png")
+		if not g.texts.any(func(x): return x.txt == "MELTDOWN!") or gv3.any(func(v): return v.max_hp - v.hp < D.WEAPONS.grilled.melt.pop or v.melt_t > 0): bad.append("grilled: three coated did not pop (%s)" % [gv3.map(func(v): return v.max_hp - v.hp)])
+		g.enemies.clear(); p.wake_t = 5.0
+		var gva = tvegs.call(1, p.pos + Vector2(150, 0), Vector2.ZERO)
+		await gsplash.call(gva)
+		if gva[0].max_hp - gva[0].hp < D.WEAPONS.grilled.melt.pop: bad.append("awake grilled: one coated veggie did not pop")
+		g.enemies.clear(); p.wake_t = 0.0
 		# Sauce Circle Brush: walking a circle while firing closes a loop that hits every veggie inside; awakened, wipes them out
 		var ring = func(c: Vector2, frames: int, shot_at: int):
 			for f in frames:

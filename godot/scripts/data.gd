@@ -51,7 +51,7 @@ const WEAPONS = {
 	"ladle": {"name": "Golden Ladle Cannon", "tier": 4, "rate": 1.6, "dmg": 4.0, "speed": 520.0, "spread": 0.03, "count": 1, "life": 0.8, "kind": "orb", "col": "#ffd23d", "r": 11.0, "explode": {"r": 92.0, "dmg": 4.0}, "split": {"n": 6, "dmg": 1.2, "speed": 380.0, "life": 0.45, "r": 5.0, "kind": "blob", "col": "#ffd23d"}, "soup": {"r": 52.0, "t": 2.5}, "sfx": "bonk", "kick": 8.0, "shake": 3.0, "trait": "Golden soup bombs that burst and splash. LEGEND: the soup leaves golden puddles, and standing in one heals you."},
 	"dragon": {"name": "Dragon Chili Breath", "tier": 4, "rate": 18.0, "dmg": 0.8, "speed": 470.0, "spread": 0.3, "count": 1, "life": 0.5, "kind": "flame", "col": "#ff3d6e", "r": 11.0, "pierce": 99, "burn": {"dps": 3.0, "t": 3.0}, "fury": {"n": 54, "giant": 3.0, "dmg": 14.0, "r": 140.0}, "sfx": "fwoosh", "kick": 1.0, "trait": "A roaring torrent of spice. Burns hard. LEGEND: keep the fire going and it builds up until a dragon's fireball roars out."},
 	"blender": {"name": "Bottomless Blender", "tier": 4, "rate": 0.7, "dmg": 0.0, "speed": 170.0, "spread": 0.0, "count": 1, "life": 2.8, "kind": "vortex", "col": "#b48cff", "r": 16.0, "pierce": 99, "vortex": {"r": 150.0, "pull": 230.0, "tick": 0.2, "dmg": 1.4, "eat": 2.5}, "explode": {"r": 110.0, "dmg": 6.0}, "sfx": "whir", "kick": 6.0, "trait": "A vortex that drags veggies in, then bursts. LEGEND: it swallows veggie shots and sprays them all back out when it bursts."},
-	"sprinkle": {"name": "Rainbow Sprinkle Storm", "tier": 4, "rate": 9.0, "dmg": 1.1, "speed": 560.0, "spread": 0.1, "count": 2, "fan": 0.25, "life": 1.3, "kind": "sprinkle", "col": "#ff8ad8", "r": 5.0, "homing": 6.0, "crit": 0.15, "rainbow": {"r": 130.0, "dmg": 8.0}, "sfx": "pip", "kick": 2.0, "trait": "Homing rainbow sprinkles. 15% crits. LEGEND: land all six colours in a row, with no repeats, for a rainbow burst."},
+	"sprinkle": {"name": "Rainbow Sprinkle Storm", "tier": 4, "rate": 9.0, "dmg": 1.1, "speed": 560.0, "spread": 0.1, "count": 2, "fan": 0.25, "life": 1.3, "kind": "sprinkle", "col": "#ff8ad8", "r": 5.0, "homing": 6.0, "crit": 0.15, "rainbow": {"r": 130.0, "dmg": 6.0}, "sfx": "pip", "kick": 2.0, "trait": "Homing rainbow sprinkles. 15% crits. LEGEND: the sprinkles go round six colours; land all six for a rainbow burst."},
 	# ---- second menu (2026-11-29). New traits: "wave" (weave sideways), "orbit" (circle the chef),
 	# "drag" (slow down; negative speeds up) and "knock" (extra knockback).
 	# Common
@@ -147,6 +147,7 @@ const WEAPONS = {
 	"pantry": {"name": "Pantry Cannon", "tier": 5, "rate": 5.0, "dmg": 3.0, "speed": 600.0, "spread": 0.05, "count": 1, "life": 0.9, "kind": "cookie", "col": "#e8c890", "r": 7.0, "pantry": {"veg": {"bounce": 2}, "greens": {"pierce": 2}, "protein": {"knock": 2.5, "mul": 1.4}, "sweet": {"slow": 1.5}, "spice": {"burn": {"t": 2.5, "dps": 2.0}}}, "sfx": "pop", "kick": 3.0, "trait": "Fires what's in your pantry without using it up: veggies bounce, greens pierce, protein knocks back, sweets slow, spice burns. AWAKENS after 25 kills: for 10 seconds it fires every ingredient at once."},
 	"cookbook": {"name": "Chaos Cookbook", "tier": 5, "rate": 3.0, "dmg": 2.0, "speed": 520.0, "spread": 0.05, "count": 1, "life": 0.9, "kind": "cookie", "col": "#ff3045", "r": 7.0, "chaos": {"mul": 2.2, "awake": 3}, "sfx": "pop", "kick": 3.0, "trait": "Every shot comes off a random page: any gun in the game, more than twice as hard, at that gun's own speed. AWAKENS after 25 kills: for 10 seconds each shot fires three pages at once, all legendary or mythic, free."},
 	"puppet": {"name": "Puppet Master Ladle", "tier": 5, "rate": 3.0, "dmg": 2.2, "speed": 560.0, "spread": 0.04, "count": 1, "life": 0.9, "kind": "blob", "col": "#c890ff", "r": 7.0, "puppet": {"n": 3, "max": 3, "awake_max": 8, "life": 10.0, "r": 75.0, "pop": 5.0}, "sfx": "pop", "kick": 3.0, "trait": "Three hits tie strings to a veggie and it joins you as a puppet (up to 3): it follows you and fires a copy of every ladle shot where you aim. After 10 seconds it pops in a blast. AWAKENS after 25 kills: for 10 seconds one hit is enough, up to 8 puppets."},
+	"grilled": {"name": "Grilled Cheese Obama Sandwich", "tier": 5, "rate": 1.5, "dmg": 5.0, "speed": 470.0, "spread": 0.03, "count": 1, "life": 0.9, "kind": "cookie", "col": "#ffc23d", "r": 11.0, "explode": {"r": 90.0, "dmg": 3.0, "big": false}, "melt": {"r": 90.0, "t": 5.0, "n": 3, "pop": 14.0, "boss": 0.6}, "sfx": "bonk", "kick": 6.0, "shake": 3.0, "trait": "A whole grilled cheese, thrown hard. Its splash coats veggies in melted cheese and slows them; once 3 are coated, they all pop at once. AWAKENS after 25 kills: for 10 seconds every splash pops the coated veggies on the spot."},
 	"brush": {"name": "Sauce Circle Brush", "tier": 5, "rate": 24.0, "dmg": 0.35, "speed": 0.0, "spread": 0.0, "count": 1, "life": 3.0, "kind": "puddle", "col": "#e8442a", "r": 11.0, "brush": {"t": 3.0, "gap": 9.0, "close": 32.0, "min": 16, "dmg": 16.0, "boss": 6.0, "slow": 0.5, "repeat": 0.5}, "sfx": "", "kick": 0.0, "trait": "Hold fire and walk: you paint a line of hot sauce that stings and slows. Close a circle around veggies and everything inside takes a huge hit. AWAKENS after 25 kills: for 10 seconds a closed circle wipes out every veggie inside, and the boss takes triple."},
 	# batch 4: kitchen gadgets
 	"grater": {"name": "Cheese Grater", "tier": 1, "rate": 7.0, "dmg": 0.45, "speed": 620.0, "spread": 0.1, "count": 1, "life": 0.55, "kind": "shred", "col": "#ffd34d", "r": 4.0, "shred": {"step": 0.08, "max": 0.4, "t": 4.0}, "sfx": "pip", "kick": 2.0, "trait": "Every hit shreds a veggie: it takes 8% more damage from everything, up to 40%."},
@@ -555,6 +556,21 @@ const TIER_W = [[55.0, 30.0, 12.0, 3.0, 0.3, 0.0], [35.0, 34.0, 20.0, 9.0, 1.0, 
 const QUIPS_CLEAR = ["CLEAN PLATE!", "ORDER UP!", "CHEF'S KISS!", "NICE CHOP!"]
 const QUIPS_HURT = ["OUCH!", "YIKES!", "HOT HOT!", "OOF!"]
 const QUIPS_KILL = ["SPLAT!", "SQUISH!", "DICED!", "MASHED!"]
+## The game's story (user): why the chefs fight the veggies. Its pages open the first PLAY (and the Codex's Story
+## button), each boss says its line under its name, and the win screen tells the end.
+const LORE = [
+	{"title": "The Storm", "text": "One stormy night, lightning struck the big fridge behind the town's kitchens. By morning, every veggie inside was awake. They could walk. They could talk. They could throw things."},
+	{"title": "Long Live the King", "text": "The first to wake was a big, bossy cabbage. He put a pot lid on his head, called himself King Cabbage and told the others: \"For years the chefs have chopped us. Now it's our turn!\" That night the veggies took every kitchen in town and locked the chefs out."},
+	{"title": "Order Up!", "text": "The chefs want their kitchens back. Fight your way down, floor by floor, kitchen by kitchen. Somewhere at the very bottom, someone is giving the orders. Grab a weapon, chef. Dinner won't cook itself."},
+]
+const BOSS_LINES = {
+	"King Cabbage": "\"These kitchens belong to the veggies now!\"",
+	"Sundae Supreme": "\"You beat the King? Brrr. Chill out, chef.\"",
+	"Chili Con Carnage": "\"Lucky so far. Now things get spicy.\"",
+	"Kraken Maki": "\"Eight arms, and not one chef allowed.\"",
+	"Le Grand Fromage": "\"The storm? That was me. Every veggie works for the Big Cheese.\"",
+}
+const LORE_END = "The Big Cheese is melted, and with him gone the spell fades. The veggies are just veggies again: a little confused, a little sorry. The kitchens are open, the stoves are hot, and tonight, dinner is served."
 const QUIPS_LOSE = ["The broccoli sends its regards.", "Back to dish duty.", "Even the onion is crying for you.", "Tough crowd tonight."]
 const BOSS_DPS_CAP = 0.045
 # Each kitchen is 3 floors: 2 normal floors that end at an exit hatch, then a 3rd floor with the boss.
@@ -572,6 +588,8 @@ const LV_RATE = 0.10
 const WAKE_KILLS = 25   # Mythic weapons: kills with one to wake it...
 const WAKE_T = 10.0     # ...for this many seconds
 const WAKE_BOSS = 0.25  # ...or this share of a boss's health dealt with it (user: kills alone never woke it in a boss fight)
+const MYTHIC_DMG = 1.15   # a mythic in hand hits this much harder...
+const MYTHIC_SIZE = 1.2   # ...and its shots are this much bigger (user: it should feel mythic)
 const WAKE_BOUNCE = 4   # Mirror Glaze Beam awakened: extra bounces on each of its three beams
 const SOUP_HEAL = 2.5   # Golden Ladle: seconds in its soup per half heart
 const JUICE_RUSH = 4.0   # Blood Orange Juicer: seconds of double fire rate from a full glass
@@ -586,7 +604,7 @@ const FOOT_RY = 6.0        # half-height of a chef's footprint against walls and
 const EXIT_DIST = 5        # the exit or boss room is at least this many rooms from the start (World.make_floor)
 const MAXED_TIPS = 6
 # Altars: some floors have an extra room with one pact: a price and a gift, taken once (game.take_pact).
-const ALTAR_CHANCE = 0.35
+const ALTAR_CHANCE = 0.6   # user: more altars (was 0.35)
 const PACTS = {
 	"fire": {"name": "Pact of Fire", "cost": "Lose 1 max heart", "gain": "+30% damage for the rest of the run", "col": "#ff5a3c"},
 	"haste": {"name": "Pact of Haste", "cost": "Lose 1 max heart", "gain": "+25% fire rate for the rest of the run", "col": "#ffdf5a"},

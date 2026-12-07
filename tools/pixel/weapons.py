@@ -323,6 +323,17 @@ def sauce_brush():
     p.dot(27, 8, "#ff9a7a").dot(28, 9, "#ff9a7a").dot(27, 15, "#ff9a7a")
     return p.im
 
+def grilled_cheese():
+    """Grilled Cheese Obama Sandwich: a big toasted sandwich held at the crust, melted cheese oozing out the side."""
+    p = Px(38, 20)
+    grip(p, 7, "#8a5a24")
+    p.rect(4, 4, 27, 8, "#d8913a").rect(4, 11, 27, 15, "#c8802e").rect(5, 8, 28, 11, "#ffc23d").poly([(20, 11), (24, 11), (23, 16), (21, 16)], "#ffc23d").poly([(27, 8), (31, 9), (30, 11), (27, 11)], "#ffc23d")
+    p.outline()
+    p.line([(5, 5), (26, 5)], "#f0b860").line([(5, 12), (26, 12)], "#e0a050").line([(6, 9), (26, 9)], "#ffe28a")
+    for x in (9, 15, 21): p.line([(x, 6), (x + 2, 6)], "#a8642a").line([(x + 1, 14), (x + 3, 14)], "#a8642a")
+    p.dot(22, 15, "#ffe28a").dot(29, 9, "#ffe28a")
+    return p.im
+
 # ---------------------------------------------------------------- batch 4 guns (kitchen gadgets)
 def grater():
     p = Px(38, 20)
@@ -513,6 +524,8 @@ SHOTS = {
     "cookbook": lambda: shot(10, 9, lambda p: (p.poly([(1, 2), (8, 1), (9, 7), (2, 8)], "#f8f0dc"), p.outline(), p.line([(3, 3), (7, 3)], "#c8b898"), p.line([(3, 5), (7, 5)], "#c8b898"), p.dot(6, 6, "#ff3045"))),
     "puppet": lambda: shot(11, 9, lambda p: (p.ell(2, 1, 9, 7, "#c890ff"), p.line([(0, 2), (2, 4)], "#f4ecff"), p.outline(), p.dot(4, 3, "#f4e8ff"), p.dot(5, 2, "#f4e8ff"), p.dot(7, 5, "#8a5ab8"))),
     "brush": lambda: shot(9, 11, lambda p: (p.poly([(4, 1), (7, 6), (6, 9), (2, 9), (1, 6)], "#e8442a"), p.outline(), p.dot(3, 6, "#ff9a7a"), p.dot(3, 5, "#ffc8b0"))),
+    "grilled": lambda: shot(12, 11, lambda p: (p.poly([(1, 1), (10, 1), (1, 9)], "#d8913a"), p.line([(2, 4), (6, 4)], "#ffc23d"), p.line([(2, 5), (5, 5)], "#ffc23d"), p.rect(2, 6, 2, 8, "#ffc23d"), p.outline(),
+                                               p.line([(2, 2), (8, 2)], "#f0b860"), p.dot(4, 3, "#a8642a"), p.dot(7, 3, "#a8642a"))),
     "duo": lambda: shot(7, 7, lambda p: (p.rect(1, 1, 5, 5, "#f8f6f0"), p.outline(), p.dot(2, 2, "#ffffff"), p.dot(4, 4, "#d8d0c8"))),
     "duo_pepper": lambda: shot(7, 7, lambda p: (p.ell(1, 1, 5, 5, "#3a3036"), p.outline(), p.dot(2, 2, "#7a6a70"))),
     "potlid": lambda: shot(9, 9, lambda p: (p.ell(1, 1, 7, 7, "#cfe8ff"), p.outline(), p.dot(3, 3, "#ffffff"), p.dot(5, 5, "#8a96a4"))),
@@ -546,7 +559,7 @@ GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, 
         "santoku": santoku, "tenderizer": tenderizer, "rollingpin": rollingpin, "chopper": chopper, "rapier": rapier,
         "pizzapeel": pizzapeel, "flail": flail, "katana": katana,
         "duo": duo, "potlid": potlid, "freezer": freezer, "revolver": revolver, "spore": spore, "skillet": skillet,
-        "toaster": toaster, "sourdough": sourdough, "mirror": mirror, "pantry": pantry_cannon, "cookbook": cookbook, "puppet": puppet_ladle, "brush": sauce_brush,
+        "toaster": toaster, "sourdough": sourdough, "mirror": mirror, "pantry": pantry_cannon, "cookbook": cookbook, "puppet": puppet_ladle, "brush": sauce_brush, "grilled": grilled_cheese,
         "grater": grater, "timer": kitchen_timer, "bolas": bolas, "vacuum": vacuum, "flipper": flipper, "cooker": cooker,
         "gingerbread": gingerbread, "tipflip": tipflip,
         "stinkbomb": stinkbomb, "cutter": cutter, "saucepan": saucepan, "dynamo": dynamo, "boiler": boiler, "reduction": reduction,

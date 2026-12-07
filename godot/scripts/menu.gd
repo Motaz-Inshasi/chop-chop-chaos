@@ -177,7 +177,7 @@ func show_title(msg = "") -> void:
 	if not saved.is_empty():
 		cont = button("CONTINUE", MINT, 30, INK); pr.add_child(cont); cont.pressed.connect(main.continue_run)
 		cont.custom_minimum_size.x = 300
-	var play = button("NEW RUN" if cont else "PLAY", TOMATO, 30 if cont else 40); pr.add_child(play); play.pressed.connect(main.open_lobby)
+	var play = button("NEW RUN" if cont else "PLAY", TOMATO, 30 if cont else 40); pr.add_child(play); play.pressed.connect(_play)
 	play.custom_minimum_size.x = 300 if cont else 420
 	if cont: v.add_child(label("Continue: %s  ·  floor %s%s" % [D.CHARS[saved.ch].name, D.floor_name(saved.fi * D.FLOORS_PER_KITCHEN + saved.floor_n + 1), "  ·  daily" if saved.daily else ("  ·  spice %d" % saved.stats.spice if int(saved.stats.get("spice", 0)) > 0 else "")], 14, MINT, 4))
 	var r = _row(8)
@@ -416,6 +416,30 @@ func _replay_tutorial(b: Button) -> void:
 
 ## Weapon Codex: every weapon grouped by rarity. Found ones show their icon and stats, the rest a dark silhouette.
 var _codex_info: VBoxContainer
+## PLAY: the story's opening pages the first time, then the lobby.
+func _play() -> void:
+	if Meta.lore_seen: main.open_lobby()
+	else: show_lore(0, main.open_lobby)
+
+## The story, a page at a time (D.LORE); after the last page `then` runs. Seen once, it stays in the Codex.
+func show_lore(i: int, then: Callable) -> void:
+	_clear(); screen = "lore"; _scrim()
+	var v = _column(10)
+	var pg: Dictionary = D.LORE[i]
+	v.add_child(label("%d / %d" % [i + 1, D.LORE.size()], 14, MUSTARD, 4))
+	v.add_child(label(pg.title, 36, TOMATO, 9))
+	var tx = label(pg.text, 18, CREAM, 5); tx.custom_minimum_size.x = 640; v.add_child(tx)
+	var r = _row(12)
+	var last: bool = i == D.LORE.size() - 1
+	var done = func():
+		Meta.lore_seen = true; Meta.save(); then.call()
+	var nx = button("Let's cook!" if last else "Next", MINT, 22, INK); r.add_child(nx)
+	if last: nx.pressed.connect(done)
+	else:
+		nx.pressed.connect(show_lore.bind(i + 1, then))
+		var sk = button("Skip", Color("#8a7f8c"), 18); r.add_child(sk); sk.pressed.connect(done)
+	nx.grab_focus()
+
 func show_codex() -> void:
 	_clear(); screen = "codex"; _scrim()
 	var v = _column(6)
@@ -433,6 +457,7 @@ func show_codex() -> void:
 	var br = _row(12)
 	var vg = button("Veggie Guide", MUSTARD, 20, INK); br.add_child(vg); vg.pressed.connect(show_guide)
 	var cb = button("Cookbook", TOMATO, 20); br.add_child(cb); cb.pressed.connect(show_cookbook)
+	var sy = button("Story", Color("#b48cff"), 20, INK); br.add_child(sy); sy.pressed.connect(show_lore.bind(0, show_codex))
 	var back = button("Back", MINT, 20, INK); br.add_child(back); back.pressed.connect(_home)
 	_codex_show(keys[0]); first.grab_focus()
 
@@ -1452,6 +1477,8 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 	v.add_child(label(title, 42, MUSTARD if win or won_story else TOMATO, 10))
 	if not st.is_empty(): v.add_child(label("%s  ·  %d/%d" % [D.STORIES[st.ch].text % st.need, st.n, st.need], 17, Color(D.CHARS[st.ch].col).lightened(0.45), 5))
 	elif not win: v.add_child(label(D.QUIPS_LOSE.pick_random(), 15, CREAM, 4))
+	elif stats.get("bosses", 0) >= D.BOSS_DEF.size():   # the whole run beaten: the story's end
+		var le = label(D.LORE_END, 15, Color("#c8b8ff"), 4); le.custom_minimum_size.x = 720; v.add_child(le)
 	var stl = label("Floor %s  ·  %d veggies  ·  combo x%d  ·  %d bosses  ·  %d:%02d" % [D.floor_name(int(stats.get("floor", 1))), stats.kills, int(stats.get("combo", 0)), stats.bosses, int(stats.time) / 60, int(stats.time) % 60], 16, CREAM, 5)
 	stl.custom_minimum_size.x = 860; v.add_child(stl)
 	if reward.has("earned"):

@@ -1758,5 +1758,21 @@
   "oy": 16,
   "frames": 1,
   "fps": 6
+ },
+ "weapon_grilled": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_grilled": {
+  "w": 24,
+  "h": 22,
+  "ox": 12,
+  "oy": 11,
+  "frames": 1,
+  "fps": 6
  }
 }

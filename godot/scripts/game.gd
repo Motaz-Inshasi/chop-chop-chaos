@@ -99,7 +99,8 @@ class Player:
 	var heat_n = 0       # Dragon Chili Breath: flames since its last dragon fireball
 	var trail = []       # Sauce Circle Brush: Vector3(x, y, time) of each wet dab, oldest first
 	var meteor_n = 0     # Chili Meteor Shower: calls so far (every 4th brings a giant meteor)
-	var rainbow = []     # Rainbow Sprinkle Storm: sprinkle colours landed in a row with no repeat
+	var rainbow = []     # Rainbow Sprinkle Storm: the sprinkle colours landed since the last burst
+	var sprinkle_i = 0   # ...and the colour of its next shot: they go round in order
 	var energy = D.ENERGY_MAX
 	var max_energy = D.ENERGY_MAX
 	var target = Vector2()     # guest: where the host says this chef is
@@ -169,6 +170,7 @@ class Enemy:
 	var shred = 0.0      # Cheese Grater: extra damage taken while shred_t runs
 	var shred_t = 0.0
 	var link_t = 0.0     # Fondue Fountain: stuck in cheese, linked to the others (they share hits)
+	var melt_t = 0.0     # Grilled Cheese Obama Sandwich: coated in melted cheese (slowed), waiting to pop
 	var timer_t = 0.0    # Kitchen Timer: rings when this runs out, dealing timer_dmg (every hit since it went on) again
 	var timer_dmg = 0.0
 	var timer_owner = null
@@ -221,6 +223,7 @@ var enemies: Array = []
 var pbul: Array = []
 var ebul: Array = []
 var boss = null
+var boss_melt_t = 0.0   # Grilled Cheese Obama Sandwich: the boss is coated too (counts as one veggie for the pop)
 var parts: Array = []
 var texts: Array = []
 var turrets: Array = []
@@ -754,7 +757,7 @@ func _process(delta: float) -> void:
 		return
 	if hitstop > 0: hitstop -= dt; dt *= 0.2
 	if cine and cine.kind == "death" and cine.t < 1.9: dt *= 0.6
-	t += dt; stats.time += dt
+	t += dt; stats.time += dt; boss_melt_t -= dt
 	for i in range(timers.size() - 1, -1, -1):
 		if i >= timers.size(): continue
 		var tm = timers[i]
@@ -1153,6 +1156,8 @@ func update_player(p: Player, dt: float) -> void:
 			sfx("expire"); float_text(p.pos + Vector2(0, -84), D.POWERUPS[id].name + " wore off", Color("#d8cfe0"), 1.1, 13)
 	if pw(p, "speed") and p.moving and rng.randf() < dt * 18: add_part({"pos": p.pos, "type": "ghost", "life": 0.25, "size": 1.0, "col": Color("#9dff7a")})
 	if pw(p, "power") and rng.randf() < dt * 10: add_part({"pos": p.pos + Vector2(rng.randf_range(-12, 12), -rng.randf_range(10, 50)), "vel": Vector2(0, rng.randf_range(-80, -30)), "type": "ember", "size": rng.randf_range(2, 3), "life": 0.5, "col": Color("#ff9a2a"), "drag": 0.5})
+	if holds_mythic(p) and not p.dead and rng.randf() < dt * (14.0 if p.wake_t > 0 else 6.0):   # red embers rise off a mythic's holder
+		add_part({"pos": p.pos + Vector2(rng.randf_range(-14, 14), -rng.randf_range(4, 44)), "vel": Vector2(0, rng.randf_range(-90, -40)), "type": "ember", "size": rng.randf_range(2, 3.5), "life": 0.6, "col": Color("#ff3045"), "drag": 0.5})
 	p.blink_t -= dt
 	if p.blink_t < -0.12: p.blink_t = rng.randf_range(2, 4.5)
 	if p.inp.swap and p.weapons.size() > 1:
@@ -1289,6 +1294,7 @@ func fire_weapon(p: Player, page := "") -> void:
 	var dmul: float = p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * (1.0 + D.LV_DMG * lv) * (D.WEAPONS.cookbook.chaos.mul if page != "" else 1.0)
 	if n > w.count: dmul *= (w.count + D.EXTRA_SHOT_DMG * (n - w.count)) / float(n)   # extra projectiles share the damage
 	var rmul: float = p.bullet_scale * (1.25 if pw(p, "power") else 1.0)
+	if holds_mythic(p): dmul *= D.MYTHIC_DMG; rmul *= D.MYTHIC_SIZE
 	var hand: Vector2 = muzzle(p)
 	if w.has("heat"):   # espresso: hotter shots hit harder; full heat jams it
 		dmul *= 1.0 + 0.6 * p.heat
@@ -1345,12 +1351,13 @@ func fire_weapon(p: Player, page := "") -> void:
 		if giant:
 			n = 1; p.crepe_n = 0; sfx("legendary")
 			float_text(p.pos + Vector2(0, -90), "GIANT CREPE!", Color("#ffcf7a"), 1.2, 22)
+		if w.kind == "sprinkle": p.sprinkle_i += 1
 		for i in n:
 			var a = p.aim + (fan * (float(i) / (n - 1) - 0.5) if n > 1 else 0.0) + rng.randf_range(-w.spread, w.spread)
 			var b = Bullet.new()
 			b.pos = hand; b.vel = Vector2.from_angle(a) * w.speed * rng.randf_range(0.92, 1.05); b.r = w.r * rmul; b.r0 = b.r
 			b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.life = w.life * rng.randf_range(0.9, 1.1); b.kind = w.kind; b.key = wk; b.w = w
-			b.col = Color(D.SPRINKLES.pick_random()) if w.kind == "sprinkle" else Color(w.col)
+			b.col = Color(D.SPRINKLES[p.sprinkle_i % D.SPRINKLES.size()]) if w.kind == "sprinkle" else Color(w.col)   # one colour a shot, in order (user: random ones hardly ever made a rainbow)
 			b.pierce = w.get("pierce", 0) + p.pierce; b.bounce = w.get("bounce", 0) + (1 if p.ch == "mei" else 0); b.rot = a; b.ang = a; b.owner = p
 			if w.has("duo"):   # salt, pepper, salt, pepper...
 				p.duo_n += 1
@@ -1841,8 +1848,15 @@ func _slot_payout(sl: Dictionary) -> void:
 	float_text(Vector2(sl.x, sl.y - 96), msg, Color("#ffdf5a"), 1.4, 22)
 
 ## The held weapon's name over the chef after a swap, in its rarity colour and bigger the rarer it is.
+## The chef has a mythic weapon out (it glows, hits harder, shoots bigger).
+func holds_mythic(p: Player) -> bool:
+	return p.wi < p.weapons.size() and D.WEAPONS.get(p.weapons[p.wi], {}).get("tier", 0) >= 5
+
 func _swap_name(p: Player) -> void:
 	var d: Dictionary = D.WEAPONS[p.weapons[p.wi]]
+	if d.tier >= 5:   # drawing a mythic: its own sound and a red ring
+		sfx("mythic"); add_shake(3)
+		add_part({"pos": p.pos + Vector2(0, -16), "type": "wave", "size": 150.0, "life": 0.45, "col": Color("#ff3045")})
 	float_text(p.pos + Vector2(0, -84), d.name, D.RARITY[d.tier].col, 0.9 + d.tier * 0.1, 16 + d.tier * 1.5)
 
 func equip_weapon(p: Player, id: String) -> void:
@@ -2569,12 +2583,32 @@ func reflect_near(c: Vector2, r: float, p: Player, dmg: float, from: Vector2) ->
 	if n > 0: sfx("clang"); add_part({"pos": c, "type": "wave", "size": 40.0, "life": 0.25, "col": Color("#ffb03a")})
 	return n
 
-## Rainbow Sprinkle Storm: six different colours landing in a row set off a rainbow burst; a repeat starts the row again.
+## Grilled Cheese Obama Sandwich: the splash coats veggies (and the boss) in melted cheese, slowing them; once cfg.n
+## are coated they all pop at once for cfg.pop each (the boss x cfg.boss). Awakened, every splash pops them on the spot.
+func _melt(b: Bullet) -> void:
+	var cfg: Dictionary = b.w.melt
+	var p: Player = b.owner
+	for e in enemies:
+		if not e.dead and e.state != "spawn" and b.pos.distance_to(e.pos + Vector2(0, -e.r)) < cfg.r + e.r: e.melt_t = cfg.t
+	if boss_hittable() and b.pos.distance_to(boss.pos + Vector2(0, -boss.r)) < cfg.r + boss.r: boss_melt_t = cfg.t
+	var coated = enemies.filter(func(e): return e.melt_t > 0 and not e.dead)
+	var on_boss: bool = boss_melt_t > 0 and boss_hittable()
+	if coated.size() + (1 if on_boss else 0) < (1 if p.wake_t > 0 else cfg.n): return
+	for e in coated:
+		e.melt_t = 0.0
+		for i in 6: puff(e.pos + Vector2(rng.randf_range(-12, 12), -e.r + rng.randf_range(-10, 10)), Color("#ffc23d"), 1.1)
+		damage_enemy(e, cfg.pop * b.dmg_mul, Vector2.ZERO, true, p)
+	if on_boss:
+		boss_melt_t = 0.0
+		Bosses.damage(self, cfg.pop * cfg.boss * b.dmg_mul, true, false, p)
+	sfx("legendary"); add_shake(5)
+	float_text(b.pos + Vector2(0, -50), "MELTDOWN!", Color("#ffc23d"), 1.2, 24)
+
+## Rainbow Sprinkle Storm: once all six colours have landed, a rainbow burst (the shots go round the colours in order).
 func _rainbow_hit(b: Bullet) -> void:
 	var p: Player = b.owner
 	var c: String = b.col.to_html(false)
-	if p.rainbow.has(c): p.rainbow = [c]
-	else: p.rainbow.append(c)
+	if not p.rainbow.has(c): p.rainbow.append(c)
 	if p.rainbow.size() < D.SPRINKLES.size(): return
 	p.rainbow = []
 	explode_at(b.pos, b.w.rainbow.r, b.w.rainbow.dmg * b.dmg_mul, Color("#ff8ad8"), p)
@@ -3142,6 +3176,7 @@ func _bullet_end(b: Bullet) -> void:
 		pbul.append(nb); sfx("splat")
 	if w.has("explode"): explode_at(b.pos, w.explode.r, w.explode.dmg * b.dmg_mul, b.col, b.owner, w.explode.get("stun", 0.0), w.explode.get("big", true))
 	if w.has("hatch") and b.owner != null: ally(b.owner, b.pos, "gosling", w.hatch)   # Golden Goose Egg: a gosling hatches from the blast
+	if w.has("melt") and b.owner != null: _melt(b)
 	if w.has("house") and b.owner != null: ally(b.owner, b.pos, "house", w.house)   # Gingerbread Squad: a little house goes up where it blew
 	if w.has("link"):   # Fondue Fountain: every veggie in the cheese splash is tied in
 		for e in enemies:
@@ -3358,7 +3393,7 @@ func update_enemies(dt: float) -> void:
 		var tg = nearest_player(e.pos)
 		for q in decoys:   # Cardboard Chef Cutout: every veggie goes for the nearest cutout instead
 			if tg is Player or e.pos.distance_squared_to(q.pos) < e.pos.distance_squared_to(tg.pos): tg = q
-		e.t += dt; e.flash -= dt; e.hit_t -= dt; e.pop_t -= dt; e.cleave_cd -= dt; e.shred_t -= dt; e.link_t -= dt; e.air_t -= dt
+		e.t += dt; e.flash -= dt; e.hit_t -= dt; e.pop_t -= dt; e.cleave_cd -= dt; e.shred_t -= dt; e.link_t -= dt; e.melt_t -= dt; e.air_t -= dt
 		if e.kb.length() > 0:
 			move_e(e, e.kb * dt); e.kb *= exp(-10 * dt)
 			if e.kb.length() < 5: e.kb = Vector2.ZERO
@@ -3412,7 +3447,7 @@ func update_enemies(dt: float) -> void:
 			var away: Vector2 = e.pos - e.fear_from
 			move_e(e, (away.normalized() if away.length() > 1 else Vector2.from_angle(e.wob)) * e.speed * 1.3 * dt)
 			continue
-		EnemyAI.run(self, e, dt * minf(0.5 if e.slow_t > 0 or e.shrink_t > 0 else 1.0, _stew_k(e.pos)), tg, dv, d)
+		EnemyAI.run(self, e, dt * minf(0.5 if e.slow_t > 0 or e.shrink_t > 0 or e.melt_t > 0 else 1.0, _stew_k(e.pos)), tg, dv, d)
 		if e.dead: continue
 		e.calm_t -= dt
 		if e.calm_t <= 0: hurt_near(e.pos + Vector2(0, -e.r), e.r * 0.8 + 9, 1, 14)

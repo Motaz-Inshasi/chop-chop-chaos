@@ -257,6 +257,9 @@ func _draw() -> void:
 		var h: float = g.trans.dur / 2
 		var a: float = g.trans.t / h if g.trans.t < h else 1.0 - (g.trans.t - h) / h
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0.09, 0.06, 0.1, clampf(a, 0, 1)))
+	if g.me and g.me.wake_t > 0 and not g.cine:   # awakened: the screen's edges glow red
+		var pk: float = 0.75 + 0.25 * sin(g.t * 8.0)
+		for i in 10: draw_rect(Rect2(Vector2(i, i) * 5.0, s - Vector2(i, i) * 10.0), Color(1, 0.19, 0.27, 0.22 * (1.0 - i / 10.0) * pk * minf(1.0, g.me.wake_t)), false, 5.0)
 	if g.white_flash > 0: draw_rect(Rect2(Vector2.ZERO, s), Color(1, 0.98, 0.92, minf(0.35, g.white_flash * 0.35)))   # soft, never a full white-out
 	if touch: _touch_controls(s)
 
@@ -776,6 +779,7 @@ func _cine(s: Vector2) -> void:
 	var a = clampf(minf((c.t - t0) / 0.2, (t1 - c.t) / 0.25), 0, 1)
 	otext(Vector2(s.x / 2, s.y * 0.72), title, int(clampf(s.x / 14, 30, 64)), Color(col, a), 0, 7)
 	otext(Vector2(s.x / 2, s.y * 0.72 + 46), sub, 18, Color(CREAM, a), 0, 4)
+	if c.kind == "intro": otext(Vector2(s.x / 2, s.y * 0.72 + 76), D.BOSS_LINES.get(g.boss.name, ""), 15, Color(1, 0.76, 0.24, a), 0, 4)   # the boss's line (the story)
 
 var _combo_seen = 0
 var _combo_k = 0.0   # pop on each kill in a chain

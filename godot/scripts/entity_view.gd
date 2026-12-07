@@ -729,6 +729,7 @@ func _draw_enemy(e) -> void:
 		if e.frost_t > 0: mod = _tint("frost", Color(0.7, 0.92, 1.4))   # frozen solid
 		elif e.glaze_t > 0: mod = _tint("glaze", Color(1.25, 0.85, 0.55))   # caramel
 		elif e.charm_t > 0: mod = Color(1.15, 0.8, 1.4)
+		elif e.melt_t > 0: mod = Color(1.35, 1.15, 0.55)   # coated in melted cheese
 		elif e.spore_t > 0: mod = Color(0.85, 1.25, 0.65)   # spores
 		elif e.burn_t > 0: mod = Color(1.35, 0.9, 0.7)
 		elif e.slow_t > 0 or game.any_pw("freeze"): mod = Color(0.75, 0.95, 1.3)
@@ -750,6 +751,10 @@ func _draw_enemy(e) -> void:
 		e.pos.y -= lift
 	if e.type == "wheel": _draw_fake(e, mod)
 	else: Veggies.draw(self, rg, e, t, sc, mod, coat)
+	if e.melt_t > 0:   # Grilled Cheese Obama Sandwich: a cheese cap on its head, dripping
+		var top: Vector2 = e.pos + Vector2(0, -e.r * 2 + 4)
+		Px.ellipse(self, top, e.r * 0.8 + 2, 6, INK); Px.ellipse(self, top, e.r * 0.8, 4.5, Color("#ffc23d"))
+		for i in 3: Px.circle(self, top + Vector2((i - 1) * e.r * 0.5, 5 + fmod(t * 6 + i * 2.1, 6.0)), 2.2, Color("#ffc23d"))
 	if e.gum_t > 0:   # bubble gum: swells until it pops
 		var c: Vector2 = e.pos + Vector2(0, -e.r)
 		var br: float = e.r * (1.4 + (D.WEAPONS.gum.gum.t - e.gum_t) * 0.15)
@@ -798,6 +803,7 @@ func _star(c: Vector2, r: float, col: Color) -> void:
 
 func _draw_chef(p) -> void:
 	var g = game
+	if g.holds_mythic(p) and not p.dead: _draw_mythic_aura(p)
 	shadow(p.pos, 17, 6)
 	var mod = Color.WHITE
 	if p.ult_kind == "sugar": mod = Color(1.3, 1.05, 1.2)
@@ -809,6 +815,20 @@ func _draw_chef(p) -> void:
 	Puppet.chef_draw(self, rg, p, g.t, mod, func(b, _behind): _draw_weapon(p, b, mod))
 	if pixies: _draw_pixies(p, false)
 	if g.players.size() > 1: _draw_tag(p)
+
+## A mythic in hand: a red glow on the floor round the chef, and a ring that fills with the awakening (full and
+## pulsing while awake, blinking when it's nearly there).
+func _draw_mythic_aura(p) -> void:
+	var t: float = game.t
+	var red = Color("#ff3045")
+	var k: float = 0.5 + 0.5 * sin(t * (9.0 if p.wake_t > 0 else 4.0))
+	Px.ellipse(self, p.pos, 30 + 4 * k, 12 + 1.5 * k, Color(red, 0.16 + 0.12 * k + (0.15 if p.wake_t > 0 else 0.0)))
+	draw_set_transform(p.pos, 0, Vector2(1, 0.4))
+	Px.arc(self, Vector2.ZERO, 34, 0, TAU, 32, Color(0.17, 0.11, 0.18, 0.55), 4)
+	var fill: float = 1.0 if p.wake_t > 0 else p.wake
+	var near: bool = p.wake_t <= 0 and p.wake >= 0.8 and int(t * 6) % 2 == 0
+	if fill > 0.01: Px.arc(self, Vector2.ZERO, 34, -PI / 2, -PI / 2 + TAU * fill, 32, red.lightened(0.35 if near or p.wake_t > 0 else 0.0), 3)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 ## A skin in the party can recolour what its ult leaves on veggies (Captain Coco's gold, Cosmo Fizz's space frost).
 ## shortcut: any frost or glaze takes the tint while that skin is in the room (also a freezer weapon's), fine while one chef wears it.
