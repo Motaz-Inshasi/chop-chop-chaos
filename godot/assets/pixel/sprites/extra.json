@@ -2030,5 +2030,85 @@
   "oy": 20,
   "frames": 1,
   "fps": 6
+ },
+ "weapon_hook": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_coinop": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_spoil": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_lantern": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_peeler": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_hook": {
+  "w": 26,
+  "h": 22,
+  "ox": 13,
+  "oy": 11,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_coinop": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_spoil": {
+  "w": 18,
+  "h": 18,
+  "ox": 9,
+  "oy": 9,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_lantern": {
+  "w": 26,
+  "h": 26,
+  "ox": 13,
+  "oy": 13,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_peeler": {
+  "w": 22,
+  "h": 16,
+  "ox": 11,
+  "oy": 8,
+  "frames": 1,
+  "fps": 6
  }
 }

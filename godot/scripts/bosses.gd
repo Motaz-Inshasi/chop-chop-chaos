@@ -123,6 +123,9 @@ static func damage(g, dmg: float, crit: bool, dot = false, owner = null, raw = f
 		g.float_text(b.pos + Vector2(g.rng.randf_range(-20, 20), -b.r * 2.3), "CRIT " + g.fmt(hit), Color("#ff3045"), 0.8, 22)
 		if b.hp <= 0: _kill(g)
 		return
+	if owner != null and not dot:   # cursed weapons: the Blackout Lantern's dark doubles it, and a hit feeds the Meat Hook
+		if g.in_dark(owner, b.pos): dmg *= D.WEAPONS.lantern.dark.mul; crit = true
+		g.feed_hook(owner, D.WEAPONS.hook.hunger.boss)
 	if b.leaves > 0:
 		_peel(g, b, dmg)
 		return

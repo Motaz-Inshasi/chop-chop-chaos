@@ -781,6 +781,7 @@ func _draw_enemy(e) -> void:
 		var bk: float = e.bonk_t / 0.4
 		sc *= Vector2(1 + 0.45 * bk, 1 - 0.5 * bk)
 	if e.rizz_t > 0 and e.flash <= 0: mod = Color(1.45, 0.85, 1.15)   # Rizz Ricotta: the crush glows pink
+	elif e.spoil_t > 0 and e.flash <= 0: mod = Color(0.8, 1.15, 0.6)   # Spoiled Milk: gone green
 	if e.type == "wheel": _draw_fake(e, mod)
 	else: Veggies.draw(self, rg, e, t, sc, mod, coat)
 	if e.melt_t > 0:   # Grilled Cheese Obama Sandwich: a cheese cap on its head, dripping

@@ -228,10 +228,13 @@ func _draw() -> void:
 	elif D.WEAPONS[wk].has("aura"): etxt += "  AURA %d/%d" % [me.aura, D.WEAPONS[wk].aura.max]
 	elif D.EVOLVE.has(wk): etxt += "  EVOLVED" if me.evolved.has(wk) else ("  READY TO EVOLVE!" if g.evo_charge(me, wk) >= 1.0 else "  EVO %d%%" % roundi(g.evo_charge(me, wk) * 100))
 	elif D.WEAPONS[wk].has("fury"): etxt += "  FURY %d%%" % roundi(100.0 * me.heat_n / D.WEAPONS[wk].fury.n)
-	elif D.WEAPONS[wk].has("tip"): etxt = "1 TIP A SHOT" if g.stats.coins >= 1 else "NO TIPS!"
+	elif D.WEAPONS[wk].has("tip") or D.WEAPONS[wk].has("coin"): etxt = "1 TIP A SHOT" if g.stats.coins >= 1 else "NO TIPS!"
 	elif D.WEAPONS[wk].has("mag"): etxt = "RELOAD" if me.reload_t > 0 else "%d/%d" % [me.ammo if me.ammo > 0 else D.WEAPONS[wk].mag.n, D.WEAPONS[wk].mag.n]
 	if D.WEAPONS[wk].has("stars"): etxt += "  STARS %d/%d" % [me.stars, 4 if me.evolved.has(wk) else 3]
 	elif D.WEAPONS[wk].has("beat"): etxt += "  BEAT %d/%d" % [me.beat_n, g.drum_n(me)]
+	if g.carries(me, "hook"): etxt += "  HUNGER %ds" % ceili(me.hunger)   # the curses, whatever is in hand
+	if g.carries(me, "peeler"): etxt += "  TANTRUM!" if me.tantrum_t > 0 else "  TANTRUM %ds" % ceili(me.tantrum_cd)
+	if g.carries(me, "spoil"): etxt += "  NO HEALING"
 	otext(Vector2(L + 140, ey + 6), etxt, 12, Color("#ff9a8a") if etxt in ["MELEE ONLY", "TOO HOT!", "RELOAD", "NO TIPS!"] else Color("#9fe0ff"), -1, 3)
 	if touch: _belt_rects.clear()   # on a phone the belt is the round button over the fire button
 	else: _belt(Vector2(L, wy + 70))
@@ -708,11 +711,12 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		title = d.name; tcol = D.RARITY[d.tier].col; tag = D.RARITY[d.tier].name.to_upper()
 		var cost = D.shot_cost(wid)
 		stats = [["DMG", str(roundi(d.dmg * D.NUM_X)) + ("x%d" % d.count if d.count > 1 else ""), Color("#ff8a6a")],
-			["TIPS" if d.has("tip") else "ENERGY", "1" if d.has("tip") else ("FREE" if cost == 0 else "%d/s" % roundi(D.ENERGY_PER_SEC[d.tier])), Color("#ffd23d") if d.has("tip") else Color("#4fc3ff")],
+			["TIPS" if d.has("tip") or d.has("coin") else "ENERGY", "1" if d.has("tip") or d.has("coin") else ("FREE" if cost == 0 else "%d/s" % roundi(D.ENERGY_PER_SEC[d.tier])), Color("#ffd23d") if d.has("tip") or d.has("coin") else Color("#4fc3ff")],
 			["DPS", str(g.dps(d)), Color("#ffdf5a")],
 			["CRIT", "%d%%" % roundi(100 * (d.get("crit", 0.0) + 0.1 * g.perk("strike"))), Color("#ffb03a")],
 			["MELEE" if d.has("melee") else "RANGED", "", CREAM]]
 		body.append(d.trait)
+		if d.has("curse"): body.append("CURSE  " + d.curse + "  It never leaves you.")
 		if me.weapons.has(wid):
 			var lv = int(me.wlv.get(wid, 0))
 			body.append("MAXED - trade it for %d tips" % D.MAXED_TIPS if lv >= D.WEAPON_MAX_LV else "UPGRADE yours +%d -> +%d: +25%% damage, +10%% fire rate" % [lv, lv + 1])
@@ -721,7 +725,7 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		title = inf.name; tcol = Color(inf.col); tag = "INSTANT" if a.id == "heart" else "BELT ITEM"
 		body.append(inf.desc)
 	if a.kind == "weapon":
-		foot = key + a.verb + ((" for your " + D.WEAPONS[me.weapons[me.wi]].name) if a.verb == "SWAP" else "")
+		foot = key + a.verb + ((" for your " + D.WEAPONS[me.weapons[g.swap_slot(me)]].name) if a.verb == "SWAP" else "")
 	else:
 		var afford: bool = g.stats.coins >= a.price
 		foot = key + "BUY  ·  %d tips" % a.price + ("" if afford else "  (you have %d)" % g.stats.coins)

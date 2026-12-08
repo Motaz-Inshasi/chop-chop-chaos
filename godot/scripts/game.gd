@@ -96,6 +96,13 @@ class Player:
 	var stonks = 0.0     # Stonks Soup Ladle: extra damage its kills bought (a hit halves it)
 	var aura = 0         # Aura Farmer Grinder: aura its kills farmed, toward the MAX AURA blast
 	var lag_t = 0.0      # Lag Spike Bagel: when the current lag window lets its shots go
+	var hunger = 8.0     # Ravenous Meat Hook: seconds till it bites (a kill fills it)
+	var spoil_hp = 0     # Spoiled Milk Sprayer: health can't climb past this
+	var tantrum_cd = 15.0   # Possessed Peeler: till its next TANTRUM...
+	var tantrum_t = 0.0     # ...one going on (warning, then the peels)
+	var tantrum_hit = false
+	var fire_forced = false # the Peeler held fire down by itself
+	var curse_said = -9.0
 	var soup_t = 0.0     # time stood in Golden Ladle soup toward the next half heart
 	var crepe_n = 0      # Crepe Shuriken: throws caught in a row (faster each; the 3rd brings a giant crepe)
 	var crepe_last = -9.0
@@ -205,6 +212,11 @@ class Enemy:
 	var rizz_t = 0.0     # ...the room's crush: stands glowing while the others crowd round, then REJECTED blows up
 	var rizz_dmg = 0.0
 	var rizz_owner = null
+	var spoil_t = 0.0    # Spoiled Milk Sprayer: rotting (stings, and jumps to the next veggie)
+	var spoil_dps = 0.0
+	var spoil_tick = 0.0
+	var spoil_jump = 0.0
+	var spoil_owner = null
 	var home = Vector2()   # a Kraken tentacle's root (it never moves off it)
 	var fear_from = Vector2()
 	var boil_n = 0       # Reduction Sauce: hits toward boiling down
@@ -1064,7 +1076,7 @@ func buzz_all(ms: int) -> void:
 
 func _pickup(type: String, id: String, p: Vector2, vz = 260.0, vel = Vector2.ZERO, z = 10.0) -> Dictionary:
 	if type == "weapon" and D.WEAPONS.has(id) and D.WEAPONS[id].tier >= 4 and not rare_seen.has(id): _rare_reveal(id, p)
-	if type == "weapon" and D.WEAPONS.has(id) and D.WEAPONS[id].tier >= 5: Meta.pity = 0   # a mythic showed up: the pity starts over
+	if type == "weapon" and D.WEAPONS.has(id) and D.WEAPONS[id].tier == 5: Meta.pity = 0   # a mythic showed up: the pity starts over
 	return {"type": type, "id": id, "pos": p, "z": z, "vel": vel, "vz": vz, "t": 0.0, "seed": rng.randf() * 10, "uid": _next_uid()}
 
 ## A legendary or mythic weapon shows up for the first time this run: its own sound, a burst of light, a slow-motion beat and a banner.
@@ -1235,6 +1247,7 @@ func update_player(p: Player, dt: float) -> void:
 		p.inp.fin = false
 		if evo_ready(p): start_evolve(p)
 		elif fin_ready(p): finisher(p)
+	_curses(p, dt)
 	p.fire_cd -= dt; p.beam_t -= dt; p.reload_t -= dt
 	var hcfg: Dictionary = D.WEAPONS[p.weapons[p.wi]].get("heat", {"cool": 0.5, "jam": 1.8})
 	if p.jam_t > 0:
@@ -1364,7 +1377,7 @@ func fire_weapon(p: Player, page := "") -> void:
 	var w: Dictionary = D.WEAPONS[wk]
 	if w.has("chaos"):   # Chaos Cookbook: a random page each shot (each page never fired before this run charges it); evolved, two rare-or-better pages
 		var evo_on: bool = evolved(p, "cookbook")
-		var pool = D.WEAPONS.keys().filter(func(k): return CHAOS_SKIP.all(func(s): return not D.WEAPONS[k].has(s)) and (not evo_on or D.WEAPONS[k].tier >= 2))
+		var pool = D.WEAPONS.keys().filter(func(k): return CHAOS_SKIP.all(func(s): return not D.WEAPONS[k].has(s)) and (not evo_on or D.WEAPONS[k].tier >= 2) and not is_cursed(k))
 		for i in (w.chaos.evo if evo_on else 1):
 			var pk: String = pool.pick_random()
 			if not p.pages.has(pk): p.pages[pk] = true; evo_add(p, "cookbook", 1.0)
@@ -1405,6 +1418,12 @@ func fire_weapon(p: Player, page := "") -> void:
 	if w.has("streak"):   # Hot Streak Skillet: the combo heats it up
 		var sk: float = minf(combo, w.streak.max) / float(w.streak.max)
 		dmul *= 1.0 + w.streak.mul * sk; rmul *= 1.0 + 0.5 * sk
+	if w.has("coin"):   # Coin-Op Cannon: a tip a shot; broke, it only spits
+		if stats.coins > 0:
+			stats.coins -= 1; sfx("coin")
+			add_part({"pos": p.pos + Vector2(0, -40), "vel": Vector2(rng.randf_range(-40, 40), -140), "type": "star", "size": 4.0, "life": 0.4, "col": Color("#ffcf3a")})
+		else:
+			dmul *= w.coin.broke; rmul *= 0.5; _curse_say(p, "BROKE! NO TIPS")
 	if w.has("stonks"): dmul *= 1.0 + p.stonks   # Stonks Soup Ladle: the gains its kills bought
 	if w.has("feed"):   # Sourdough Starter: fed by this floor's kills
 		var fk: float = minf(w.feed.max, p.dough * w.feed.per)
@@ -1720,11 +1739,11 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 	if p.hp <= 2: float_text(p.pos + Vector2(0, -70), D.QUIPS_HURT.pick_random(), Color("#ff6a5e"), 0.8, 18)   # a low-health warning, not every hit
 	juice(p.pos + Vector2(0, -20), Color.WHITE, 6, 0.7)
 	if p.hp <= 0 and perk("second") > 0 and not p.second_used:   # Second Chance
-		p.second_used = true; p.hp = 2; p.iframes = 2.0; sfx("ready")
+		p.second_used = true; p.hp = 2; p.spoil_hp = p.hp; p.iframes = 2.0; sfx("ready")
 		float_text(p.pos + Vector2(0, -90), "SECOND CHANCE!", Color("#ffdf5a"), 1.6, 22)
 		return true
 	if p.hp <= 0 and p.weapons.has("phoenix") and not p.phoenix_used:   # Phoenix Pepper: rise from the ashes, once a run
-		p.phoenix_used = true; p.hp = mini(4, p.max_hp); p.iframes = 2.5; sfx("legendary"); add_shake(8)
+		p.phoenix_used = true; p.hp = mini(4, p.max_hp); p.spoil_hp = p.hp; p.iframes = 2.5; sfx("legendary"); add_shake(8)
 		explode_at(p.pos, 170.0, 10.0 * p.dmg_mul, Color("#ffcf3a"), p)
 		float_text(p.pos + Vector2(0, -90), "REBORN FROM THE ASHES!", Color("#ffcf3a"), 1.8, 24)
 		for i in 30: add_part({"pos": p.pos + Vector2(rng.randf_range(-24, 24), -rng.randf_range(0, 50)), "vel": Vector2(rng.randf_range(-60, 60), rng.randf_range(-260, -90)), "type": "ember", "size": rng.randf_range(2.5, 5), "life": rng.randf_range(0.6, 1.2), "col": Color("#ffcf3a") if i % 2 else Color("#ff6a2a"), "drag": 1.0})
@@ -1860,7 +1879,7 @@ func _find_interact(p: Player) -> void:
 		if k.type != "weapon" or k.t < 0.6: continue
 		var d = p.pos.distance_squared_to(k.pos)
 		if d < 50 * 50 and d < bd:
-			bd = d; p.act = {"kind": "weapon", "id": k.id, "uid": k.uid, "x": k.pos.x, "y": k.pos.y - 46, "verb": ("UPGRADE" if p.weapons.has(k.id) else ("TAKE" if p.weapons.size() < max_weapons(p) else "SWAP"))}
+			bd = d; p.act = {"kind": "weapon", "id": k.id, "uid": k.uid, "x": k.pos.x, "y": k.pos.y - 46, "verb": ("UPGRADE" if p.weapons.has(k.id) else ("TAKE" if p.weapons.size() < max_weapons(p) else ("SWAP" if swap_slot(p) >= 0 else "CURSED: CAN'T TAKE")))}
 	var al = room.altar
 	if al and not al.used and p.pos.distance_squared_to(Vector2(al.x, al.y)) < 64 * 64:
 		bd = p.pos.distance_squared_to(Vector2(al.x, al.y)); p.act = {"kind": "altar", "x": al.x, "y": al.y - 90, "verb": "ACCEPT"}
@@ -1897,6 +1916,7 @@ func _do_interact(p: Player, a: Dictionary) -> void:
 	if a.kind == "weapon":
 		for k in room.pickups:
 			if k.uid == a.uid:
+				if hands_full_of_curses(p, k.id): _cursed_hands(p); return
 				room.pickups.erase(k); equip_weapon(p, k.id)
 				return
 	elif a.kind == "buy": buy_item(p, room.shop[a.i])
@@ -1927,7 +1947,7 @@ func take_pact(p: Player) -> void:
 		sfx("deny"); float_text(at + Vector2(0, -90), "NO HEART TO SPARE", Color("#ff6a5e"), 1.0, 15)
 		return
 	if al.pact == "trade" and D.WEAPONS[p.weapons[p.wi]].tier >= 5:
-		sfx("deny"); float_text(at + Vector2(0, -90), "IT'S ALREADY MYTHIC", Color("#ff6a5e"), 1.0, 15)
+		sfx("deny"); float_text(at + Vector2(0, -90), "IT'S CURSED" if is_cursed(p.weapons[p.wi]) else "IT'S ALREADY MYTHIC", Color("#ff6a5e"), 1.0, 15)
 		return
 	if al.pact == "greed" and stats.coins < 30:
 		sfx("deny"); float_text(at + Vector2(0, -90), "BRING 30 TIPS", Color("#ff6a5e"), 1.0, 15)
@@ -1976,6 +1996,10 @@ func take_pact(p: Player) -> void:
 				if ty == "cone": ty = "tomato"
 				spawn_enemy(ty, World.random_floor_spot(room, p.pos, 220, rng), i < D.CURSED_ELITES)
 			room.locked = true; room.lock_t = 0.0; room.ambush = true; World.compute_flow(room, p.pos)
+		"damned":   # Altar of the Damned: a cursed weapon on the floor; taking it is the price
+			var cw = D.WEAPONS.keys().filter(func(k): return is_cursed(k) and not p.weapons.has(k))
+			if cw.is_empty(): cw = D.WEAPONS.keys().filter(is_cursed)
+			room.pickups.append(_pickup("weapon", cw.pick_random(), at + Vector2(0, 40), 260.0, Vector2.ZERO, 30.0))
 		"fate":
 			var left = D.CURSES.keys().filter(func(c): return not stats.get("curses", []).has(c))
 			var cu: String = left.pick_random() if left.size() else D.CURSES.keys().pick_random()
@@ -2039,7 +2063,7 @@ func _slot_payout(sl: Dictionary) -> void:
 ## The held weapon's name over the chef after a swap, in its rarity colour and bigger the rarer it is.
 ## The chef has a mythic weapon out (it glows, hits harder, shoots bigger).
 func holds_mythic(p: Player) -> bool:
-	return p.wi < p.weapons.size() and D.WEAPONS.get(p.weapons[p.wi], {}).get("tier", 0) >= 5
+	return p.wi < p.weapons.size() and D.WEAPONS.get(p.weapons[p.wi], {}).get("tier", 0) == 5
 
 func _swap_name(p: Player) -> void:
 	var d: Dictionary = D.WEAPONS[p.weapons[p.wi]]
@@ -2070,6 +2094,10 @@ func equip_weapon(p: Player, id: String) -> void:
 	elif p.weapons.size() < max_weapons(p):
 		p.weapons.append(id); _switch(p, p.weapons.size() - 1)
 	else:
+		var j: int = swap_slot(p)   # a cursed weapon never leaves the hand: the new one takes another slot
+		if j < 0:
+			_cursed_hands(p); return
+		if j != p.wi: _switch(p, j)
 		var old: String = p.weapons[p.wi]
 		_stash(p); p.weapons[p.wi] = id; _unstash(p)
 		rare_seen[old] = true   # a weapon the chef already held is no surprise: no slow-mo when it hits the floor
@@ -2143,6 +2171,7 @@ func open_chest(ch: Dictionary) -> void:
 		room.pickups.append(_pickup("weapon", roll_weapon(5, 0.0, [], true), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 2)
 	elif ch.get("cursed", false):   # Cursed Chest: a legendary, now and then a mythic
 		room.pickups.append(_pickup("weapon", roll_weapon(5, 0.0, [], true) if rng.randf() < D.CURSED_MYTHIC else roll_weapon(4), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 3)
+		if rng.randf() < D.CURSED_CURSE: room.pickups.append(_pickup("weapon", D.WEAPONS.keys().filter(is_cursed).pick_random(), wp + Vector2(70, 0), 260.0, Vector2.ZERO, 30.0))   # ...and now and then a cursed one beside it
 	elif ch.tier == "boss":
 		room.pickups.append(_pickup("weapon", roll_weapon(3, 0.5 + _luck(), [], true), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 2); drop_energy(cp + Vector2(0, 30), 8)
 	elif ch.tier == "treasure":
@@ -2269,6 +2298,8 @@ func buy_item(p: Player, it: Dictionary) -> void:
 	if it.kind == "item" and not inf.get("instant", false) and p.belt.size() >= D.BELT_MAX:
 		sfx("deny"); vendor_say("Your belt is full!"); float_text(Vector2(it.x, it.y - 64), "BELT FULL", Color("#ff6a5e"), 1.0, 15)
 		return
+	if it.kind == "weapon" and hands_full_of_curses(p, it.id):
+		_cursed_hands(p); return
 	stats.coins -= it.price; it.sold = true; stats.buys += 1
 	sfx("buy"); vendor_say(["Thanks, chef!", "Enjoy!", "Great choice!", "Pleasure doing business!"].pick_random())
 	for i in 10: add_part({"pos": Vector2(it.x + rng.randf_range(-14, 14), it.y - 30), "vel": Vector2(rng.randf_range(-90, 90), rng.randf_range(-160, -60)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.6, "col": Color("#ffdf5a"), "drag": 2.0})
@@ -2581,6 +2612,90 @@ func choose_recipe(id: String) -> void:
 	room.cloche = null
 	room.hatch = {"x": cl.x if cl else (D.CX + 0.5) * T, "y": cl.y if cl else (D.CY + 0.5) * T, "t": 0.0, "used": false}
 	save_run()
+
+# ================================================================ cursed weapons (user: "a new rarity, Cursed: you pay something for something", and "the curse never goes away")
+func is_cursed(k: String) -> bool:
+	return D.WEAPONS.get(k, {}).get("tier", 0) == D.CURSED
+
+func carries(p, k: String) -> bool:
+	return p is Player and not p.dead and p.weapons.has(k)
+
+## The slot a new weapon takes when the chef's hands are full: the one in hand, unless that one is cursed (a cursed
+## weapon never lets go). -1: every slot is cursed and nothing new fits.
+func swap_slot(p: Player) -> int:
+	if p.wi < p.weapons.size() and not is_cursed(p.weapons[p.wi]): return p.wi
+	for i in p.weapons.size():
+		if not is_cursed(p.weapons[i]): return i
+	return -1
+
+func hands_full_of_curses(p: Player, id: String) -> bool:
+	return not p.weapons.has(id) and p.weapons.size() >= max_weapons(p) and swap_slot(p) < 0
+
+func _cursed_hands(p: Player) -> void:
+	sfx("deny"); float_text(p.pos + Vector2(0, -88), "CURSED: IT WON'T LET GO", D.RARITY[D.CURSED].col, 1.2, 16)
+
+## Out past the Blackout Lantern's light: every hit from the lantern's carrier counts double there.
+func in_dark(p, at: Vector2) -> bool:
+	return carries(p, "lantern") and at.distance_to(p.pos) > D.WEAPONS.lantern.dark.r
+
+func feed_hook(p, s: float) -> void:
+	if carries(p, "hook"): p.hunger = minf(D.WEAPONS.hook.hunger.t, p.hunger + s)
+
+func _curse_say(p: Player, tx: String) -> void:
+	if t - p.curse_said < 1.5: return
+	p.curse_said = t
+	float_text(p.pos + Vector2(0, -96), tx, D.RARITY[D.CURSED].col, 1.0, 16)
+
+## Each frame, for each chef: the price of every cursed weapon it carries (in hand or not: a curse doesn't wait).
+func _curses(p: Player, dt: float) -> void:
+	var fight: bool = (boss != null and not boss.dead) or enemies.any(func(e): return not e.dead and not e.tame and e.state != "spawn")
+	if carries(p, "hook"):   # Ravenous Meat Hook: a kill feeds it; starved, it bites
+		var h: Dictionary = D.WEAPONS.hook.hunger
+		if fight: p.hunger -= dt
+		if p.hunger <= 0:
+			if hurt_player(p, h.bite, p.pos):
+				p.hunger = h.t; float_text(p.pos + Vector2(0, -96), "CHOMP! IT'S HUNGRY", Color("#ff5a4a"), 1.2, 18)
+			else: p.hunger = 0.3   # dashing or shielded: it tries again in a moment
+	else: p.hunger = D.WEAPONS.hook.hunger.t
+	if carries(p, "spoil") and p.hp > p.spoil_hp and p.spoil_hp > 0:   # Spoiled Milk Sprayer: nothing heals the chef
+		p.hp = p.spoil_hp; _curse_say(p, "SPOILED: NO HEALING")
+	p.spoil_hp = p.hp
+	var pc: Dictionary = D.WEAPONS.peeler.possessed
+	if carries(p, "peeler"):   # Possessed Peeler: a TANTRUM every 15 s, peels flying in at the chef from all round
+		if p.tantrum_t > 0:
+			p.tantrum_t -= dt
+			if p.tantrum_t <= pc.t and not p.tantrum_hit:
+				p.tantrum_hit = true
+				for i in pc.n:
+					var a: float = i * TAU / pc.n
+					eshoot(p.pos + Vector2(0, -18) + Vector2.from_angle(a) * pc.ring, a + PI, pc.speed, "leaf")
+		elif fight:
+			p.tantrum_cd -= dt
+			if p.tantrum_cd <= 0:
+				p.tantrum_cd = pc.every; p.tantrum_t = pc.t + pc.warn; p.tantrum_hit = false
+				float_text(p.pos + Vector2(0, -100), "TANTRUM!", Color("#9be86a"), 1.2, 22); sfx("deny"); add_shake(4)
+				for i in pc.n: add_part({"pos": p.pos + Vector2(0, -18) + Vector2.from_angle(i * TAU / pc.n) * pc.ring, "type": "dot", "size": 6.0, "life": pc.warn, "col": Color("#9be86a")})
+	else:
+		p.tantrum_t = 0.0; p.tantrum_cd = pc.every
+	if p.wi < p.weapons.size() and p.weapons[p.wi] == "peeler":   # ...and in hand it aims and fires by itself
+		var tg = nearest_target(p, pc.r)
+		var raging: bool = p.tantrum_t > 0 and p.tantrum_t <= pc.t
+		if raging: p.aim = t * 14.0   # spinning, spraying everywhere
+		elif tg != null: p.aim = (tg - (p.pos + Vector2(0, -18))).angle()
+		p.facing = 1 if cos(p.aim) >= 0 else -1
+		p.inp.fire = raging or tg != null; p.fire_forced = true
+	elif p.fire_forced:
+		p.fire_forced = false; p.inp.fire = false
+
+## Spoiled Milk: the rot jumps from a spoiled veggie to the nearest fresh one.
+func _spoil_spread(e: Enemy) -> void:
+	var sp: Dictionary = D.WEAPONS.spoil.spoil
+	var best = null
+	for q in enemies:
+		if q != e and not q.dead and q.spoil_t <= 0 and q.state != "spawn" and q.pos.distance_to(e.pos) < sp.jump and (best == null or q.pos.distance_to(e.pos) < best.pos.distance_to(e.pos)): best = q
+	if best == null: return
+	best.spoil_t = sp.t; best.spoil_dps = e.spoil_dps; best.spoil_owner = e.spoil_owner; best.spoil_jump = sp.every
+	for i in 6: add_part({"pos": e.pos.lerp(best.pos, i / 5.0) + Vector2(0, -e.r), "vel": Vector2(0, -30), "type": "dot", "size": 3.0, "life": 0.4, "col": Color("#b8e86a")})
 
 # ================================================================ meme weapons (user: "meme weapons")
 ## A veggie chopped while a meme weapon was in hand: Stonks climbs, Aura farms, Ohio charges its evolution.
@@ -3095,7 +3210,7 @@ func _fin_pantry(p) -> void:
 
 func _fin_page(p, i: int) -> void:
 	if boss == null or boss.dying: return
-	var pool = D.WEAPONS.keys().filter(func(k): return D.WEAPONS[k].tier >= 4 and CHAOS_SKIP.all(func(s): return not D.WEAPONS[k].has(s)))
+	var pool = D.WEAPONS.keys().filter(func(k): return D.WEAPONS[k].tier >= 4 and not is_cursed(k) and CHAOS_SKIP.all(func(s): return not D.WEAPONS[k].has(s)))
 	var aim: float = p.aim; var en: float = p.energy
 	p.aim = (boss.pos + Vector2(0, -boss.r) - p.pos).angle()
 	for j in 3: fire_weapon(p, pool.pick_random())
@@ -3541,6 +3656,10 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 			tg.rizz_n = 0; tg.rizz_t = w.rizz.t; tg.rizz_dmg = w.rizz.dmg * b.dmg_mul; tg.rizz_owner = b.owner
 			float_text(tg.pos + Vector2(0, -tg.r * 2 - 30), "RIZZED", Color("#ff7ac0"), 1.0, 20); sfx("tink")
 	if w.has("odd"): _ohio_hit(b, tg)
+	if w.has("spoil"):   # Spoiled Milk Sprayer: it goes off, and the rot will spread
+		if tg.spoil_t <= 0:
+			tg.spoil_jump = w.spoil.every; float_text(tg.pos + Vector2(0, -tg.r * 2 - 30), "SPOILED", Color("#b8e86a"), 0.8, 15)
+		tg.spoil_t = w.spoil.t; tg.spoil_dps = maxf(tg.spoil_dps, w.spoil.dps * b.dmg_mul); tg.spoil_owner = b.owner
 
 ## Noodle Whip: one crack along the aim, out to a wall or its reach. Every veggie on the line is hit; the far third
 ## (the tip) hits w.whip.tip times harder. A short-lived "whip" shot only draws the noodle.
@@ -4155,6 +4274,13 @@ func update_enemies(dt: float) -> void:
 			if e.burn_tick <= 0:
 				e.burn_tick = 0.4; damage_enemy(e, e.burn_dps * 0.4, Vector2.ZERO, false, null, true)
 				if e.dead: continue
+		if e.spoil_t > 0:   # Spoiled Milk Sprayer: the rot stings, and jumps to the next veggie
+			e.spoil_t -= dt; e.spoil_tick -= dt; e.spoil_jump -= dt
+			if rng.randf() < dt * 10: add_part({"pos": e.pos + Vector2(rng.randf_range(-e.r, e.r), -rng.randf_range(0, e.r * 2)), "vel": Vector2(0, -50), "type": "dot", "size": 2.5, "life": 0.5, "col": Color("#b8e86a")})
+			if e.spoil_jump <= 0: e.spoil_jump = D.WEAPONS.spoil.spoil.every; _spoil_spread(e)
+			if e.spoil_tick <= 0:
+				e.spoil_tick = 0.5; damage_enemy(e, e.spoil_dps * 0.5, Vector2.ZERO, false, e.spoil_owner, true)
+				if e.dead: continue
 		if e.cry_t > 0:   # Emotional Damage Onion: tears that sting
 			e.cry_t -= dt; e.cry_tick -= dt
 			if rng.randf() < dt * 12: add_part({"pos": e.pos + Vector2(e.r * 0.45 * (1 if rng.randf() < 0.5 else -1), -e.r * 1.3), "vel": Vector2(rng.randf_range(-30, 30), -40), "type": "dot", "size": 2.5, "life": 0.5, "col": Color("#7fd0ff")})
@@ -4252,6 +4378,7 @@ func _charmed(e: Enemy, dt: float) -> void:
 
 func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null, dot = false) -> void:
 	if e.dead: return
+	if owner != null and not dot and in_dark(owner, e.pos): dmg *= D.WEAPONS.lantern.dark.mul; crit = true   # Blackout Lantern
 	if e.glaze_t > 0: dmg *= D.GLAZE_DMG
 	if tex_team and e.burn_t > 0: dmg *= 1.25
 	if e.shred_t > 0: dmg *= 1.0 + e.shred   # Cheese Grater
@@ -4340,7 +4467,7 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	e.dead = true; stats.kills += 1; stats.by[e.type] = stats.by.get(e.type, 0) + 1
 	if e.hit_w == "puppet" and e.hit_by is Player and not e.tame:
 		e.strung = true; _puppet_join(e, e.hit_by)
-	if e.hit_by is Player: _meme_kill(e, e.hit_by)
+	if e.hit_by is Player: _meme_kill(e, e.hit_by); feed_hook(e.hit_by, 99.0)
 	var d: Dictionary = D.ENEMY[e.type]
 	var c: Vector2 = e.pos + Vector2(0, -e.r)
 	splat(e.pos + Vector2(0, -4), e.r * 1.2, Color(d.juice))

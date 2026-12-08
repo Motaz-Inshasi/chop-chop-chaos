@@ -584,6 +584,61 @@ def ohio():
     p.line([(6, 8), (22, 8)], "#3a8a2a").line([(6, 12), (22, 12)], "#3a8a2a").dot(30, 10, "#7affe0").dot(27, 9, "#7affe0").dot(16, 6, "#c8ffb0")
     return p.im
 
+def hook():
+    """Ravenous Meat Hook: a rusty butcher's hook on a chain, drooling green."""
+    p = Px(38, 20)
+    grip(p, 7, "#2a1e1e")
+    p.rect(4, 7, 14, 13, "#4a3a3a").rect(14, 9, 24, 11, "#7a7a84")
+    p.poly([(24, 4), (30, 2), (35, 6), (35, 12), (31, 17), (26, 17), (24, 14), (28, 14), (31, 11), (31, 7), (27, 6)], "#9a9aa6")
+    p.outline()
+    p.line([(5, 8), (13, 8)], "#6a5656").dot(16, 10, "#4a4a54").dot(20, 10, "#4a4a54").line([(27, 4), (31, 4)], "#d0d0d8")
+    for (x, y) in [(33, 8), (29, 15), (8, 11)]: p.dot(x, y, "#9a4a2a")
+    p.dot(25, 15, "#8cff3a").dot(25, 17, "#5ac02a")
+    return p.im
+
+def coinop():
+    """Coin-Op Cannon: a red arcade cabinet of a gun, a coin slot on top and a gold barrel."""
+    p = Px(38, 20)
+    grip(p, 7, "#2a1a1a")
+    p.rect(3, 4, 20, 15, "#b02a2a").rect(20, 6, 35, 13, "#ffcf3a")
+    p.outline()
+    p.rect(9, 5, 14, 6, "#1a1010").line([(4, 5), (8, 5)], "#e05050").rect(6, 9, 17, 12, "#2a1a3a")
+    p.dot(8, 10, "#8cff3a").dot(11, 10, "#ff5aa0").dot(14, 10, "#4fc3ff")
+    p.line([(21, 7), (34, 7)], "#fff0a0").line([(21, 12), (34, 12)], "#c8942a").rect(33, 8, 35, 11, "#8a6a1a")
+    return p.im
+
+def spoil():
+    """Spoiled Milk Sprayer: a bulging milk carton with a spray nozzle, gone green at the seams."""
+    p = Px(38, 20)
+    grip(p, 7, "#3a3a2a")
+    p.poly([(4, 6), (10, 2), (16, 6), (17, 16), (4, 16)], "#eef0e0").rect(17, 9, 30, 12, "#b8c8a0").rect(30, 8, 34, 13, "#8ab05a")
+    p.outline()
+    p.line([(5, 7), (15, 7)], "#c8e0a0").rect(6, 10, 14, 13, "#4f8fd0").dot(9, 11, "#ffffff")
+    for (x, y) in [(5, 15), (15, 12), (12, 4), (31, 9)]: p.dot(x, y, "#8cff3a")
+    p.dot(36, 7, "#c8ff8a").dot(37, 13, "#c8ff8a")
+    return p.im
+
+def lantern():
+    """Blackout Lantern: a black iron lantern, a violet flame that eats the light."""
+    p = Px(38, 20)
+    grip(p, 7, "#1a1a22")
+    p.rect(4, 8, 16, 12, "#2a2a34").rect(16, 3, 33, 17, "#1e1e28")
+    p.outline()
+    p.rect(19, 6, 30, 14, "#3a1a6a").ell(21, 7, 28, 14, "#7a5cff").ell(23, 9, 26, 13, "#e0d0ff")
+    p.line([(16, 3), (33, 3)], "#4a4a58").line([(16, 17), (33, 17)], "#4a4a58").line([(24, 3), (24, 6)], "#4a4a58")
+    p.dot(5, 9, "#4a4a58").dot(31, 5, "#8cff3a")
+    return p.im
+
+def peeler():
+    """Possessed Peeler: a veggie peeler with one wide green eye on its blade."""
+    p = Px(38, 20)
+    grip(p, 7, "#2a3a22")
+    p.rect(4, 8, 18, 12, "#4a5a3a").poly([(18, 5), (34, 5), (36, 10), (34, 15), (18, 15)], "#b8c0c8")
+    p.outline()
+    p.rect(21, 9, 33, 11, "#1a1a1a").ell(23, 6, 29, 13, "#f0fff0").ell(25, 8, 28, 12, "#8cff3a").dot(26, 10, "#0a0a0a")
+    p.line([(5, 9), (17, 9)], "#6a8a4a").dot(19, 6, "#ffffff").dot(33, 14, "#8cff3a")
+    return p.im
+
 def star(cx, cy, ro, ri, n=5):
     import math
     return [(cx + (ro if i % 2 == 0 else ri) * math.cos(-math.pi / 2 + i * math.pi / n), cy + (ro if i % 2 == 0 else ri) * math.sin(-math.pi / 2 + i * math.pi / n)) for i in range(2 * n)]
@@ -675,6 +730,11 @@ SHOTS = {
     "rizz": lambda: shot(11, 10, lambda p: (p.poly([(5, 8), (1, 4), (1, 2), (3, 1), (5, 3), (7, 1), (9, 2), (9, 4)], "#ff5aa0"), p.outline(), p.dot(3, 2, "#ffc8e0"))),
     "lag": lambda: shot(11, 11, lambda p: (p.ell(1, 1, 9, 9, "#d8944a"), p.ell(4, 4, 6, 6, O), p.outline(), p.line([(2, 3), (4, 2)], "#f0c080"), p.dot(7, 7, "#fff4d8"), p.dot(3, 7, "#fff4d8"))),
     "ohio": lambda: shot(11, 11, lambda p: (p.poly(star(5, 5, 5, 3, 5), "#5aa83a"), p.outline(), p.poly(star(5, 5, 2.6, 1.4, 5), "#c8f0a0"), p.dot(5, 5, "#7affe0"))),
+    "hook": lambda: shot(13, 11, lambda p: (p.poly([(1, 1), (8, 1), (12, 4), (12, 8), (9, 10), (6, 8), (9, 7), (9, 4), (6, 3), (1, 3)], "#a8a8b4"), p.outline(), p.dot(10, 5, "#e0e0e8"), p.dot(6, 9, "#8cff3a"))),
+    "coinop": lambda: shot(16, 16, lambda p: (p.ell(1, 1, 14, 14, "#ffcf3a"), p.outline(), p.ell(4, 4, 11, 11, "#e8a82a"), p.line([(7, 5), (8, 5)], "#fff4b0"), p.line([(6, 7), (9, 7)], "#fff4b0"), p.line([(7, 10), (9, 10)], "#fff4b0"), p.dot(3, 4, "#ffffff"))),
+    "spoil": lambda: shot(9, 9, lambda p: (p.ell(1, 1, 7, 7, "#e8f0d0"), p.outline(), p.dot(5, 5, "#8cff3a"), p.dot(3, 2, "#ffffff"))),
+    "lantern": lambda: shot(13, 13, lambda p: (p.ell(1, 1, 11, 11, "#7a5cff"), p.outline(), p.ell(4, 4, 8, 8, "#1a0a3a"), p.dot(3, 3, "#e0d0ff"))),
+    "peeler": lambda: shot(11, 8, lambda p: (p.poly([(1, 5), (4, 2), (8, 1), (10, 3), (7, 3), (4, 6)], "#9be86a"), p.outline(), p.dot(6, 2, "#e0ffc8"))),
 }
 GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, "onigiri": onigiri, "takoyaki": takoyaki,
         "nori": nori, "eel": eel, "sashimi": sashimi, "fugu": fugu, "dragonroll": dragonroll, "harpoon": harpoon,
@@ -686,7 +746,8 @@ GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, 
         "gingerbread": gingerbread, "tipflip": tipflip,
         "stinkbomb": stinkbomb, "cutter": cutter, "saucepan": saucepan, "dynamo": dynamo, "boiler": boiler, "reduction": reduction,
         "cutout": cutout_box, "juicer": juicer,
-        "stonks": stonks, "bonk": bonk, "aura": aura, "sadonion": sadonion, "skillissue": skillissue, "rizz": rizz, "lag": lag, "ohio": ohio}
+        "stonks": stonks, "bonk": bonk, "aura": aura, "sadonion": sadonion, "skillissue": skillissue, "rizz": rizz, "lag": lag, "ohio": ohio,
+        "hook": hook, "coinop": coinop, "spoil": spoil, "lantern": lantern, "peeler": peeler}
 
 if __name__ == "__main__":
     path = os.path.join(OUT, "extra.json")

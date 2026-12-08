@@ -136,7 +136,7 @@ func cooked(id: String) -> bool:
 ## starters can't be built (every chef has its own). It must have been found D.CRAFT_FINDS times (by rarity, user),
 ## or a Design Card (bought in the Store) pays for the finds still missing.
 func craft_weapon(k: String, card := false) -> bool:
-	if craft != "" or not codex.has(k) or not D.WEAPONS.has(k) or _starters().has(k): return false
+	if craft != "" or not codex.has(k) or not D.WEAPONS.has(k) or _starters().has(k) or D.WEAPONS[k].tier == D.CURSED: return false
 	var cost: int = D.CRAFT_STARS[D.WEAPONS[k].tier]
 	if stars < cost: return false
 	var short = finds_short(k) > 0

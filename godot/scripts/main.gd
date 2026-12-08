@@ -525,6 +525,13 @@ func _process(dt: float) -> void:
 	if playing and coop == "host" and Lan.is_live(): game.host_tick(dt)
 	post.set_shader_parameter("hurt", game.hurt_flash * 2.0)
 	post.set_shader_parameter("aberration", clampf(game.shake / 6.0, 0, 3) if Meta.shake_on else 0.0)
+	var lamp: bool = game.me != null and game.carries(game.me, "lantern") and game.state == "play"   # Blackout Lantern: dark all round
+	post.set_shader_parameter("dark", 1.0 if lamp else 0.0)
+	if lamp:
+		var vs: Vector2 = get_viewport().get_visible_rect().size
+		var ct: Transform2D = game.get_viewport().get_canvas_transform()
+		post.set_shader_parameter("dark_at", (ct * (game.me.pos + Vector2(0, -18))) / vs)
+		post.set_shader_parameter("dark_r", D.WEAPONS.lantern.dark.r * ct.get_scale().y / vs.y)
 	if not in_play() or game.me == null: return
 	for a in hud.taps:
 		if a == "pause": toggle_pause()
@@ -4139,6 +4146,7 @@ func _test_hook(args: Array) -> void:
 			# a shot that hits a veggie or a wall in its first frames is gone before we look ("egg fired nothing"): no veggies,
 			# and the chef (drifting down all test long) back where it came in
 			game.enemies.clear(); game.me.pos = home
+			if D.WEAPONS[k].has("possessed"): _test_veg(home + Vector2(400, 0)).stun_t = 99.0   # the Possessed Peeler only fires at a veggie
 			game.me.charge = D.WEAPONS[k].get("charge", 0.0)   # a full cooker blows on the next frame
 			game.me.fire_was = false   # a fresh press: the drum only plays on taps
 			for f in 3: await get_tree().process_frame
@@ -4980,6 +4988,119 @@ func _test_hook(args: Array) -> void:
 		_grab().save_png(out + "/meme_ohio_fin.png")
 		if g.boss.ohio_t <= 0 or not said.call("ONLY IN OHIO") or not p.fin_spent: bad.append("ohio finisher: shrink %.1f, spent %s" % [g.boss.ohio_t, p.fin_spent])
 		print("MEME bad=%s" % [bad])
+		get_tree().quit()
+		return
+	if "--cursetest" in args:   # the Cursed rarity: never rolled or built, never lets go, and each of the five weapons' price and power; <dir> gets shots
+		var out: String = args[args.find("--cursetest") + 1]
+		var bad = []
+		_start_run()
+		await _wait(0.6)
+		var g = game
+		var p = g.me
+		var home: Vector2 = p.pos
+		p.energy = 999.0; p.max_energy = 999.0
+		var said = func(tx: String): return g.texts.any(func(x): return x.txt.begins_with(tx))
+		var cursed: Array = D.WEAPONS.keys().filter(func(k): return D.WEAPONS[k].tier == D.CURSED)
+		if cursed.size() != 5: bad.append("%d cursed weapons" % cursed.size())
+		var veg = func(at: Vector2, hp: float, tame: bool):
+			var v = _test_veg(at); v.tame = tame; v.hp = hp; v.max_hp = hp; v.stun_t = 999.0
+			return v
+		var shot = func(k: String, at: Vector2):
+			var b = Game.Bullet.new(); b.w = D.WEAPONS[k]; b.dmg = 1.0; b.dmg_mul = 1.0; b.owner = p; b.vel = Vector2.RIGHT * 300.0; b.key = k; b.r = 6.0; b.r0 = 6.0; b.pos = at
+			return b
+		var arm = func(ws: Array):
+			g.enemies.clear(); g.pbul.clear(); g.ebul.clear(); g.texts.clear(); g.room.pickups.clear(); p.pos = home; p.aim = 0.0
+			p.weapons = ws.duplicate(); p.wi = 0; p.fire_cd = 0.0; p.hp = p.max_hp; p.iframes = 0.0
+		var fired = func(k: String):
+			g.pbul.clear(); p.fire_cd = 0.0; p.aim = 0.0; g.fire_weapon(p)
+			return g.pbul.filter(func(q): return q.key == k)
+		var frames = func(n: int):
+			for f in n: await get_tree().process_frame
+		# never rolled (not even lucky, from a boss chest), never in the Chaos Cookbook, never built
+		g.mod = "lucky"
+		for k in 2000:
+			if g.is_cursed(g.roll_weapon(0, 3.0, [], true)): bad.append("a cursed weapon was rolled"); break
+		g.mod = ""
+		if Meta.craft_weapon("hook", true): bad.append("the workbench built a cursed weapon"); Meta.craft = ""
+		# it never lets go: a new weapon takes the other slot, and with every slot cursed nothing new fits
+		var mw: int = g.max_weapons(p)
+		var full: Array = ["hook"]
+		for i in mw - 1: full.append(["ketchup", "honey", "fork"][i])
+		arm.call(full)
+		g.equip_weapon(p, "meteor")
+		if not p.weapons.has("hook") or not p.weapons.has("meteor"): bad.append("swap dropped the cursed weapon: %s" % [p.weapons])
+		arm.call(cursed.slice(0, mw))
+		var pk = g._pickup("weapon", "meteor", home + Vector2(20, 0)); pk.t = 1.0; g.room.pickups.append(pk)
+		g._do_interact(p, {"kind": "weapon", "uid": pk.uid})
+		if p.weapons.has("meteor") or not g.room.pickups.has(pk) or not said.call("CURSED"): bad.append("hands full of curses still took a weapon")
+		# Ravenous Meat Hook: it bites when it starves, a kill fills it, its shot drags the veggie in
+		arm.call(["hook"])
+		var far = veg.call(home + Vector2(420, 0), 1e5, false)
+		p.hunger = 0.4; g.hitstop = 0.0   # the meteor's reveal left the game in slow motion
+		await _wait(1.0)
+		if p.hp != p.max_hp - D.WEAPONS.hook.hunger.bite or not said.call("CHOMP"): bad.append("hook: no bite (hp %d/%d)" % [p.hp, p.max_hp])
+		p.hunger = 1.0
+		var kv = veg.call(home + Vector2(120, 0), 0.5, true)
+		g._bullet_hit(shot.call("hook", kv.pos), kv, false)
+		if p.hunger < D.WEAPONS.hook.hunger.t - 0.01: bad.append("hook: a kill didn't feed it (%.1f)" % p.hunger)
+		var pv = veg.call(home + Vector2(250, 0), 1e5, true)
+		g._bullet_hit(shot.call("hook", pv.pos), pv, false)
+		if pv.kb.x >= 0: bad.append("hook: no pull")
+		# Coin-Op Cannon: a tip a shot, and broke it spits
+		arm.call(["coinop"]); g.stats.coins = 3
+		var rich: float = fired.call("coinop")[0].dmg
+		if g.stats.coins != 2: bad.append("coinop: %d tips left of 3" % g.stats.coins)
+		g.stats.coins = 0
+		var poor: float = fired.call("coinop")[0].dmg
+		if poor > rich * D.WEAPONS.coinop.coin.broke + 0.01 or not said.call("BROKE"): bad.append("coinop broke: %.2f vs %.2f" % [poor, rich])
+		# Spoiled Milk Sprayer: the rot spreads; nothing heals
+		arm.call(["spoil"])
+		var sa = veg.call(home + Vector2(200, -40), 1e5, true)
+		var sb = veg.call(home + Vector2(200, 60), 1e5, true)
+		g._bullet_hit(shot.call("spoil", sa.pos), sa, false)
+		await _wait(1.6)
+		if sb.spoil_t <= 0 or sb.hp >= sb.max_hp or sa.hp >= sa.max_hp - 1.0: bad.append("spoil: the rot didn't spread (%.1f, %.1f)" % [sa.max_hp - sa.hp, sb.max_hp - sb.hp])
+		_grab().save_png(out + "/curse_spoil.png")
+		p.hp = 3
+		await frames.call(2)
+		p.hp = p.max_hp
+		await frames.call(2)
+		if p.hp != 3 or not said.call("SPOILED: NO"): bad.append("spoil: the chef healed to %d" % p.hp)
+		# Blackout Lantern: double damage out in the dark, and the screen goes dark
+		arm.call(["lantern", "ketchup"])
+		var nv = veg.call(home + Vector2(100, 0), 1e5, true)
+		var dv = veg.call(home + Vector2(420, 0), 1e5, true)
+		g.damage_enemy(nv, 1.0, Vector2.ZERO, false, p); g.damage_enemy(dv, 1.0, Vector2.ZERO, false, p)
+		if absf(nv.max_hp - nv.hp - 1.0) > 0.01 or absf(dv.max_hp - dv.hp - D.WEAPONS.lantern.dark.mul) > 0.01: bad.append("lantern: near %.1f far %.1f" % [nv.max_hp - nv.hp, dv.max_hp - dv.hp])
+		await frames.call(3)
+		if post.get_shader_parameter("dark") != 1.0: bad.append("lantern: the room isn't dark")
+		_grab().save_png(out + "/curse_lantern.png")
+		# Possessed Peeler: fires by itself; a TANTRUM throws peels in at the chef
+		arm.call(["peeler", "ketchup"]); p.inp.fire = false
+		var tv = veg.call(home + Vector2(300, 30), 1e5, false)
+		await frames.call(20)
+		if g.pbul.filter(func(q): return q.key == "peeler").is_empty(): bad.append("peeler: didn't fire by itself")
+		p.tantrum_cd = 0.05; p.iframes = 99.0
+		await _wait(0.5)
+		_grab().save_png(out + "/curse_tantrum.png")
+		await _wait(0.45)
+		if not said.call("TANTRUM") or g.ebul.filter(func(q): return q.kind == "leaf").size() < D.WEAPONS.peeler.possessed.n / 2: bad.append("peeler: no tantrum (%d peels)" % g.ebul.size())
+		p.inp.wi = 1
+		await frames.call(3)
+		if p.inp.fire: bad.append("peeler: still holding fire after the swap")
+		# Altar of the Damned and the Cursed Chest
+		arm.call(["ketchup"])
+		g.room.altar = {"x": home.x, "y": home.y - 80, "pact": "damned", "used": false}
+		g.take_pact(p)
+		if not g.room.pickups.any(func(q): return q.type == "weapon" and g.is_cursed(q.id)): bad.append("the Altar of the Damned gave no cursed weapon")
+		var from_chest = 0
+		for k in 40:
+			g.room.pickups.clear(); Meta.pity = 0
+			g.room.chest = {"x": home.x, "y": home.y - 80, "open": false, "t": 0.0, "tier": "boss", "cursed": true}
+			g.open_chest(g.room.chest)
+			if g.room.pickups.any(func(q): return q.type == "weapon" and g.is_cursed(q.id)): from_chest += 1
+		if from_chest < 4 or from_chest > 22: bad.append("cursed chest: %d cursed weapons in 40" % from_chest)
+		print("CURSE bad=%s chest=%d" % [bad, from_chest])
 		get_tree().quit()
 		return
 	if "--storetest" in args:   # finds by rarity before the workbench builds, Design Cards skip them, the Phoenix Heart revives once a run; <dir> gets shots

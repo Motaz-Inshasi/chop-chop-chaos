@@ -21,7 +21,10 @@ const RARITY = [
 	{"name": "Epic", "col": Color("#c06bff"), "price": 62},
 	{"name": "Legendary", "col": Color("#ffb52e"), "price": 95},
 	{"name": "Mythic", "col": Color("#ff3045"), "price": 150},   # only from boss and golden chests, or the workbench
+	{"name": "Cursed", "col": Color("#8cff3a"), "price": 0},   # only from the Altar of the Damned and the Cursed Chest; never sold, never built
 ]
+const CURSED = 6   # the Cursed rarity: you pay for its power, and it never lets go of you (user)
+const CURSED_CURSE = 0.3   # the Cursed Chest's odds of a cursed weapon beside its prize
 const SPRINKLES = ["#ef4b3f", "#ffc23d", "#7fd0ff", "#8fdcc8", "#ff8ad8", "#b48cff"]
 
 const WEAPONS = {
@@ -178,6 +181,11 @@ const WEAPONS = {
 	"rizz": {"name": "Rizz Ricotta", "tier": 4, "rate": 3.5, "dmg": 1.6, "speed": 560.0, "spread": 0.05, "count": 1, "life": 0.9, "kind": "blob", "col": "#ff5aa0", "r": 7.0, "rizz": {"n": 3, "t": 4.0, "r": 260.0, "boom": 120.0, "dmg": 9.0}, "sfx": "pop", "kick": 3.0, "trait": "Cheesy hearts. LEGEND: 3 hearts and a veggie is RIZZED: every veggie near it forgets you and crowds round it, then after 4 seconds it's REJECTED and blows up in hearts."},
 	"lag": {"name": "Lag Spike Bagel", "tier": 3, "rate": 5.0, "dmg": 1.7, "speed": 600.0, "spread": 0.06, "count": 1, "life": 0.9, "kind": "blob", "col": "#d8944a", "r": 6.5, "lag": {"t": 1.0, "at": 0.12, "mul": 1.5}, "sfx": "pop", "kick": 2.0, "trait": "LAG! Bagels freeze in mid-air for up to a second, then the whole lot flies at once, faster."},
 	"ohio": {"name": "Only In Ohio Okra", "tier": 5, "rate": 3.0, "dmg": 2.3, "speed": 540.0, "spread": 0.05, "count": 1, "life": 0.9, "kind": "blob", "col": "#5aa83a", "r": 7.0, "ohio": {"odd": ["giant", "tiny", "bounce", "boomerang", "homing", "boom", "split"], "evo_odd": ["flip", "warp", "seeds"]}, "sfx": "pop", "kick": 3.0, "trait": "ONLY IN OHIO: every okra gets one weird twist: giant, tiny, bouncing, coming back, hunting, exploding or splitting. EVOLVES once a run: see its Codex page."},
+	"hook": {"name": "Ravenous Meat Hook", "tier": 6, "rate": 1.8, "dmg": 6.0, "speed": 820.0, "spread": 0.0, "count": 1, "life": 0.7, "kind": "dart", "col": "#c8323c", "r": 7.0, "pierce": 2, "pull": true, "hunger": {"t": 8.0, "bite": 2, "boss": 0.6}, "sfx": "crack", "kick": 4.0, "trait": "A rusty hook that drags veggies in and rips through them.", "curse": "HUNGRY: chop a veggie every 8 seconds, or it bites you for a heart."},
+	"coinop": {"name": "Coin-Op Cannon", "tier": 6, "rate": 1.4, "dmg": 9.0, "speed": 620.0, "spread": 0.0, "count": 1, "life": 1.0, "kind": "blob", "col": "#ffcf3a", "r": 11.0, "explode": {"r": 90.0, "dmg": 4.0}, "coin": {"broke": 0.2}, "sfx": "boom", "kick": 6.0, "trait": "The hardest single shot in the kitchen: a golden coin that blows up.", "curse": "PAY TO WIN: every shot eats a tip. Broke, it only spits."},
+	"spoil": {"name": "Spoiled Milk Sprayer", "tier": 6, "rate": 7.0, "dmg": 0.6, "speed": 520.0, "spread": 0.14, "count": 1, "life": 0.6, "kind": "blob", "col": "#d8e8b0", "r": 5.0, "spoil": {"t": 5.0, "dps": 2.0, "jump": 150.0, "every": 1.0}, "sfx": "squirt", "kick": 1.0, "trait": "Sour milk. Veggies it hits go off, and the rot jumps from veggie to veggie.", "curse": "SPOILED: while you carry it, nothing heals you. Nothing."},
+	"lantern": {"name": "Blackout Lantern", "tier": 6, "rate": 2.6, "dmg": 2.6, "speed": 560.0, "spread": 0.04, "count": 1, "life": 0.9, "kind": "blob", "col": "#7a5cff", "r": 8.0, "pierce": 1, "dark": {"r": 200.0, "mul": 2.0}, "sfx": "pop", "kick": 2.0, "trait": "A violet flame that eats the light. Every veggie in the dark takes double damage from you.", "curse": "BLACKOUT: while you carry it, the room goes dark around you."},
+	"peeler": {"name": "Possessed Peeler", "tier": 6, "rate": 9.0, "dmg": 0.9, "speed": 760.0, "spread": 0.05, "count": 1, "life": 0.8, "kind": "dart", "col": "#9be86a", "r": 4.5, "possessed": {"r": 640.0, "every": 15.0, "warn": 0.8, "t": 2.0, "n": 12, "ring": 260.0, "speed": 230.0}, "sfx": "pip", "kick": 1.0, "trait": "It aims and fires by itself, and fast. Just run.", "curse": "POSSESSED: you can't aim it or stop it, and every 15 seconds it throws a TANTRUM at you."},
 	"tipflip": {"name": "Tip Flipper", "tier": 2, "rate": 2.0, "dmg": 3.4, "speed": 760.0, "spread": 0.02, "count": 1, "life": 0.8, "kind": "coin", "col": "#ffd23d", "r": 6.0, "tip": true, "sfx": "coin", "kick": 4.0, "trait": "Flips a tip instead of using energy. Hits hard, and the coin lands where it stops: go get it back."},
 }
 
@@ -264,8 +272,8 @@ const DECOR = {
 	"sign": {"name": "Neon OPEN Sign", "cost": 200},
 }
 const RESTO_TABLES = [[6.5, 8.7], [12.5, 8.7], [6.5, 11.0], [12.5, 11.0], [9.5, 8.4]]   # tile centres, filled as the menu grows (a table per 3 dishes)
-const CRAFT_STARS = [10, 20, 35, 55, 80, 120]   # the workbench, by rarity
-const CRAFT_FINDS = [1, 2, 3, 4, 5, 6]   # runs a weapon must be found in before the workbench can build it, by rarity (user)
+const CRAFT_STARS = [10, 20, 35, 55, 80, 120, 999]   # the workbench, by rarity
+const CRAFT_FINDS = [1, 2, 3, 4, 5, 6, 99]   # runs a weapon must be found in before the workbench can build it, by rarity (user)
 ## The Store: real money through Google Play (scripts/billing.gd). The ids are the Play Console product ids.
 const STORE = {
 	"design_card": {"name": "Design Card", "price": "$0.99", "desc": "Build any weapon you've found at the Workbench without finding it enough times. One card, one build.", "icon": "station_bench"},
@@ -678,6 +686,7 @@ const PACTS = {
 	"wind": {"name": "Altar of the Wind", "cost": "Veggies 15% faster for the rest of the run", "gain": "You run 25% faster and dash twice as often", "col": "#9fe0ff"},
 	"silence": {"name": "Altar of Silence", "cost": "Your ultimate stops charging, this floor and the next 2", "gain": "Every weapon you carry +1 level", "col": "#a89aaa"},
 	"cursed": {"name": "Cursed Chest", "cost": "A wave of tough veggies comes for you", "gain": "Beat it: a legendary chest, now and then a mythic", "col": "#ff3045"},
+	"damned": {"name": "Altar of the Damned", "cost": "Its curse stays with you for good", "gain": "A cursed weapon", "col": "#8cff3a"},
 	"fate": {"name": "Altar of Fate", "cost": "A random curse for the rest of the run", "gain": "A random perk", "col": "#ffd23d"},
 }
 const CURSED_WAVE = 10     # Cursed Chest: veggies in its wave (was 6) ...
@@ -729,7 +738,7 @@ static func ult_speed(c: Dictionary) -> String:
 
 # Energy: every weapon except a chef's starter spends it per shot; veggies drop orbs, each new floor refills half.
 const ENERGY_MAX = 200.0
-const ENERGY_PER_SEC = [2.0, 3.0, 4.0, 5.0, 7.0, 8.0]   # what holding fire drains per second, by rarity (whole: the stat screens show it; was 5.5 and 8.5)
+const ENERGY_PER_SEC = [2.0, 3.0, 4.0, 5.0, 7.0, 8.0, 7.0]   # what holding fire drains per second, by rarity (whole: the stat screens show it; was 5.5 and 8.5)
 const NUM_X = 10   # every damage number the player sees is x10, so all are whole (a tomato takes 30, Ketchup hits 10); the data underneath stays small
 const ENERGY_ORB = 6.0
 
@@ -738,7 +747,7 @@ static func shot_cost(k: String) -> float:
 	for c in CHARS.values():
 		if c.weapon == k: return 0.0
 	var w: Dictionary = WEAPONS[k]
-	if w.has("heat") or w.has("melee") or w.has("tip"): return 0.0   # it overheats instead; melee never needs energy; the Tip Flipper costs a tip
+	if w.has("heat") or w.has("melee") or w.has("tip") or w.has("coin") or w.has("possessed"): return 0.0   # the Coin-Op pays in tips, the Peeler feeds itself   # it overheats instead; melee never needs energy; the Tip Flipper costs a tip
 	return ENERGY_PER_SEC[w.tier] * (1.0 / w.rate + w.get("charge", 0.0))
 
 ## "2-3" for the 8th floor of a run (kitchen 2, floor 3); n counts from 1.

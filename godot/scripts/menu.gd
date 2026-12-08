@@ -561,7 +561,7 @@ func show_workbench() -> void:
 	var ready = "Ready for your next run: " + D.WEAPONS[Meta.craft].name if Meta.craft != "" else "Find a weapon in enough runs to build it. Your next run starts with it."
 	v.add_child(label(ready, 14, MINT if Meta.craft != "" else CREAM, 4))
 	v.add_child(label("★ %d stars  ·  %d Design Card%s" % [Meta.stars, Meta.design_cards, "" if Meta.design_cards == 1 else "s"], 18, MUSTARD, 6))
-	var keys = _weapon_order().filter(func(k): return not Meta._starters().has(k))
+	var keys = _weapon_order().filter(func(k): return not Meta._starters().has(k) and D.WEAPONS[k].tier != D.CURSED)   # a cursed weapon is never built
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
 	var grid = _weapon_grid(h)
 	_info_column(h)
@@ -631,8 +631,9 @@ func _codex_show(k: String) -> void:
 	if known:
 		var cost = D.shot_cost(k)
 		lines.append(["DMG %s%s   ·   DPS %d" % [str(roundi(d.dmg * D.NUM_X)), (" x%d" % d.count) if d.count > 1 else "", main.game.dps(d)], 14, CREAM])
-		lines.append(["COST  1 tip per shot" if d.has("tip") else ("ENERGY  free (a chef's starter)" if cost == 0 else "ENERGY  %d a second of fire" % roundi(D.ENERGY_PER_SEC[d.tier])), 14, Color("#9fe0ff")])
+		lines.append(["COST  1 tip per shot" if d.has("tip") or d.has("coin") else ("ENERGY  free (it fires itself)" if d.has("possessed") else "ENERGY  free (a chef's starter)" if cost == 0 else "ENERGY  %d a second of fire" % roundi(D.ENERGY_PER_SEC[d.tier])), 14, Color("#9fe0ff")])
 		lines.append([d.trait, 14, CREAM])
+		if d.has("curse"): lines.append(["CURSE  " + d.curse + " It never leaves you. Found only at the Altar of the Damned and in the Cursed Chest.", 13, rc])
 		lines.append(["Picked up %d time%s" % [Meta.codex[k], "" if int(Meta.codex[k]) == 1 else "s"], 12, MUSTARD])
 		if D.EVOLVE.has(k):   # its evolution: what fills it, what it gives and its boss finisher
 			var ev: Dictionary = D.EVOLVE[k]
