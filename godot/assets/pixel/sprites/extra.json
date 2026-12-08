@@ -2110,5 +2110,37 @@
   "oy": 8,
   "frames": 1,
   "fps": 6
+ },
+ "weapon_doughball": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_portal": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_doughball": {
+  "w": 28,
+  "h": 28,
+  "ox": 14,
+  "oy": 14,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_portal": {
+  "w": 22,
+  "h": 22,
+  "ox": 11,
+  "oy": 11,
+  "frames": 1,
+  "fps": 6
  }
 }

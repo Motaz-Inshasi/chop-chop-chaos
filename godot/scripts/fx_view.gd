@@ -52,6 +52,12 @@ func _draw() -> void:
 		var a: Vector2 = linked[i - 1].pos + Vector2(0, -linked[i - 1].r)
 		var c: Vector2 = linked[i].pos + Vector2(0, -linked[i].r)
 		draw_line(a, c, INK, 5); draw_line(a, c, Color("#ffd23d"), 3)
+	for gt in g.portals:   # Portal Waffles: a blue and an orange swirl
+		var pc: Color = Color("#4fc3ff") if gt.i == 0 else Color("#ff9a3c")
+		var fade: float = minf(1.0, gt.t)
+		Px.ellipse(self, gt.pos, 30, 30, Color(0.04, 0.04, 0.1, 0.7 * fade))
+		for k in 3: draw_arc(gt.pos, 28 - k * 7, g.t * (3 + k), g.t * (3 + k) + 4.2, 20, Color(pc.lightened(k * 0.2), fade), 3)
+		draw_arc(gt.pos, 32, 0, TAU, 32, Color(pc, fade), 3)
 	for b in g.pbul:
 		if b.kind == "puddle" or b.kind == "stink": continue   # drawn on the floor by EntityView
 		if b.kind == "lasso" and b.owner != null: _noodle(g.muzzle(b.owner), b.pos)
@@ -73,9 +79,11 @@ func _draw() -> void:
 		var sc = Vector2.ONE
 		if b.kind == "steam": sc = Vector2.ONE * (b.r / D.WEAPONS.pressure.r)
 		elif b.kind == "snowball": sc = Vector2.ONE * (b.r / D.WEAPONS.ice.r)
-		elif b.key == "skillet" or b.key == "sourdough" or b.key == "dynamo" or b.key == "dragonroll" or b.key == "ohio": sc = Vector2.ONE * (b.r / D.WEAPONS[b.key].r)   # a hotter streak, a fatter starter, a giant okra: a bigger glob
+		elif b.key == "skillet" or b.key == "sourdough" or b.key == "dynamo" or b.key == "dragonroll" or b.key == "ohio" or (b.key == "doughball" and b.kind == "wheel"): sc = Vector2.ONE * (b.r / D.WEAPONS[b.key].r)   # a hotter streak, a fatter starter, a giant okra: a bigger glob
 		if b.w.has("giant"): sc *= b.w.giant   # Crepe Shuriken's giant crepe
 		Art.draw(self, key, b.pos - Vector2(0, z), 0, up and b.vel.x < 0, rot, sc, Color(1.1, 1.45, 1.7) if b.kind == "snowball" else Color(1.6, 1.6, 1.6))
+		for k in b.stuck.size():   # Snowball Dough: the veggies rolled up in it
+			Px.circle(self, b.pos + Vector2.from_angle(b.rot + k * 2.4) * b.r * 0.62, 3.5, b.stuck[k])
 		if b.lag_until > g.t:   # Lag Spike Bagel: a loading wheel over the frozen bagel
 			for k in 8: Px.circle(self, b.pos + Vector2(0, -18) + Vector2.from_angle(k * TAU / 8) * 7, 1.6, Color(1, 1, 1, fposmod(k / 8.0 - g.t * 1.5, 1.0)))
 	for p in g.parts: _part(p, g.t)

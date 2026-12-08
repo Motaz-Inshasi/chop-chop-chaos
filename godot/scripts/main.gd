@@ -5103,6 +5103,68 @@ func _test_hook(args: Array) -> void:
 		print("CURSE bad=%s chest=%d" % [bad, from_chest])
 		get_tree().quit()
 		return
+	if "--legtest" in args:   # Snowball Dough and Portal Waffles; <dir> gets shots
+		var out: String = args[args.find("--legtest") + 1]
+		var bad = []
+		_start_run()
+		await _wait(0.6)
+		var g = game
+		var p = g.me
+		var home: Vector2 = p.pos
+		p.energy = 999.0; p.max_energy = 999.0
+		var said = func(tx: String): return g.texts.any(func(x): return x.txt.begins_with(tx))
+		var veg = func(at: Vector2, hp: float, tame: bool):
+			var v = _test_veg(at); v.tame = tame; v.hp = hp; v.max_hp = hp; v.stun_t = 999.0
+			return v
+		var arm = func(k: String):
+			g.enemies.clear(); g.pbul.clear(); g.ebul.clear(); g.texts.clear(); g.portals.clear(); p.pos = home; p.aim = 0.0
+			p.weapons = [k]; p.wi = 0; p.fire_cd = 0.0; g.hitstop = 0.0
+		var fired = func(k: String):
+			p.fire_cd = 0.0; p.aim = 0.0; g.fire_weapon(p)
+			return g.pbul.filter(func(q): return q.key == k)
+		# Snowball Dough: three veggies in its way stick to it, it grows, and bursts at the wall
+		arm.call("doughball")
+		var row = []
+		for k in 3: row.append(veg.call(home + Vector2(90 + 60 * k, -18), 0.2, true))
+		var ball = fired.call("doughball")[0]
+		var biggest = 0.0
+		for f in 400:
+			biggest = maxf(biggest, ball.r)
+			if not g.pbul.has(ball): break
+			if f == 40: _grab().save_png(out + "/leg_dough.png")
+			await get_tree().process_frame
+		if ball.stuck.size() != 3 or biggest < ball.r0 * 1.5 or not said.call("DOUGH BOMB x3") or row.any(func(v): return not v.dead): bad.append("dough: %d stuck, r %.1f -> %.1f" % [ball.stuck.size(), ball.r0, biggest])
+		# Portal Waffles: two shots open a blue and an orange portal...
+		arm.call("portal")
+		fired.call("portal")
+		await _wait(0.6)
+		p.aim = PI / 2; p.fire_cd = 0.0; g.fire_weapon(p)
+		await _wait(0.6)
+		var gs: Array = g._gates(p)
+		if gs.size() != 2 or gs[0].i == gs[1].i: bad.append("portal: %d portals" % gs.size())
+		else:
+			# ...a shot into one comes out of the other, twice
+			g.pbul.clear()
+			var b = Game.Bullet.new(); b.w = D.WEAPONS.ketchup; b.dmg = 1.0; b.owner = p; b.key = "ketchup"; b.life = 1.0
+			b.vel = Vector2.RIGHT * 300.0; b.pos = gs[0].pos - Vector2(4, 0)
+			g.pbul.append(b); g.hitstop = 0.0
+			var outs = []
+			for f in 10:
+				await get_tree().process_frame
+				outs = g.pbul.filter(func(q): return q.ported)
+				if outs.size(): break
+			if outs.size() != 2 or outs.any(func(q): return q.pos.distance_to(gs[1].pos) > 80): bad.append("portal: %d shots came out" % outs.size())
+			# ...and a veggie that walks in comes out the other side
+			var wv = veg.call(gs[0].pos, 1e5, false)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			if wv.pos.distance_to(gs[1].pos) > 40: bad.append("portal: the veggie didn't come through")
+			p.weapons = ["ketchup"]; p.fire_cd = 0.0; p.aim = (gs[0].pos - p.pos).angle()
+			await _wait(0.1)
+			_grab().save_png(out + "/leg_portal.png")
+		print("LEG bad=%s" % [bad])
+		get_tree().quit()
+		return
 	if "--storetest" in args:   # finds by rarity before the workbench builds, Design Cards skip them, the Phoenix Heart revives once a run; <dir> gets shots
 		var out: String = args[args.find("--storetest") + 1]
 		var bad = []

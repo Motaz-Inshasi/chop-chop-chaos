@@ -217,6 +217,7 @@ class Enemy:
 	var spoil_tick = 0.0
 	var spoil_jump = 0.0
 	var spoil_owner = null
+	var port_cd = 0.0    # Portal Waffles: just came through a portal
 	var home = Vector2()   # a Kraken tentacle's root (it never moves off it)
 	var fear_from = Vector2()
 	var boil_n = 0       # Reduction Sauce: hits toward boiling down
@@ -252,6 +253,9 @@ class Bullet:
 	var mate = null   # String Cheese Bolas: the other ball on the string
 	var cut = null    # ...and, on the lead ball only, the veggies the string already cut
 	var lag_until = 0.0   # Lag Spike Bagel: hangs in the air until then
+	var stuck = []        # Snowball Dough: the colours of the veggies rolled up in it
+	var gate = false      # Portal Waffles: this shot opens a portal where it stops
+	var ported = false    # ...already came through a portal (once only)
 
 var rng = RandomNumberGenerator.new()
 var guest = false
@@ -627,6 +631,7 @@ func _spread_team(side: Vector2) -> void:
 ## `moved`: the door `who` (default me) left the last room by. Down a corridor everyone carries on in the new room's
 ## coordinates (one room's stride over), so nothing jumps; otherwise the chef walks in through the door.
 func enter_room(r: World.Room, moved: String, who: Player = null) -> void:
+	portals.clear()
 	room = r; r.visited = true; r.seen = true
 	for d in r.doors:
 		if d != r.secret: r.doors[d].seen = true   # the secret room stays off the map until its wall breaks
@@ -1512,6 +1517,8 @@ func fire_weapon(p: Player, page := "") -> void:
 					float_text(p.pos + Vector2(0, -90), "LAG!", Color("#c8d0da"), 0.7, 18)
 				b.lag_until = p.lag_t
 			if w.has("ohio"): _ohio_shot(p, b, w)
+			if w.has("portal") and _gates(p).size() + pbul.filter(func(q): return q.gate and q.owner == p).size() < 2:   # a portal is missing: this one opens it
+				b.gate = true; b.ported = true; b.life = w.portal.place
 			if w.has("bola"):   # String Cheese Bolas: a second ball, flying apart from the first (fully apart after 0.25 s)
 				var side: Vector2 = Vector2.from_angle(a + PI / 2) * w.bola.w / 0.5
 				var m = Bullet.new()
@@ -2613,6 +2620,84 @@ func choose_recipe(id: String) -> void:
 	room.hatch = {"x": cl.x if cl else (D.CX + 0.5) * T, "y": cl.y if cl else (D.CY + 0.5) * T, "t": 0.0, "used": false}
 	save_run()
 
+# ================================================================ Snowball Dough and Portal Waffles (the user picked these two legendaries)
+## Snowball Dough: every veggie the ball chops sticks to it; it grows and hits harder.
+func _snow_eat(b: Bullet, e: Enemy) -> void:
+	var s: Dictionary = b.w.snow
+	if b.stuck.size() >= s.max: return
+	b.stuck.append(Color(D.ENEMY.get(e.type, {}).get("body", "#c84a3a")))
+	b.r = b.r0 * (1.0 + s.grow * b.stuck.size()); b.dmg *= 1.0 + s.dmg
+	float_text(b.pos + Vector2(0, -b.r - 26), "+1", Color("#f2dcaa"), 0.6, 14); sfx("pop")
+
+## ...and where it stops it bursts: a blast as big as what it rolled up, the stuck veggies flying out as seeds.
+func _snow_burst(b: Bullet) -> void:
+	var s: Dictionary = b.w.snow
+	var n: int = b.stuck.size()
+	explode_at(b.pos, s.burst_r + s.per_r * n, (s.burst_dmg + s.per * n) * b.dmg_mul, Color("#f2dcaa"), b.owner)
+	if n == 0: return
+	float_text(b.pos + Vector2(0, -60), "DOUGH BOMB x%d!" % n, Color("#f2dcaa"), 1.1, 20 + n)
+	for k in n * s.seeds:
+		var nb = Bullet.new()
+		var a: float = k * TAU / (n * s.seeds) + rng.randf() * 0.3
+		nb.pos = b.pos; nb.vel = Vector2.from_angle(a) * 460.0; nb.r = 5.0; nb.r0 = 5.0; nb.dmg = s.seed_dmg * b.dmg_mul; nb.dmg_mul = b.dmg_mul
+		nb.life = 0.6; nb.kind = "pea"; nb.key = "doughball"; nb.w = {"col": b.w.col}; nb.col = b.stuck[k % n]; nb.owner = b.owner; nb.ported = true
+		pbul.append(nb)
+
+func _gates(p) -> Array:
+	return portals.filter(func(q): return q.owner == p)
+
+## Portal Waffles: a placing shot opens a portal where it stops (blue first, then orange).
+func _gate_open(b: Bullet) -> void:
+	var mine: Array = _gates(b.owner)
+	if mine.size() >= 2: return
+	var i: int = 1 if mine.size() == 1 and mine[0].i == 0 else 0
+	var at: Vector2 = b.pos - b.vel.normalized() * 22.0
+	portals.append({"pos": at, "owner": b.owner, "i": i, "t": b.w.portal.t})
+	sfx("zap"); float_text(at + Vector2(0, -46), "PORTAL!", Color("#4fc3ff") if i == 0 else Color("#ff9a3c"), 0.8, 16)
+
+func _clone_shot(b: Bullet) -> Bullet:
+	var nb = Bullet.new()
+	for f in ["pos", "vel", "r", "r0", "dmg", "dmg_mul", "life", "kind", "key", "col", "w", "pierce", "bounce", "rot", "spin", "age", "owner", "split", "pup", "ported", "lag_until"]: nb.set(f, b.get(f))
+	nb.hits = b.hits.duplicate()
+	return nb
+
+## A chef's shot (any weapon) flying into one of its portals comes out of the other, twice.
+func _portal_pass(b: Bullet) -> void:
+	if not b.owner is Player or b.vel == Vector2.ZERO or b.ret or b.kind in ["puddle", "stink", "whip", "thrust"] or b.w.has("orbit") or b.w.has("lob"): return
+	var mine: Array = _gates(b.owner)
+	if mine.size() < 2: return
+	var pr: float = D.WEAPONS.portal.portal.r
+	for k in 2:
+		if b.pos.distance_to(mine[k].pos) < pr:
+			var out: Dictionary = mine[1 - k]
+			b.ported = true
+			b.pos = out.pos + b.vel.normalized() * (pr + 6.0)
+			var nb: Bullet = _clone_shot(b)
+			var sp: float = D.WEAPONS.portal.portal.spread
+			b.vel = b.vel.rotated(-sp); nb.vel = nb.vel.rotated(sp)
+			pbul.append(nb)
+			add_part({"pos": out.pos, "type": "ring", "size": pr * 1.4, "life": 0.25, "col": Color("#4fc3ff") if out.i == 0 else Color("#ff9a3c")})
+			return
+
+## Each frame: portals wear off, and a veggie that walks into one comes out of the other.
+func _portals_tick(dt: float) -> void:
+	for i in range(portals.size() - 1, -1, -1):
+		portals[i].t -= dt
+		if portals[i].t <= 0: portals.remove_at(i)
+	if portals.size() < 2: return
+	var pr: float = D.WEAPONS.portal.portal.r
+	for e in enemies:
+		e.port_cd -= dt
+		if e.dead or e.tame or e.state == "spawn" or e.type == "cone" or e.port_cd > 0: continue
+		for gt in portals:
+			if e.pos.distance_to(gt.pos) >= pr: continue
+			var other: Array = portals.filter(func(q): return q.owner == gt.owner and q != gt)
+			if other.is_empty(): break
+			puff(e.pos + Vector2(0, -e.r), Color("#4fc3ff") if gt.i == 0 else Color("#ff9a3c"), 1.0)
+			e.pos = other[0].pos; e.port_cd = 1.2; e.kb = Vector2.ZERO
+			puff(e.pos + Vector2(0, -e.r), Color("#4fc3ff") if other[0].i == 0 else Color("#ff9a3c"), 1.0)
+			break
+
 # ================================================================ cursed weapons (user: "a new rarity, Cursed: you pay something for something", and "the curse never goes away")
 func is_cursed(k: String) -> bool:
 	return D.WEAPONS.get(k, {}).get("tier", 0) == D.CURSED
@@ -2699,6 +2784,7 @@ func _spoil_spread(e: Enemy) -> void:
 
 # ================================================================ meme weapons (user: "meme weapons")
 ## A veggie chopped while a meme weapon was in hand: Stonks climbs, Aura farms, Ohio charges its evolution.
+var portals = []   # Portal Waffles: {pos, owner, i (0 blue, 1 orange), t}
 var aura_busy = false   # the MAX AURA blast's own kills farm nothing (no blast chains)
 func _meme_kill(e: Enemy, p: Player) -> void:
 	var at: Vector2 = e.pos + Vector2(0, -e.r * 2 - 34)
@@ -2800,7 +2886,7 @@ func _fin_ohio(p) -> void:
 # ================================================================ bullets
 # A plain shot flies on until a wall, a prop or a veggie stops it (user: shots vanished mid-air); these keep their
 # written life because their range is how they work (flames, lobs, boomerangs, orbiters, mines, splitters...).
-const SHOT_KEEP_LIFE = ["lob", "orbit", "vortex", "drag", "mine", "boomerang", "split", "hop", "melee", "beam", "bola", "vac", "flail", "guard"]
+const SHOT_KEEP_LIFE = ["portal", "lob", "orbit", "vortex", "drag", "mine", "boomerang", "split", "hop", "melee", "beam", "bola", "vac", "flail", "guard"]
 const SHOT_SHORT_KINDS = ["flame", "steam", "lasso", "puddle", "stink", "whip", "thrust"]
 const SHOT_MAX_AGE = 6.0   # a shot that never finds a wall (homing round and round) still ends
 
@@ -2811,6 +2897,7 @@ func _flies_on(b: Bullet, w: Dictionary) -> bool:
 	return true
 
 func update_pbullets(dt: float) -> void:
+	_portals_tick(dt)
 	for i in range(pbul.size() - 1, -1, -1):
 		if i >= pbul.size(): continue
 		var b: Bullet = pbul[i]
@@ -2864,6 +2951,7 @@ func update_pbullets(dt: float) -> void:
 			if b.lag_until <= t: b.lag_until = 0.0; b.vel *= w.lag.mul   # ...and off it goes, faster
 		var o = b.pos
 		b.pos += b.vel * dt; b.rot += dt * (14.0 if b.kind == "wheel" else 10.0)
+		if not b.ported and portals.size() >= 2: _portal_pass(b)
 		if w.has("wave"): b.pos += b.vel.orthogonal().normalized() * cos(b.age * w.wave.f) * w.wave.a * w.wave.f * dt
 		if b.mate != null:   # String Cheese Bolas: once far enough apart the balls fly on side by side; the string cuts what it crosses
 			if b.pos.distance_to(b.mate.pos) >= w.bola.w: b.vel = (b.vel + b.mate.vel) / 2; b.mate.vel = b.vel
@@ -3646,6 +3734,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	if w.has("pull") and b.owner != null and tg.type != "cone":
 		var dv: Vector2 = b.owner.pos - tg.pos
 		tg.kb = dv.normalized() * clampf(dv.length() - 56, 0, 300) * 10   # knockback decays at 10/s, so this lands ~56 px from the chef
+	if w.has("snow") and tg.dead: _snow_eat(b, tg)
 	if tg.dead: return
 	if w.has("cry"):   # Emotional Damage Onion: it bursts into stinging tears, and slows down
 		if tg.cry_t <= 0: float_text(tg.pos + Vector2(0, -tg.r * 2 - 30), "EMOTIONAL DAMAGE!", Color("#9fd8ff"), 0.9, 16)
@@ -4010,6 +4099,8 @@ func _ricochet(b: Bullet) -> void:
 
 func _bullet_end(b: Bullet) -> void:
 	var w = b.w
+	if w.has("snow"): _snow_burst(b)
+	if b.gate and b.owner != null: _gate_open(b)
 	if w.has("lob"): _lob_land(b)
 	if w.has("hop"): _toast_hop(b)
 	if w.has("puddle"):   # Squid Ink Pistol: a puddle that slows and stings veggies standing in it (drawn on the floor)

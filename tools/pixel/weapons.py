@@ -639,6 +639,25 @@ def peeler():
     p.line([(5, 9), (17, 9)], "#6a8a4a").dot(19, 6, "#ffffff").dot(33, 14, "#8cff3a")
     return p.im
 
+def doughball():
+    """Snowball Dough: a rolling pin on a stock, a fat ball of dough loaded on its end."""
+    p = Px(38, 20)
+    grip(p, 7, "#5a3a22")
+    p.rect(3, 8, 20, 12, "#c8945a").rect(1, 9, 3, 11, "#8a5a32").ell(19, 2, 36, 18, "#f2dcaa")
+    p.outline()
+    p.line([(4, 9), (19, 9)], "#e8b87a").line([(22, 5), (27, 3)], "#fff4d8").dot(30, 12, "#d8b880").dot(25, 14, "#d8b880").dot(31, 7, "#e0c890")
+    return p.im
+
+def portal():
+    """Portal Waffles: a waffle iron gun, one blue and one orange waffle glowing in its jaws."""
+    p = Px(38, 20)
+    grip(p, 7, "#2a2a32")
+    p.rect(4, 6, 18, 14, "#5a5a66").rect(18, 3, 35, 9, "#4fc3ff").rect(18, 11, 35, 17, "#ff9a3c")
+    p.outline()
+    for x in (21, 25, 29, 33): p.line([(x, 4), (x, 8)], "#2a8ac8").line([(x, 12), (x, 16)], "#c86a1a")
+    p.line([(5, 7), (17, 7)], "#8a8a96").dot(8, 10, "#4fc3ff").dot(12, 10, "#ff9a3c")
+    return p.im
+
 def star(cx, cy, ro, ri, n=5):
     import math
     return [(cx + (ro if i % 2 == 0 else ri) * math.cos(-math.pi / 2 + i * math.pi / n), cy + (ro if i % 2 == 0 else ri) * math.sin(-math.pi / 2 + i * math.pi / n)) for i in range(2 * n)]
@@ -734,6 +753,8 @@ SHOTS = {
     "coinop": lambda: shot(16, 16, lambda p: (p.ell(1, 1, 14, 14, "#ffcf3a"), p.outline(), p.ell(4, 4, 11, 11, "#e8a82a"), p.line([(7, 5), (8, 5)], "#fff4b0"), p.line([(6, 7), (9, 7)], "#fff4b0"), p.line([(7, 10), (9, 10)], "#fff4b0"), p.dot(3, 4, "#ffffff"))),
     "spoil": lambda: shot(9, 9, lambda p: (p.ell(1, 1, 7, 7, "#e8f0d0"), p.outline(), p.dot(5, 5, "#8cff3a"), p.dot(3, 2, "#ffffff"))),
     "lantern": lambda: shot(13, 13, lambda p: (p.ell(1, 1, 11, 11, "#7a5cff"), p.outline(), p.ell(4, 4, 8, 8, "#1a0a3a"), p.dot(3, 3, "#e0d0ff"))),
+    "doughball": lambda: shot(14, 14, lambda p: (p.ell(1, 1, 12, 12, "#f2dcaa"), p.outline(), p.ell(3, 3, 6, 6, "#fff4d8"), p.dot(9, 9, "#d8b880"), p.dot(5, 10, "#d8b880"), p.dot(10, 4, "#e0c890"))),
+    "portal": lambda: shot(11, 11, lambda p: (p.rect(1, 1, 9, 9, "#f0b050"), p.outline(), p.line([(3, 1), (3, 9)], "#c8842a"), p.line([(6, 1), (6, 9)], "#c8842a"), p.line([(1, 3), (9, 3)], "#c8842a"), p.line([(1, 6), (9, 6)], "#c8842a"), p.dot(2, 2, "#fff0c0"))),
     "peeler": lambda: shot(11, 8, lambda p: (p.poly([(1, 5), (4, 2), (8, 1), (10, 3), (7, 3), (4, 6)], "#9be86a"), p.outline(), p.dot(6, 2, "#e0ffc8"))),
 }
 GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, "onigiri": onigiri, "takoyaki": takoyaki,
@@ -747,7 +768,7 @@ GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, 
         "stinkbomb": stinkbomb, "cutter": cutter, "saucepan": saucepan, "dynamo": dynamo, "boiler": boiler, "reduction": reduction,
         "cutout": cutout_box, "juicer": juicer,
         "stonks": stonks, "bonk": bonk, "aura": aura, "sadonion": sadonion, "skillissue": skillissue, "rizz": rizz, "lag": lag, "ohio": ohio,
-        "hook": hook, "coinop": coinop, "spoil": spoil, "lantern": lantern, "peeler": peeler}
+        "hook": hook, "coinop": coinop, "spoil": spoil, "lantern": lantern, "peeler": peeler, "doughball": doughball, "portal": portal}
 
 if __name__ == "__main__":
     path = os.path.join(OUT, "extra.json")
