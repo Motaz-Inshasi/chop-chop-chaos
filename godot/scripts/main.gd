@@ -4932,7 +4932,7 @@ func _test_hook(args: Array) -> void:
 			var v0: float = lg.vel.length()
 			await _wait(0.45)
 			if lg.pos.distance_to(q1) < 5.0 or lg.vel.length() < v0 * D.WEAPONS.lag.lag.mul * 0.95: bad.append("lag: never let go (%.0f -> %.0f)" % [v0, lg.vel.length()])
-		# Only In Ohio Okra: one weird twist a shot (evolved: two, and flips, warps, seeds)
+		# Only In Ohio Okra: one law a room for every okra (evolved: two, and flips, warps, seeds)
 		arm.call("ohio")
 		var twists = func():
 			var b = shot.call("ohio", home); b.bounce = 0; b.pierce = 0
@@ -4943,18 +4943,28 @@ func _test_hook(args: Array) -> void:
 			for key in ["boomerang", "homing", "explode", "split", "odd"]:
 				if b.w.has(key) and not D.WEAPONS.ohio.has(key): n += b.w[key].size() if key == "odd" else 1
 			return [n, b.w.get("odd", [])]
-		p.evolved.clear()
-		for k in 40:
+		p.evolved.clear(); p.ohio_rule = []
+		g._ohio_roll(p)
+		var law: Array = p.ohio_rule.duplicate()
+		for k in 10:
 			var tw = twists.call()
 			if tw[0] != 1: bad.append("ohio: %d twists on a shot" % tw[0]); break
+		if p.ohio_rule != law: bad.append("ohio: the law changed inside one room")
+		if g.toast == null or not str(g.toast.title).begins_with("OHIO LAW"): bad.append("ohio: the law wasn't shown")
+		for k in 20:
+			var was: Array = p.ohio_rule.duplicate()
+			g._ohio_roll(p)
+			if p.ohio_rule == was: bad.append("ohio: the same law two rooms running"); break
 		p.evolved = {"ohio": true}
 		var odds = {}
-		for k in 80:
+		for k in 60:
+			g._ohio_roll(p)
 			var tw = twists.call()
 			if tw[0] != 2: bad.append("evolved ohio: %d twists on a shot" % tw[0]); break
 			for o in tw[1]: odds[o] = true
 		for o in ["flip", "warp", "seeds"]:
 			if not odds.has(o): bad.append("evolved ohio: never a %s" % o)
+		p.evolved.clear(); p.ohio_rule = []
 		var odd_shot = func(odd: String, at: Vector2):
 			var b = shot.call("ohio", at); b.w = D.WEAPONS.ohio.merged({"odd": [odd]}, true)
 			return b
@@ -5186,32 +5196,50 @@ func _test_hook(args: Array) -> void:
 			return g.pbul[0]
 		var hit = func(b, v):
 			b.pos = v.pos; g._bullet_hit(b, v, false)
-		# Fusion Cuisine Wok: fire, ice, lightning in turn; two different ones react
+		# Fusion Cuisine Wok: a slow wok toss of fire, ice, lightning in turn; each leaves a pool, a different one on it reacts
 		arm.call("fusion"); p.fuse_i = 0
 		var keys = []
 		for k in 3: keys.append(fired.call().key)
 		if keys != ["fusion_fire", "fusion_ice", "fusion_zap"]: bad.append("fusion: shots %s" % [keys])
+		if not D.WEAPONS.fusion.has("lob") or D.WEAPONS.fusion.rate > 1.5: bad.append("fusion: still a rapid gun")
+		var spot: Vector2 = home + Vector2(200, 0)
+		var pools = func(): return g.pbul.filter(func(q): return q.key == "fusion_pool" and q.life > 0)
+		var land = func(i: int):
+			p.fuse_i = i; p.fire_cd = 0.0; p.aim = 0.0; var n0: int = g.pbul.size(); g.fire_weapon(p)
+			var b = g.pbul[n0]; g.pbul.erase(b)
+			b.pos = spot - Vector2(0, 14); g._bullet_end(b)
 		var pairs = {"STEAM BLAST": [0, 1], "SHATTER": [1, 2], "OVERLOAD": [0, 2]}
 		for rx in pairs:
-			g.enemies.clear(); g.texts.clear()
-			var tv = veg.call(home + Vector2(160, -18), 1e5)
-			var nv = veg.call(home + Vector2(160, 50), 1e5)
-			p.fuse_i = pairs[rx][0]; var b1 = fired.call(); hit.call(b1, tv)
-			var h1: float = tv.hp
-			p.fuse_i = pairs[rx][1]; var b2 = fired.call(); hit.call(b2, tv)
+			g.enemies.clear(); g.pbul.clear(); g.texts.clear()
+			var tv = veg.call(spot + Vector2(10, 0), 1e5)
+			land.call(pairs[rx][0])
+			if pools.call().size() != 1 or pools.call()[0].w.pool_el != g.FUSE_EL[pairs[rx][0]]: bad.append("fusion: no %s pool" % g.FUSE_EL[pairs[rx][0]])
+			var h0: float = tv.hp
+			land.call(pairs[rx][1])
 			if not said.call(rx): bad.append("fusion: no %s" % rx)
-			if rx == "SHATTER" and h1 - tv.hp < b2.dmg * 2.9: bad.append("fusion: shatter took %.1f" % (h1 - tv.hp))
-			if rx != "SHATTER" and nv.hp >= nv.max_hp: bad.append("fusion: %s didn't reach the veggie next to it" % rx)
+			if pools.call().size() != 0: bad.append("fusion: %s left a pool" % rx)
+			if h0 - tv.hp < 5.0: bad.append("fusion: %s did %.1f" % [rx, h0 - tv.hp])
+		g.pbul.clear(); g.texts.clear(); land.call(0); land.call(0)
+		if said.call("STEAM") or said.call("SHATTER") or said.call("OVERLOAD"): bad.append("fusion: the same element reacted")
 		if g.evo_charge(p, "fusion") <= 0.0: bad.append("fusion: reactions didn't feed its evolution")
-		p.evolved = {"fusion": true}; g.enemies.clear(); g.texts.clear()
-		var ev = veg.call(home + Vector2(160, -18), 1e5)
-		p.fuse_i = 0; var e1 = fired.call()
-		if e1.w.elems.size() != 2: bad.append("evolved fusion: %d elements a shot" % e1.w.elems.size())
-		hit.call(e1, ev)
-		if not said.call("STEAM BLAST"): bad.append("evolved fusion: one shot didn't react")
-		p.fuse_i = 2; hit.call(fired.call(), ev); g.texts.clear()
-		p.fuse_i = 0; ev.elems = {"zap": g.t}; hit.call(fired.call(), ev)
-		if not said.call("FUSION"): bad.append("evolved fusion: all three made no FUSION")
+		g.pbul.clear(); g.texts.clear(); g.enemies.clear()
+		veg.call(spot + Vector2(10, 0), 1e5)
+		g.fire_weapon(p)
+		for k in 60:
+			await get_tree().process_frame
+			g.hitstop = 0.0
+			if pools.call().size() > 0: break
+		if pools.call().size() == 0: bad.append("fusion: a real toss left no pool")
+		_grab().save_png(out + "/myth_wok_pool.png")
+		p.evolved = {"fusion": true}; g.enemies.clear(); g.pbul.clear(); g.texts.clear()
+		var ev = veg.call(spot + Vector2(10, 0), 1e5)
+		land.call(0)
+		if not said.call("STEAM BLAST"): bad.append("evolved fusion: a wok didn't react on its own")
+		if pools.call().size() != 1 or pools.call()[0].w.pool_el != "fire": bad.append("evolved fusion: no fire pool after")
+		g.texts.clear(); land.call(1)
+		if not said.call("FUSION"): bad.append("evolved fusion: the third on its pool made no FUSION")
+		await _wait(0.15)
+		_grab().save_png(out + "/myth_wok_fusion.png")
 		# Protein Shaker: 100 hits make you SWOLE: untouchable, and the shots are punches that fling veggies
 		arm.call("protein"); p.gains = 0.0; p.swole_t = 0.0
 		var pv = veg.call(home + Vector2(300, -18), 1e5)

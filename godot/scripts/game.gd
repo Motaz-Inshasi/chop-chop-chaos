@@ -104,6 +104,8 @@ class Player:
 	var fire_forced = false # the Peeler held fire down by itself
 	var curse_said = -9.0
 	var fuse_i = 0       # Fusion Cuisine Wok: the next element
+	var ohio_rule = []   # Only In Ohio Okra: this room's law (evolved: two)...
+	var ohio_room = null # ...and the room it was made for
 	var gains = 0.0      # Protein Shaker: toward SWOLE...
 	var swole_t = 0.0    # ...and SWOLE (bigger, untouchable, punching)
 	var soup_t = 0.0     # time stood in Golden Ladle soup toward the next half heart
@@ -221,7 +223,6 @@ class Enemy:
 	var spoil_jump = 0.0
 	var spoil_owner = null
 	var port_cd = 0.0    # Portal Waffles: just came through a portal
-	var elems = {}       # Fusion Cuisine Wok: element -> when it landed
 	var home = Vector2()   # a Kraken tentacle's root (it never moves off it)
 	var fear_from = Vector2()
 	var boil_n = 0       # Reduction Sauce: hits toward boiling down
@@ -642,6 +643,8 @@ func enter_room(r: World.Room, moved: String, who: Player = null) -> void:
 	var pups = turrets.filter(func(q): return q.get("kind", "") == "puppet" and q.t > 0 and q.owner.evolved.has("puppet"))
 	enemies.clear(); pbul.clear(); ebul.clear(); mortars.clear(); hazards.clear(); turrets.clear(); strikes.clear(); icicles.clear(); vents.clear(); hazard_t = 2.0; ramp.clear(); fin_drops.clear(); fin_fx.clear()
 	for q in players: q.hist.clear(); q.ghosts.clear(); q.ghost_hit.clear()   # Yesterday's Special: yesterday was another room
+	for q in players:
+		if carries(q, "ohio"): _ohio_roll(q)   # Only In Ohio Okra: a new law every room
 	var shift = Vector2(World.DIRS[moved]) * World.stride() if moved != "" else Vector2.ZERO
 	var w: Player = who if who else me
 	if moved != "" and World.box_free(r, w.pos - shift, w.r, D.FOOT_RY):
@@ -2639,37 +2642,62 @@ func _fuse_shot(p: Player, b: Bullet) -> void:
 	p.fuse_i += 1
 	b.w = b.w.merged({"elems": els}, true); b.key = "fusion_" + els[0]; b.col = Color(FUSE_COL[els[0]])
 
-## Two different elements on one veggie (within fusion.t) react; evolved, all three make a FUSION.
-func _fuse_hit(b: Bullet, e: Enemy) -> void:
+## It lands: a different element waiting in a pool there reacts with it (the pool is used up); else it leaves its own
+## pool. Evolved, its own two elements react as it lands, it leaves a pool of the first, and the third on a pool is a FUSION.
+func _fuse_land(b: Bullet) -> void:
 	var f: Dictionary = D.WEAPONS.fusion.fusion
 	var p = b.owner
+	var c: Vector2 = b.pos + Vector2(0, 14)   # from shot height down to the floor
 	var els: Array = b.w.elems
-	if "fire" in els: e.burn_t = maxf(e.burn_t, 2.0); e.burn_dps = maxf(e.burn_dps, f.burn * b.dmg_mul)
-	if "ice" in els: e.slow_t = maxf(e.slow_t, 2.0)
-	var have = {}
-	for k in e.elems:
-		if t - e.elems[k] < f.t: have[k] = true
-	for k in els: have[k] = true
+	var best = null
+	var bd: float = f.pool.r * 1.6
+	for q in pbul:
+		if q.key != "fusion_pool" or q.life <= 0 or els.has(q.w.pool_el): continue
+		if q.pos.distance_to(c) < bd: bd = q.pos.distance_to(c); best = q
 	var react = ""
-	if have.size() == 3 and evolved(p, "fusion"): react = "FUSION"
-	elif have.has("fire") and have.has("ice"): react = "STEAM BLAST"
-	elif have.has("ice") and have.has("zap"): react = "SHATTER"
-	elif have.has("fire") and have.has("zap"): react = "OVERLOAD"
-	if react == "":
-		for k in els: e.elems[k] = t
-		return
-	e.elems.clear()
+	if best != null:
+		best.life = 0.0
+		react = "FUSION" if els.size() == 2 else _fuse_pair(els[0], best.w.pool_el)
+	elif els.size() == 2: react = _fuse_pair(els[0], els[1])
+	if react != "": _fuse_react(p, react, c, b.dmg_mul)
+	if react == "" or (els.size() == 2 and react != "FUSION"): _fuse_pool(b, els[0], c)
+
+func _fuse_pair(a: String, b: String) -> String:
+	if (a == "fire" or b == "fire") and (a == "ice" or b == "ice"): return "STEAM BLAST"
+	if (a == "ice" or b == "ice") and (a == "zap" or b == "zap"): return "SHATTER"
+	return "OVERLOAD"
+
+func _fuse_pool(b: Bullet, el: String, c: Vector2) -> void:
+	var pd: Dictionary = D.WEAPONS.fusion.fusion.pool
+	var nb = Bullet.new()
+	nb.pos = c; nb.vel = Vector2.ZERO; nb.r = pd.r; nb.r0 = pd.r
+	nb.dmg = pd.dps * pd.repeat * b.dmg_mul; nb.dmg_mul = b.dmg_mul; nb.life = pd.t; nb.kind = "puddle"; nb.key = "fusion_pool"
+	nb.col = Color(FUSE_COL[el]); nb.pierce = 999; nb.owner = b.owner
+	nb.w = {"col": FUSE_COL[el], "repeat": pd.repeat, "pool_el": el}
+	if el == "ice": nb.w.slow = pd.slow
+	if el == "fire": nb.w.burn = {"t": 2.0, "dps": pd.burn}
+	pbul.append(nb)
+	juice(c, nb.col, 8, 0.9)
+
+func _fuse_react(p, react: String, c: Vector2, dmul: float) -> void:
+	var f: Dictionary = D.WEAPONS.fusion.fusion
 	evo_add(p, "fusion", 1.0)
-	var c: Vector2 = e.pos + Vector2(0, -e.r)
+	var col = Color("#ffffff")
 	match react:
 		"FUSION":
-			explode_at(c, f.fuse.r, f.fuse.dmg * b.dmg_mul, Color("#ffffff"), p); add_shake(8); white_flash = maxf(white_flash, 0.25)
-		"STEAM BLAST": explode_at(c, f.steam.r, f.steam.dmg * b.dmg_mul, Color("#e8f4ff"), p)
+			explode_at(c, f.fuse.r, f.fuse.dmg * dmul, col, p); add_shake(8); white_flash = maxf(white_flash, 0.25)
+		"STEAM BLAST":
+			col = Color("#e8f4ff"); explode_at(c, f.steam.r, f.steam.dmg * dmul, col, p)
+			for i in 10: puff(c + Vector2(rng.randf_range(-f.steam.r, f.steam.r) * 0.6, rng.randf_range(-40, 10)), col, 1.6)
 		"SHATTER":
-			if not e.dead: damage_enemy(e, b.dmg * (f.shatter - 1.0), Vector2.ZERO, true, p)
-			for i in 10: add_part({"pos": c, "vel": Vector2.from_angle(i * TAU / 10) * rng.randf_range(140, 260), "type": "star", "size": 4.0, "life": 0.4, "col": Color("#9ff0ff"), "drag": 2.0})
-		"OVERLOAD": _chain_zap(e, false, f.overload.dmg * b.dmg_mul, f.overload.n, f.overload.r, p)
-	float_text(c + Vector2(0, -e.r - 34), react + "!", Color("#ffffff") if react == "FUSION" else Color(FUSE_COL["zap" if react == "OVERLOAD" else ("ice" if react == "SHATTER" else "fire")]).lightened(0.2), 1.0, 22 if react == "FUSION" else 18)
+			col = Color(FUSE_COL.ice); explode_at(c, f.shatter.r, f.shatter.dmg * dmul, col, p, f.shatter.stun); sfx("glass")
+			for i in 14: add_part({"pos": c + Vector2(0, -20), "vel": Vector2.from_angle(i * TAU / 14) * rng.randf_range(180, 320), "type": "star", "size": 5.0, "life": 0.45, "col": col, "drag": 2.0})
+		"OVERLOAD":
+			col = Color(FUSE_COL.zap); explode_at(c, 70.0, f.overload.dmg * dmul, col, p, 0.0, false); sfx("zap")
+			var near = enemies.filter(func(e): return not e.dead and e.state != "spawn" and e.pos.distance_to(c) < f.pool.r * 1.5)
+			for e in near.slice(0, 3): _chain_zap(e, false, f.overload.dmg * dmul, f.overload.n, f.overload.r, p)
+			if boss_hittable() and boss.pos.distance_to(c) < f.pool.r * 1.5 + boss.r: _chain_zap(boss, true, f.overload.dmg * dmul, f.overload.n, f.overload.r, p)
+	float_text(c + Vector2(0, -70), react + "!", col.lightened(0.2) if react != "FUSION" else col, 1.1, 26 if react == "FUSION" else 22)
 
 ## FUSION OVERDRIVE: the boss frozen solid for 4 s while fire, ice and lightning rain on it.
 func _fin_fusion(p) -> void:
@@ -2924,13 +2952,22 @@ func _skill_issue(p: Player, src: Vector2) -> void:
 		Bosses.damage(self, dmg, true, false, p)
 		float_text(boss.pos + Vector2(0, -boss.r * 2.6), "SKILL ISSUE", Color("#ff8a7a"), 1.0, 20)
 
-## Only In Ohio Okra: each shot gets one weird twist from w.ohio.odd (evolved: two, and three more kinds).
-func _ohio_shot(p: Player, b: Bullet, w: Dictionary) -> void:
+const OHIO_LAWS = {"giant": ["GIANT", "Huge okra that pierce."], "tiny": ["TINY", "Small, very fast okra."], "bounce": ["BOUNCY", "Okra bounce off the walls."], "boomerang": ["BOOMERANG", "Okra come back to you."], "homing": ["HUNTING", "Okra chase the veggies."], "boom": ["EXPLODING", "Okra blow up."], "split": ["SPLITTING", "Okra burst into darts."], "flip": ["FLIPPING", "Hit veggies flip like pancakes."], "warp": ["WARPING", "Hit veggies vanish and turn up elsewhere."], "seeds": ["SEEDING", "Hits drop three little hunting okra."]}
+
+## Only In Ohio Okra: every room makes a new law for the okra (evolved: two, from three more kinds), never last room's.
+func _ohio_roll(p: Player) -> void:
+	var w: Dictionary = D.WEAPONS.ohio
 	var evo_on: bool = evolved(p, "ohio")
-	var pool: Array = w.ohio.odd + (w.ohio.evo_odd if evo_on else [])
+	var pool: Array = (w.ohio.odd + (w.ohio.evo_odd if evo_on else [])).filter(func(o): return not p.ohio_rule.has(o))
 	pool.shuffle()
 	var pick: Array = pool.slice(0, 2 if evo_on else 1)
 	if "giant" in pick and "tiny" in pick: pick[pick.find("tiny")] = pool[2]   # the two sizes would cancel out
+	p.ohio_rule = pick; p.ohio_room = room
+	toast_for(p, "OHIO LAW: " + " + ".join(PackedStringArray(pick.map(func(o): return OHIO_LAWS[o][0] + " OKRA"))), " ".join(PackedStringArray(pick.map(func(o): return OHIO_LAWS[o][1]))), Color("#7affe0"), 2.6)
+
+func _ohio_shot(p: Player, b: Bullet, w: Dictionary) -> void:
+	if p.ohio_room != room or p.ohio_rule.is_empty(): _ohio_roll(p)   # picked up mid-room
+	var pick: Array = p.ohio_rule
 	for odd in pick:
 		match odd:
 			"giant": b.r *= 2.2; b.r0 = b.r; b.dmg *= 1.6; b.pierce += 2
@@ -2941,7 +2978,6 @@ func _ohio_shot(p: Player, b: Bullet, w: Dictionary) -> void:
 			"boom": b.w = b.w.merged({"explode": {"r": 75.0, "dmg": 2.5}}, true)
 			"split": b.w = b.w.merged({"split": {"n": 6, "dmg": 0.8, "speed": 420.0, "life": 0.4, "r": 4.0, "kind": "dart", "col": w.col}}, true)
 			_: b.w = b.w.merged({"odd": b.w.get("odd", []) + [odd]}, true)   # flip, warp, seeds: done when it hits (_ohio_hit)
-	if rng.randf() < 0.12: float_text(p.pos + Vector2(0, -92), "ONLY IN OHIO", Color("#7affe0"), 0.9, 16)
 
 func _ohio_hit(b: Bullet, e: Enemy) -> void:
 	for odd in b.w.odd: _ohio_odd(b, e, odd)
@@ -3594,7 +3630,7 @@ func _meltdown(p: Player, cfg: Dictionary, dmul: float, at: Vector2, depth: int)
 	if on_boss:
 		boss_melt_t = 0.0
 		Bosses.damage(self, cfg.pop * cfg.boss * dmul, true, false, p)
-	sfx("legendary"); add_shake(5)
+	sfx("boom" if depth == 0 else "splat"); add_shake(5)
 	float_text(at + Vector2(0, -50), "MELTDOWN!" if depth == 0 else "CHAIN x%d!" % (depth + 1), Color("#ffc23d"), 1.2, 24)
 	if not evo_on or depth >= 4: return
 	var spread = false
@@ -3840,7 +3876,6 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 		if tg.spoil_t <= 0:
 			tg.spoil_jump = w.spoil.every; float_text(tg.pos + Vector2(0, -tg.r * 2 - 30), "SPOILED", Color("#b8e86a"), 0.8, 15)
 		tg.spoil_t = w.spoil.t; tg.spoil_dps = maxf(tg.spoil_dps, w.spoil.dps * b.dmg_mul); tg.spoil_owner = b.owner
-	if w.has("elems") and b.owner != null and not tg.dead: _fuse_hit(b, tg)
 
 ## Noodle Whip: one crack along the aim, out to a wall or its reach. Every veggie on the line is hit; the far third
 ## (the tip) hits w.whip.tip times harder. A short-lived "whip" shot only draws the noodle.
@@ -4194,6 +4229,7 @@ func _bullet_end(b: Bullet) -> void:
 	if w.has("snow"): _snow_burst(b)
 	if b.gate and b.owner != null: _gate_open(b)
 	if w.has("lob"): _lob_land(b)
+	if w.has("elems") and b.owner != null: _fuse_land(b)
 	if w.has("hop"): _toast_hop(b)
 	if w.has("puddle"):   # Squid Ink Pistol: a puddle that slows and stings veggies standing in it (drawn on the floor)
 		var pd: Dictionary = w.puddle

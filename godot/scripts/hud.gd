@@ -238,6 +238,7 @@ func _draw() -> void:
 	if g.carries(me, "spoil"): etxt += "  NO HEALING"
 	if D.WEAPONS[wk].has("gains"): etxt += ("  SWOLE %ds" % ceili(me.swole_t)) if me.swole_t > 0 else "  GAINS %d" % roundi(me.gains)
 	if D.WEAPONS[wk].has("fusion"): etxt += "  NEXT " + g.FUSE_EL[me.fuse_i % 3].to_upper()
+	if D.WEAPONS[wk].has("ohio") and not me.ohio_rule.is_empty(): etxt += "  LAW " + "+".join(PackedStringArray(me.ohio_rule.map(func(o): return g.OHIO_LAWS[o][0])))
 	otext(Vector2(L + 140, ey + 6), etxt, 12, Color("#ff9a8a") if etxt in ["MELEE ONLY", "TOO HOT!", "RELOAD", "NO TIPS!"] else Color("#9fe0ff"), -1, 3)
 	if touch: _belt_rects.clear()   # on a phone the belt is the round button over the fire button
 	else: _belt(Vector2(L, wy + 70))

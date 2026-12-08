@@ -51,6 +51,10 @@ func _draw_all() -> void:
 			var k = minf(1.0, b.life / 0.4)
 			ellipse(b.pos, b.r + 6, (b.r + 6) * 0.45, Color(0.85, 0.22, 0.08, 0.65 * k))
 			ellipse(b.pos, b.r * 0.6, b.r * 0.27, Color(1.0, 0.62, 0.15, (0.55 + 0.2 * sin(game.t * 6 + b.pos.x)) * k))
+		elif b.kind == "puddle" and b.key == "fusion_pool":   # Fusion Cuisine Wok: a glowing pool of fire, ice or lightning
+			var k = minf(1.0, b.life / 0.6) * minf(1.0, b.age / 0.15)
+			ellipse(b.pos, b.r, b.r * 0.45, Color(b.col, 0.32 * k))
+			ellipse(b.pos, b.r * 0.62, b.r * 0.27, Color(b.col.lightened(0.3), (0.35 + 0.15 * sin(game.t * 7 + b.pos.x)) * k))
 		elif b.kind == "puddle" and b.key == "brush":   # Sauce Circle Brush: a glossy red dab, drying out at the end
 			var k = minf(1.0, b.life / 0.6)
 			ellipse(b.pos, b.r, b.r * 0.55, Color(0.91, 0.27, 0.16, 0.9 * k))
