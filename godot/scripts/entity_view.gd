@@ -846,7 +846,11 @@ func _draw_chef(p) -> void:
 	Puppet.chef_update(rg, p, g, get_process_delta_time())
 	var pixies: bool = p.ult_kind == "sugar" and D.skin_art(p, "sugar") != "sugar"
 	if pixies: _draw_pixies(p, true)
+	var sw: float = 1.0 + 0.5 * clampf(p.swole_t * 4.0, 0.0, 1.0) if p.get("swole_t") != null else 1.0   # Protein Shaker: SWOLE
+	if sw > 1.0:
+		mod *= Color(1.2, 1.0, 0.92); draw_set_transform(p.pos * (1.0 - sw), 0.0, Vector2.ONE * sw)
 	Puppet.chef_draw(self, rg, p, g.t, mod, func(b, _behind): _draw_weapon(p, b, mod))
+	if sw > 1.0: draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if pixies: _draw_pixies(p, false)
 	if g.players.size() > 1: _draw_tag(p)
 	if not p.dead and p.wi < p.weapons.size() and D.WEAPONS[p.weapons[p.wi]].has("stars"): _draw_stars(p)
@@ -997,6 +1001,15 @@ func _draw_fin_fx() -> void:
 		var k: float = fx.t / fx.dur
 		var fade: float = clampf(minf(fx.t / 0.15, (fx.dur - fx.t) / 0.3), 0, 1)
 		match fx.type:
+			"fusion":   # FUSION OVERDRIVE: an ice shell round the boss
+				if g.boss != null:
+					var bc: Vector2 = g.boss.pos + Vector2(0, -g.boss.r)
+					ellipse_ring(bc, g.boss.r * 1.5, g.boss.r * 1.2, Color(0.62, 0.94, 1.0, 0.8 * fade), 5)
+					ellipse_ring(bc, g.boss.r * 1.25, g.boss.r * 1.0, Color(1, 1, 1, 0.5 * fade), 2)
+			"flex":   # FLEX: golden rays round the posing chef
+				for i in 12:
+					var a: float = i * TAU / 12 + fx.t * 0.8
+					draw_line(fx.c + Vector2.from_angle(a) * 46, fx.c + Vector2.from_angle(a) * (96 + 18 * sin(fx.t * 9 + i)), Color(1, 0.82, 0.45, 0.65 * fade), 5)
 			"mirrors":
 				var pts = []
 				for i in fx.n:
@@ -1088,6 +1101,7 @@ func _draw_boss(b: Dictionary) -> void:
 	BossPuppets.update(rg, b, get_process_delta_time())
 	var look = (game.me.pos + Vector2(0, -30) - (p - Vector2(0, b.r * 1.3))).normalized() if game.me else Vector2(0, 1)
 	if b.get("bare_t", 0.0) > 0 and b.flash <= 0: mod = Color(0.7, 0.92, 1.4) if b.kind == "sundae" else Color(1.25, 1.1, 0.85)   # peeled, frozen, dizzy
+	if b.get("fuse_t", 0.0) > 0: mod = Color(0.75, 1.05, 1.7)   # FUSION OVERDRIVE: frozen solid
 	BossPuppets.draw(self, rg, b, t, Transform2D(0.0, sc, 0.0, p), look, mod)
 	if b.get("leaves", 0) > 0: _draw_leaves(b, p, t)
 	if b.get("bare_t", 0.0) > 0:

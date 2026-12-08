@@ -658,6 +658,25 @@ def portal():
     p.line([(5, 7), (17, 7)], "#8a8a96").dot(8, 10, "#4fc3ff").dot(12, 10, "#ff9a3c")
     return p.im
 
+def fusion():
+    """Fusion Cuisine Wok: a black wok on a handle, fire, ice and lightning dancing over it."""
+    p = Px(38, 20)
+    grip(p, 7, "#2a2a2a")
+    p.rect(2, 10, 14, 13, "#5a4a3a").ell(13, 8, 36, 18, "#2a2a32")
+    p.outline()
+    p.line([(15, 11), (34, 11)], "#5a5a6a").dot(18, 9, "#ff7a2a").dot(19, 7, "#ffd23d").dot(24, 8, "#9ff0ff").dot(25, 6, "#e8ffff").dot(30, 9, "#ffe84a").dot(31, 6, "#ffffff")
+    p.dot(21, 5, "#ff7a2a").dot(28, 4, "#9ff0ff").dot(33, 5, "#ffe84a")
+    return p.im
+
+def protein():
+    """Protein Shaker: a big shaker bottle, a scoop of powder on the lid."""
+    p = Px(38, 20)
+    grip(p, 7, "#3a2a2a")
+    p.rect(3, 8, 14, 12, "#5a5a66").rect(14, 4, 32, 16, "#ff8a4a").rect(32, 7, 35, 13, "#3a3a44")
+    p.outline()
+    p.line([(15, 5), (31, 5)], "#ffc89a").rect(18, 8, 28, 12, "#fff4e0").dot(20, 10, "#ff8a4a").dot(23, 10, "#ff8a4a").dot(26, 10, "#ff8a4a").line([(15, 15), (31, 15)], "#c85a2a")
+    return p.im
+
 def star(cx, cy, ro, ri, n=5):
     import math
     return [(cx + (ro if i % 2 == 0 else ri) * math.cos(-math.pi / 2 + i * math.pi / n), cy + (ro if i % 2 == 0 else ri) * math.sin(-math.pi / 2 + i * math.pi / n)) for i in range(2 * n)]
@@ -755,6 +774,12 @@ SHOTS = {
     "lantern": lambda: shot(13, 13, lambda p: (p.ell(1, 1, 11, 11, "#7a5cff"), p.outline(), p.ell(4, 4, 8, 8, "#1a0a3a"), p.dot(3, 3, "#e0d0ff"))),
     "doughball": lambda: shot(14, 14, lambda p: (p.ell(1, 1, 12, 12, "#f2dcaa"), p.outline(), p.ell(3, 3, 6, 6, "#fff4d8"), p.dot(9, 9, "#d8b880"), p.dot(5, 10, "#d8b880"), p.dot(10, 4, "#e0c890"))),
     "portal": lambda: shot(11, 11, lambda p: (p.rect(1, 1, 9, 9, "#f0b050"), p.outline(), p.line([(3, 1), (3, 9)], "#c8842a"), p.line([(6, 1), (6, 9)], "#c8842a"), p.line([(1, 3), (9, 3)], "#c8842a"), p.line([(1, 6), (9, 6)], "#c8842a"), p.dot(2, 2, "#fff0c0"))),
+    "fusion": lambda: shot(11, 11, lambda p: (p.ell(1, 1, 9, 9, "#9ff0ff"), p.outline(), p.dot(4, 4, "#ffffff"), p.dot(6, 6, "#ff7a2a"))),
+    "fusion_fire": lambda: shot(11, 11, lambda p: (p.poly([(5, 0), (9, 5), (8, 9), (2, 9), (1, 5)], "#ff7a2a"), p.outline(), p.poly([(5, 3), (7, 6), (6, 8), (4, 8), (3, 6)], "#ffd23d"))),
+    "fusion_ice": lambda: shot(11, 11, lambda p: (p.poly([(5, 0), (9, 5), (5, 10), (1, 5)], "#9ff0ff"), p.outline(), p.line([(5, 2), (5, 8)], "#ffffff"), p.dot(3, 5, "#e8ffff"))),
+    "fusion_zap": lambda: shot(11, 11, lambda p: (p.poly([(6, 0), (2, 6), (5, 6), (3, 10), (9, 4), (6, 4), (8, 0)], "#ffe84a"), p.outline(), p.dot(5, 3, "#ffffff"))),
+    "protein": lambda: shot(10, 10, lambda p: (p.ell(1, 1, 8, 8, "#fff4e0"), p.outline(), p.dot(3, 3, "#ffffff"), p.dot(6, 6, "#ffc89a"))),
+    "protein_fist": lambda: shot(16, 16, lambda p: (p.rect(2, 3, 13, 13, "#ffb27a"), p.rect(0, 6, 3, 11, "#ffb27a"), p.outline(), p.line([(5, 3), (5, 8)], "#c8784a"), p.line([(8, 3), (8, 8)], "#c8784a"), p.line([(11, 3), (11, 8)], "#c8784a"), p.dot(4, 11, "#ffd8b8"))),
     "peeler": lambda: shot(11, 8, lambda p: (p.poly([(1, 5), (4, 2), (8, 1), (10, 3), (7, 3), (4, 6)], "#9be86a"), p.outline(), p.dot(6, 2, "#e0ffc8"))),
 }
 GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, "onigiri": onigiri, "takoyaki": takoyaki,
@@ -768,7 +793,7 @@ GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, 
         "stinkbomb": stinkbomb, "cutter": cutter, "saucepan": saucepan, "dynamo": dynamo, "boiler": boiler, "reduction": reduction,
         "cutout": cutout_box, "juicer": juicer,
         "stonks": stonks, "bonk": bonk, "aura": aura, "sadonion": sadonion, "skillissue": skillissue, "rizz": rizz, "lag": lag, "ohio": ohio,
-        "hook": hook, "coinop": coinop, "spoil": spoil, "lantern": lantern, "peeler": peeler, "doughball": doughball, "portal": portal}
+        "hook": hook, "coinop": coinop, "spoil": spoil, "lantern": lantern, "peeler": peeler, "doughball": doughball, "portal": portal, "fusion": fusion, "protein": protein}
 
 if __name__ == "__main__":
     path = os.path.join(OUT, "extra.json")

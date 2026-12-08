@@ -8,7 +8,7 @@ import json, os, sys
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "godot", "assets", "pixel", "sprites")
-MYTHICS = ["katana", "mirror", "pantry", "cookbook", "puppet", "grilled", "brush", "michelin", "yesterday", "drum", "ohio"]
+MYTHICS = ["katana", "mirror", "pantry", "cookbook", "puppet", "grilled", "brush", "michelin", "yesterday", "drum", "ohio", "fusion", "protein"]
 RAMP = [(0.0, (34, 8, 16)), (0.22, (110, 14, 32)), (0.45, (214, 36, 58)), (0.7, (255, 178, 58)), (0.9, (255, 236, 150)), (1.0, (255, 255, 240))]
 AURA = (255, 48, 69, 170)
 SPARK = (255, 226, 120, 255)

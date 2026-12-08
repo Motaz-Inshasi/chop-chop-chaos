@@ -2142,5 +2142,85 @@
   "oy": 11,
   "frames": 1,
   "fps": 6
+ },
+ "weapon_fusion": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_protein": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_fusion": {
+  "w": 22,
+  "h": 22,
+  "ox": 11,
+  "oy": 11,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_fusion_fire": {
+  "w": 22,
+  "h": 22,
+  "ox": 11,
+  "oy": 11,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_fusion_ice": {
+  "w": 22,
+  "h": 22,
+  "ox": 11,
+  "oy": 11,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_fusion_zap": {
+  "w": 22,
+  "h": 22,
+  "ox": 11,
+  "oy": 11,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_protein": {
+  "w": 20,
+  "h": 20,
+  "ox": 10,
+  "oy": 10,
+  "frames": 1,
+  "fps": 6
+ },
+ "pb_protein_fist": {
+  "w": 32,
+  "h": 32,
+  "ox": 16,
+  "oy": 16,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_fusion_evo": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
+ },
+ "weapon_protein_evo": {
+  "w": 76,
+  "h": 40,
+  "ox": 14,
+  "oy": 20,
+  "frames": 1,
+  "fps": 6
  }
 }

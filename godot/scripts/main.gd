@@ -5165,6 +5165,70 @@ func _test_hook(args: Array) -> void:
 		print("LEG bad=%s" % [bad])
 		get_tree().quit()
 		return
+	if "--fusetest" in args:   # Fusion Cuisine Wok and Protein Shaker (their finishers are in cocotest); <dir> gets shots
+		var out: String = args[args.find("--fusetest") + 1]
+		var bad = []
+		_start_run()
+		await _wait(0.6)
+		var g = game
+		var p = g.me
+		var home: Vector2 = p.pos
+		p.energy = 999.0; p.max_energy = 999.0
+		var said = func(tx: String): return g.texts.any(func(x): return x.txt.begins_with(tx))
+		var veg = func(at: Vector2, hp: float):
+			var v = _test_veg(at); v.tame = true; v.hp = hp; v.max_hp = hp; v.stun_t = 999.0
+			return v
+		var arm = func(k: String):
+			g.enemies.clear(); g.pbul.clear(); g.ebul.clear(); g.texts.clear(); p.pos = home; p.aim = 0.0
+			p.weapons = [k]; p.wi = 0; p.fire_cd = 0.0; g.hitstop = 0.0; p.evolved.clear(); p.evo.clear()
+		var fired = func():
+			g.pbul.clear(); p.fire_cd = 0.0; p.aim = 0.0; g.fire_weapon(p)
+			return g.pbul[0]
+		var hit = func(b, v):
+			b.pos = v.pos; g._bullet_hit(b, v, false)
+		# Fusion Cuisine Wok: fire, ice, lightning in turn; two different ones react
+		arm.call("fusion"); p.fuse_i = 0
+		var keys = []
+		for k in 3: keys.append(fired.call().key)
+		if keys != ["fusion_fire", "fusion_ice", "fusion_zap"]: bad.append("fusion: shots %s" % [keys])
+		var pairs = {"STEAM BLAST": [0, 1], "SHATTER": [1, 2], "OVERLOAD": [0, 2]}
+		for rx in pairs:
+			g.enemies.clear(); g.texts.clear()
+			var tv = veg.call(home + Vector2(160, -18), 1e5)
+			var nv = veg.call(home + Vector2(160, 50), 1e5)
+			p.fuse_i = pairs[rx][0]; var b1 = fired.call(); hit.call(b1, tv)
+			var h1: float = tv.hp
+			p.fuse_i = pairs[rx][1]; var b2 = fired.call(); hit.call(b2, tv)
+			if not said.call(rx): bad.append("fusion: no %s" % rx)
+			if rx == "SHATTER" and h1 - tv.hp < b2.dmg * 2.9: bad.append("fusion: shatter took %.1f" % (h1 - tv.hp))
+			if rx != "SHATTER" and nv.hp >= nv.max_hp: bad.append("fusion: %s didn't reach the veggie next to it" % rx)
+		if g.evo_charge(p, "fusion") <= 0.0: bad.append("fusion: reactions didn't feed its evolution")
+		p.evolved = {"fusion": true}; g.enemies.clear(); g.texts.clear()
+		var ev = veg.call(home + Vector2(160, -18), 1e5)
+		p.fuse_i = 0; var e1 = fired.call()
+		if e1.w.elems.size() != 2: bad.append("evolved fusion: %d elements a shot" % e1.w.elems.size())
+		hit.call(e1, ev)
+		if not said.call("STEAM BLAST"): bad.append("evolved fusion: one shot didn't react")
+		p.fuse_i = 2; hit.call(fired.call(), ev); g.texts.clear()
+		p.fuse_i = 0; ev.elems = {"zap": g.t}; hit.call(fired.call(), ev)
+		if not said.call("FUSION"): bad.append("evolved fusion: all three made no FUSION")
+		# Protein Shaker: 100 hits make you SWOLE: untouchable, and the shots are punches that fling veggies
+		arm.call("protein"); p.gains = 0.0; p.swole_t = 0.0
+		var pv = veg.call(home + Vector2(300, -18), 1e5)
+		for k in 100: hit.call(fired.call(), pv)
+		if p.swole_t < D.WEAPONS.protein.gains.t - 0.01 or not said.call("SWOLE"): bad.append("protein: not swole (%.1f, gains %d)" % [p.swole_t, p.gains])
+		p.iframes = 0.0; var hp0: int = p.hp
+		g.hurt_player(p, 1, p.pos + Vector2(20, 0))
+		if p.hp != hp0: bad.append("protein: swole and still hurt")
+		var fv = veg.call(home + Vector2(60, -10), 1e5); fv.stun_t = 0.0
+		g.pbul.clear(); p.fire_cd = 0.0; p.aim = 0.0; g.fire_weapon(p)
+		if fv.hp >= fv.max_hp or fv.fling_t <= 0 or g.pbul.size() > 0: bad.append("protein: no punch (fling %.2f, shots %d)" % [fv.fling_t, g.pbul.size()])
+		if g.evo_charge(p, "protein") <= 0.0: bad.append("protein: SWOLE didn't feed its evolution")
+		await _wait(0.2)
+		_grab().save_png(out + "/myth_swole.png")
+		print("FUSE bad=%s" % [bad])
+		get_tree().quit()
+		return
 	if "--storetest" in args:   # finds by rarity before the workbench builds, Design Cards skip them, the Phoenix Heart revives once a run; <dir> gets shots
 		var out: String = args[args.find("--storetest") + 1]
 		var bad = []

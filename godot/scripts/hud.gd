@@ -236,6 +236,8 @@ func _draw() -> void:
 	if g.carries(me, "hook"): etxt += "  HUNGER %ds" % ceili(me.hunger)   # the curses, whatever is in hand
 	if g.carries(me, "peeler"): etxt += "  TANTRUM!" if me.tantrum_t > 0 else "  TANTRUM %ds" % ceili(me.tantrum_cd)
 	if g.carries(me, "spoil"): etxt += "  NO HEALING"
+	if D.WEAPONS[wk].has("gains"): etxt += ("  SWOLE %ds" % ceili(me.swole_t)) if me.swole_t > 0 else "  GAINS %d" % roundi(me.gains)
+	if D.WEAPONS[wk].has("fusion"): etxt += "  NEXT " + g.FUSE_EL[me.fuse_i % 3].to_upper()
 	otext(Vector2(L + 140, ey + 6), etxt, 12, Color("#ff9a8a") if etxt in ["MELEE ONLY", "TOO HOT!", "RELOAD", "NO TIPS!"] else Color("#9fe0ff"), -1, 3)
 	if touch: _belt_rects.clear()   # on a phone the belt is the round button over the fire button
 	else: _belt(Vector2(L, wy + 70))

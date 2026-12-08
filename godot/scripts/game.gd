@@ -103,6 +103,9 @@ class Player:
 	var tantrum_hit = false
 	var fire_forced = false # the Peeler held fire down by itself
 	var curse_said = -9.0
+	var fuse_i = 0       # Fusion Cuisine Wok: the next element
+	var gains = 0.0      # Protein Shaker: toward SWOLE...
+	var swole_t = 0.0    # ...and SWOLE (bigger, untouchable, punching)
 	var soup_t = 0.0     # time stood in Golden Ladle soup toward the next half heart
 	var crepe_n = 0      # Crepe Shuriken: throws caught in a row (faster each; the 3rd brings a giant crepe)
 	var crepe_last = -9.0
@@ -218,6 +221,7 @@ class Enemy:
 	var spoil_jump = 0.0
 	var spoil_owner = null
 	var port_cd = 0.0    # Portal Waffles: just came through a portal
+	var elems = {}       # Fusion Cuisine Wok: element -> when it landed
 	var home = Vector2()   # a Kraken tentacle's root (it never moves off it)
 	var fear_from = Vector2()
 	var boil_n = 0       # Reduction Sauce: hits toward boiling down
@@ -1220,7 +1224,7 @@ func update_player(p: Player, dt: float) -> void:
 	p.remote_t -= dt
 	_steer(p, dt)
 	_replay_tick(p)
-	p.iframes -= dt; p.recoil = maxf(0, p.recoil - dt * 40); p.muzzle_t -= dt
+	p.iframes -= dt; p.recoil = maxf(0, p.recoil - dt * 40); p.muzzle_t -= dt; p.swole_t -= dt
 	Ults.update(self, p, dt)
 	for id in p.pw.keys():
 		if p.pw[id] <= 0: continue
@@ -1455,6 +1459,9 @@ func fire_weapon(p: Player, page := "") -> void:
 			fb.w = {"col": w.col, "giant": w.fury.giant, "burn": w.burn, "explode": {"r": w.fury.r, "dmg": w.fury.dmg}}
 			pbul.append(fb); sfx("roar"); add_shake(6)
 			float_text(p.pos + Vector2(0, -90), "DRAGON FIRE!", Color("#ff3d6e"), 1.2, 22)
+	if w.has("gains") and p.swole_t > 0:   # Protein Shaker: SWOLE, so the shots are punches
+		_swole_punch(p, w, dmul, rmul)
+		return
 	if w.has("strike"): _call_meteors(p, w, n, dmul, rmul, hand)
 	elif w.has("beam"):
 		if w.beam.has("bounce"): _mirror_beam(p, w, dmul, rmul, hand)
@@ -1519,6 +1526,7 @@ func fire_weapon(p: Player, page := "") -> void:
 			if w.has("ohio"): _ohio_shot(p, b, w)
 			if w.has("portal") and _gates(p).size() + pbul.filter(func(q): return q.gate and q.owner == p).size() < 2:   # a portal is missing: this one opens it
 				b.gate = true; b.ported = true; b.life = w.portal.place
+			if w.has("fusion"): _fuse_shot(p, b)
 			if w.has("bola"):   # String Cheese Bolas: a second ball, flying apart from the first (fully apart after 0.25 s)
 				var side: Vector2 = Vector2.from_angle(a + PI / 2) * w.bola.w / 0.5
 				var m = Bullet.new()
@@ -1714,7 +1722,7 @@ func _deploy_drone(p: Player, w: Dictionary, dmul = 1.0) -> void:
 	for i in 6: puff(p.pos + Vector2(rng.randf_range(-16, 16), -50 if kind == "drone" else -16), Color.WHITE, 0.8)
 
 func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
-	if p.iframes > 0 or p.dash_t > 0 or state != "play" or p.dead or arena.get("god", false): return false
+	if p.iframes > 0 or p.dash_t > 0 or state != "play" or p.dead or arena.get("god", false) or p.swole_t > 0: return false
 	if p.ult_kind == "sugar" or p.ult_seq != null: return false
 	if pw(p, "shield") and p.shield_hits > 0:
 		p.shield_hits -= 1; p.iframes = 0.7; sfx("clang"); buzz_for(p, 25)
@@ -2620,6 +2628,87 @@ func choose_recipe(id: String) -> void:
 	room.hatch = {"x": cl.x if cl else (D.CX + 0.5) * T, "y": cl.y if cl else (D.CY + 0.5) * T, "t": 0.0, "used": false}
 	save_run()
 
+# ================================================================ Fusion Cuisine Wok and Protein Shaker (the user picked these two mythics)
+const FUSE_EL = ["fire", "ice", "zap"]
+const FUSE_COL = {"fire": "#ff7a2a", "ice": "#9ff0ff", "zap": "#ffe84a"}
+
+## Fusion Cuisine Wok: the shots take fire, ice and lightning in turn (evolved: two at once).
+func _fuse_shot(p: Player, b: Bullet) -> void:
+	var els: Array = [FUSE_EL[p.fuse_i % 3]]
+	if evolved(p, "fusion"): els.append(FUSE_EL[(p.fuse_i + 1) % 3])
+	p.fuse_i += 1
+	b.w = b.w.merged({"elems": els}, true); b.key = "fusion_" + els[0]; b.col = Color(FUSE_COL[els[0]])
+
+## Two different elements on one veggie (within fusion.t) react; evolved, all three make a FUSION.
+func _fuse_hit(b: Bullet, e: Enemy) -> void:
+	var f: Dictionary = D.WEAPONS.fusion.fusion
+	var p = b.owner
+	var els: Array = b.w.elems
+	if "fire" in els: e.burn_t = maxf(e.burn_t, 2.0); e.burn_dps = maxf(e.burn_dps, f.burn * b.dmg_mul)
+	if "ice" in els: e.slow_t = maxf(e.slow_t, 2.0)
+	var have = {}
+	for k in e.elems:
+		if t - e.elems[k] < f.t: have[k] = true
+	for k in els: have[k] = true
+	var react = ""
+	if have.size() == 3 and evolved(p, "fusion"): react = "FUSION"
+	elif have.has("fire") and have.has("ice"): react = "STEAM BLAST"
+	elif have.has("ice") and have.has("zap"): react = "SHATTER"
+	elif have.has("fire") and have.has("zap"): react = "OVERLOAD"
+	if react == "":
+		for k in els: e.elems[k] = t
+		return
+	e.elems.clear()
+	evo_add(p, "fusion", 1.0)
+	var c: Vector2 = e.pos + Vector2(0, -e.r)
+	match react:
+		"FUSION":
+			explode_at(c, f.fuse.r, f.fuse.dmg * b.dmg_mul, Color("#ffffff"), p); add_shake(8); white_flash = maxf(white_flash, 0.25)
+		"STEAM BLAST": explode_at(c, f.steam.r, f.steam.dmg * b.dmg_mul, Color("#e8f4ff"), p)
+		"SHATTER":
+			if not e.dead: damage_enemy(e, b.dmg * (f.shatter - 1.0), Vector2.ZERO, true, p)
+			for i in 10: add_part({"pos": c, "vel": Vector2.from_angle(i * TAU / 10) * rng.randf_range(140, 260), "type": "star", "size": 4.0, "life": 0.4, "col": Color("#9ff0ff"), "drag": 2.0})
+		"OVERLOAD": _chain_zap(e, false, f.overload.dmg * b.dmg_mul, f.overload.n, f.overload.r, p)
+	float_text(c + Vector2(0, -e.r - 34), react + "!", Color("#ffffff") if react == "FUSION" else Color(FUSE_COL["zap" if react == "OVERLOAD" else ("ice" if react == "SHATTER" else "fire")]).lightened(0.2), 1.0, 22 if react == "FUSION" else 18)
+
+## FUSION OVERDRIVE: the boss frozen solid for 4 s while fire, ice and lightning rain on it.
+func _fin_fusion(p) -> void:
+	_fin_hold(4.0)
+	boss.fuse_t = 4.0
+	fin_fx.append({"type": "fusion", "t": 0.0, "dur": 4.0})
+	float_text(boss.pos + Vector2(0, -boss.r * 2.8), "FUSION OVERDRIVE", Color("#9ff0ff"), 2.0, 28)
+	sfx("glass"); white_flash = 0.4
+	_fin_hit(p, 0.25, Color("#9ff0ff"))
+	for i in 9: _fin_drop(p, "pb_fusion_" + FUSE_EL[i % 3], 0.75 / 9.0, 0.5 + i * 0.3, 2.5)
+
+## Protein Shaker: every hit is +1 GAINS; at the top the chef goes SWOLE (bigger, untouchable, punching).
+func _gain(p: Player, g: Dictionary) -> void:
+	if p.swole_t > 0: return
+	p.gains += g.per
+	if p.gains < g.max: return
+	p.gains = 0.0; p.swole_t = g.evo_t if evolved(p, "protein") else g.t
+	evo_add(p, "protein", 1.0)
+	float_text(p.pos + Vector2(0, -112), "SWOLE!", Color("#ffb27a"), 1.6, 30); sfx("ult"); add_shake(8); buzz_for(p, 120)
+	for i in 16: add_part({"pos": p.pos + Vector2(0, -30), "vel": Vector2.from_angle(i * TAU / 16) * 260.0, "type": "star", "size": 5.0, "life": 0.5, "col": Color("#ffb27a"), "drag": 2.0})
+
+## SWOLE: the shots are punches that send veggies flying (evolved: each one sends a shockwave too).
+func _swole_punch(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
+	var g: Dictionary = w.gains
+	_swing(p, {"dmg": g.punch.dmg, "col": w.col, "swing": {"r": g.punch.r, "arc": g.punch.arc}, "fling": {"speed": 760.0, "t": 0.55, "mul": 2.0}, "knock": 2.5}, dmul, rmul)
+	p.fire_cd = 1.0 / g.punch.rate; p.recoil = 9.0
+	sfx("bonk"); add_shake(4)
+	if evolved(p, "protein"): explode_at(p.pos + Vector2(0, -18) + Vector2.from_angle(p.aim) * g.punch.r, g.wave.r, g.wave.dmg * dmul, Color("#ffb27a"), p)
+
+## FLEX: the chef flexes, the boss freezes in awe for 5 s, and a giant fist comes down on it.
+func _fin_protein(p) -> void:
+	_fin_hold(5.0)
+	fin_fx.append({"type": "flex", "t": 0.0, "dur": 2.2, "c": p.pos + Vector2(0, -30)})
+	float_text(p.pos + Vector2(0, -124), "FLEX", Color("#ffb27a"), 2.0, 34)
+	float_text(boss.pos + Vector2(0, -boss.r * 2.6), "!!!", Color.WHITE, 1.5, 30)
+	sfx("ult"); p.swole_t = maxf(p.swole_t, 2.5)
+	_fin_hit(p, 0.1, Color("#ffb27a"))
+	_fin_drop(p, "pb_protein_fist", 0.9, 2.0, 4.0)
+
 # ================================================================ Snowball Dough and Portal Waffles (the user picked these two legendaries)
 ## Snowball Dough: every veggie the ball chops sticks to it; it grows and hits harder.
 func _snow_eat(b: Bullet, e: Enemy) -> void:
@@ -3273,6 +3362,7 @@ func _fin_drop(p, key: String, share: float, delay: float, s := 1.0, hold := 0.0
 
 func update_fin_drops(dt: float) -> void:
 	if boss != null and boss.get("ohio_t", 0.0) > 0: boss.ohio_t -= dt
+	if boss != null and boss.get("fuse_t", 0.0) > 0: boss.fuse_t -= dt
 	for i in range(fin_fx.size() - 1, -1, -1):
 		fin_fx[i].t += dt
 		if fin_fx[i].t >= fin_fx[i].dur: fin_fx.remove_at(i)
@@ -3643,6 +3733,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 		dmg *= 2; crit = true
 		if w.has("pearls"): _pearls(b, "boss" if is_boss else tg)
 	if w.has("rainbow") and b.owner != null: _rainbow_hit(b)
+	if w.has("gains") and b.owner is Player: _gain(b.owner, w.gains)
 	if w.has("ramp"):   # the stack fades if the target goes a second without a hit
 		var key = "boss" if is_boss else tg
 		var rr: Array = ramp.get(key, [0.0, -9.0])
@@ -3749,6 +3840,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 		if tg.spoil_t <= 0:
 			tg.spoil_jump = w.spoil.every; float_text(tg.pos + Vector2(0, -tg.r * 2 - 30), "SPOILED", Color("#b8e86a"), 0.8, 15)
 		tg.spoil_t = w.spoil.t; tg.spoil_dps = maxf(tg.spoil_dps, w.spoil.dps * b.dmg_mul); tg.spoil_owner = b.owner
+	if w.has("elems") and b.owner != null and not tg.dead: _fuse_hit(b, tg)
 
 ## Noodle Whip: one crack along the aim, out to a wall or its reach. Every veggie on the line is hit; the far third
 ## (the tip) hits w.whip.tip times harder. A short-lived "whip" shot only draws the noodle.
