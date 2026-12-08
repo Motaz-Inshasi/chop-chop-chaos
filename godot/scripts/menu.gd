@@ -183,7 +183,7 @@ func show_title(msg = "") -> void:
 	var r = _row(8)
 	for t in [["Daily!" if not Meta.daily_played_today() else "Daily", "cloche", MUSTARD, show_daily], ["Co-op", "station_chefs", MINT, show_coop],
 			["Kitchen", "station_kitchen", MUSTARD, show_kitchen], ["Codex", "station_codex", MINT, show_codex], ["Pets", "station_pets", MUSTARD, show_pets],
-			["Trophies", "station_trophies", MINT, show_trophies], ["Settings", "perk_combo", CREAM, show_settings]]:
+			["Trophies", "station_trophies", MINT, show_trophies], ["Store", "perk_second", TOMATO, show_store], ["Settings", "perk_combo", CREAM, show_settings]]:
 		var tile = _tile(t[0], t[1], t[2]); r.add_child(tile); tile.pressed.connect(t[3])
 	var best = "★ %d stars  ·  best floor %s  ·  wins %d" % [Meta.stars, D.floor_name(int(Meta.best.floor)), Meta.best.wins]
 	if Meta.best.wins > 0 and Meta.best.fastest > 0: best += "  ·  fastest %d:%02d" % [int(Meta.best.fastest) / 60, int(Meta.best.fastest) % 60]
@@ -521,15 +521,46 @@ func show_resto() -> void:
 	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(_home); back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	(take if not take.disabled else back).grab_focus()
 
+## The Store: real money through Google Play (Billing, D.STORE). Off a Play build it says it's closed.
+func show_store() -> void:
+	_clear(); screen = "store"; _scrim()
+	if not Billing.changed.is_connected(_store_changed): Billing.changed.connect(_store_changed)
+	var v = _column(10)
+	v.add_child(label("The Store", 34, MUSTARD, 8))
+	for id in D.STORE:
+		var it: Dictionary = D.STORE[id]
+		var h = _row(14)
+		h.add_child(_perk_pic(it.icon, Vector2(72, 60)))
+		var c = VBoxContainer.new(); c.custom_minimum_size.x = 380; h.add_child(c)
+		var own = ""
+		if id == "design_card": own = "  ·  you have %d" % Meta.design_cards
+		elif Meta.phoenix_heart: own = "  ·  OWNED"
+		var n = label(it.name + own, 22, CREAM, 6); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; c.add_child(n)
+		var d = label(it.desc, 13, CREAM, 3); d.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; c.add_child(d)
+		var done = it.get("once", false) and Meta.phoenix_heart
+		var b = button("OWNED" if done else Billing.prices.get(id, it.price), MINT if done else TOMATO, 22, INK if done else CREAM)
+		b.custom_minimum_size.x = 140; b.disabled = done; h.add_child(b)
+		b.pressed.connect(Billing.buy.bind(id))
+	var msg = Billing.note if Billing.note != "" else ("" if Billing.available() else "The Store opens in the Google Play version of the game.")
+	if msg != "": v.add_child(label(msg, 14, MUSTARD, 4))
+	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(_store_back)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; back.grab_focus()
+
+func _store_changed() -> void:
+	if screen == "store": show_store()
+
+func _store_back() -> void:
+	Billing.note = ""; _home()
+
 ## The lobby's workbench: build a weapon you've found for stars (D.CRAFT_STARS by rarity); the next run starts with
 ## it in hand. One waits on the bench at a time.
 func show_workbench() -> void:
 	_clear(); screen = "bench"; _scrim()
 	var v = _column(6)
 	v.add_child(label("The Workbench", 32, MUSTARD, 8))
-	var ready = "Ready for your next run: " + D.WEAPONS[Meta.craft].name if Meta.craft != "" else "Build a weapon you've found. Your next run starts with it."
+	var ready = "Ready for your next run: " + D.WEAPONS[Meta.craft].name if Meta.craft != "" else "Find a weapon in enough runs to build it. Your next run starts with it."
 	v.add_child(label(ready, 14, MINT if Meta.craft != "" else CREAM, 4))
-	v.add_child(_stars_label())
+	v.add_child(label("★ %d stars  ·  %d Design Card%s" % [Meta.stars, Meta.design_cards, "" if Meta.design_cards == 1 else "s"], 18, MUSTARD, 6))
 	var keys = _weapon_order().filter(func(k): return not Meta._starters().has(k))
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
 	var grid = _weapon_grid(h)
@@ -545,18 +576,24 @@ func _bench_show(k: String) -> void:
 	_codex_show(k)
 	if not Meta.codex.has(k): return
 	var cost: int = D.CRAFT_STARS[D.WEAPONS[k].tier]
-	var b = button("ON THE BENCH" if Meta.craft == k else "BUILD  ★ %d" % cost, MINT, 20, INK)
-	b.disabled = Meta.craft != "" or Meta.stars < cost
+	var need: int = D.CRAFT_FINDS[D.WEAPONS[k].tier]
+	var short = Meta.finds_short(k)
+	var fl = label("Found in %d of %d runs" % [mini(int(Meta.codex[k]), need), need], 13, MINT if short == 0 else CREAM, 3)
+	fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; _codex_info.add_child(fl)
+	var card = short > 0 and Meta.design_cards > 0 and Meta.craft != k   # a Design Card pays for the missing finds
+	var b = button("ON THE BENCH" if Meta.craft == k else ("BUILD  ★ %d  + CARD" % cost if card else "BUILD  ★ %d" % cost), MINT, 20, INK)
+	b.disabled = Meta.craft != "" or Meta.stars < cost or (short > 0 and not card)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	b.pressed.connect(_build.bind(k)); _codex_info.add_child(b)
+	b.pressed.connect(_build.bind(k, card)); _codex_info.add_child(b)
 	var why = ""
 	if Meta.craft != "" and Meta.craft != k: why = "One at a time: take it on a run first."
+	elif Meta.craft == "" and short > 0 and not card: why = "Find it %d more time%s, or use a Design Card from the Store." % [short, "" if short == 1 else "s"]
 	elif Meta.craft == "" and Meta.stars < cost: why = "Not enough stars yet."
 	if why != "":
 		var l = label(why, 12, MUSTARD, 3); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; _codex_info.add_child(l)
 
-func _build(k: String) -> void:
-	if not Meta.craft_weapon(k):
+func _build(k: String, card := false) -> void:
+	if not Meta.craft_weapon(k, card):
 		Snd.sfx("deny"); return
 	Snd.sfx("buy")
 	var y: int = find_children("*", "ScrollContainer", true, false)[0].scroll_vertical

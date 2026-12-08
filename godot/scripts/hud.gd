@@ -82,7 +82,7 @@ func _buttons() -> Dictionary:
 		"swap": [s - Vector2(74, 188) * k, 28.0 * k, "SWAP", Color("#ffc23d")],
 		"belt": [s - Vector2(86, 290) * k, 42.0 * k, "", CREAM],   # the potions, one per quarter (_belt_pie)
 		"pause": [Vector2(s.x - 34 * k, 34 * k), 24.0 * k, "II", CREAM],
-	}.merged({"fin": [s - Vector2(290, 120) * k, 34.0 * k, "", Color("#ff3045")]} if main.game.me != null and main.game.fin_ready(main.game.me) else {})   # an evolved mythic's finisher, while a boss is up
+	}.merged({"fin": [s - Vector2(290, 120) * k, 34.0 * k, "", Color("#ff3045")]} if main.game.me != null and (main.game.fin_ready(main.game.me) or main.game.evo_ready(main.game.me)) else {})   # EVOLVE when a mythic's bar is full; an evolved one's finisher while a boss is up
 
 func _input(ev: InputEvent) -> void:
 	if not main.in_play():   # paused or in a menu: the finger's lift never reaches us, so let go of everything held (user: the stick stayed stuck after Settings)
@@ -224,7 +224,7 @@ func _draw() -> void:
 	elif D.WEAPONS[wk].has("feed") and me.dough > 0: etxt += "  DOUGH +%d%%" % roundi(100 * minf(D.WEAPONS[wk].feed.max, me.dough * D.WEAPONS[wk].feed.per))
 	elif D.WEAPONS[wk].has("dynamo"): etxt += "  WIND %d%%" % roundi(me.wind * 100)
 	elif D.WEAPONS[wk].has("juice"): etxt += "  JUICE %d/%d" % [me.juice, D.WEAPONS[wk].juice.n]
-	elif D.EVOLVE.has(wk): etxt += "  EVOLVED" if me.evolved.has(wk) else "  EVO %d%%" % roundi(g.evo_charge(me, wk) * 100)
+	elif D.EVOLVE.has(wk): etxt += "  EVOLVED" if me.evolved.has(wk) else ("  READY TO EVOLVE!" if g.evo_charge(me, wk) >= 1.0 else "  EVO %d%%" % roundi(g.evo_charge(me, wk) * 100))
 	elif D.WEAPONS[wk].has("fury"): etxt += "  FURY %d%%" % roundi(100.0 * me.heat_n / D.WEAPONS[wk].fury.n)
 	elif D.WEAPONS[wk].has("tip"): etxt = "1 TIP A SHOT" if g.stats.coins >= 1 else "NO TIPS!"
 	elif D.WEAPONS[wk].has("mag"): etxt = "RELOAD" if me.reload_t > 0 else "%d/%d" % [me.ammo if me.ammo > 0 else D.WEAPONS[wk].mag.n, D.WEAPONS[wk].mag.n]
@@ -234,7 +234,7 @@ func _draw() -> void:
 	if touch: _belt_rects.clear()   # on a phone the belt is the round button over the fire button
 	else: _belt(Vector2(L, wy + 70))
 	if not touch: _ult_gauge(Vector2(L + 30, s.y - 44), 26.0, true)
-	if not touch and g.fin_ready(me): otext(Vector2(L + 66, s.y - 44), "G  " + D.EVOLVE[wk].fin, 16, Color("#ff3045").lightened(0.2 + 0.2 * sin(t * 8)), -1, 4)
+	if not touch and (g.fin_ready(me) or g.evo_ready(me)): otext(Vector2(L + 66, s.y - 44), "G  " + ("EVOLVE!" if g.evo_ready(me) else D.EVOLVE[wk].fin), 16, Color("#ff3045").lightened(0.2 + 0.2 * sin(t * 8)), -1, 4)
 	_partner(L + hearts * 30 + 34, Tp)
 	_challenge_bar(s, Tp)
 	_story_bar(s, Tp)
@@ -262,9 +262,15 @@ func _draw() -> void:
 		var h: float = g.trans.dur / 2
 		var a: float = g.trans.t / h if g.trans.t < h else 1.0 - (g.trans.t - h) / h
 		draw_rect(Rect2(Vector2.ZERO, s), Color(0.09, 0.06, 0.1, clampf(a, 0, 1)))
-	if g.me and g.me.evo_t > 0 and not g.cine:   # evolving: the screen's edges glow red
-		var pk: float = 0.75 + 0.25 * sin(g.t * 8.0)
-		for i in 10: draw_rect(Rect2(Vector2(i, i) * 5.0, s - Vector2(i, i) * 10.0), Color(1, 0.19, 0.27, 0.3 * (1.0 - i / 10.0) * pk * minf(1.0, g.me.evo_t)), false, 5.0)
+	for fx in g.fin_fx:   # REWIND: the picture runs backwards for a moment
+		if fx.type != "rewind": continue
+		var rk: float = clampf(minf(fx.t / 0.2, (fx.dur - fx.t) / 0.4), 0, 1)
+		draw_rect(Rect2(Vector2.ZERO, s), Color(0.45, 0.3, 0.9, 0.18 * rk))
+		for i in 7:
+			var ly: float = fmod(s.y - fx.t * 900.0 - i * s.y / 7.0, s.y)
+			if ly < 0: ly += s.y
+			draw_rect(Rect2(0, ly, s.x, 3), Color(0.85, 0.8, 1.0, 0.35 * rk))
+		otext(Vector2(60, 70), "<< REWIND", 22, Color(Color("#b8a0ff"), rk), -1, 4)
 	if g.white_flash > 0: draw_rect(Rect2(Vector2.ZERO, s), Color(1, 0.98, 0.92, minf(0.35, g.white_flash * 0.35)))   # soft, never a full white-out
 	if touch: _touch_controls(s)
 
@@ -781,6 +787,12 @@ func _cine(s: Vector2) -> void:
 	var k = clampf(minf(c.t / 0.35, (c.dur - c.t) / 0.35), 0, 1)
 	var bar = s.y * 0.1 * (1.0 - pow(1.0 - k, 3))
 	draw_rect(Rect2(0, 0, s.x, bar), Color("#0c070e")); draw_rect(Rect2(0, s.y - bar, s.x, bar), Color("#0c070e"))
+	if c.kind == "evolve":
+		_evolve_card(s, c)
+		return
+	if c.kind == "fin":   # A THOUSAND CUTS: time stands still
+		draw_rect(Rect2(Vector2.ZERO, s), Color(0.55, 0.62, 0.85, 0.22 * k))
+		return
 	if g.boss == null: return
 	var title = ""
 	var sub = ""
@@ -796,6 +808,18 @@ func _cine(s: Vector2) -> void:
 	otext(Vector2(s.x / 2, s.y * 0.72), title, int(clampf(s.x / 14, 30, 64)), Color(col, a), 0, 7)
 	otext(Vector2(s.x / 2, s.y * 0.72 + 46), sub, 18, Color(CREAM, a), 0, 4)
 	if c.kind == "intro": otext(Vector2(s.x / 2, s.y * 0.72 + 76), D.BOSS_LINES.get(g.boss.name, ""), 15, Color(1, 0.76, 0.24, a), 0, 4)   # the boss's line (the story)
+
+## The evolution cutscene's frame: dark edges, then the new name and what it gives, sliding up.
+func _evolve_card(s: Vector2, c: Dictionary) -> void:
+	var k: float = clampf(c.t / 0.4, 0, 1)
+	for i in 12: draw_rect(Rect2(Vector2(i, i) * 8.0, s - Vector2(i, i) * 16.0), Color(0.05, 0.02, 0.06, 0.4 * (1.0 - i / 12.0) * k), false, 8.0)
+	if c.t < 1.9: return
+	var a = clampf(minf((c.t - 1.9) / 0.25, (c.dur - c.t) / 0.3), 0, 1)
+	var ev: Dictionary = D.EVOLVE[c.k]
+	var y = s.y * 0.7 + (1.0 - a) * 40
+	otext(Vector2(s.x / 2, y), "EVOLVED!", int(clampf(s.x / 14, 30, 60)), Color(Color("#ff3045"), a), 0, 7)
+	otext(Vector2(s.x / 2, y + 44), ev.name, 22, Color(Color("#ffd23d"), a), 0, 5)
+	otext(Vector2(s.x / 2, y + 74), ev.power, 15, Color(CREAM, a), 0, 4)
 
 var _combo_seen = 0
 var _combo_k = 0.0   # pop on each kill in a chain
@@ -852,11 +876,13 @@ func _touch_controls(s: Vector2) -> void:
 		if k == "ult":
 			_ult_gauge(c, r, false)
 			continue
-		if k == "fin":   # the evolution finisher: a pulsing red button with the evolved weapon on it
+		if k == "fin":   # EVOLVE (gold, the mythic on it) or the evolved mythic's finisher (red, its new look)
 			var pf: float = 0.5 + 0.5 * sin(game.t * 8)
-			Px.circle(self, c + Vector2(0, 4), r, INK); Px.circle(self, c, r - 2, Color("#ff3045").darkened(0.2 * pf))
-			Px.arc(self, c, r + 5 + 4 * pf, 0, TAU, 40, Color(1, 0.85, 0.3, 0.8), 3)
-			Art.draw(self, game.wkey(game.me, game.me.weapons[game.me.wi]), c + Vector2(-r * 0.45, 2), 0, false, -0.6, Vector2.ONE * 0.6 * r / 34.0)
+			var evo: bool = game.evo_ready(game.me)
+			Px.circle(self, c + Vector2(0, 4), r, INK); Px.circle(self, c, r - 2, (Color("#ffb52a") if evo else Color("#ff3045")).darkened(0.2 * pf))
+			Px.arc(self, c, r + 5 + 4 * pf, 0, TAU, 40, Color(1, 0.85, 0.3, 0.8) if not evo else Color(1, 0.25, 0.3, 0.9), 3)
+			Art.draw(self, game.wkey(game.me, game.me.weapons[game.me.wi]), c + Vector2(-r * 0.45, -2 if evo else 2), 0, false, -0.6, Vector2.ONE * 0.6 * r / 34.0)
+			if evo: otext(c + Vector2(0, r * 0.55), "EVOLVE", int(11 * r / 34.0), CREAM, 0, 3)
 			continue
 		var pressed: bool = (k == "fire" and fire_id >= 0)
 		var use: bool = k == "fire" and game.me.act != null   # the fire button turns into a grabbing hand

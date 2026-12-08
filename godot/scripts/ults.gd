@@ -314,6 +314,7 @@ static func update_turrets(g, dt: float) -> void:
 			_helper_tick(g, tt, dt)
 			continue
 		if tt.get("kind", "") == "puppet":   # Puppet Master Ladle: dangles in a slow ring around its chef (it only fires with the ladle)
+			if not tt.owner.weapons.has("puppet"): tt.t = 0.0   # the ladle was dropped or traded: its puppets go (user: they trailed along doing nothing)
 			tt.ang += dt * 0.9
 			tt.pos = tt.pos.lerp(tt.owner.pos + Vector2(cos(tt.ang) * 72, sin(tt.ang) * 34 + 6), 1 - exp(-4 * dt))
 			continue

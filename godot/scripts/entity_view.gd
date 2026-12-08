@@ -151,6 +151,7 @@ func _draw_all() -> void:
 		var fk: float = fd.t / fd.dur
 		Px.ellipse(self, fd.pos, 16 * fd.s * (1.0 - fk), 6 * fd.s * (1.0 - fk), Color(0, 0, 0, 0.3))
 		Art.draw(self, fd.key, fd.pos + Vector2(0, -12 - fk * 480), 0, false, g.t * 3.0, Vector2.ONE * fd.s)
+	_draw_fin_fx()
 	for st in g.strikes:
 		var k: float = 1.0 - st.t / st.dur
 		if k < 0.35: continue
@@ -919,8 +920,8 @@ func _draw_weapon(p, bob: float, mod: Color) -> void:
 		var s: float = 1.0 - clampf(p.recoil / w.kick, 0, 1)
 		var arc: float = w.get("swing", {"arc": 1.6}).arc * 0.6 * (1.0 if cos(p.aim) >= 0 else -1.0)
 		a += lerpf(-arc, arc, s / 0.6) if s < 0.6 else lerpf(arc, 0.0, (s - 0.6) / 0.4)
-	if p.evo_t > 0 and p.evo_k == p.weapons[p.wi]:
-		_draw_evolving(p)
+	if game.cine != null and game.cine.kind == "evolve" and game.cine.pid == p.pid:
+		_draw_evolving(p, bob)
 		return
 	Art.draw(self, game.wkey(p, p.weapons[p.wi]), o, 0, false, a, Vector2(1, -1 if cos(p.aim) < 0 else 1), mod)
 	if game.evolved(p):   # an evolved mythic: red sparks swirl round the chef
@@ -939,26 +940,113 @@ func _draw_weapon(p, bob: float, mod: Color) -> void:
 			Px.circle(self, q, 5, INK); Px.circle(self, q, 3, Color("#d8705a"))
 		Px.circle(self, head, 11, INK); Px.circle(self, head, 9, Color(w.col)); Px.circle(self, head + Vector2(-3, -3), 3, Color("#ffb0a0"))
 
-## The evolution moment (D.EVO_SHOW s): the weapon rises over the chef spinning ever faster, bursts into shards,
-## and the shards fly back together as its evolved self.
-func _draw_evolving(p) -> void:
-	var ph: float = 1.0 - p.evo_t / D.EVO_SHOW
+## The evolution cutscene (game.start_evolve, D.EVO_SHOW s): the weapon rises over the chef spinning ever faster as
+## light gathers into it, turns white hot and bursts into shards; the shards fly back together as its evolved self,
+## which floats there in a ring of light and then drops back into the chef's hand.
+func _draw_evolving(p, bob: float) -> void:
+	var t: float = game.cine.t
+	var k_id: String = game.cine.k
 	var red = Color("#ff3045")
-	var c: Vector2 = p.pos + Vector2(0, -60 - 70 * minf(1.0, ph * 2.5))
-	Px.circle(self, c, 34 + 8 * sin(game.t * 12), Color(red, 0.18 + 0.2 * ph))
-	for i in 8:   # light rays
-		var ra: float = game.t * 1.5 + i * TAU / 8
-		draw_line(c + Vector2.from_angle(ra) * 20, c + Vector2.from_angle(ra) * (60 + 40 * ph), Color(1, 0.85, 0.4, 0.35 * ph), 3)
-	if ph < 0.45:
-		Art.draw(self, "weapon_" + p.evo_k, c, 0, false, game.t * (3.0 + ph * 40.0), Vector2.ONE * 1.6)
-	elif ph < 0.62:
-		var f: float = (ph - 0.45) / 0.17
-		for i in 10:
-			var d: Vector2 = Vector2.from_angle(i * TAU / 10 + 0.3) * (10 + 70 * sin(f * PI))
-			Px.sparkle(self, c + d, 3.0 + 3.0 * (1.0 - f), Color("#ffd23d") if i % 2 else red)
+	var gold = Color("#ffd23d")
+	var hand: Vector2 = p.pos + Puppet.grip(p, bob)
+	var top: Vector2 = p.pos + Vector2(0, -130)
+	var at: Vector2 = hand.lerp(top, 1.0 - pow(1.0 - minf(1.0, t / 0.8), 3))
+	if t > 2.45: at = top.lerp(hand, clampf((t - 2.45) / 0.3, 0, 1))
+	var glow: float = minf(1.0, t / 1.4)
+	if t < 2.45:
+		Px.circle(self, at, 24 + 40 * glow + 6 * sin(t * 14), Color(red, 0.18 + 0.14 * glow))
+		Px.circle(self, at, 12 + 22 * glow, Color(gold, 0.22))
+		for i in 12:   # light rays, longer as it charges, a burst of them once it's reforged
+			var ra: float = t * (0.8 if t < 1.9 else 2.0) + i * TAU / 12
+			var ln: float = (30 + 90 * glow) if t < 1.9 else 160.0 + 40 * sin(t * 6 + i)
+			draw_line(at + Vector2.from_angle(ra) * 18, at + Vector2.from_angle(ra) * ln, Color(gold if i % 2 else red, 0.45 * glow), 4 if t >= 1.9 else 3)
+	if t < 1.45:
+		var spin: float = t * t * 7.0
+		var sc0: float = 1.4 + 0.8 * glow
+		Art.draw(self, "weapon_" + k_id, at - Vector2.from_angle(spin) * 24.0 * sc0, 0, false, spin, Vector2.ONE * sc0)   # turns about its middle, not its grip
+		if t > 1.0: Px.circle(self, at, 26 + 10 * (t - 1.0), Color(1, 1, 1, clampf((t - 1.0) / 0.45, 0, 1) * 0.9))   # white hot
+	elif t < 1.9:
+		var f: float = (t - 1.45) / 0.45
+		for i in 14:   # the shards fly out and are pulled back in
+			var d: Vector2 = Vector2.from_angle(i * TAU / 14 + f * 2.0) * (110 * sin(f * PI) + 6)
+			var c: Vector2 = at + d
+			var r: float = 7.0 - 3.0 * f
+			var rot: float = f * 9.0 + i
+			var tri = PackedVector2Array([c + Vector2.from_angle(rot) * r, c + Vector2.from_angle(rot + 2.3) * r * 0.8, c + Vector2.from_angle(rot + 4.0) * r])
+			draw_colored_polygon(tri, [red, gold, Color.WHITE][i % 3])
 	else:
-		var f: float = (ph - 0.62) / 0.38
-		Art.draw(self, "weapon_" + p.evo_k + "_evo", c, 0, false, 0, Vector2.ONE * (2.4 - 0.6 * f))
+		var f: float = clampf((t - 1.9) / 0.55, 0, 1)
+		var sc: float = 3.2 - 1.0 * f if t < 2.45 else lerpf(2.2, 1.0, clampf((t - 2.45) / 0.3, 0, 1))
+		if t < 2.45:
+			draw_set_transform(at, 0, Vector2(1, 0.45))
+			Px.arc(self, Vector2.ZERO, 70 + 10 * sin(t * 8), 0, TAU, 40, Color(gold, 0.8), 4)
+			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+		var rot: float = sin(t * 3) * 0.15 if t < 2.45 else p.aim * clampf((t - 2.45) / 0.3, 0, 1)
+		Art.draw(self, "weapon_" + k_id + "_evo", at - Vector2.from_angle(rot) * 24.0 * sc * (1.0 if t < 2.45 else 0.0), 0, false, rot, Vector2.ONE * sc)
+
+## Evolution finishers' big pictures (game.fin_fx): mirrors round the boss with the beam zigzagging between them,
+## puppet strings, the sauce ring being painted, a giant book or drum over the chef, a star stamp, a cheese pool.
+func _draw_fin_fx() -> void:
+	var g = game
+	for fx in g.fin_fx:
+		var k: float = fx.t / fx.dur
+		var fade: float = clampf(minf(fx.t / 0.15, (fx.dur - fx.t) / 0.3), 0, 1)
+		match fx.type:
+			"mirrors":
+				var pts = []
+				for i in fx.n:
+					var a: float = i * TAU / fx.n - PI / 2
+					pts.append(fx.c + Vector2(cos(a) * fx.r, sin(a) * fx.r * 0.6))
+				for i in 20:   # the beam, one segment per hit (game._fin_beam), each fading after it lands
+					var age: float = fx.t - (0.2 + i * 0.06)
+					if age < 0: break
+					var al: float = clampf(1.0 - age / 0.5, 0, 1)
+					if al <= 0: continue
+					var a0: Vector2 = pts[(i * 3) % fx.n]
+					var a1: Vector2 = pts[((i + 1) * 3) % fx.n]
+					draw_line(a0, a1, Color(1, 0.6, 0.85, al * fade), 9); draw_line(a0, a1, Color(1, 1, 1, al * fade), 3)
+				for i in fx.n:
+					var a: float = i * TAU / fx.n - PI / 2
+					draw_set_transform(pts[i], a + PI / 2, Vector2.ONE)
+					draw_rect(Rect2(-24, -6, 48, 12), Color(1, 0.85, 0.95, 0.9 * fade)); draw_rect(Rect2(-24, -6, 48, 12), Color(1, 1, 1, fade), false, 2.0)
+					draw_rect(Rect2(-18, -3, 14, 3), Color(1, 1, 1, 0.8 * fade))
+					draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+			"strings":
+				if g.boss == null: continue
+				var c: Vector2 = g.boss.pos + Vector2(0, -g.boss.r * 1.6)
+				var bar_y: float = c.y - 230
+				var sway: float = sin(fx.t * 3) * 14
+				draw_rect(Rect2(c.x - 90 + sway, bar_y - 7, 180, 14), Color(0.45, 0.28, 0.16, fade)); draw_rect(Rect2(c.x - 90 + sway, bar_y - 7, 180, 14), Color(INK, fade), false, 2.0)
+				for i in 5:
+					var x: float = (i - 2) * 40.0
+					draw_line(Vector2(c.x + x + sway, bar_y), c + Vector2(x * 0.5, 10 + absf(i - 2) * 8), Color(0.85, 0.65, 1.0, 0.9 * fade), 2.5)
+			"ring":
+				var pr: float = clampf((fx.t - 0.1) / 0.8, 0, 1)
+				draw_set_transform(fx.c, 0, Vector2(1, 0.5))
+				Px.arc(self, Vector2.ZERO, fx.r, -PI / 2, -PI / 2 + TAU * pr, 48, Color(0.91, 0.27, 0.16, fade), 12)
+				if fx.t > 1.1: Px.arc(self, Vector2.ZERO, fx.r, 0, TAU, 48, Color(1, 0.55 + 0.3 * sin(fx.t * 30), 0.15, fade), 6)
+				draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+			"book", "drum":
+				var pl = g.player_of(fx.pid)
+				if pl == null: continue
+				var at: Vector2 = pl.pos + Vector2(0, -170 + 6 * sin(fx.t * 5))
+				var sc: float = 3.2
+				if fx.type == "drum": sc = 3.0 + 1.2 * maxf(0.0, 1.0 - fmod(maxf(fx.t - 0.2, 0.0), 0.5) / 0.12)   # it swells on every beat
+				else: sc = 3.0 + 0.3 * sin(fx.t * 9)
+				Px.circle(self, at, 60 + 10 * sin(fx.t * 7), Color(1, 0.19, 0.27, 0.22 * fade))
+				Art.draw(self, "weapon_" + fx.type.replace("book", "cookbook") + "_evo", at + Vector2(-40, 0), 0, false, 0, Vector2.ONE * sc, Color(1, 1, 1, fade))
+			"stamp":
+				var sc: float = 1.0 + 2.0 * maxf(0.0, 1.0 - fx.t / 0.15)
+				_star(fx.c, 52 * sc, Color(INK, fade)); _star(fx.c, 45 * sc, Color(1, 0.82, 0.24, fade)); _star(fx.c, 22 * sc, Color(1, 0.95, 0.7, fade))
+			"sring":   # Sauce Circle Brush: the ring being painted round its target, then closing in a flash
+				var pr: float = clampf(fx.t / fx.paint, 0, 1)
+				var cl: float = clampf((fx.t - fx.paint) / 0.35, 0, 1)
+				draw_set_transform(fx.c, 0, Vector2(1, 0.55))
+				Px.arc(self, Vector2.ZERO, fx.r, -PI / 2, -PI / 2 + TAU * pr, 40, Color(0.91, 0.27, 0.16, 1.0 - cl), 9)
+				if cl > 0: Px.arc(self, Vector2.ZERO, fx.r * (1.0 + 0.15 * cl), 0, TAU, 40, Color(1, 0.7, 0.3, 1.0 - cl), 5)
+				draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+			"goo":
+				Px.ellipse(self, fx.c, 120, 46, Color(0.98, 0.76, 0.24, 0.55 * fade)); Px.ellipse(self, fx.c + Vector2(-20, -6), 60, 20, Color(1, 0.9, 0.5, 0.5 * fade))
 
 func _draw_tag(p) -> void:
 	var col = Color(D.CHARS[p.ch].col)

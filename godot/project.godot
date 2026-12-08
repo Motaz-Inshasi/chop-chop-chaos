@@ -17,6 +17,7 @@ Art="*res://scripts/art.gd"
 Meta="*res://scripts/meta.gd"
 Snd="*res://scripts/sound.gd"
 Lan="*res://scripts/lan.gd"
+Billing="*res://scripts/billing.gd"
 
 [display]
 
@@ -45,3 +46,7 @@ textures/canvas_textures/default_texture_filter=0
 environment/defaults/default_clear_color=Color(0.09, 0.06, 0.1, 1)
 rendering_device/fallback_to_opengl3=true
 textures/vram_compression/import_etc2_astc=true
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg")

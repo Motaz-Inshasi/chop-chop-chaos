@@ -109,6 +109,10 @@ func _part(p: Dictionary, t: float) -> void:
 			draw_rect(Rect2(Px.snap(pos), Vector2(l, Px.PX) if flat else Vector2(Px.PX, l)), Color(p.col, minf(1, k * 3)))
 		"ghost": Px.ellipse(self, p.pos + Vector2(0, -26), 14, 24, Color(p.col, k * 0.35))
 		"ember": Px.circle(self, pos, p.size * 0.6, Color(p.col, k))
+		"slash":   # a blade's cut: a thin bright sliver along rot that thins out as it fades (it was never drawn before)
+			var d: Vector2 = Vector2.from_angle(p.rot) * p.size * 0.5
+			var n: Vector2 = d.orthogonal().normalized() * maxf(2.0, p.size * 0.09 * k)
+			draw_colored_polygon(PackedVector2Array([pos - d, pos + n, pos + d, pos - n * 0.35]), Color(p.col, minf(1.0, k * 1.6)))
 		"half": _half(p, pos, k)
 
 ## One half of a chopped veggie (game._halves): its idle picture clipped by the cut through its middle, a line of

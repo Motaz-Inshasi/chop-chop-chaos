@@ -62,6 +62,8 @@ static func cine_step(g, dt: float) -> void:
 			g.flash_light(p, Color(1, 0.9, 0.6), 1.4, 1.2)
 			g.add_shake(6); g.sfx("boom" if g.rng.randf() < 0.5 else "splat"); b.flash = 0.06
 		if c.t >= 1.7 and not b.dead: _explode(g, b)
+	elif c.kind == "evolve": g.evolve_step(c, dt)
+	elif c.kind == "fin": g.fin_step(c, dt)
 	if c.t >= c.dur:
 		var done: String = c.kind
 		g.cine = null
@@ -75,6 +77,7 @@ static func cine_step(g, dt: float) -> void:
 			for i in 2 + g.fi: g.spawn_enemy(pool.pick_random(), World.random_floor_spot(g.room, g.me.pos, 200, g.rng))
 			g.sfx("summon")
 		elif done == "death": _after(g)
+		elif done == "evolve": g.evolve_done(c)
 
 static func _explode(g, b) -> void:
 	b.dead = true; g.white_flash = 1.0; g.add_shake(24)
@@ -148,7 +151,7 @@ static func damage(g, dmg: float, crit: bool, dot = false, owner = null, raw = f
 # ---------------------------------------------------------------- King Cabbage: leaf armour
 const LEAVES = 4         # layers wrapped round him; while any is left, hits only tear at the outer one
 const LEAF_HP = 0.07     # each layer, as a share of his health
-const BARE_T = [5.0, 4.0]   # seconds bare (phase 1, 2) before the leaves grow back...
+const BARE_T = [15.0, 12.0]   # (user: 3x slower to grow back) seconds bare (phase 1, 2) before the leaves grow back...
 const BARE_MUL = 2.0     # ...taking double damage
 
 static func _leaf_hp(b) -> float:

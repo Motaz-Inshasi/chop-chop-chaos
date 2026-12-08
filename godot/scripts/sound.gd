@@ -13,12 +13,18 @@ var _music2: AudioStreamPlayer   # the one before it, fading out
 var _song = ""   # the song the scene asked for
 var cur = ""     # the song playing now: when one ends, the next song of its album fades in
 var _tw: Tween
+var _at = {}     # song -> where it was when another took over, so coming back carries on instead of starting over (user)
+var _lp: AudioEffectLowPassFilter   # the shop muffles the floor's song (muffle)
+var _lp_tw: Tween
 const XFADE = 2.5
+const SWAP = 1.5   # seconds a scene's song change crossfades
 ## Songs never loop: each runs out into another song of the same mood.
 const ALBUMS = [["menu", "diner", "pantry", "grill", "sushi", "banquet"], ["cabbage", "sundae", "chili", "kraken", "fromage", "boss_p2"]]
 
 func _ready() -> void:
 	_add_bus("Music", BUS_DB.Music)
+	_lp = AudioEffectLowPassFilter.new(); _lp.cutoff_hz = 20000.0
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), _lp)
 	_add_bus("SFX", BUS_DB.SFX)
 	for i in 14:
 		var p = AudioStreamPlayer.new(); p.bus = "SFX"; add_child(p); _pool.append(p)
@@ -77,18 +83,29 @@ func jingle(name: String) -> void:
 ## The scene's song (music_<name>.mp3); asking again for the song already asked for changes nothing.
 func play(name: String) -> void:
 	if name == _song: return
-	_song = name
-	_start(name, 0.6)
+	_song = name; muffle(false)
+	_start(name, SWAP, true)
+
+## Behind a door (the shop): the song goes on, muffled, and opens back up outside.
+func muffle(on: bool) -> void:
+	if _lp == null: return
+	if _lp_tw: _lp_tw.kill()
+	_lp_tw = create_tween()
+	_lp_tw.tween_property(_lp, "cutoff_hz", 900.0 if on else 20000.0, 0.8).set_trans(Tween.TRANS_SINE)
 
 ## Fades `name` in over `fade` s while the song before it fades out.
-func _start(name: String, fade: float) -> void:
+func _start(name: String, fade: float, resume := false) -> void:
 	var path = "res://assets/audio/music_%s.mp3" % name
 	if not ResourceLoader.exists(path): return
 	var m: AudioStreamMP3 = load(path)
 	m.loop = false
+	if cur != "" and _music.playing: _at[cur] = _music.get_playback_position()
+	var from: float = _at.get(name, 0.0) if resume else 0.0
+	if from > m.get_length() - XFADE * 2: from = 0.0
+	_at.erase(name)
 	var old = _music; _music = _music2; _music2 = old
 	cur = name
-	_music.stream = m; _music.volume_db = -30.0; _music.play()
+	_music.stream = m; _music.volume_db = -30.0; _music.play(from)
 	if _tw: _tw.kill()
 	_tw = create_tween().set_parallel()
 	_tw.tween_property(_music, "volume_db", 0.0, fade)
@@ -114,6 +131,6 @@ func boss_phase2() -> void:
 	if _song != "": play("boss_p2")
 
 func stop() -> void:
-	_song = ""; cur = ""
+	_song = ""; cur = ""; _at.clear()
 	if _tw: _tw.kill()
 	_music.stop(); _music2.stop()

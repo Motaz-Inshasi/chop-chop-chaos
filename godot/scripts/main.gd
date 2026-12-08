@@ -1443,6 +1443,7 @@ func _test_hook(args: Array) -> void:
 				if g.boss.max_hp - g.boss.hp >= g.boss.max_hp * D.FIN_PCT * 0.9: break
 				await get_tree().process_frame
 			var took: float = (g.boss.max_hp - g.boss.hp) / g.boss.max_hp
+			while g.cine != null: await get_tree().process_frame   # A THOUSAND CUTS stops time for a moment
 			if not g.me.fin_spent or took < D.FIN_PCT * 0.9 or g.fin_ready(g.me): bad.append("finisher %s: took %.2f of the boss, spent %s" % [k, took, g.me.fin_spent])
 		g.fin_drops.clear(); g.boss.hp = g.boss.max_hp; g.boss.bare_t = 0.0
 		Bosses.spawn(g); g.cine = null
@@ -2280,6 +2281,7 @@ func _test_hook(args: Array) -> void:
 		_grab().save_png(out + "/codex_bottom.png")
 		# building at the workbench keeps the list where it was (user: it jumped back to the top)
 		var craft0 = Meta.craft; Meta.craft = ""; Meta.stars = 99999
+		var dr0 = int(Meta.codex.get("drone", 0)); Meta.codex.drone = 99   # found often enough to build
 		menu.show_workbench()
 		await _wait(0.5)
 		var wsc: ScrollContainer = menu.find_children("*", "ScrollContainer", true, false)[0]
@@ -2292,6 +2294,8 @@ func _test_hook(args: Array) -> void:
 		if Meta.craft != "drone" or absi(wsc.scroll_vertical - wy) > 40: bad.append("building: craft %s, list %d to %d" % [Meta.craft, wy, wsc.scroll_vertical])
 		_grab().save_png(out + "/bench_built.png")
 		Meta.craft = craft0
+		if dr0 > 0: Meta.codex.drone = dr0
+		else: Meta.codex.erase("drone")
 		# five taps on the logo open the Test Kitchen; its grid and perk list scroll too, and a swipe doesn't take the weapon it started on
 		leave_to_title()
 		await _wait(0.3)
@@ -3036,7 +3040,7 @@ func _test_hook(args: Array) -> void:
 		var out: String = args[args.find("--lobbytest") + 1]
 		var bad = []
 		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
-		Meta.tutorial_done = true; Meta.stars = 100; Meta.craft = ""; Meta.codex = {"cheese": 1, "egg": 1, "ketchup": 1}
+		Meta.tutorial_done = true; Meta.stars = 100; Meta.craft = ""; Meta.codex = {"cheese": D.CRAFT_FINDS[1], "egg": 1, "ketchup": 1}
 		open_lobby()
 		await get_tree().create_timer(0.6).timeout
 		var g = game
@@ -4136,6 +4140,7 @@ func _test_hook(args: Array) -> void:
 			# and the chef (drifting down all test long) back where it came in
 			game.enemies.clear(); game.me.pos = home
 			game.me.charge = D.WEAPONS[k].get("charge", 0.0)   # a full cooker blows on the next frame
+			game.me.fire_was = false   # a fresh press: the drum only plays on taps
 			for f in 3: await get_tree().process_frame
 			# fired = a shot still flying, or the cooldown it starts (a very fast shot can already be gone into a wall)
 			if game.pbul.is_empty() and game.strikes.is_empty() and game.turrets.is_empty() and game.me.beam_t <= 0 and game.me.fire_cd <= 0: bad.append(k + " fired nothing")
@@ -4502,13 +4507,21 @@ func _test_hook(args: Array) -> void:
 		g.fi = 3; k0 = p.evo.katana; g.evo_add(p, "katana", 1.0); var step3: float = p.evo.katana - k0
 		g.fi = fi0
 		if absf(step0 - 1.0 / D.EVOLVE.katana.goal) > 0.001 or absf(step3 - 1.0 / (D.EVOLVE.katana.goal * D.EVO_KITCHEN[3])) > 0.001: bad.append("evolve: steps %.3f / %.3f" % [step0, step3])
-		g.evo_add(p, "katana", 0.98, true)
-		if not p.evolved.has("katana") or g.banner == null or g.banner.title != "EVOLVED!" or p.evo_t <= 0: bad.append("evolve: a full bar did not evolve the katana")
-		if not Meta.evolved.has("katana") or g.wkey(p, "katana") != "weapon_katana_evo": bad.append("evolve: not kept in Meta, or no new look")
-		await _wait(0.5)
+		g.evo_add(p, "katana", 0.98, true)   # full: it waits for the chef to press EVOLVE (user)
+		if p.evolved.has("katana") or not g.evo_ready(p) or not hud._buttons().has("fin"): bad.append("evolve: a full bar evolved by itself or offered no EVOLVE")
+		_act("fin")
+		await _wait(0.6)
+		if g.cine == null or g.cine.kind != "evolve": bad.append("evolve: EVOLVE started no cutscene")
 		_grab().save_png(out + "/rare_evolving.png")
-		await _wait(1.3)
+		await _wait(0.9)
+		_grab().save_png(out + "/rare_evolving2.png")
+		await _wait(0.6)
 		_grab().save_png(out + "/rare_evolved.png")
+		await _wait(0.6)
+		if not p.evolved.has("katana") or g.cine != null: bad.append("evolve: not evolved after the cutscene")
+		if not Meta.evolved.has("katana") or g.wkey(p, "katana") != "weapon_katana_evo": bad.append("evolve: not kept in Meta, or no new look")
+		g.evo_add(p, "pantry", 1.0, true)
+		if p.evo.has("pantry"): bad.append("evolve: charged a pantry the chef doesn't carry")
 		p.evo.erase("katana")
 		if absf(g.evo_charge(p, "katana") - D.EVO_MASTERY) > 0.001: bad.append("evolve: an evolved-before mythic didn't start at %.2f" % D.EVO_MASTERY)
 		# evolved katana: up to 8 marks, from farther
@@ -4652,22 +4665,20 @@ func _test_hook(args: Array) -> void:
 		await gsplash.call(gva)
 		if gva.any(func(v): return v.max_hp - v.hp < D.WEAPONS.grilled.melt.pop): bad.append("evolved grilled: two coated veggies did not pop")
 		g.enemies.clear(); p.evolved.clear()
-		# Sauce Circle Brush: walking a circle while firing closes a loop that hits every veggie inside; evolved, sets them on fire
-		var ring = func(c: Vector2, frames: int, shot_at: int):
-			for f in frames:
-				p.pos = c + Vector2.from_angle(f * 0.1) * Vector2(110, 80); p.vel = Vector2.ZERO; p.hp = p.max_hp
-				g.fire_weapon(p)
-				await get_tree().process_frame
-				if f == shot_at: _grab().save_png(out + "/rare_brush.png")
-		g.enemies.clear(); g.pbul.clear(); g.texts.clear(); p.weapons = ["brush"]; p.wi = 0; p.trail.clear(); p.energy = 999.0
-		var bv = tvegs.call(2, home + Vector2(-25, 0), Vector2(50, 0))
-		await ring.call(home, 70, 58)
-		if bv.any(func(v): return v.hp > 1e5 - 10.0) or not said.call("SAUCED"): bad.append("brush: loop hits %s" % [bv.map(func(v): return 1e5 - v.hp)])
-		g.enemies.clear(); g.pbul.clear(); g.texts.clear(); p.trail.clear(); p.evolved = {"brush": true}
-		var wv = tvegs.call(3, home + Vector2(-40, 0), Vector2(40, 0))
-		await ring.call(home, 70, -1)
+		# Sauce Circle Brush: a stroke paints a ring round the veggies it's aimed at; it closes and hits all inside; evolved, sets them on fire
+		g.enemies.clear(); g.pbul.clear(); g.texts.clear(); g.fin_fx.clear(); p.weapons = ["brush"]; p.wi = 0; p.energy = 999.0; p.pos = home; p.evolved.clear(); p.evo.clear()
+		var bv = tvegs.call(3, home + Vector2(170, -20), Vector2(0, 22))
+		p.aim = 0.0; p.fire_cd = 0.0; g.fire_weapon(p)
+		await _wait(0.15)
+		_grab().save_png(out + "/rare_brush.png")
+		await _wait(0.4)
+		if bv.any(func(v): return v.hp > 1e5 - 1.0) or not said.call("SAUCED") or float(p.evo.get("brush", 0.0)) <= 0.0: bad.append("brush: ring hits %s" % [bv.map(func(v): return 1e5 - v.hp)])
+		g.enemies.clear(); g.pbul.clear(); g.texts.clear(); p.evolved = {"brush": true}
+		var wv = tvegs.call(3, home + Vector2(170, -20), Vector2(0, 22))
+		p.aim = 0.0; p.fire_cd = 0.0; g.fire_weapon(p)
+		await _wait(0.5)
 		if wv.any(func(v): return v.burn_t <= 0) or not said.call("ABLAZE"): bad.append("evolved brush: %d of 3 on fire" % wv.filter(func(v): return v.burn_t > 0).size())
-		p.evolved.clear(); p.trail.clear()
+		p.evolved.clear()
 		# boss chests can roll every mythic, the three new ones included
 		var rolled = {}
 		g.room.pickups.clear(); p.weapons = ["phoenix"]; g.fi = 4   # the first kitchen never rolls a mythic
@@ -4812,6 +4823,49 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.1)
 		_grab().save_png(out + "/myth_drum.png")
 		print("NEWMYTH bad=%s" % [bad])
+		get_tree().quit()
+		return
+	if "--storetest" in args:   # finds by rarity before the workbench builds, Design Cards skip them, the Phoenix Heart revives once a run; <dir> gets shots
+		var out: String = args[args.find("--storetest") + 1]
+		var bad = []
+		var m0 = [Meta.codex.duplicate(), Meta.craft, Meta.stars, Meta.design_cards, Meta.phoenix_heart]
+		var k: String = D.WEAPONS.keys().filter(func(q): return D.WEAPONS[q].tier == 2 and not Meta._starters().has(q))[0]
+		Meta.craft = ""; Meta.stars = 9999; Meta.design_cards = 0; Meta.codex[k] = 1
+		if Meta.finds_short(k) != D.CRAFT_FINDS[2] - 1: bad.append("finds short %d" % Meta.finds_short(k))
+		if Meta.craft_weapon(k) or Meta.craft_weapon(k, true): bad.append("built a rare found once with no card")
+		menu.show_workbench(); menu._bench_show(k)
+		await _wait(0.4)
+		_grab().save_png(out + "/store_bench_short.png")
+		Billing.grant("design_card")
+		if Meta.design_cards != 1: bad.append("a card wasn't granted")
+		if Meta.craft_weapon(k): bad.append("built without asking for the card")
+		if not Meta.craft_weapon(k, true) or Meta.design_cards != 0 or Meta.craft != k: bad.append("the card didn't build it (cards %d, craft %s)" % [Meta.design_cards, Meta.craft])
+		Meta.craft = ""; Meta.codex[k] = D.CRAFT_FINDS[2]
+		Meta.design_cards = 1
+		if not Meta.craft_weapon(k, true) or Meta.design_cards != 1: bad.append("found enough: the card was spent anyway")
+		Meta.craft = ""
+		menu.show_store()
+		await _wait(0.4)
+		_grab().save_png(out + "/store.png")
+		if menu.screen != "store": bad.append("no store screen")
+		# the Phoenix Heart: full hearts back once a run, then a fall is a fall
+		Billing.grant("phoenix_heart")
+		if not Meta.phoenix_heart: bad.append("no heart granted")
+		_start_run()
+		await _wait(0.6)
+		var g = game
+		var p = g.me
+		p.hp = 1; p.iframes = 0.0
+		g.hurt_player(p, 1, p.pos + Vector2(40, 0))
+		await _wait(0.3)
+		_grab().save_png(out + "/store_phoenix.png")
+		if p.hp != p.max_hp or not p.heart_used or g.state != "play": bad.append("heart: hp %d/%d used %s state %s" % [p.hp, p.max_hp, p.heart_used, g.state])
+		p.hp = 1; p.iframes = 0.0
+		g.hurt_player(p, 1, p.pos + Vector2(40, 0))
+		if g.state == "play" and p.hp <= 0: pass
+		elif p.hp > 0 and not (p.second_used or p.phoenix_used): bad.append("a second fall was saved again (hp %d)" % p.hp)
+		Meta.codex = m0[0]; Meta.craft = m0[1]; Meta.stars = m0[2]; Meta.design_cards = m0[3]; Meta.phoenix_heart = m0[4]; Meta.save()
+		print("STORE bad=%s" % [bad])
 		get_tree().quit()
 		return
 	if "--pitytest" in args:   # mythic pity: no mythic from the first PITY_FREE chests, a sure one at the top, reset after; and how many runs it takes
