@@ -558,14 +558,14 @@ func show_workbench() -> void:
 	_clear(); screen = "bench"; _scrim()
 	var v = _column(6)
 	v.add_child(label("The Workbench", 32, MUSTARD, 8))
-	var ready = "Ready for your next run: " + D.WEAPONS[Meta.craft].name if Meta.craft != "" else "Find a weapon in enough runs to build it. Your next run starts with it."
+	var ready = "Ready for your next run: " + D.WEAPONS[Meta.craft].name if Meta.craft != "" else "Find a weapon in enough runs to build it, or unlock it for good with a Design Card. Your next run starts with it."
 	v.add_child(label(ready, 14, MINT if Meta.craft != "" else CREAM, 4))
 	v.add_child(label("★ %d stars  ·  %d Design Card%s" % [Meta.stars, Meta.design_cards, "" if Meta.design_cards == 1 else "s"], 18, MUSTARD, 6))
 	var keys = _weapon_order().filter(func(k): return not Meta._starters().has(k) and D.WEAPONS[k].tier != D.CURSED)   # a cursed weapon is never built
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
 	var grid = _weapon_grid(h)
 	_info_column(h)
-	for k in keys: grid.add_child(_codex_cell(k, _bench_show, false))   # no hover: the pointer crosses cells on its way to Build
+	for k in keys: grid.add_child(_codex_cell(k, _bench_show, false, true))   # the bench shows them all: a card can open any   # no hover: the pointer crosses cells on its way to Build
 	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(_home)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var found = keys.filter(func(k): return Meta.codex.has(k))
@@ -573,21 +573,20 @@ func show_workbench() -> void:
 	back.grab_focus()
 
 func _bench_show(k: String) -> void:
-	_codex_show(k)
-	if not Meta.codex.has(k): return
+	_codex_show(k, true)
 	var cost: int = D.CRAFT_STARS[D.WEAPONS[k].tier]
 	var need: int = D.CRAFT_FINDS[D.WEAPONS[k].tier]
 	var short = Meta.finds_short(k)
-	var fl = label("Found in %d of %d runs" % [mini(int(Meta.codex[k]), need), need], 13, MINT if short == 0 else CREAM, 3)
+	var fl = label("Unlocked with a Design Card" if Meta.blueprints.has(k) else "Found in %d of %d runs" % [mini(int(Meta.codex.get(k, 0)), need), need], 13, MINT if short == 0 else CREAM, 3)
 	fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; _codex_info.add_child(fl)
-	var card = short > 0 and Meta.design_cards > 0 and Meta.craft != k   # a Design Card pays for the missing finds
-	var b = button("ON THE BENCH" if Meta.craft == k else ("BUILD  ★ %d  + CARD" % cost if card else "BUILD  ★ %d" % cost), MINT, 20, INK)
+	var card = short > 0 and Meta.design_cards > 0 and Meta.craft != k   # a Design Card unlocks it for good
+	var b = button("ON THE BENCH" if Meta.craft == k else ("UNLOCK + BUILD  ★ %d  (1 CARD)" % cost if card else "BUILD  ★ %d" % cost), MINT, 20, INK)
 	b.disabled = Meta.craft != "" or Meta.stars < cost or (short > 0 and not card)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.pressed.connect(_build.bind(k, card)); _codex_info.add_child(b)
 	var why = ""
 	if Meta.craft != "" and Meta.craft != k: why = "One at a time: take it on a run first."
-	elif Meta.craft == "" and short > 0 and not card: why = "Find it %d more time%s, or use a Design Card from the Store." % [short, "" if short == 1 else "s"]
+	elif Meta.craft == "" and short > 0 and not card: why = "Find it %d more time%s, or unlock it for good with a Design Card from the Store." % [short, "" if short == 1 else "s"]
 	elif Meta.craft == "" and Meta.stars < cost: why = "Not enough stars yet."
 	if why != "":
 		var l = label(why, 12, MUSTARD, 3); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; _codex_info.add_child(l)
@@ -619,10 +618,10 @@ func _codex_cell(k: String, show := Callable(), hover := true, all := false) -> 
 	if hover: b.mouse_entered.connect(f.bind(k))
 	return b
 
-func _codex_show(k: String) -> void:
+func _codex_show(k: String, reveal := false) -> void:
 	for c in _codex_info.get_children(): c.queue_free()
 	var d: Dictionary = D.WEAPONS[k]
-	var known = Meta.codex.has(k)
+	var known = reveal or Meta.codex.has(k)
 	var rc: Color = D.RARITY[d.tier].col
 	var pic = _pic("weapon_" + k, Vector2(200, 96))
 	if not known: pic.modulate = Color(0, 0, 0, 0.6)
@@ -634,7 +633,7 @@ func _codex_show(k: String) -> void:
 		lines.append(["COST  1 tip per shot" if d.has("tip") or d.has("coin") else ("ENERGY  free (it fires itself)" if d.has("possessed") else "ENERGY  free (a chef's starter)" if cost == 0 else "ENERGY  %d a second of fire" % roundi(D.ENERGY_PER_SEC[d.tier])), 14, Color("#9fe0ff")])
 		lines.append([d.trait, 14, CREAM])
 		if d.has("curse"): lines.append(["CURSE  " + d.curse + " It never leaves you. Found only at the Altar of the Damned and in the Cursed Chest.", 13, rc])
-		lines.append(["Picked up %d time%s" % [Meta.codex[k], "" if int(Meta.codex[k]) == 1 else "s"], 12, MUSTARD])
+		lines.append(["Picked up %d time%s" % [int(Meta.codex.get(k, 0)), "" if int(Meta.codex.get(k, 0)) == 1 else "s"], 12, MUSTARD])
 		if D.EVOLVE.has(k):   # its evolution: what fills it, what it gives and its boss finisher
 			var ev: Dictionary = D.EVOLVE[k]
 			var red = Color("#ff6a7a")

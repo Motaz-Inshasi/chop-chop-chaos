@@ -32,7 +32,8 @@ var resto = {"t": 0.0, "decor": {}}   # the restaurant: when the tip jar was las
 var seen = {}       # first-time cards already shown (game._new_thing): kitchen, veggie, boss or room-thing id -> true
 var craft = ""      # the weapon built at the lobby's workbench, waiting for the next run ("" if none)
 var pity = 0        # chests opened since the last mythic (D.PITY_FREE / D.PITY_STEP)
-var design_cards = 0   # Store (real money): each lets one workbench build skip the finds it needs
+var design_cards = 0   # Store (real money): each unlocks one weapon at the workbench for good, found or not (user)
+var blueprints = {}   # weapons a Design Card unlocked: buildable for stars from then on, no finds needed
 var phoenix_heart = false   # Store (real money, once): a free revive with full hearts every run
 var evolved = {}    # mythic -> true once it evolved in any run (Codex page; each run it starts D.EVO_MASTERY charged)
 var lore_seen = false   # the story's opening pages were shown (the first PLAY)
@@ -54,7 +55,7 @@ func _ready() -> void:
 			gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
 			codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
 			spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
-			achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", "")); lore_seen = bool(d.get("lore_seen", false)); pity = int(d.get("pity", 0)); evolved = d.get("evolved", {}); design_cards = int(d.get("design_cards", 0)); phoenix_heart = bool(d.get("phoenix_heart", false))
+			achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", "")); lore_seen = bool(d.get("lore_seen", false)); pity = int(d.get("pity", 0)); evolved = d.get("evolved", {}); design_cards = int(d.get("design_cards", 0)); blueprints = d.get("blueprints", {}); phoenix_heart = bool(d.get("phoenix_heart", false))
 			outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
 			for o in outfits_owned.keys():   # a retired outfit pays its stars back
 				if not D.OUTFITS.has(o): stars += int(D.OLD_OUTFITS.get(o, 0)); outfits_owned.erase(o)
@@ -70,7 +71,7 @@ func _ready() -> void:
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "phoenix_heart": phoenix_heart, "fpk": D.FLOORS_PER_KITCHEN}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "fpk": D.FLOORS_PER_KITCHEN}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
@@ -134,19 +135,20 @@ func cooked(id: String) -> bool:
 
 ## The workbench: pay a found weapon's price in stars and the next run starts with it. One at a time; chefs'
 ## starters can't be built (every chef has its own). It must have been found D.CRAFT_FINDS times (by rarity, user),
-## or a Design Card (bought in the Store) pays for the finds still missing.
+## or a Design Card (bought in the Store) unlocks it for good, even one never found (user).
 func craft_weapon(k: String, card := false) -> bool:
-	if craft != "" or not codex.has(k) or not D.WEAPONS.has(k) or _starters().has(k) or D.WEAPONS[k].tier == D.CURSED: return false
+	if craft != "" or not D.WEAPONS.has(k) or _starters().has(k) or D.WEAPONS[k].tier == D.CURSED: return false
 	var cost: int = D.CRAFT_STARS[D.WEAPONS[k].tier]
 	if stars < cost: return false
 	var short = finds_short(k) > 0
 	if short and not (card and design_cards > 0): return false
-	if short: design_cards -= 1
+	if short: design_cards -= 1; blueprints[k] = true
 	stars -= cost; craft = k; save()
 	return true
 
 ## Finds a weapon still needs before the workbench can build it (0: ready).
 func finds_short(k: String) -> int:
+	if blueprints.has(k): return 0
 	return maxi(0, D.CRAFT_FINDS[D.WEAPONS[k].tier] - int(codex.get(k, 0)))
 
 func _starters() -> Array:

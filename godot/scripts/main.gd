@@ -5232,9 +5232,9 @@ func _test_hook(args: Array) -> void:
 	if "--storetest" in args:   # finds by rarity before the workbench builds, Design Cards skip them, the Phoenix Heart revives once a run; <dir> gets shots
 		var out: String = args[args.find("--storetest") + 1]
 		var bad = []
-		var m0 = [Meta.codex.duplicate(), Meta.craft, Meta.stars, Meta.design_cards, Meta.phoenix_heart]
+		var m0 = [Meta.codex.duplicate(), Meta.craft, Meta.stars, Meta.design_cards, Meta.phoenix_heart, Meta.blueprints.duplicate()]
 		var k: String = D.WEAPONS.keys().filter(func(q): return D.WEAPONS[q].tier == 2 and not Meta._starters().has(q))[0]
-		Meta.craft = ""; Meta.stars = 9999; Meta.design_cards = 0; Meta.codex[k] = 1
+		Meta.craft = ""; Meta.stars = 9999; Meta.design_cards = 0; Meta.codex[k] = 1; Meta.blueprints.clear()
 		if Meta.finds_short(k) != D.CRAFT_FINDS[2] - 1: bad.append("finds short %d" % Meta.finds_short(k))
 		if Meta.craft_weapon(k) or Meta.craft_weapon(k, true): bad.append("built a rare found once with no card")
 		menu.show_workbench(); menu._bench_show(k)
@@ -5244,9 +5244,23 @@ func _test_hook(args: Array) -> void:
 		if Meta.design_cards != 1: bad.append("a card wasn't granted")
 		if Meta.craft_weapon(k): bad.append("built without asking for the card")
 		if not Meta.craft_weapon(k, true) or Meta.design_cards != 0 or Meta.craft != k: bad.append("the card didn't build it (cards %d, craft %s)" % [Meta.design_cards, Meta.craft])
-		Meta.craft = ""; Meta.codex[k] = D.CRAFT_FINDS[2]
+		Meta.craft = ""
+		if not Meta.craft_weapon(k) or Meta.design_cards != 0: bad.append("the card's weapon didn't stay unlocked")
+		# a card opens a weapon never found, for good
+		var u: String = D.WEAPONS.keys().filter(func(q): return D.WEAPONS[q].tier == 4 and not Meta._starters().has(q))[0]
+		Meta.codex.erase(u); Meta.craft = ""
+		if Meta.craft_weapon(u) or Meta.craft_weapon(u, true): bad.append("a never-found weapon built with no card")
 		Meta.design_cards = 1
-		if not Meta.craft_weapon(k, true) or Meta.design_cards != 1: bad.append("found enough: the card was spent anyway")
+		if not Meta.craft_weapon(u, true) or Meta.design_cards != 0 or not Meta.blueprints.has(u): bad.append("the card didn't open a never-found weapon")
+		Meta.craft = ""
+		if not Meta.craft_weapon(u): bad.append("the never-found weapon didn't stay unlocked")
+		Meta.craft = ""
+		menu.show_workbench(); menu._bench_show(u)
+		await _wait(0.4)
+		_grab().save_png(out + "/store_bench_open.png")
+		var k2: String = D.WEAPONS.keys().filter(func(q): return D.WEAPONS[q].tier == 2 and not Meta._starters().has(q))[1]
+		Meta.codex[k2] = D.CRAFT_FINDS[2]; Meta.design_cards = 1
+		if not Meta.craft_weapon(k2, true) or Meta.design_cards != 1 or Meta.blueprints.has(k2): bad.append("found enough: the card was spent anyway")
 		Meta.craft = ""
 		menu.show_store()
 		await _wait(0.4)
@@ -5268,7 +5282,7 @@ func _test_hook(args: Array) -> void:
 		g.hurt_player(p, 1, p.pos + Vector2(40, 0))
 		if g.state == "play" and p.hp <= 0: pass
 		elif p.hp > 0 and not (p.second_used or p.phoenix_used): bad.append("a second fall was saved again (hp %d)" % p.hp)
-		Meta.codex = m0[0]; Meta.craft = m0[1]; Meta.stars = m0[2]; Meta.design_cards = m0[3]; Meta.phoenix_heart = m0[4]; Meta.save()
+		Meta.codex = m0[0]; Meta.craft = m0[1]; Meta.stars = m0[2]; Meta.design_cards = m0[3]; Meta.phoenix_heart = m0[4]; Meta.blueprints = m0[5]; Meta.save()
 		print("STORE bad=%s" % [bad])
 		get_tree().quit()
 		return

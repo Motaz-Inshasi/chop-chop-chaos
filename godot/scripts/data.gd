@@ -280,7 +280,7 @@ const CRAFT_STARS = [10, 20, 35, 55, 80, 120, 999]   # the workbench, by rarity
 const CRAFT_FINDS = [1, 2, 3, 4, 5, 6, 99]   # runs a weapon must be found in before the workbench can build it, by rarity (user)
 ## The Store: real money through Google Play (scripts/billing.gd). The ids are the Play Console product ids.
 const STORE = {
-	"design_card": {"name": "Design Card", "price": "$0.99", "desc": "Build any weapon you've found at the Workbench without finding it enough times. One card, one build.", "icon": "station_bench"},
+	"design_card": {"name": "Design Card", "price": "$0.99", "desc": "Unlocks one weapon at the Workbench for good, even one you've never found. Then build it for stars whenever you like.", "icon": "station_bench"},
 	"phoenix_heart": {"name": "Phoenix Heart", "price": "$9.99", "desc": "Forever: once every run, when you fall you rise again with full hearts.", "icon": "perk_second", "once": true},
 }
 
