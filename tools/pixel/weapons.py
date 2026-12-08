@@ -503,6 +503,87 @@ def juicer():
     p.dot(27, 8, "#ffffff").dot(27, 11, "#ffffff").line([(5, 9), (21, 9)], "#ffffff")
     return p.im
 
+# ---------------------------------------------------------------- meme weapons (user: "meme weapons")
+def stonks():
+    """Stonks Soup Ladle: a green ladle, a rising chart arrow on the bowl."""
+    p = Px(38, 20)
+    grip(p, 7, "#2a4a2a")
+    p.rect(4, 9, 19, 11, "#6a8a6a").ell(18, 5, 30, 16, "#3ec85a")
+    p.outline()
+    p.line([(5, 9), (18, 9)], "#9ab89a").ell(20, 8, 28, 14, "#1f7a34")
+    p.line([(21, 13), (23, 11), (25, 12), (27, 8)], "#e8ffe8").dot(26, 8, "#e8ffe8").dot(27, 9, "#e8ffe8")
+    return p.im
+
+def bonk():
+    """Bonk Baguette: a long, crusty baguette held at one end."""
+    p = Px(38, 20)
+    grip(p, 7, "#8a5a24")
+    p.ell(3, 6, 35, 13, "#d89a48")
+    p.outline()
+    p.line([(6, 7), (31, 7)], "#f0c070").line([(6, 12), (32, 12)], "#a86a2a")
+    for x in (12, 18, 24, 30): p.line([(x, 8), (x - 2, 11)], "#fff0c8")
+    return p.im
+
+def aura():
+    """Aura Farmer Grinder: a golden pepper mill turned on its side, glinting."""
+    p = Px(38, 20)
+    grip(p, 7, "#5a3a24")
+    p.rect(4, 6, 22, 13, "#ffd23d").rect(22, 7, 26, 12, "#c89a20").rect(26, 8, 28, 11, "#3a3036").ell(1, 8, 5, 11, "#c89a20")
+    p.outline()
+    p.line([(5, 7), (21, 7)], "#fff4b0").line([(5, 12), (21, 12)], "#c89a20")
+    for x in (9, 14, 19): p.line([(x, 8), (x, 11)], "#e8b020")
+    p.dot(11, 9, "#ffffff").dot(30, 5, "#fff4b0").dot(31, 4, "#ffffff").dot(32, 5, "#fff4b0").dot(31, 6, "#fff4b0")
+    return p.im
+
+def sadonion():
+    """Emotional Damage Onion: a sad purple onion on a stick, one tear rolling."""
+    p = Px(38, 20)
+    grip(p, 7, "#5a3a4a")
+    p.rect(4, 9, 15, 11, "#a8a0b0").ell(14, 3, 29, 17, "#c88ad8").poly([(27, 7), (32, 10), (27, 13)], "#c88ad8").rect(30, 9, 33, 10, "#6cc456")
+    p.outline()
+    p.line([(16, 6), (19, 4)], "#f0d0ff").line([(18, 6), (18, 15)], "#a86ab8").line([(23, 5), (23, 16)], "#a86ab8")
+    p.dot(20, 9, O).dot(25, 9, O).line([(20, 13), (21, 12), (24, 12), (25, 13)], O).dot(20, 10, "#7fd0ff").dot(20, 11, "#7fd0ff")
+    return p.im
+
+def skillissue():
+    """Skill Issue Skillet: a red enamel pan with a white rim, held by its long handle."""
+    p = Px(38, 20)
+    p.rect(1, 9, 15, 11, "#3a2a2a").ell(15, 2, 35, 17, "#e8392f")
+    p.outline()
+    p.ell(17, 4, 33, 15, "#f8f0e8").ell(19, 6, 31, 13, "#2e2a30").line([(21, 7), (27, 6)], "#6a6470")
+    p.dot(3, 10, "#8a7a7a").dot(24, 10, "#ff8a7a").dot(25, 10, "#ff8a7a")
+    return p.im
+
+def rizz():
+    """Rizz Ricotta: a tub of ricotta with a heart nozzle."""
+    p = Px(38, 20)
+    grip(p, 7, "#8a3a5a")
+    p.rect(4, 5, 21, 14, "#fff4f0").rect(21, 7, 24, 12, "#ff8ac0").poly([(24, 6), (27, 5), (29, 7), (31, 5), (34, 6), (34, 9), (29, 14), (24, 9)], "#ff5aa0")
+    p.outline()
+    p.line([(5, 6), (20, 6)], "#ffffff").line([(5, 13), (20, 13)], "#e8d8d8").rect(8, 8, 16, 11, "#ff8ac0").dot(12, 9, "#ffffff").dot(27, 7, "#ffc8e0")
+    return p.im
+
+def lag():
+    """Lag Spike Bagel: a bagel on a launcher, a little loading wheel above it."""
+    p = Px(38, 20)
+    grip(p, 7, "#4a4a5a")
+    p.rect(4, 8, 18, 12, "#8a96a4").ell(18, 3, 33, 17, "#d8944a")
+    p.outline()
+    p.line([(5, 8), (17, 8)], "#c8d0da").ell(23, 8, 28, 12, O).line([(20, 6), (24, 4)], "#f0c080")
+    for (x, y) in [(21, 13), (29, 6), (30, 13), (25, 15)]: p.dot(x, y, "#fff4d8")
+    p.dot(9, 3, "#ffffff").dot(11, 2, "#c8d0da").dot(13, 3, "#8a96a4").dot(11, 5, "#5a6470")
+    return p.im
+
+def ohio():
+    """Only In Ohio Okra: a fat okra pod pointing forward, its ridges glowing an odd teal."""
+    p = Px(38, 20)
+    grip(p, 7, "#2a4a2a")
+    p.poly([(4, 6), (24, 5), (35, 10), (24, 15), (4, 14)], "#5aa83a").rect(1, 8, 4, 12, "#3a7a2a")
+    p.outline()
+    p.line([(6, 7), (24, 7)], "#8ad86a").line([(6, 10), (30, 10)], "#8ad86a").line([(6, 13), (24, 13)], "#8ad86a")
+    p.line([(6, 8), (22, 8)], "#3a8a2a").line([(6, 12), (22, 12)], "#3a8a2a").dot(30, 10, "#7affe0").dot(27, 9, "#7affe0").dot(16, 6, "#c8ffb0")
+    return p.im
+
 def star(cx, cy, ro, ri, n=5):
     import math
     return [(cx + (ro if i % 2 == 0 else ri) * math.cos(-math.pi / 2 + i * math.pi / n), cy + (ro if i % 2 == 0 else ri) * math.sin(-math.pi / 2 + i * math.pi / n)) for i in range(2 * n)]
@@ -588,6 +669,12 @@ SHOTS = {
     "reduction": lambda: shot(10, 7, lambda p: (p.ell(1, 1, 6, 5, "#8a3a5a"), p.poly([(5, 1), (8, 3), (5, 5)], "#8a3a5a"), p.outline(), p.dot(3, 2, "#c86a8a"))),
     "cutout": cardboard_chef,
     "juicer": lambda: shot(11, 6, lambda p: (p.ell(1, 1, 6, 4, "#e8502a"), p.poly([(5, 1), (9, 2), (9, 3), (5, 4)], "#e8502a"), p.outline(), p.dot(3, 2, "#ff9a6a"))),
+    "stonks": lambda: shot(9, 9, lambda p: (p.ell(1, 1, 7, 7, "#3ec85a"), p.outline(), p.line([(2, 5), (4, 3), (6, 2)], "#e8ffe8"), p.dot(6, 3, "#e8ffe8"))),
+    "aura": lambda: shot(9, 9, lambda p: (p.poly(star(4, 4.5, 4, 1.8, 4), "#ffd23d"), p.outline(), p.dot(4, 4, "#ffffff"))),
+    "sadonion": lambda: shot(11, 9, lambda p: (p.ell(1, 1, 9, 7, "#e8c8f0"), p.outline(), p.ell(3, 3, 7, 5, "#a86ab8"), p.dot(4, 4, "#e8c8f0"), p.dot(6, 4, "#e8c8f0"))),
+    "rizz": lambda: shot(11, 10, lambda p: (p.poly([(5, 8), (1, 4), (1, 2), (3, 1), (5, 3), (7, 1), (9, 2), (9, 4)], "#ff5aa0"), p.outline(), p.dot(3, 2, "#ffc8e0"))),
+    "lag": lambda: shot(11, 11, lambda p: (p.ell(1, 1, 9, 9, "#d8944a"), p.ell(4, 4, 6, 6, O), p.outline(), p.line([(2, 3), (4, 2)], "#f0c080"), p.dot(7, 7, "#fff4d8"), p.dot(3, 7, "#fff4d8"))),
+    "ohio": lambda: shot(11, 11, lambda p: (p.poly(star(5, 5, 5, 3, 5), "#5aa83a"), p.outline(), p.poly(star(5, 5, 2.6, 1.4, 5), "#c8f0a0"), p.dot(5, 5, "#7affe0"))),
 }
 GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, "onigiri": onigiri, "takoyaki": takoyaki,
         "nori": nori, "eel": eel, "sashimi": sashimi, "fugu": fugu, "dragonroll": dragonroll, "harpoon": harpoon,
@@ -598,7 +685,8 @@ GUNS = {"soy": soy, "edamame": edamame, "ginger": ginger, "squidink": squidink, 
         "grater": grater, "timer": kitchen_timer, "bolas": bolas, "vacuum": vacuum, "flipper": flipper, "cooker": cooker,
         "gingerbread": gingerbread, "tipflip": tipflip,
         "stinkbomb": stinkbomb, "cutter": cutter, "saucepan": saucepan, "dynamo": dynamo, "boiler": boiler, "reduction": reduction,
-        "cutout": cutout_box, "juicer": juicer}
+        "cutout": cutout_box, "juicer": juicer,
+        "stonks": stonks, "bonk": bonk, "aura": aura, "sadonion": sadonion, "skillissue": skillissue, "rizz": rizz, "lag": lag, "ohio": ohio}
 
 if __name__ == "__main__":
     path = os.path.join(OUT, "extra.json")

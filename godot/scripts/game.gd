@@ -93,6 +93,9 @@ class Player:
 	var second_used = false   # Second Chance perk spent
 	var phoenix_used = false   # Phoenix Pepper's rebirth spent (once a run)
 	var heart_used = false     # the Store's Phoenix Heart spent (once a run)
+	var stonks = 0.0     # Stonks Soup Ladle: extra damage its kills bought (a hit halves it)
+	var aura = 0         # Aura Farmer Grinder: aura its kills farmed, toward the MAX AURA blast
+	var lag_t = 0.0      # Lag Spike Bagel: when the current lag window lets its shots go
 	var soup_t = 0.0     # time stood in Golden Ladle soup toward the next half heart
 	var crepe_n = 0      # Crepe Shuriken: throws caught in a row (faster each; the 3rd brings a giant crepe)
 	var crepe_last = -9.0
@@ -193,6 +196,15 @@ class Enemy:
 	var timer_owner = null
 	var air_t = 0.0      # Pancake Flipper: up in the air (stunned, takes more damage)
 	var fear_t = 0.0     # Stinky Cheese Bomb: running from the stink (no fighting)
+	var bonk_t = 0.0     # Bonk Baguette: squashed flat for a moment (drawn)
+	var cry_t = 0.0      # Emotional Damage Onion: crying (stings, slowed)
+	var cry_dps = 0.0
+	var cry_tick = 0.0
+	var cry_owner = null
+	var rizz_n = 0       # Rizz Ricotta: hearts taken toward a crush
+	var rizz_t = 0.0     # ...the room's crush: stands glowing while the others crowd round, then REJECTED blows up
+	var rizz_dmg = 0.0
+	var rizz_owner = null
 	var home = Vector2()   # a Kraken tentacle's root (it never moves off it)
 	var fear_from = Vector2()
 	var boil_n = 0       # Reduction Sauce: hits toward boiling down
@@ -227,6 +239,7 @@ class Bullet:
 	var pup = false   # a puppet's shot (its kills charge the Puppet Master Ladle's evolution)
 	var mate = null   # String Cheese Bolas: the other ball on the string
 	var cut = null    # ...and, on the lead ball only, the veggies the string already cut
+	var lag_until = 0.0   # Lag Spike Bagel: hangs in the air until then
 
 var rng = RandomNumberGenerator.new()
 var guest = false
@@ -270,7 +283,7 @@ var tut_n = 0.0      # progress inside the step (distance walked, dashes/ults wh
 var story = {}       # this run's story mission {ch, lv, key, need, n} (D.STORIES); {} in a normal run
 var story_src = ""   # the shot landing right now ("bank" once it bounced), for story missions
 const TUT = ["move", "shoot", "dash", "weapon", "ult", "go"]
-const RUN_FIELDS = ["evo", "evolved", "pages", "hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv", "outfit", "skin", "second_used", "phoenix_used", "heart_used"]   # the chef's kit a saved run keeps
+const RUN_FIELDS = ["evo", "evolved", "pages", "hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv", "outfit", "skin", "second_used", "phoenix_used", "heart_used", "stonks", "aura"]   # the chef's kit a saved run keeps
 var daily_seed = 0   # daily runs reseed every floor from this, so everyone gets the same floors
 var t = 0.0
 var hitstop = 0.0
@@ -937,6 +950,9 @@ func _update_camera(dt: float) -> void:
 	target.x = (lo.x + hi.x) / 2 if vs.x >= hi.x - lo.x else clampf(target.x, lo.x + vs.x / 2, hi.x - vs.x / 2)
 	target.y = (lo.y + hi.y) / 2 if vs.y >= hi.y - lo.y else clampf(target.y, lo.y + vs.y / 2, hi.y - vs.y / 2)
 	cam.position = cam.position.lerp(target, 1 - exp(-8 * dt))
+	var flip = fin_fx.filter(func(f): return f.type == "ohio")   # OHIO FINAL BOSS: the world turns over and back
+	cam.ignore_rotation = flip.is_empty()
+	cam.rotation = PI * sin(clampf(flip[0].t / flip[0].dur, 0, 1) * PI) if not flip.is_empty() else 0.0
 	cam.offset = Vector2(rng.randf_range(-shake, shake), rng.randf_range(-shake, shake)) if shake > 0.1 and Meta.shake_on else Vector2.ZERO
 
 func snap_camera() -> void:
@@ -1389,6 +1405,7 @@ func fire_weapon(p: Player, page := "") -> void:
 	if w.has("streak"):   # Hot Streak Skillet: the combo heats it up
 		var sk: float = minf(combo, w.streak.max) / float(w.streak.max)
 		dmul *= 1.0 + w.streak.mul * sk; rmul *= 1.0 + 0.5 * sk
+	if w.has("stonks"): dmul *= 1.0 + p.stonks   # Stonks Soup Ladle: the gains its kills bought
 	if w.has("feed"):   # Sourdough Starter: fed by this floor's kills
 		var fk: float = minf(w.feed.max, p.dough * w.feed.per)
 		dmul *= 1.0 + fk; rmul *= 1.0 + 0.4 * fk / w.feed.max
@@ -1470,6 +1487,12 @@ func fire_weapon(p: Player, page := "") -> void:
 				b.w = w.merged(f, true); b.col = Color(f.col)
 			if w.has("charge") and w.has("explode"):
 				b.w = w.duplicate(true); b.w.explode.r *= 0.4 + 0.6 * ck
+			if w.has("lag"):   # Lag Spike Bagel: every shot of one lag window hangs in the air till it ends, then they all go
+				if p.lag_t <= t:
+					p.lag_t = t + w.lag.t
+					float_text(p.pos + Vector2(0, -90), "LAG!", Color("#c8d0da"), 0.7, 18)
+				b.lag_until = p.lag_t
+			if w.has("ohio"): _ohio_shot(p, b, w)
 			if w.has("bola"):   # String Cheese Bolas: a second ball, flying apart from the first (fully apart after 0.25 s)
 				var side: Vector2 = Vector2.from_angle(a + PI / 2) * w.bola.w / 0.5
 				var m = Bullet.new()
@@ -1681,6 +1704,11 @@ func hurt_player(p: Player, dmg: int, src: Vector2) -> bool:
 		return true
 	p.hp -= dmg; p.iframes = 1.0; sfx("hurt"); floor_hit = true
 	p.hurt_log.append([t, dmg])
+	if p.stonks > 0:   # Stonks Soup Ladle: a hit crashes the market
+		p.stonks *= 0.5
+		float_text(p.pos + Vector2(0, -104), "NOT STONKS", Color("#ff5a4a"), 1.0, 18)
+		for i in 6: add_part({"pos": p.pos + Vector2(rng.randf_range(-20, 20), -60), "vel": Vector2(0, 160), "type": "dot", "size": 3.0, "life": 0.5, "col": Color("#ff5a4a")})
+	if p.wi < p.weapons.size() and p.weapons[p.wi] == "skillissue": _skill_issue(p, src)
 	if p.stars > 0 and (not evolved(p, "michelin") or rng.randf() < 0.5):   # Michelin Star Wand: a hit costs a star (evolved: half the time)
 		p.stars -= 1; p.star_hits = 0
 		if D.WEAPONS[p.weapons[p.wi]].has("stars"): float_text(p.pos + Vector2(0, -100), "STAR LOST", Color("#ffd23d"), 1.0, 16)
@@ -2554,6 +2582,106 @@ func choose_recipe(id: String) -> void:
 	room.hatch = {"x": cl.x if cl else (D.CX + 0.5) * T, "y": cl.y if cl else (D.CY + 0.5) * T, "t": 0.0, "used": false}
 	save_run()
 
+# ================================================================ meme weapons (user: "meme weapons")
+## A veggie chopped while a meme weapon was in hand: Stonks climbs, Aura farms, Ohio charges its evolution.
+var aura_busy = false   # the MAX AURA blast's own kills farm nothing (no blast chains)
+func _meme_kill(e: Enemy, p: Player) -> void:
+	var at: Vector2 = e.pos + Vector2(0, -e.r * 2 - 34)
+	match e.hit_w:
+		"stonks":
+			var s: Dictionary = D.WEAPONS.stonks.stonks
+			p.stonks = minf(s.max, p.stonks + s.per)
+			float_text(at, "STONKS +%d%%" % roundi(p.stonks * 100), Color("#5ae06a"), 0.8, 16)
+			add_part({"pos": at + Vector2(0, 10), "vel": Vector2(30, -120), "type": "star", "size": 4.0, "life": 0.5, "col": Color("#5ae06a")})
+		"aura":
+			if aura_busy: return
+			var a: Dictionary = D.WEAPONS.aura.aura
+			p.aura += a.per
+			float_text(at, "+%d AURA" % a.per, Color("#ffd23d"), 0.8, 16)
+			if p.aura >= a.max: p.aura = 0; _aura_blast(p, a)
+		"ohio": evo_add(p, "ohio", 1.0)
+
+## MAX AURA: a golden wave from the chef hits every veggie in the room (and the boss).
+func _aura_blast(p: Player, a: Dictionary) -> void:
+	aura_busy = true
+	for e in enemies.duplicate():
+		if not e.dead and e.state != "spawn": damage_enemy(e, a.dmg * p.dmg_mul, e.pos - p.pos, true, p)
+	if boss_hittable(): Bosses.damage(self, a.boss * p.dmg_mul, true, false, p)
+	aura_busy = false
+	white_flash = 0.45; add_shake(12); sfx("legendary"); buzz_for(p, 120)
+	float_text(p.pos + Vector2(0, -110), "MAX AURA!", Color("#ffd23d"), 1.6, 28)
+	for i in 3: add_part({"pos": p.pos + Vector2(0, -20), "type": "wave", "size": 500.0 + i * 260.0, "life": 0.5 + i * 0.15, "col": Color("#ffd23d")})
+	for i in 24: add_part({"pos": p.pos + Vector2(0, -24), "vel": Vector2.from_angle(i * TAU / 24) * 420.0, "type": "star", "size": 5.0, "life": 0.6, "col": Color("#fff4b0"), "drag": 1.5})
+
+## Rizz Ricotta's heartbreak: the crush blows up in hearts, hitting everyone who crowded round it.
+func _rizz_pop(e: Enemy) -> void:
+	var c: Vector2 = e.pos + Vector2(0, -e.r)
+	var w: Dictionary = D.WEAPONS.rizz.rizz
+	float_text(c + Vector2(0, -e.r - 40), "REJECTED", Color("#ff5aa0"), 1.1, 22); sfx("pop"); add_shake(5)
+	for i in 14: add_part({"pos": c, "vel": Vector2.from_angle(i * TAU / 14) * rng.randf_range(160, 300), "type": "star", "size": 5.0, "life": 0.5, "col": Color("#ff7ac0"), "drag": 2.0})
+	explode_at(c, w.boom, e.rizz_dmg, Color("#ff5aa0"), e.rizz_owner)
+
+## Skill Issue Skillet: whatever just bit the chef takes it back, hard.
+func _skill_issue(p: Player, src: Vector2) -> void:
+	var dmg: float = D.WEAPONS.skillissue.issue.thorns * p.dmg_mul
+	var bit = null
+	for e in enemies:
+		if not e.dead and e.state != "spawn" and e.pos.distance_to(src) < e.r + 30 and (bit == null or e.pos.distance_to(src) < bit.pos.distance_to(src)): bit = e
+	if bit != null:
+		damage_enemy(bit, dmg, bit.pos - p.pos, true, p)
+		float_text(bit.pos + Vector2(0, -bit.r * 2 - 30), "SKILL ISSUE", Color("#ff8a7a"), 1.0, 18)
+	elif boss_hittable() and boss.pos.distance_to(src) < boss.r * 1.6:
+		Bosses.damage(self, dmg, true, false, p)
+		float_text(boss.pos + Vector2(0, -boss.r * 2.6), "SKILL ISSUE", Color("#ff8a7a"), 1.0, 20)
+
+## Only In Ohio Okra: each shot gets one weird twist from w.ohio.odd (evolved: two, and three more kinds).
+func _ohio_shot(p: Player, b: Bullet, w: Dictionary) -> void:
+	var evo_on: bool = evolved(p, "ohio")
+	var pool: Array = w.ohio.odd + (w.ohio.evo_odd if evo_on else [])
+	pool.shuffle()
+	var pick: Array = pool.slice(0, 2 if evo_on else 1)
+	if "giant" in pick and "tiny" in pick: pick[pick.find("tiny")] = pool[2]   # the two sizes would cancel out
+	for odd in pick:
+		match odd:
+			"giant": b.r *= 2.2; b.r0 = b.r; b.dmg *= 1.6; b.pierce += 2
+			"tiny": b.r *= 0.55; b.r0 = b.r; b.vel *= 1.8; b.pierce += 1
+			"bounce": b.bounce += 3
+			"boomerang": b.w = b.w.merged({"boomerang": true}, true)
+			"homing": b.w = b.w.merged({"homing": 7.0}, true)
+			"boom": b.w = b.w.merged({"explode": {"r": 75.0, "dmg": 2.5}}, true)
+			"split": b.w = b.w.merged({"split": {"n": 6, "dmg": 0.8, "speed": 420.0, "life": 0.4, "r": 4.0, "kind": "dart", "col": w.col}}, true)
+			_: b.w = b.w.merged({"odd": b.w.get("odd", []) + [odd]}, true)   # flip, warp, seeds: done when it hits (_ohio_hit)
+	if rng.randf() < 0.12: float_text(p.pos + Vector2(0, -92), "ONLY IN OHIO", Color("#7affe0"), 0.9, 16)
+
+func _ohio_hit(b: Bullet, e: Enemy) -> void:
+	for odd in b.w.odd: _ohio_odd(b, e, odd)
+
+func _ohio_odd(b: Bullet, e: Enemy, odd: String) -> void:
+	match odd:
+		"flip":   # flipped like a pancake
+			if e.air_t <= 0: e.air_t = D.WEAPONS.flipper.flip.t; e.stun_t = maxf(e.stun_t, e.air_t); e.kb = Vector2.ZERO
+		"warp":   # gone, and somewhere else in the room
+			if e.type != "cone" and not e.tame:
+				puff(e.pos + Vector2(0, -e.r), Color("#7affe0"), 1.2)
+				e.pos = World.random_floor_spot(room, e.pos, 140.0, rng)
+				puff(e.pos + Vector2(0, -e.r), Color("#7affe0"), 1.2)
+		"seeds":   # three little okra that hunt
+			for k in 3:
+				var nb = Bullet.new()
+				nb.pos = b.pos; nb.vel = Vector2.from_angle(rng.randf() * TAU) * 380.0; nb.r = 4.5; nb.r0 = 4.5; nb.dmg = b.dmg * 0.5; nb.dmg_mul = b.dmg_mul
+				nb.life = 1.2; nb.kind = "blob"; nb.key = "ohio"; nb.w = {"col": b.w.col, "homing": 8.0}; nb.col = b.col; nb.owner = b.owner; nb.hits = {e: true}
+				pbul.append(nb)
+
+## OHIO FINAL BOSS: the world turns upside down, the boss shrinks for 5 s (held, double damage) and giant okra rain on it.
+func _fin_ohio(p) -> void:
+	_fin_hold(5.0)
+	boss.ohio_t = 5.0
+	fin_fx.append({"type": "ohio", "t": 0.0, "dur": 1.6})
+	float_text(boss.pos + Vector2(0, -boss.r * 2.8), "ONLY IN OHIO", Color("#7affe0"), 2.0, 28)
+	sfx("glass")
+	_fin_hit(p, 0.3, Color("#7affe0"))
+	for i in 8: _fin_drop(p, "pb_ohio", 0.7 / 8.0, 0.6 + i * 0.22, 3.0)
+
 # ================================================================ bullets
 # A plain shot flies on until a wall, a prop or a veggie stops it (user: shots vanished mid-air); these keep their
 # written life because their range is how they work (flames, lobs, boomerangs, orbiters, mines, splitters...).
@@ -2616,6 +2744,9 @@ func update_pbullets(dt: float) -> void:
 		if w.has("grow"):   # ice cube: bigger and harder-hitting the farther it slides
 			var gk: float = 1.0 + w.grow * minf(1.0, b.age / w.life)
 			b.r = b.r0 * gk; b.dmg = w.dmg * b.dmg_mul * gk
+		if b.lag_until > 0:
+			if b.lag_until > t and b.age > w.lag.at: continue   # frozen mid-air (its life waits too)
+			if b.lag_until <= t: b.lag_until = 0.0; b.vel *= w.lag.mul   # ...and off it goes, faster
 		var o = b.pos
 		b.pos += b.vel * dt; b.rot += dt * (14.0 if b.kind == "wheel" else 10.0)
 		if w.has("wave"): b.pos += b.vel.orthogonal().normalized() * cos(b.age * w.wave.f) * w.wave.a * w.wave.f * dt
@@ -2938,6 +3069,7 @@ func _fin_drop(p, key: String, share: float, delay: float, s := 1.0, hold := 0.0
 	fin_drops.append({"pos": at, "t": delay, "dur": delay, "key": key, "share": share, "owner": p, "s": s, "hold": hold})
 
 func update_fin_drops(dt: float) -> void:
+	if boss != null and boss.get("ohio_t", 0.0) > 0: boss.ohio_t -= dt
 	for i in range(fin_fx.size() - 1, -1, -1):
 		fin_fx[i].t += dt
 		if fin_fx[i].t >= fin_fx[i].dur: fin_fx.remove_at(i)
@@ -3399,6 +3531,16 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	if w.has("pull") and b.owner != null and tg.type != "cone":
 		var dv: Vector2 = b.owner.pos - tg.pos
 		tg.kb = dv.normalized() * clampf(dv.length() - 56, 0, 300) * 10   # knockback decays at 10/s, so this lands ~56 px from the chef
+	if tg.dead: return
+	if w.has("cry"):   # Emotional Damage Onion: it bursts into stinging tears, and slows down
+		if tg.cry_t <= 0: float_text(tg.pos + Vector2(0, -tg.r * 2 - 30), "EMOTIONAL DAMAGE!", Color("#9fd8ff"), 0.9, 16)
+		tg.cry_t = w.cry.t; tg.cry_dps = maxf(tg.cry_dps, w.cry.dps * b.dmg_mul); tg.cry_owner = b.owner; tg.slow_t = maxf(tg.slow_t, w.cry.t)
+	if w.has("rizz") and not tg.tame and tg.rizz_t <= 0:   # Rizz Ricotta: enough hearts and it's the room's crush
+		tg.rizz_n += 1
+		if tg.rizz_n >= w.rizz.n:
+			tg.rizz_n = 0; tg.rizz_t = w.rizz.t; tg.rizz_dmg = w.rizz.dmg * b.dmg_mul; tg.rizz_owner = b.owner
+			float_text(tg.pos + Vector2(0, -tg.r * 2 - 30), "RIZZED", Color("#ff7ac0"), 1.0, 20); sfx("tink")
+	if w.has("odd"): _ohio_hit(b, tg)
 
 ## Noodle Whip: one crack along the aim, out to a wall or its reach. Every veggie on the line is hit; the far third
 ## (the tip) hits w.whip.tip times harder. A short-lived "whip" shot only draws the noodle.
@@ -3444,6 +3586,7 @@ func _swing(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
 	var in_arc = func(q: Vector2, extra: float) -> bool:
 		var d: Vector2 = q - c
 		return d.length() < rr + extra and absf(wrapf(d.angle() - p.aim, -PI, PI)) < half + extra / maxf(d.length(), 1.0)
+	var bonked = false
 	for e in enemies.duplicate():
 		if e.dead or e.state == "spawn": continue
 		var ep: Vector2 = e.pos + Vector2(0, -e.r)
@@ -3452,14 +3595,20 @@ func _swing(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
 		var chop: bool = w.has("execute") and e.hp <= e.max_hp * w.execute
 		damage_enemy(e, maxf(w.dmg * dmul, e.hp + 0.01) if chop else w.dmg * dmul, dir, chop or fin, p)
 		if chop: float_text(ep + Vector2(0, -34), "CHOP!", Color("#ff6a5e"), 0.8, 20)
+		if w.has("bonk"): bonked = true   # Bonk Baguette: flattened and seeing stars
 		if e.dead or e.type == "cone": continue
+		if w.has("bonk"): e.stun_t = maxf(e.stun_t, w.bonk.stun); e.bonk_t = 0.4
 		e.kb += dir * 170.0 * (w.get("knock", 1.0) - 1.0)
 		if w.has("flip") and e.air_t <= 0:   # Pancake Flipper: up in the air, helpless, till it lands
 			e.air_t = w.flip.t; e.stun_t = maxf(e.stun_t, w.flip.t); e.kb = Vector2.ZERO
 		if w.has("fling"):
 			e.fling_t = w.fling.t; e.fling_v = dir * w.fling.speed; e.fling_dmg = w.dmg * dmul * w.fling.mul; e.fling_owner = p; e.fling_hit = {}
 			e.stun_t = maxf(e.stun_t, w.fling.t)
-	if boss_hittable() and in_arc.call(Vector2(boss.pos.x, boss.pos.y - boss.r), boss.r * 0.9): Bosses.damage(self, w.dmg * dmul, fin, false, p)
+	if boss_hittable() and in_arc.call(Vector2(boss.pos.x, boss.pos.y - boss.r), boss.r * 0.9):
+		Bosses.damage(self, w.dmg * dmul, fin, false, p)
+		if w.has("bonk"): bonked = true
+	if bonked:
+		float_text(c + Vector2.from_angle(p.aim) * rr * 0.6 + Vector2(0, -40), "BONK!", Color("#ffd23d"), 0.7, 26); sfx("bonk"); add_shake(3)
 	var batted = 0
 	for i in range(ebul.size() - 1, -1, -1):
 		var eb: Bullet = ebul[i]
@@ -3472,11 +3621,12 @@ func _swing(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
 		var b = Bullet.new()
 		b.pos = eb.pos; b.vel = (eb.pos - c).normalized() * maxf(520.0, eb.vel.length() * 1.4); b.r = maxf(eb.r, 6.0); b.r0 = b.r
 		b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.life = 1.2; b.kind = "bat"; b.key = "eb_" + eb.kind; b.w = {"col": w.col}; b.col = eb.col; b.rot = b.vel.angle(); b.owner = p
+		if w.has("issue"): b.dmg *= w.issue.mul; b.w = {"col": w.col, "homing": 6.0}   # Skill Issue Skillet: sent back harder, and it hunts
 		pbul.append(b)
 	add_part({"pos": c + Vector2.from_angle(p.aim) * rr * 0.55, "type": "slash", "size": rr * 1.3, "life": 0.2, "rot": p.aim, "col": Color("#ffdf5a") if fin else Color.WHITE})
 	if fin: sfx("crack"); add_shake(3)
 	if batted > 0:
-		sfx("clang"); float_text(c + Vector2(0, -62), "RETURN TO SENDER!" if batted > 2 else "BATTED!", Color("#cfe8ff"), 0.8, 16)
+		sfx("clang"); float_text(c + Vector2(0, -62), "SKILL ISSUE" if w.has("issue") else ("RETURN TO SENDER!" if batted > 2 else "BATTED!"), Color("#ff8a7a") if w.has("issue") else Color("#cfe8ff"), 0.8, 18 if w.has("issue") else 16)
 
 ## Meat Tenderizer: pound the floor. Every veggie within slam.r is hit, shoved out and left dizzy.
 func _slam(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
@@ -3789,7 +3939,7 @@ func _bullet_end(b: Bullet) -> void:
 			var a = float(k) / s.n * TAU + rng.randf_range(-0.2, 0.2)
 			var nb = Bullet.new()
 			nb.pos = b.pos; nb.vel = Vector2.from_angle(a) * s.speed * rng.randf_range(0.85, 1.1); nb.r = s.r; nb.r0 = s.r; nb.dmg = s.dmg * b.dmg_mul; nb.dmg_mul = b.dmg_mul
-			nb.life = s.life * rng.randf_range(0.8, 1.1); nb.kind = s.kind; nb.key = b.key + "_split"; nb.w = {"col": s.col}; nb.col = Color(s.col)
+			nb.life = s.life * rng.randf_range(0.8, 1.1); nb.kind = s.kind; nb.key = b.key + "_split" if Art.has("pb_" + b.key + "_split") else b.key; nb.w = {"col": s.col}; nb.col = Color(s.col)
 			nb.hits = b.hits.duplicate(); nb.rot = a; nb.owner = b.owner
 			pbul.append(nb)
 		if not w.has("explode"): sfx("pop")
@@ -3981,11 +4131,12 @@ func move_e(e, d: Vector2) -> bool:
 
 func update_enemies(dt: float) -> void:
 	var decoys = turrets.filter(func(q): return q.get("kind", "") == "decoy" and q.t > 0)
+	var crushes = enemies.filter(func(q): return q.rizz_t > 0)
 	for e in enemies:
 		var tg = nearest_player(e.pos)
 		for q in decoys:   # Cardboard Chef Cutout: every veggie goes for the nearest cutout instead
 			if tg is Player or e.pos.distance_squared_to(q.pos) < e.pos.distance_squared_to(tg.pos): tg = q
-		e.t += dt; e.flash -= dt; e.hit_t -= dt; e.pop_t -= dt; e.cleave_cd -= dt; e.shred_t -= dt; e.link_t -= dt; e.melt_t -= dt; e.air_t -= dt
+		e.t += dt; e.flash -= dt; e.hit_t -= dt; e.pop_t -= dt; e.cleave_cd -= dt; e.shred_t -= dt; e.link_t -= dt; e.melt_t -= dt; e.air_t -= dt; e.bonk_t -= dt
 		if e.kb.length() > 0:
 			move_e(e, e.kb * dt); e.kb *= exp(-10 * dt)
 			if e.kb.length() < 5: e.kb = Vector2.ZERO
@@ -4003,6 +4154,12 @@ func update_enemies(dt: float) -> void:
 			if rng.randf() < dt * 14: add_part({"pos": e.pos + Vector2(rng.randf_range(-e.r, e.r), -rng.randf_range(0, e.r * 2)), "vel": Vector2(0, rng.randf_range(-90, -40)), "type": "ember", "size": rng.randf_range(2, 3.5), "life": 0.45, "col": Color("#ff8a2a"), "drag": 0.5})
 			if e.burn_tick <= 0:
 				e.burn_tick = 0.4; damage_enemy(e, e.burn_dps * 0.4, Vector2.ZERO, false, null, true)
+				if e.dead: continue
+		if e.cry_t > 0:   # Emotional Damage Onion: tears that sting
+			e.cry_t -= dt; e.cry_tick -= dt
+			if rng.randf() < dt * 12: add_part({"pos": e.pos + Vector2(e.r * 0.45 * (1 if rng.randf() < 0.5 else -1), -e.r * 1.3), "vel": Vector2(rng.randf_range(-30, 30), -40), "type": "dot", "size": 2.5, "life": 0.5, "col": Color("#7fd0ff")})
+			if e.cry_tick <= 0:
+				e.cry_tick = 0.5; damage_enemy(e, e.cry_dps * 0.5, Vector2.ZERO, false, e.cry_owner, true)
 				if e.dead: continue
 		if e.timer_t > 0:
 			e.timer_t -= dt
@@ -4027,6 +4184,11 @@ func update_enemies(dt: float) -> void:
 				explode_at(e.pos + Vector2(0, -e.r), D.WEAPONS.gum.gum.r, e.gum_dmg, Color("#ff7ac8"), e.gum_owner); sfx("pop")
 				if e.dead: continue
 		e.glaze_t -= dt; e.frost_t -= dt
+		if e.rizz_t > 0:   # Rizz Ricotta: the crush stands there glowing; when it's over, REJECTED
+			e.rizz_t -= dt
+			if rng.randf() < dt * 8: add_part({"pos": e.pos + Vector2(rng.randf_range(-e.r, e.r), -e.r * 2), "vel": Vector2(0, -50), "type": "star", "size": 3.5, "life": 0.6, "col": Color("#ff7ac0")})
+			if e.rizz_t <= 0: _rizz_pop(e)
+			continue
 		if e.stun_t > 0:
 			e.stun_t -= dt
 			continue
@@ -4034,6 +4196,13 @@ func update_enemies(dt: float) -> void:
 			e.charm_t -= dt; _charmed(e, dt)
 			continue
 		e.slow_t -= dt
+		var crush = null   # Rizz Ricotta: every veggie near the crush forgets the chef and crowds round it
+		for q in crushes:
+			if q != e and not q.dead and q.rizz_t > 0 and e.pos.distance_to(q.pos) < D.WEAPONS.rizz.rizz.r and (crush == null or e.pos.distance_to(q.pos) < e.pos.distance_to(crush.pos)): crush = q
+		if crush != null and not e.tame:
+			var cv: Vector2 = crush.pos - e.pos
+			if cv.length() > e.r + crush.r + 4: move_e(e, cv.normalized() * e.speed * (0.5 if e.slow_t > 0 else 1.1) * dt)
+			continue
 		if e.gold: e.fear_t = 1.0; e.fear_from = nearest_player(e.pos).pos   # Golden Veggie: always running from the chef
 		if e.fear_t > 0:   # Stinky Cheese Bomb: running from the stink, no shooting, no biting
 			e.fear_t -= dt
@@ -4171,6 +4340,7 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	e.dead = true; stats.kills += 1; stats.by[e.type] = stats.by.get(e.type, 0) + 1
 	if e.hit_w == "puppet" and e.hit_by is Player and not e.tame:
 		e.strung = true; _puppet_join(e, e.hit_by)
+	if e.hit_by is Player: _meme_kill(e, e.hit_by)
 	var d: Dictionary = D.ENEMY[e.type]
 	var c: Vector2 = e.pos + Vector2(0, -e.r)
 	splat(e.pos + Vector2(0, -4), e.r * 1.2, Color(d.juice))
@@ -4182,6 +4352,7 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	flash_light(c, Color(d.juice).lightened(0.3), 0.9, 1.0)
 	if quiet: return
 	if e.spore_t > 0: _spore_burst(e)
+	if e.rizz_t > 0: e.rizz_t = 0.0; _rizz_pop(e)   # chopped while it was the crush: the heartbreak goes off now
 	if e.timer_t > 0:   # Kitchen Timer: chopped before it rang, it goes off early in a small blast
 		var td: float = e.timer_dmg * D.WEAPONS.timer.timer.die
 		e.timer_t = 0.0

@@ -224,6 +224,8 @@ func _draw() -> void:
 	elif D.WEAPONS[wk].has("feed") and me.dough > 0: etxt += "  DOUGH +%d%%" % roundi(100 * minf(D.WEAPONS[wk].feed.max, me.dough * D.WEAPONS[wk].feed.per))
 	elif D.WEAPONS[wk].has("dynamo"): etxt += "  WIND %d%%" % roundi(me.wind * 100)
 	elif D.WEAPONS[wk].has("juice"): etxt += "  JUICE %d/%d" % [me.juice, D.WEAPONS[wk].juice.n]
+	elif D.WEAPONS[wk].has("stonks"): etxt += "  STONKS +%d%%" % roundi(me.stonks * 100)
+	elif D.WEAPONS[wk].has("aura"): etxt += "  AURA %d/%d" % [me.aura, D.WEAPONS[wk].aura.max]
 	elif D.EVOLVE.has(wk): etxt += "  EVOLVED" if me.evolved.has(wk) else ("  READY TO EVOLVE!" if g.evo_charge(me, wk) >= 1.0 else "  EVO %d%%" % roundi(g.evo_charge(me, wk) * 100))
 	elif D.WEAPONS[wk].has("fury"): etxt += "  FURY %d%%" % roundi(100.0 * me.heat_n / D.WEAPONS[wk].fury.n)
 	elif D.WEAPONS[wk].has("tip"): etxt = "1 TIP A SHOT" if g.stats.coins >= 1 else "NO TIPS!"

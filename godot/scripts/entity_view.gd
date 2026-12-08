@@ -777,6 +777,10 @@ func _draw_enemy(e) -> void:
 		var ak: float = 1.0 - e.air_t / D.WEAPONS.flipper.flip.t
 		lift = sin(ak * PI) * 50.0; sc.x *= cos(ak * TAU)
 		e.pos.y -= lift
+	if e.bonk_t > 0:   # Bonk Baguette: squashed flat, springing back
+		var bk: float = e.bonk_t / 0.4
+		sc *= Vector2(1 + 0.45 * bk, 1 - 0.5 * bk)
+	if e.rizz_t > 0 and e.flash <= 0: mod = Color(1.45, 0.85, 1.15)   # Rizz Ricotta: the crush glows pink
 	if e.type == "wheel": _draw_fake(e, mod)
 	else: Veggies.draw(self, rg, e, t, sc, mod, coat)
 	if e.melt_t > 0:   # Grilled Cheese Obama Sandwich: a cheese cap on its head, dripping
@@ -1078,6 +1082,7 @@ func _draw_boss(b: Dictionary) -> void:
 	var roar: float = sin(minf(1, b.roar_t) * PI) * 0.12 if b.roar_t > 0 else 0.0
 	var mod = FLASH if b.flash > 0 else (Color(1.35, 0.9, 0.7) if b.get("burn_t", 0.0) > 0 else (_tint("glaze", Color(1.25, 0.85, 0.55)) if b.get("glaze_t", 0.0) > 0 else (_tint("frost", Color(0.7, 0.92, 1.4)) if b.get("chill_t", 0.0) > 0 else Color.WHITE)))
 	var sc = Vector2(1 + land * 0.2 + roar, 1 - land * 0.2 + roar * 0.6)
+	if b.get("ohio_t", 0.0) > 0: sc *= lerpf(1.0, 0.45, clampf((5.0 - b.ohio_t) * 4.0, 0, 1) * clampf(b.ohio_t * 4.0, 0, 1))   # OHIO FINAL BOSS: shrunk
 	var rg = _rig("boss")
 	BossPuppets.update(rg, b, get_process_delta_time())
 	var look = (game.me.pos + Vector2(0, -30) - (p - Vector2(0, b.r * 1.3))).normalized() if game.me else Vector2(0, 1)

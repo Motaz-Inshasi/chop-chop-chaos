@@ -4825,6 +4825,163 @@ func _test_hook(args: Array) -> void:
 		print("NEWMYTH bad=%s" % [bad])
 		get_tree().quit()
 		return
+	if "--memetest" in args:   # the eight meme weapons (Stonks, Bonk, Aura, Onion, Skill Issue, Rizz, Lag, Ohio); <dir> gets shots
+		var out: String = args[args.find("--memetest") + 1]
+		var bad = []
+		_start_run()
+		await _wait(0.6)
+		var g = game
+		var p = g.me
+		var home: Vector2 = p.pos
+		p.energy = 999.0; p.max_energy = 999.0
+		var said = func(tx: String): return g.texts.any(func(x): return x.txt.begins_with(tx))
+		var veg = func(at: Vector2, hp: float):
+			var v = _test_veg(at); v.tame = true; v.hp = hp; v.max_hp = hp
+			return v
+		var shot = func(k: String, at: Vector2):
+			var b = Game.Bullet.new(); b.w = D.WEAPONS[k]; b.dmg = 1.0; b.dmg_mul = 1.0; b.owner = p; b.vel = Vector2.RIGHT * 300.0; b.key = k; b.r = 6.0; b.r0 = 6.0; b.pos = at
+			return b
+		var arm = func(k: String):
+			g.enemies.clear(); g.pbul.clear(); g.ebul.clear(); g.texts.clear(); p.pos = home; p.aim = 0.0
+			p.weapons = [k]; p.wi = 0; p.fire_cd = 0.0
+		var fired = func(k: String):
+			g.pbul.clear(); p.fire_cd = 0.0; p.aim = 0.0; g.fire_weapon(p)
+			return g.pbul.filter(func(q): return q.key == k)
+		var hurt = func(src: Vector2):
+			p.iframes = 0.0; p.hp = p.max_hp; g.hurt_player(p, 1, src); p.hp = p.max_hp
+		# Stonks Soup Ladle: every kill +5% damage; a hit halves it
+		arm.call("stonks"); p.stonks = 0.0
+		var per: float = D.WEAPONS.stonks.stonks.per
+		for k in 4:
+			var sv = veg.call(home + Vector2(150, -18), 0.5)
+			g._bullet_hit(shot.call("stonks", sv.pos), sv, false)
+		if absf(p.stonks - 4 * per) > 0.001 or not said.call("STONKS +20"): bad.append("stonks: %.2f after 4 kills" % p.stonks)
+		var s_hi: float = fired.call("stonks")[0].dmg
+		hurt.call(home + Vector2(20, 0))
+		if absf(p.stonks - 2 * per) > 0.001 or not said.call("NOT STONKS"): bad.append("stonks: a hit left %.2f" % p.stonks)
+		p.stonks = 0.0
+		var s_lo: float = fired.call("stonks")[0].dmg
+		if s_hi < s_lo * (1.0 + 4 * per) - 0.01: bad.append("stonks: +20%% shot %.2f vs %.2f" % [s_hi, s_lo])
+		# Bonk Baguette: a swing flattens and stuns
+		arm.call("bonk")
+		var bv = veg.call(home + Vector2(50, 0), 1e5)
+		g._swing(p, D.WEAPONS.bonk, 1.0, 1.0)
+		if bv.stun_t < D.WEAPONS.bonk.bonk.stun - 0.01 or bv.bonk_t <= 0 or bv.hp >= bv.max_hp or not said.call("BONK"): bad.append("bonk: stun %.1f, squash %.1f" % [bv.stun_t, bv.bonk_t])
+		# Aura Farmer Grinder: +100 aura a kill; at 1000, MAX AURA hits the whole room
+		arm.call("aura"); p.aura = 0
+		var a: Dictionary = D.WEAPONS.aura.aura
+		var far = veg.call(home + Vector2(-260, 120), 1e5)
+		for k in roundi(a.max / a.per):
+			var av = veg.call(home + Vector2(150, -18), 0.5)
+			g._bullet_hit(shot.call("aura", av.pos), av, false)
+		if not said.call("MAX AURA") or p.aura != 0 or far.max_hp - far.hp < a.dmg * 0.9: bad.append("aura: no MAX AURA (aura %d, far took %.1f)" % [p.aura, far.max_hp - far.hp])
+		# Emotional Damage Onion: tears that sting and slow
+		arm.call("sadonion")
+		var ov = veg.call(home + Vector2(150, -18), 1e5)
+		g._bullet_hit(shot.call("sadonion", ov.pos), ov, false)
+		var o0: float = ov.hp
+		if ov.cry_t <= 0 or ov.slow_t <= 0 or not said.call("EMOTIONAL DAMAGE"): bad.append("onion: no crying")
+		await _wait(1.6)
+		if o0 - ov.hp < D.WEAPONS.sadonion.cry.dps * 0.75: bad.append("onion: tears took %.1f in 1.6 s" % (o0 - ov.hp))
+		# Skill Issue Skillet: who bites the chef takes it back; batted shots come back x3 and hunting
+		arm.call("skillissue")
+		var iv = veg.call(home + Vector2(30, 0), 1e5)
+		hurt.call(iv.pos)
+		if iv.max_hp - iv.hp < D.WEAPONS.skillissue.issue.thorns * 0.9 or not said.call("SKILL ISSUE"): bad.append("skill issue: thorns %.1f" % (iv.max_hp - iv.hp))
+		g.enemies.clear(); g.texts.clear()
+		g.eshoot(home + Vector2(40, -18), PI, 200, "tear")
+		g._swing(p, D.WEAPONS.skillissue, 1.0, 1.0)
+		var bb = g.pbul.filter(func(q): return q.kind == "bat")
+		if bb.size() != 1 or not bb[0].w.has("homing") or bb[0].dmg < D.WEAPONS.skillissue.dmg * 2.9: bad.append("skill issue: batted %d" % bb.size())
+		# Rizz Ricotta: 3 hearts and it's RIZZED, the others crowd round, then REJECTED blows up on them
+		arm.call("rizz")
+		var cv = veg.call(home + Vector2(220, -18), 1e5); cv.tame = false
+		var lv = veg.call(home + Vector2(220, 140), 1e5); lv.tame = false
+		var d0: float = lv.pos.distance_to(cv.pos)
+		for k in D.WEAPONS.rizz.rizz.n: g._bullet_hit(shot.call("rizz", cv.pos), cv, false)
+		if cv.rizz_t <= 0 or not said.call("RIZZED"): bad.append("rizz: 3 hearts, no crush")
+		for f in 60:
+			p.iframes = 1.0; p.hp = p.max_hp
+			await get_tree().process_frame
+		_grab().save_png(out + "/meme_rizz.png")
+		if lv.pos.distance_to(cv.pos) > d0 - 30: bad.append("rizz: the other veggie didn't crowd round (%.0f -> %.0f)" % [d0, lv.pos.distance_to(cv.pos)])
+		for f in 300:
+			p.iframes = 1.0; p.hp = p.max_hp
+			if cv.rizz_t <= 0: break
+			await get_tree().process_frame
+		if not said.call("REJECTED") or lv.max_hp - lv.hp < D.WEAPONS.rizz.rizz.dmg * 0.9: bad.append("rizz: no heartbreak (took %.1f)" % (lv.max_hp - lv.hp))
+		# Lag Spike Bagel: its shots hang in the air, then all go at once, faster
+		arm.call("lag")
+		var lb = fired.call("lag")
+		if lb.is_empty() or not said.call("LAG"): bad.append("lag: no LAG")
+		else:
+			var lg = lb[0]
+			await _wait(0.4)
+			var q1: Vector2 = lg.pos
+			_grab().save_png(out + "/meme_lag.png")
+			await _wait(0.3)
+			if lg.pos.distance_to(q1) > 1.0: bad.append("lag: the shot didn't hang")
+			var v0: float = lg.vel.length()
+			await _wait(0.45)
+			if lg.pos.distance_to(q1) < 5.0 or lg.vel.length() < v0 * D.WEAPONS.lag.lag.mul * 0.95: bad.append("lag: never let go (%.0f -> %.0f)" % [v0, lg.vel.length()])
+		# Only In Ohio Okra: one weird twist a shot (evolved: two, and flips, warps, seeds)
+		arm.call("ohio")
+		var twists = func():
+			var b = shot.call("ohio", home); b.bounce = 0; b.pierce = 0
+			g._ohio_shot(p, b, D.WEAPONS.ohio)
+			var n = 0
+			if b.r != 6.0: n += 1
+			if b.bounce > 0: n += 1
+			for key in ["boomerang", "homing", "explode", "split", "odd"]:
+				if b.w.has(key) and not D.WEAPONS.ohio.has(key): n += b.w[key].size() if key == "odd" else 1
+			return [n, b.w.get("odd", [])]
+		p.evolved.clear()
+		for k in 40:
+			var tw = twists.call()
+			if tw[0] != 1: bad.append("ohio: %d twists on a shot" % tw[0]); break
+		p.evolved = {"ohio": true}
+		var odds = {}
+		for k in 80:
+			var tw = twists.call()
+			if tw[0] != 2: bad.append("evolved ohio: %d twists on a shot" % tw[0]); break
+			for o in tw[1]: odds[o] = true
+		for o in ["flip", "warp", "seeds"]:
+			if not odds.has(o): bad.append("evolved ohio: never a %s" % o)
+		var odd_shot = func(odd: String, at: Vector2):
+			var b = shot.call("ohio", at); b.w = D.WEAPONS.ohio.merged({"odd": [odd]}, true)
+			return b
+		var fv = veg.call(home + Vector2(150, -18), 1e5)
+		g._bullet_hit(odd_shot.call("flip", fv.pos), fv, false)
+		if fv.air_t <= 0: bad.append("ohio: no flip")
+		var wv = veg.call(home + Vector2(150, 60), 1e5); wv.tame = false
+		var wp: Vector2 = wv.pos
+		g._bullet_hit(odd_shot.call("warp", wv.pos), wv, false)
+		if wv.pos == wp: bad.append("ohio: no warp")
+		g.pbul.clear()
+		g._bullet_hit(odd_shot.call("seeds", fv.pos), fv, false)
+		if g.pbul.filter(func(q): return q.key == "ohio").size() != 3: bad.append("ohio: no seeds")
+		p.evolved.clear(); p.evo.clear(); g.enemies.clear()
+		for k in 5:
+			var kv = veg.call(home + Vector2(150, -18), 0.5)
+			g._bullet_hit(shot.call("ohio", kv.pos), kv, false)
+		if g.evo_charge(p, "ohio") <= 0.0: bad.append("ohio: kills didn't feed its evolution")
+		if fired.call("ohio").is_empty(): bad.append("ohio: fired nothing")
+		# OHIO FINAL BOSS: the boss shrinks, held, and giant okra rain on it
+		g.enemies.clear(); g.pbul.clear(); g.texts.clear()
+		g.start_floor(0, D.FLOORS_PER_KITCHEN - 1)
+		await _wait(0.3)
+		Bosses.spawn(g)
+		g.boss.state = "idle"; g.boss.z = 0.0; g.cine = null; g.boss.leaves = 0
+		p.weapons = ["ohio"]; p.wi = 0; p.evolved = {"ohio": true}; p.fin_spent = false
+		_act("fin")
+		for f in 50:
+			p.hp = p.max_hp; p.iframes = 1.0
+			await get_tree().process_frame
+		_grab().save_png(out + "/meme_ohio_fin.png")
+		if g.boss.ohio_t <= 0 or not said.call("ONLY IN OHIO") or not p.fin_spent: bad.append("ohio finisher: shrink %.1f, spent %s" % [g.boss.ohio_t, p.fin_spent])
+		print("MEME bad=%s" % [bad])
+		get_tree().quit()
+		return
 	if "--storetest" in args:   # finds by rarity before the workbench builds, Design Cards skip them, the Phoenix Heart revives once a run; <dir> gets shots
 		var out: String = args[args.find("--storetest") + 1]
 		var bad = []

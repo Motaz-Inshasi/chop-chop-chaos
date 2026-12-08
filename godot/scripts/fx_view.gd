@@ -73,9 +73,11 @@ func _draw() -> void:
 		var sc = Vector2.ONE
 		if b.kind == "steam": sc = Vector2.ONE * (b.r / D.WEAPONS.pressure.r)
 		elif b.kind == "snowball": sc = Vector2.ONE * (b.r / D.WEAPONS.ice.r)
-		elif b.key == "skillet" or b.key == "sourdough" or b.key == "dynamo" or b.key == "dragonroll": sc = Vector2.ONE * (b.r / D.WEAPONS[b.key].r)   # a hotter streak, a fatter starter: a bigger glob
+		elif b.key == "skillet" or b.key == "sourdough" or b.key == "dynamo" or b.key == "dragonroll" or b.key == "ohio": sc = Vector2.ONE * (b.r / D.WEAPONS[b.key].r)   # a hotter streak, a fatter starter, a giant okra: a bigger glob
 		if b.w.has("giant"): sc *= b.w.giant   # Crepe Shuriken's giant crepe
 		Art.draw(self, key, b.pos - Vector2(0, z), 0, up and b.vel.x < 0, rot, sc, Color(1.1, 1.45, 1.7) if b.kind == "snowball" else Color(1.6, 1.6, 1.6))
+		if b.lag_until > g.t:   # Lag Spike Bagel: a loading wheel over the frozen bagel
+			for k in 8: Px.circle(self, b.pos + Vector2(0, -18) + Vector2.from_angle(k * TAU / 8) * 7, 1.6, Color(1, 1, 1, fposmod(k / 8.0 - g.t * 1.5, 1.0)))
 	for p in g.parts: _part(p, g.t)
 	for b in g.ebul:   # over the particles, so nothing hides a shot coming at you
 		var rot: float = b.rot if b.kind == "leaf" else b.vel.angle()
