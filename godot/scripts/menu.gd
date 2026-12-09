@@ -530,29 +530,60 @@ func show_resto() -> void:
 func show_store() -> void:
 	_clear(); screen = "store"; _scrim()
 	if not Billing.changed.is_connected(_store_changed): Billing.changed.connect(_store_changed)
-	var v = _column(10)
+	var v = _column(8)
 	v.add_child(label("The Store", 34, MUSTARD, 8))
+	v.add_child(label("★ %d   ·   Skin Tickets %d   ·   Design Cards %d" % [Meta.stars, Meta.skin_tickets, Meta.design_cards], 14, CREAM, 3))
+	var list = VBoxContainer.new(); list.add_theme_constant_override("separation", 8); _scroller(v, 320).add_child(list)
+	var first: Button = null
 	for id in D.STORE:
 		var it: Dictionary = D.STORE[id]
-		var h = _row(14)
-		h.add_child(_perk_pic(it.icon, Vector2(72, 60)))
-		var c = VBoxContainer.new(); c.custom_minimum_size.x = 380; h.add_child(c)
-		var own = ""
-		if id == "design_card": own = "  ·  you have %d" % Meta.design_cards
-		elif Meta.phoenix_heart: own = "  ·  OWNED"
-		var n = label(it.name + own, 22, CREAM, 6); n.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; c.add_child(n)
-		var d = label(it.desc, 13, CREAM, 3); d.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; c.add_child(d)
-		var done = it.get("once", false) and Meta.phoenix_heart
-		var b = button("OWNED" if done else Billing.prices.get(id, it.price), MINT if done else TOMATO, 22, INK if done else CREAM)
-		b.custom_minimum_size.x = 140; b.disabled = done; h.add_child(b)
+		var left: float = Meta.starter_left() if it.get("offer", false) else 1.0
+		if left <= 0: continue
+		var done: bool = it.get("once", false) and (Meta.bought.get(id, false) or (id == "phoenix_heart" and Meta.phoenix_heart))
+		var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 12); list.add_child(h)
+		h.add_child(_perk_pic(it.icon, Vector2(64, 54)))
+		var c = VBoxContainer.new(); c.custom_minimum_size.x = 360; c.add_theme_constant_override("separation", 1); h.add_child(c)
+		var top = HBoxContainer.new(); top.add_theme_constant_override("separation", 8); c.add_child(top)
+		var n = label(it.name, 20, MUSTARD if it.get("offer", false) else CREAM, 5); n.autowrap_mode = TextServer.AUTOWRAP_OFF; top.add_child(n)
+		if it.has("tag"): top.add_child(_chip(it.tag, Color("#d8402f") if it.get("offer", false) else Color("#2f9e5a")))
+		var desc: String = it.desc + ("  Ends in %s." % _hours(left) if it.get("offer", false) else "")
+		var d = label(desc, 12, CREAM, 3); d.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; c.add_child(d)
+		var b = button("OWNED" if done else Billing.prices.get(id, it.price), MINT if done else TOMATO, 20, INK if done else CREAM)
+		b.custom_minimum_size.x = 120; b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.disabled = done; h.add_child(b)
 		b.pressed.connect(Billing.buy.bind(id))
+		if first == null and not done: first = b
 	var msg = Billing.note if Billing.note != "" else ("" if Billing.available() else "The Store opens in the Google Play version of the game.")
 	if msg != "": v.add_child(label(msg, 14, MUSTARD, 4))
 	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(_store_back)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; back.grab_focus()
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	(first if first else back).grab_focus()
+
+## "47h 12m" (or "12m") left.
+func _hours(s: float) -> String:
+	var m: int = int(s / 60.0)
+	return ("%dh %02dm" % [m / 60, m % 60]) if m >= 60 else "%dm" % m
+
+## The Starter Pack, offered once in the lobby after the first run: what's inside as pills, the clock, BUY or later.
+func show_offer() -> void:
+	_clear(); screen = "offer"; _scrim()
+	if not Billing.changed.is_connected(_store_changed): Billing.changed.connect(_store_changed)
+	var it: Dictionary = D.STORE.starter_pack
+	var v = _column(8)
+	v.add_child(_band("ONE-TIME OFFER  ·  ENDS IN " + _hours(Meta.starter_left()), Color("#d8402f")))
+	v.add_child(label(it.name, 34, MUSTARD, 8))
+	v.add_child(_glow_pic(it.icon, Vector2(220, 120), MUSTARD))
+	for t in ["+500 STARS", "+1 LEGENDARY SKIN TICKET", "+1 DESIGN CARD"]: v.add_child(_chip(t, Color("#2f9e5a")))
+	v.add_child(label("Worth $6", 14, Color(CREAM, 0.7), 3))
+	var r = _row(14)
+	var buy = button(Billing.prices.get("starter_pack", it.price), TOMATO, 24, CREAM); r.add_child(buy)
+	buy.pressed.connect(Billing.buy.bind("starter_pack"))
+	var later = button("Later", MINT, 20, INK); r.add_child(later); later.pressed.connect(_store_back)
+	if Billing.note != "": v.add_child(label(Billing.note, 14, MUSTARD, 4))
+	buy.grab_focus()
 
 func _store_changed() -> void:
 	if screen == "store": show_store()
+	elif screen == "offer": show_offer() if Meta.starter_left() > 0 else _store_back()
 
 func _store_back() -> void:
 	Billing.note = ""; _home()
@@ -862,8 +893,8 @@ func show_wardrobe(coop_role = "") -> void:
 			c.add_child(label(sd.name, 18, CREAM, 4))
 			c.add_child(label(sd.title, 11, Color(CREAM, 0.7), 3))
 			c.add_child(label("ULT: " + sd.ult, 12, Color(sd.col), 3))
-			var b = button("Take off" if worn == id else ("Wear" if owned else "★ %d" % sd.cost), MUSTARD if worn == id else (MINT if owned else CREAM), 16, INK)
-			b.disabled = not owned and Meta.stars < sd.cost
+			var b = button("Take off" if worn == id else ("Wear" if owned else ("Use ticket" if Meta.skin_tickets > 0 else "★ %d" % sd.cost)), MUSTARD if worn == id else (MINT if owned else CREAM), 16, INK)
+			b.disabled = not owned and Meta.skin_tickets <= 0 and Meta.stars < sd.cost
 			b.pressed.connect(_pick_skin.bind("" if worn == id else id, coop_role)); c.add_child(b)
 			if focus_b == null and not b.disabled: focus_b = b
 	if worn != "": inner.add_child(label("Outfits show again when the skin is off.", 12, Color(CREAM, 0.7), 3))

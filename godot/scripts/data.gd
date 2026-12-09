@@ -280,11 +280,22 @@ const DECOR = {
 const RESTO_TABLES = [[6.5, 8.7], [12.5, 8.7], [6.5, 11.0], [12.5, 11.0], [9.5, 8.4]]   # tile centres, filled as the menu grows (a table per 3 dishes)
 const CRAFT_STARS = [10, 20, 35, 55, 80, 120, 999]   # the workbench, by rarity
 const CRAFT_FINDS = [1, 2, 3, 4, 5, 6, 99]   # runs a weapon must be found in before the workbench can build it, by rarity (user)
-## The Store: real money through Google Play (scripts/billing.gd). The ids are the Play Console product ids.
+## The Store: real money through Google Play (scripts/billing.gd). The ids are the Play Console product ids. "give" is
+## what one buys; "once" items are kept for good (Play restores them on a new phone), the rest are used up and can be
+## bought again. Prices follow mobile norms (user: tune them to what players buy): a cheap starter offer once, for 48
+## hours after the first run; star packs that give more per dollar the bigger they are, the middle one marked popular;
+## cosmetics at $2.99; the Phoenix Heart down from $9.99 (too much for one thing).
 const STORE = {
-	"design_card": {"name": "Design Card", "price": "$0.99", "desc": "Unlocks one weapon at the Workbench for good, even one you've never found. Then build it for stars whenever you like.", "icon": "station_bench"},
-	"phoenix_heart": {"name": "Phoenix Heart", "price": "$9.99", "desc": "Forever: once every run, when you fall you rise again with full hearts.", "icon": "perk_second", "once": true},
+	"starter_pack": {"name": "Starter Pack", "price": "$1.99", "desc": "500 stars, a Legendary Skin Ticket and a Design Card. Once only, for 48 hours.", "icon": "chest_treasure", "give": {"stars": 500, "tickets": 1, "cards": 1}, "once": true, "tag": "WORTH $6", "offer": true},
+	"stars_s": {"name": "Pocket of Stars", "price": "$0.99", "desc": "300 stars for chefs, upgrades and skins.", "icon": "slot_star", "give": {"stars": 300}},
+	"stars_m": {"name": "Bag of Stars", "price": "$4.99", "desc": "1,800 stars: 20% more per dollar.", "icon": "chest_room", "give": {"stars": 1800}, "tag": "MOST POPULAR"},
+	"stars_l": {"name": "Chest of Stars", "price": "$9.99", "desc": "4,200 stars: 40% more per dollar.", "icon": "chest_boss", "give": {"stars": 4200}, "tag": "BEST VALUE"},
+	"skin_ticket": {"name": "Legendary Skin Ticket", "price": "$2.99", "desc": "Take any legendary skin in the Wardrobe for free.", "icon": "station_wardrobe", "give": {"tickets": 1}},
+	"design_card": {"name": "Design Card", "price": "$0.99", "desc": "Unlocks one weapon at the Workbench for good, even one you've never found. Then build it for stars whenever you like.", "icon": "station_bench", "give": {"cards": 1}},
+	"phoenix_heart": {"name": "Phoenix Heart", "price": "$4.99", "desc": "Forever: once every run, when you fall you rise again with full hearts.", "icon": "perk_second", "give": {"phoenix": true}, "once": true},
 }
+const STARTER_HOURS = 48
+
 
 const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna", "coco", "mei", "tex", "fizz", "pip"]
 const UNLOCKS = {

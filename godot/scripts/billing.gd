@@ -51,10 +51,11 @@ func _on_purchases(r: Dictionary) -> void:
 		if pu.purchase_state == BillingClient.PurchaseState.PENDING: _say("Payment pending: it arrives when Google Play confirms it."); continue
 		if pu.purchase_state != BillingClient.PurchaseState.PURCHASED: continue
 		for id in pu.product_ids:
-			if id == "phoenix_heart":
+			if not D.STORE.has(id): continue
+			if D.STORE[id].get("once", false):
 				grant(id)
 				if not pu.is_acknowledged: client.acknowledge_purchase(pu.purchase_token)   # unacknowledged, Play refunds it in 3 days
-			elif id == "design_card" and not _waiting.has(pu.purchase_token):
+			elif not _waiting.has(pu.purchase_token):
 				_waiting[pu.purchase_token] = id; client.consume_purchase(pu.purchase_token)   # consumed, it can be bought again
 
 func _on_consumed(r: Dictionary) -> void:
@@ -64,11 +65,14 @@ func _on_consumed(r: Dictionary) -> void:
 
 ## Gives the item (also what the tests call).
 func grant(id: String) -> void:
-	match id:
-		"design_card": Meta.design_cards += 1; _say("+1 Design Card!")
-		"phoenix_heart":
-			if Meta.phoenix_heart: return
-			Meta.phoenix_heart = true; _say("The Phoenix Heart is yours!")
+	var it: Dictionary = D.STORE[id]
+	if it.get("once", false):
+		if Meta.bought.get(id, false): return   # Play restores kept items at every start
+		Meta.bought[id] = true
+	var g: Dictionary = it.give
+	Meta.stars += int(g.get("stars", 0)); Meta.design_cards += int(g.get("cards", 0)); Meta.skin_tickets += int(g.get("tickets", 0))
+	if g.get("phoenix", false): Meta.phoenix_heart = true
+	_say(it.name + ": it's yours!")
 	Meta.save()
 	Snd.sfx("legendary")
 

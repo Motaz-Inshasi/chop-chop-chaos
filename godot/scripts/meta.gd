@@ -35,6 +35,9 @@ var pity = 0        # chests opened since the last mythic (D.PITY_FREE / D.PITY_
 var design_cards = 0   # Store (real money): each unlocks one weapon at the workbench for good, found or not (user)
 var blueprints = {}   # weapons a Design Card unlocked: buildable for stars from then on, no finds needed
 var phoenix_heart = false   # Store (real money, once): a free revive with full hearts every run
+var skin_tickets = 0   # Store: each takes one legendary skin in the Wardrobe for free
+var bought = {}        # Store items kept for good (D.STORE once) -> true, so a restore never gives them twice
+var starter_until = 0.0   # unix s the Starter Pack offer ends (0 = not offered yet: it starts after the first run)
 var evolved = {}    # mythic -> true once it evolved in any run (Codex page; each run it starts D.EVO_MASTERY charged)
 var lore_seen = false   # the story's opening pages were shown (the first PLAY)
 const COOK_STARS = 10   # paid for each dish cooked for the first time
@@ -55,7 +58,7 @@ func _ready() -> void:
 			gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
 			codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
 			spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
-			achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", "")); lore_seen = bool(d.get("lore_seen", false)); pity = int(d.get("pity", 0)); evolved = d.get("evolved", {}); design_cards = int(d.get("design_cards", 0)); blueprints = d.get("blueprints", {}); phoenix_heart = bool(d.get("phoenix_heart", false))
+			achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", "")); lore_seen = bool(d.get("lore_seen", false)); pity = int(d.get("pity", 0)); evolved = d.get("evolved", {}); design_cards = int(d.get("design_cards", 0)); blueprints = d.get("blueprints", {}); phoenix_heart = bool(d.get("phoenix_heart", false)); skin_tickets = int(d.get("skin_tickets", 0)); bought = d.get("bought", {}); starter_until = float(d.get("starter_until", 0.0))
 			outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
 			for o in outfits_owned.keys():   # a retired outfit pays its stars back
 				if not D.OUTFITS.has(o): stars += int(D.OLD_OUTFITS.get(o, 0)); outfits_owned.erase(o)
@@ -71,7 +74,7 @@ func _ready() -> void:
 
 func save() -> void:
 	var f = FileAccess.open(PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "fpk": D.FLOORS_PER_KITCHEN}))
+	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "starter_until": starter_until, "fpk": D.FLOORS_PER_KITCHEN}))
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
@@ -333,13 +336,23 @@ func skin_for(ch: String) -> String:
 	return s if D.SKINS.has(s) and D.SKINS[s].chef == ch and skins_owned.get(s, false) else ""
 
 ## Wardrobe: wear a skin on its chef, buying it with stars first ("" goes back to the chef's own look).
+## Seconds left on the Starter Pack offer (0: not started, over, or bought). The first call after the first run
+## starts the 48 hours.
+func starter_left() -> float:
+	if bought.get("starter_pack", false) or runs < 1: return 0.0
+	var now: float = Time.get_unix_time_from_system()
+	if starter_until <= 0: starter_until = now + D.STARTER_HOURS * 3600.0; save()
+	return maxf(0.0, starter_until - now)
+
 ## False when stars are short or the skin is another chef's.
 func pick_skin(ch: String, id: String) -> bool:
 	if id != "":
 		if not D.SKINS.has(id) or D.SKINS[id].chef != ch: return false
 		if not skins_owned.get(id, false):
-			if stars < D.SKINS[id].cost: return false
-			stars -= D.SKINS[id].cost; skins_owned[id] = true
+			if skin_tickets > 0: skin_tickets -= 1   # a Legendary Skin Ticket goes first
+			elif stars < D.SKINS[id].cost: return false
+			else: stars -= D.SKINS[id].cost
+			skins_owned[id] = true
 	skin[ch] = id; save()
 	return true
 

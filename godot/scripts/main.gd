@@ -130,6 +130,9 @@ func open_lobby(at = null) -> void:
 	game.autosave = false; game.spice = Meta.spice; game.opened = 99
 	game.start_lobby(my_char, _my_ups(), at)
 	playing = true; paused = false
+	if not testing and not Meta.seen.has("starter_offer") and Meta.starter_left() > 0:   # once, back from the first run
+		Meta.seen["starter_offer"] = true; Meta.save()
+		paused = true; game.state = "pause"; menu.show_offer()
 
 ## Back from a station's screen: the lobby again, rebuilt so a new chef, outfit, pet or weapon shows.
 func back_to_lobby() -> void:
@@ -5427,6 +5430,29 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.4)
 		_grab().save_png(out + "/store.png")
 		if menu.screen != "store": bad.append("no store screen")
+		# packs add stars, a ticket takes a skin, the Starter Pack is offered for 48 hours after the first run, once
+		var m1 = [Meta.bought.duplicate(), Meta.skin_tickets, Meta.starter_until, Meta.runs, Meta.skins_owned.duplicate(), Meta.skin.duplicate()]
+		Meta.bought = {}; Meta.skin_tickets = 0; Meta.starter_until = 0.0; Meta.runs = 0
+		if Meta.starter_left() > 0: bad.append("the starter offer before any run")
+		Meta.runs = 1
+		var sl: float = Meta.starter_left()
+		if sl < D.STARTER_HOURS * 3600 - 5 or sl > D.STARTER_HOURS * 3600: bad.append("starter clock %d s" % sl)
+		menu.show_store()
+		await _wait(0.4)
+		_grab().save_png(out + "/store_all.png")
+		menu.show_offer()
+		await _wait(0.8)
+		_grab().save_png(out + "/store_offer.png")
+		if menu.screen != "offer": bad.append("no offer screen")
+		var s0: int = Meta.stars
+		Billing.grant("starter_pack"); Billing.grant("starter_pack")   # a restore never gives it twice
+		if Meta.stars != s0 + 500 or Meta.skin_tickets != 1 or Meta.starter_left() > 0: bad.append("starter: stars +%d tickets %d left %d" % [Meta.stars - s0, Meta.skin_tickets, Meta.starter_left()])
+		Billing.grant("stars_m")
+		if Meta.stars != s0 + 2300: bad.append("the bag gave %d" % (Meta.stars - s0 - 500))
+		var sk: String = D.SKINS.keys().filter(func(x): return not Meta.skins_owned.get(x, false))[0]
+		var st0: int = Meta.stars
+		if not Meta.pick_skin(D.SKINS[sk].chef, sk) or Meta.skin_tickets != 0 or Meta.stars != st0: bad.append("the ticket didn't take %s" % sk)
+		Meta.bought = m1[0]; Meta.skin_tickets = m1[1]; Meta.starter_until = m1[2]; Meta.runs = m1[3]; Meta.skins_owned = m1[4]; Meta.skin = m1[5]
 		# the Phoenix Heart: full hearts back once a run, then a fall is a fall
 		Billing.grant("phoenix_heart")
 		if not Meta.phoenix_heart: bad.append("no heart granted")
