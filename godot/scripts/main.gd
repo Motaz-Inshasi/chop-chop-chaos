@@ -3140,6 +3140,21 @@ func _test_hook(args: Array) -> void:
 		if e.flash <= 0.0: bad.append("a fresh veggie did not flash when hit")
 		print("WEIRD bad=", bad)
 		get_tree().quit()
+	if "--recipetest" in args:   # the Chef's special cards after a boss: a glowing dish and a green pill each; <dir> gets a shot
+		var out: String = args[args.find("--recipetest") + 1]
+		open_lobby()
+		await get_tree().create_timer(0.3).timeout
+		paused = true; game.state = "pause"
+		menu.show_recipes(["chili", "soup", "pancakes"], true)
+		await get_tree().create_timer(1.0).timeout
+		_grab().save_png(out + "/recipes.png")
+		var bad = []
+		for rc in D.RECIPES:
+			if str(rc.get("chip", "")) == "": bad.append("no chip for " + rc.id)
+		leave_to_title()
+		print("RECIPE bad=", bad)
+		get_tree().quit()
+		return
 	if "--lobbytest" in args:   # the Back Kitchen: every station opens its screen and Back comes back; the workbench
 		# builds a found weapon for stars (one at a time, no starters); the hatch starts a run holding it; <dir> gets shots
 		var out: String = args[args.find("--lobbytest") + 1]

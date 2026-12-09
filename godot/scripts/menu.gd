@@ -1356,7 +1356,7 @@ func show_recipes(ids: Array, can_pick: bool) -> void:
 		var rc: Dictionary = {}
 		for x in D.RECIPES:
 			if x.id == id: rc = x
-		var b = Button.new(); b.custom_minimum_size = Vector2(190, 230); b.disabled = not can_pick
+		var b = Button.new(); b.custom_minimum_size = Vector2(215, 270); b.disabled = not can_pick
 		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 			var sb = Art.box(); sb.bg_color = CREAM.darkened(0.06) if st == "hover" else CREAM
 			sb.border_color = MUSTARD if (st == "focus" or st == "hover") else INK
@@ -1365,9 +1365,10 @@ func show_recipes(ids: Array, can_pick: bool) -> void:
 		var col = VBoxContainer.new(); col.set_anchors_preset(Control.PRESET_FULL_RECT); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.alignment = BoxContainer.ALIGNMENT_CENTER; col.add_theme_constant_override("separation", 4)
 		col.offset_left = 10; col.offset_right = -10
-		col.add_child(_pic("dish_" + id, Vector2(170, 120)))
+		col.add_child(_glow(_pic("dish_" + id, Vector2(160, 104)), Vector2(195, 120), MUSTARD))
 		var nm = label(rc.name, 17, TOMATO, 0); nm.mouse_filter = Control.MOUSE_FILTER_IGNORE; col.add_child(nm)
-		var ds = label(rc.desc, 13, INK, 0); ds.mouse_filter = Control.MOUSE_FILTER_IGNORE; ds.custom_minimum_size = Vector2(170, 0); col.add_child(ds)
+		col.add_child(_chip(rc.chip, Color("#2f9e5a")))
+		var ds = label(rc.desc, 12, INK.lightened(0.35), 0); ds.mouse_filter = Control.MOUSE_FILTER_IGNORE; ds.custom_minimum_size = Vector2(195, 0); col.add_child(ds)
 		b.add_child(col)
 		b.pressed.connect(main.pick_recipe.bind(id))
 		r.add_child(b)
