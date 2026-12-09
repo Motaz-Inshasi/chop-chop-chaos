@@ -244,7 +244,7 @@ static func _radial_t(p: Vector2, c0: Vector2, r0: float, c1: Vector2, r1: float
 static func grip(p, bob: float) -> Vector2:
 	var f = 1.0 if p.facing >= 0 else -1.0
 	var h: Vector2 = hand_px(p.ch) + _reach(p, f)   # the front fist, pushed a pixel toward the aim
-	return _snap(p.pos) - p.pos + Vector2(f * h.x, h.y) * PX + Vector2(0, -bob) + Vector2(3.0 - p.recoil, 0).rotated(p.aim)
+	return _snap(p.pos) - p.pos + Vector2(f * h.x, h.y) * PX + Vector2(0, -bob) + Vector2(3.0 - p.recoil * 1.5, 0).rotated(p.aim)   # the kick shoves the gun back (x1.5: user wanted more punch)
 
 ## The tip of the held gun: the pixel guns' muzzles sit about MUZZLE units ahead of the grip, level with it.
 const MUZZLE = 36.0

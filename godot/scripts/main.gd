@@ -3143,6 +3143,22 @@ func _test_hook(args: Array) -> void:
 		if e.flash <= 0.0: bad.append("a fresh veggie did not flash when hit")
 		print("WEIRD bad=", bad)
 		get_tree().quit()
+	if "--hdguntest" in args:   # the 15 redrawn weapons in hand, each caught mid-shot (recoil, muzzle flash); <dir> gets hd_<id>.png
+		var out: String = args[args.find("--hdguntest") + 1]
+		open_lobby()
+		await get_tree().create_timer(0.5).timeout
+		var g = game
+		g.me.pos = Vector2(5.5, 9.5) * D.TILE; g.snap_camera()
+		for k in ["ketchup", "cream", "cleaver", "chopstick", "pepper", "cocoa", "stirfry", "foam", "olive", "bbq", "ladle", "dragon", "blender", "sprinkle", "phoenix"]:
+			g.me.weapons = [k]; g.me.wi = 0; g.me.aim = -0.25; g.me.energy = 999
+			await get_tree().create_timer(0.3).timeout
+			g.fire_weapon(g.me)
+			await get_tree().process_frame
+			_grab().save_png(out + "/hd_%s.png" % k)
+		leave_to_title()
+		print("HDGUN done")
+		get_tree().quit()
+		return
 	if "--recipetest" in args:   # the Chef's special cards after a boss: a glowing dish and a green pill each; <dir> gets a shot
 		var out: String = args[args.find("--recipetest") + 1]
 		open_lobby()

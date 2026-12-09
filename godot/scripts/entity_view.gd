@@ -1020,7 +1020,14 @@ func _draw_weapon(p, bob: float, mod: Color) -> void:
 	if game.cine != null and game.cine.kind == "evolve" and game.cine.pid == p.pid:
 		_draw_evolving(p, bob)
 		return
+	if not w.has("melee"): a -= minf(p.recoil, 10.0) * 0.03 * (1.0 if cos(p.aim) >= 0 else -1.0)   # the muzzle jumps up on each shot
 	Art.draw(self, game.wkey(p, p.weapons[p.wi]), o, 0, false, a, Vector2(1, -1 if cos(p.aim) < 0 else 1), mod)
+	if p.muzzle_t > 0 and not w.has("melee"):   # a flash at the muzzle in the shot's colour
+		var fk: float = clampf(p.muzzle_t / 0.06, 0.0, 1.0)
+		var m: Vector2 = o + Vector2.from_angle(a) * Puppet.MUZZLE
+		var fc: Color = Color(w.get("col", "#ffd23d"))
+		_star(m, 11.0 * fk + 3.0, Color(fc.lightened(0.3), 0.85 * mod.a))
+		Px.circle(self, m, 4.5 * fk + 1.5, Color(1, 1, 0.9, 0.95 * mod.a))
 	var gk: float = fmod(game.t + p.pid * 0.7, 2.6) / 0.3   # every few seconds a glint runs along the weapon's top
 	if gk < 1.0:
 		var up: Vector2 = Vector2.from_angle(a + (PI / 2 if cos(p.aim) < 0 else -PI / 2))

@@ -1571,6 +1571,7 @@ func fire_weapon(p: Player, page := "") -> void:
 		if p.beat_n >= drum_n(p): p.beat_n = 0; _drum_crash(p, w, dmul / w.beat.mul)
 	p.recoil = w.kick; p.muzzle_t = 0.0 if w.has("melee") else 0.06   # a melee weapon's swing reads p.recoil
 	if w.has("shake") and p == me: add_shake(w.shake * ck)
+	elif p == me and w.get("kick", 0.0) >= 5.0 and not w.has("melee"): add_shake(w.kick * 0.25)   # heavy guns thump the screen a little
 	if pw(p, "rapid"): add_part({"pos": hand, "vel": Vector2(cos(p.aim) * 60 + rng.randf_range(-30, 30), -rng.randf_range(40, 90)), "type": "ember", "size": rng.randf_range(2, 3.5), "life": 0.35, "col": Color("#ff7a2f"), "drag": 1.0})
 	for i in 3: add_part({"pos": hand, "vel": Vector2.from_angle(p.aim) * rng.randf_range(40, 140) + Vector2(rng.randf_range(-30, 30), rng.randf_range(-30, 30)), "type": "dot", "size": rng.randf_range(2, 4), "life": 0.2, "col": Color(w.col)})
 	if w.sfx != "": sfx(w.sfx)
