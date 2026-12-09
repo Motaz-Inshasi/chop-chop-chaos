@@ -44,6 +44,7 @@ func _ready() -> void:
 	game.perks_offered.connect(_on_perks)
 	game.station_opened.connect(_on_station)
 	game.lobby_left.connect(_on_lobby_left)
+	game.chef_met.connect(_on_chef_met)
 	game.info_card.connect(_on_info)
 	var pl = CanvasLayer.new(); pl.layer = 5; add_child(pl)
 	var rect = ColorRect.new(); rect.set_anchors_preset(Control.PRESET_FULL_RECT); rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -149,6 +150,13 @@ func _on_station(id: String) -> void:
 
 func _on_lobby_left() -> void:
 	_start_run()
+
+## The lobby: walk up to another chef to play as it; a locked one opens the chefs' screen on how to unlock it.
+func _on_chef_met(id: String) -> void:
+	if Meta.is_unlocked(id):
+		my_char = id; open_lobby(game.me.pos)
+		return
+	paused = true; game.state = "pause"; menu.sel = id; menu.show_chars()
 
 ## The workbench's weapon is used up once a run starts with it in hand.
 func _spend_craft() -> void:
@@ -3164,7 +3172,27 @@ func _test_hook(args: Array) -> void:
 			await get_tree().process_frame
 			if menu.screen != "" or paused or not in_lobby or g.state != "play": bad.append("Back from the %s did not return to the lobby" % s.id)
 		if not g.me.weapons.has("cheese"): bad.append("the lobby chef is not holding the built weapon")
+		if g.room.npcs.size() != D.CHAR_ORDER.size() - 1: bad.append("%d chefs idle in the lobby" % g.room.npcs.size())
+		Meta.unlocked["rosa"] = true; Meta.unlocked.erase("pip")
+		for want in ["pip", "rosa"]:   # a locked chef shows how to unlock it; an unlocked one swaps in
+			var n = g.room.npcs.filter(func(q): return q.ch == want)[0]
+			g.me.pos = n.pos + Vector2(0, 20); g.me.vel = Vector2.ZERO
+			await get_tree().create_timer(0.15).timeout
+			if g.me.act == null or g.me.act.kind != "npc" or g.me.act.id != want: bad.append("no prompt at %s" % want); continue
+			if want == "pip": _grab().save_png(out + "/lobby_npc.png")
+			g._do_interact(g.me, g.me.act)
+			await get_tree().process_frame
+			if want == "pip":
+				if menu.screen != "chars": bad.append("locked pip opened %s" % menu.screen)
+				menu._home()
+				await get_tree().process_frame
+			elif my_char != "rosa" or g.me.ch != "rosa" or g.room.npcs.any(func(q): return q.ch == "rosa"): bad.append("did not swap to rosa")
+		g.me.pos = Vector2(g.room.hatch.x, g.room.hatch.y + 60)
+		await get_tree().create_timer(0.3).timeout
+		_grab().save_png(out + "/lobby_fridge.png")
 		g.me.pos = Vector2(g.room.hatch.x, g.room.hatch.y)
+		await get_tree().create_timer(0.35).timeout
+		_grab().save_png(out + "/lobby_suck.png")
 		await get_tree().create_timer(0.6).timeout
 		if in_lobby or g.room.type != "start": bad.append("the hatch did not start a run (room %s)" % g.room.type)
 		if not g.me.weapons.has("cheese") or Meta.craft != "": bad.append("run weapons %s, craft left %s" % [g.me.weapons, Meta.craft])

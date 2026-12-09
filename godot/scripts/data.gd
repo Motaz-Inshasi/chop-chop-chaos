@@ -252,6 +252,8 @@ const MELEE_REACH = 34.0    # px between the chef's chest and the veggie's edge
 const MELEE_ENERGY = 4.0
 ## The Back Kitchen, the lobby before a run: [id, tile x, tile y, tiles wide] of each station (all solid). The hatch
 ## down to floor 1 is top centre; the workbench stands in the middle.
+## Where each chef in D.CHAR_ORDER idles in the lobby (tile units, feet); the one being played leaves its spot empty.
+const LOBBY_SPOTS = [[6.4, 3.2], [12.6, 3.2], [5.6, 5.0], [13.4, 5.0], [5.6, 7.4], [13.4, 7.4], [1.6, 6.6], [17.4, 6.6], [2.0, 11.5], [17.0, 11.5]]
 const STATIONS = [["chefs", 3, 3, 1], ["wardrobe", 3, 6, 1], ["pets", 3, 9, 1], ["kitchen", 15, 3, 1], ["codex", 15, 6, 1],
 	["trophies", 15, 9, 1], ["bench", 9, 6, 3], ["resto", 9, 10, 1]]
 const STATION_INFO = {

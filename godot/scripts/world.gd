@@ -29,6 +29,7 @@ class Room:
 	var pickups = []
 	var chest = null          # {x, y, open, t, tier}
 	var hatch = null
+	var npcs = []             # the lobby: the other chefs standing about (game.Player)
 	var wave = 0
 	var waves = 0
 	var left = 0              # veggies still to come in this fight (game.lock_room, spawn_wave)

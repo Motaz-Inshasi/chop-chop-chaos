@@ -9,7 +9,8 @@ signal recipes_offered(ids: Array)
 signal stove_opened
 signal perks_offered(ids: Array)
 signal station_opened(id: String)   # the lobby: a station's screen
-signal lobby_left                   # the lobby: stepped into the hatch
+signal lobby_left                   # the lobby: pulled into the cursed fridge
+signal chef_met(id: String)         # the lobby: walked up to another chef
 signal info_card(id: String)        # something met for the first time: its card (main._on_info)
 
 const T = D.TILE
@@ -428,10 +429,17 @@ func start_lobby(ch: String, ups: Dictionary, at = null) -> void:
 	new_run([ch], 0, false, [ups])
 	var r = World.Room.new(); r.type = "lobby"; r.cleared = true
 	World.build_room(r, rng)
-	r.hatch = {"x": (D.CX + 0.5) * T, "y": 2.5 * T, "t": 1.0, "used": false}
+	r.hatch = {"x": (D.CX + 0.5) * T, "y": 2.7 * T, "t": 1.0, "used": false}   # drawn as the cursed fridge
 	for s in D.STATIONS:
 		r.stations.append({"id": s[0], "x": (s[1] + 0.5) * T, "y": (s[2] + 1) * T - 6})
 		for i in s[3]: r.tiles[s[2] * D.RW + s[1] - s[3] / 2 + i] = D.T_BLOCK
+	for i in D.CHAR_ORDER.size():   # the other chefs hang about, each on its own spot
+		var cid: String = D.CHAR_ORDER[i]
+		if cid == ch: continue
+		var n = _new_player(cid); n.pid = 100 + i
+		n.pos = Vector2(D.LOBBY_SPOTS[i][0], D.LOBBY_SPOTS[i][1]) * T
+		n.outfit = Meta.outfit_for(cid); n.skin = Meta.skin_for(cid)
+		r.npcs.append(n)
 	rooms = [r]; theme = D.THEMES[0]; banner = null
 	enter_room(r, "")
 	me.pos = at if at != null else Vector2((D.CX + 0.5) * T, 4.3 * T)   # under the hatch, so it and the workbench are in view
@@ -1926,6 +1934,10 @@ func _find_interact(p: Player) -> void:
 		var d = p.pos.distance_squared_to(Vector2(s.x, s.y + 24))
 		if d < 70 * 70 and d < bd:
 			bd = d; p.act = {"kind": "station", "id": s.id, "x": s.x, "y": s.y - 80, "verb": "OPEN"}
+	for n in room.npcs:
+		var d = p.pos.distance_squared_to(n.pos)
+		if d < 56 * 56 and d < bd:
+			bd = d; p.act = {"kind": "npc", "id": n.ch, "x": n.pos.x, "y": n.pos.y - 96, "verb": "PLAY AS" if Meta.is_unlocked(n.ch) else "UNLOCK"}
 	if room.shop:
 		for i in room.shop.size():
 			var it: Dictionary = room.shop[i]
@@ -1955,6 +1967,7 @@ func _do_interact(p: Player, a: Dictionary) -> void:
 		if perk_floor(): open_perks()   # a perk on the way out of every 2nd floor (7 in a whole run)
 		else: next_floor()
 	elif a.kind == "station": station_opened.emit(a.id)
+	elif a.kind == "npc": chef_met.emit(a.id)
 
 ## Altar: pay the pact's price, get its gift. Heart prices need a heart to spare; greed needs 30 tips.
 func take_pact(p: Player) -> void:
@@ -2282,8 +2295,12 @@ func update_interact(dt: float) -> void:
 	var h = room.hatch
 	if h:
 		h.t += dt
-		if h.t > 0.8 and not h.used and room.type == "lobby" and _near_any(h.x, h.y, 34):
-			h.used = true; lobby_left.emit()
+		if room.type == "lobby" and not h.used and h.t > 0.8 and _near_any(h.x, h.y, 46):   # the cursed fridge sucks the chef in
+			h.used = true; h.suck = 0.0; sfx("whoosh"); shake = maxf(shake, 6.0)
+		elif room.type == "lobby" and h.has("suck"):
+			h.suck += dt
+			me.pos = me.pos.lerp(Vector2(h.x, h.y - 20), minf(1.0, dt * 10.0)); me.vel = Vector2.ZERO
+			if h.suck >= 0.6: h.erase("suck"); lobby_left.emit()
 
 func make_shop_stock(f: int) -> Array:
 	var mul = (1.0 + 0.15 * f + 0.03 * floor_n) * (0.75 if f == 0 else 1.0) * (0.5 if mod == "sale" else 1.0) * (1.25 if spice >= 3 else 1.0) * pow(0.75, perk("coupon")) * (1.2 if stats.get("curses", []).has("pricey") else 1.0)

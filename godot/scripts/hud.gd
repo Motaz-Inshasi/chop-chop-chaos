@@ -666,6 +666,12 @@ func _tooltip_box(s: Vector2, a: Dictionary, key: String) -> void:
 		body = ["Put 3 ingredients from your pantry in the pot.", "Chopped veggies drop them."]
 		foot = key + "COOK" + ("" if have >= 3 else "  (you have %d)" % have)
 		if have < 3: foot_col = Color("#ff6a5e")
+	elif a.kind == "npc":
+		var cd: Dictionary = D.CHARS[a.id]
+		var own: bool = Meta.is_unlocked(a.id)
+		title = cd.name; tcol = Color(cd.col); tag = cd.title.to_upper()
+		body = [cd.passive] if own else ["Not on your team yet."]
+		foot = key + ("PLAY AS " + cd.name.to_upper() if own else "SEE HOW TO UNLOCK")
 	elif a.kind == "hatch":
 		title = "The Exit Hatch"; tcol = Color("#8fdcc8"); tag = "NEXT FLOOR"
 		body = ["Down to the next floor. Grab the loot first!"]
@@ -713,7 +719,7 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 	var foot_col = Color("#ffdf5a")
 	var key = "TAP " if touch else "[E] "
 	var wid = ""
-	if a.kind in ["altar", "slot", "challenge", "double", "prize", "stove", "station", "hatch"]:
+	if a.kind in ["altar", "slot", "challenge", "double", "prize", "stove", "station", "hatch", "npc"]:
 		_tooltip_box(s, a, key)
 		return
 	if a.kind == "weapon": wid = a.id

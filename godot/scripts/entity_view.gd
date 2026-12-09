@@ -86,9 +86,9 @@ func _draw_all() -> void:
 		var k: float = 1.0 - st.t / st.dur
 		ellipse_ring(st.pos, st.r, st.r * 0.4, Color(1, 0.42, 0.16, 0.5 + k * 0.5), 3, true)
 		ellipse(st.pos, st.r * k, st.r * 0.4 * k, Color(1, 0.35, 0.1, 0.25))
-	if r.hatch: _draw_hatch(r.hatch)
+	if r.hatch and r.type != "lobby": _draw_hatch(r.hatch)
 	_draw_doors(r)
-	if r.type == "lobby": _draw_decor()
+	if r.type == "lobby": _draw_runes(r.hatch); _draw_decor()
 	var list = []
 	for pr in r.props: list.append([(pr.ty + 1) * T - 4, 0, pr])
 	for k in r.pickups: list.append([k.pos.y, 1, k])
@@ -111,6 +111,8 @@ func _draw_all() -> void:
 		for i in nt: list.append([(D.RESTO_TABLES[i][1] + 0.3) * T, 20, {"i": i, "dish": menu_ids[i * 3 % menu_ids.size()]}])
 		if Meta.resto.decor.has("plants"):
 			for x in [4.6, 14.4]: list.append([10.2 * T, 21, {"x": x * T, "y": 10.2 * T}])
+		list.append([r.hatch.y, 23, r.hatch])
+		for n in r.npcs: list.append([n.pos.y, 24, n])
 	for p in g.players:
 		list.append([p.pos.y, 4, p])
 		for gp in p.ghosts:   # Yesterday's Special: the ghosts walking the chef's path
@@ -153,6 +155,8 @@ func _draw_all() -> void:
 			20: _draw_table(it[2])
 			21: _draw_plant(it[2])
 			22: _draw_ghost(it[2])
+			23: _draw_fridge(it[2])
+			24: _draw_npc(it[2])
 	_draw_telegraphs()
 	_draw_falling()
 	for fd in g.fin_drops:   # an evolution finisher's things falling on the boss
@@ -860,6 +864,10 @@ func _star(c: Vector2, r: float, col: Color) -> void:
 
 func _draw_chef(p) -> void:
 	var g = game
+	var hh = g.room.hatch
+	if g.room.type == "lobby" and hh and hh.has("suck"):   # the cursed fridge pulls the chef in, shrinking
+		var k: float = maxf(0.05, 1.0 - hh.suck / 0.6)
+		draw_set_transform(p.pos * (1.0 - k), 0.0, Vector2.ONE * k)
 	if g.holds_mythic(p) and not p.dead: _draw_mythic_aura(p)
 	if not p.dead and p.wi < p.weapons.size() and D.WEAPONS[p.weapons[p.wi]].has("beat"): _draw_beat(p)
 	shadow(p.pos, 17, 6)
@@ -878,6 +886,62 @@ func _draw_chef(p) -> void:
 	if pixies: _draw_pixies(p, false)
 	if g.players.size() > 1: _draw_tag(p)
 	if not p.dead and p.wi < p.weapons.size() and D.WEAPONS[p.weapons[p.wi]].has("stars"): _draw_stars(p)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## The lobby's way out: the cursed fridge. It wakes as the chef comes near (shakes, glows, the door swings open on
+## a vortex) and swallows whoever steps in (game: room.hatch.suck).
+func _draw_fridge(h: Dictionary) -> void:
+	var t: float = game.t
+	var p = Vector2(h.x, h.y)
+	var near: float = 1.0 if h.has("suck") else clampf(1.0 - (game.me.pos.distance_to(p) - 46.0) / 150.0, 0.0, 1.0)
+	shadow(p, 34, 9, 0.35)
+	Px.ellipse(self, p, 60 + 20 * near, 22 + 8 * near, Color(0.55, 0.25, 0.95, 0.18 + 0.25 * near + 0.08 * sin(t * 3)))
+	var open: bool = near > 0.55 or int(t * 0.7) % 5 == 0
+	Art.draw(self, "fridge", p + Vector2(sin(t * 47.0), 0) * 2.5 * near * near, 1 if open else 0)
+	if open:   # a vortex in the doorway
+		var spin: float = 4.0 + 8.0 * h.get("suck", 0.0)
+		for i in 8:
+			var a = t * spin + i * TAU / 8
+			var rr = 6 + 12 * fmod(t * 1.5 + i * 0.37, 1.0)
+			Px.circle(self, p + Vector2(-2, -32) + Vector2(cos(a), sin(a) * 1.3) * rr, 2.5, Color("#b8ff7a") if i % 2 == 0 else Color("#c08aff"))
+	var near_c = Color("#b8ff7a") if near > 0.55 else Color("#c08aff")
+	text(p + Vector2(0, -104 + sin(t * 4) * 4), "STEP IN!" if near > 0.55 else "THE CURSED FRIDGE", 14, near_c)
+
+## The lobby floor: a rune circle under the fridge and magic motes drifting up through the kitchen.
+func _draw_runes(h: Dictionary) -> void:
+	var t: float = game.t
+	draw_set_transform(Vector2(h.x, h.y + 6), 0, Vector2(1, 0.42))
+	Px.arc(self, Vector2.ZERO, 86, 0, TAU, 48, Color(0.6, 0.3, 1.0, 0.35), 4)
+	Px.arc(self, Vector2.ZERO, 70, 0, TAU, 48, Color(0.6, 0.3, 1.0, 0.25), 2)
+	for i in 6:
+		var a = t * 0.4 + i * TAU / 6
+		Px.circle(self, Vector2(cos(a), sin(a)) * 78, 5, Color(0.72, 1.0, 0.48, 0.5 + 0.3 * sin(t * 3 + i)))
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	for i in 14:
+		var k = fmod(t * 0.12 + i * 0.137, 1.0)
+		var x = (1.5 + fmod(i * 5.3, 16.0)) * T + sin(t + i) * 10
+		Px.circle(self, Vector2(x, (11.5 - k * 10.0) * T), 2.5, Color(0.75, 0.55, 1.0, 0.5 * sin(k * PI)))
+
+## The lobby's other chefs, turned to watch you, their cooking floating round them; a locked one is a dark shape.
+## Walk up to one to play as it (game: "npc" act).
+func _draw_npc(n) -> void:
+	var t: float = game.t
+	var open: bool = Meta.is_unlocked(n.ch)
+	n.aim = (game.me.pos - n.pos).angle()
+	shadow(n.pos, 17, 6)
+	var rg = _rig("n%d" % n.pid)
+	Puppet.chef_update(rg, n, game, get_process_delta_time())
+	Puppet.chef_draw(self, rg, n, t, Color.WHITE if open else Color(0.1, 0.07, 0.16, 0.9), func(_b, _behind): pass)
+	if not open:
+		text(n.pos + Vector2(0, -74), "?", 22, Color("#c08aff"))
+		return
+	var dishes: Array = D.DISHES
+	for i in 3:
+		var a = t * 1.6 + i * TAU / 3 + n.pid
+		var at: Vector2 = n.pos + Vector2(cos(a) * 34, -46 + sin(a) * 12 + sin(t * 3 + i) * 3)
+		Px.circle(self, n.pos + Vector2(cos(a - 0.4) * 34, -46 + sin(a - 0.4) * 12), 2, Color(1, 0.9, 0.5, 0.6))
+		Art.draw(self, "dish_" + dishes[(n.pid * 3 + i) % dishes.size()].id, at, 0, false, 0, Vector2(0.4, 0.4))
+	text(n.pos + Vector2(0, -92), D.CHARS[n.ch].name.to_upper(), 11, Color(D.CHARS[n.ch].col), 3)
 
 ## Yesterday's Special: a see-through violet copy of the chef, where it was a moment ago.
 func _draw_ghost(gp) -> void:
