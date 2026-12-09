@@ -240,6 +240,7 @@ class Bullet:
 	var r0 = 6.0
 	var dmg = 1.0
 	var dmg_mul = 1.0
+	var luck = 1.0           # chance-based extras roll at this share: extra projectiles split the shot's luck, not double it
 	var life = 1.0
 	var kind = "blob"
 	var key = "ketchup"
@@ -1417,6 +1418,7 @@ func fire_weapon(p: Player, page := "") -> void:
 	p.fire_cd = 1.0 / (w.rate * spin_k * p.rate_mul * (1.0 + D.LV_RATE * lv) * (2.0 if pw(p, "rapid") else 1.0) * (3.0 if p.ult_kind == "sugar" else 1.0) * (1.0 + w.crepe.rate * mini(p.crepe_n, w.crepe.n - 1) if w.has("crepe") else 1.0))
 	var extra = 2 if pw(p, "spread") else 0
 	var n: int = w.count + p.multishot + extra
+	var luck: float = float(w.count) / n
 	var fan: float = w.get("fan", 0.0) + p.multishot * 0.2 + extra * 0.16   # wide enough that both rarely hit one veggie
 	var dmul: float = p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * (1.0 + D.LV_DMG * lv) * (D.WEAPONS.cookbook.chaos.mul if page != "" else 1.0)
 	if n > w.count: dmul *= (w.count + D.EXTRA_SHOT_DMG * (n - w.count)) / float(n)   # extra projectiles share the damage
@@ -1501,7 +1503,7 @@ func fire_weapon(p: Player, page := "") -> void:
 			var a = p.aim + (fan * (float(i) / (n - 1) - 0.5) if n > 1 else 0.0) + rng.randf_range(-w.spread, w.spread)
 			var b = Bullet.new()
 			b.pos = hand; b.vel = Vector2.from_angle(a) * w.speed * rng.randf_range(0.92, 1.05); b.r = w.r * rmul; b.r0 = b.r
-			b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.life = w.life * rng.randf_range(0.9, 1.1); b.kind = w.kind; b.key = wk; b.w = w
+			b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.luck = luck; b.life = w.life * rng.randf_range(0.9, 1.1); b.kind = w.kind; b.key = wk; b.w = w
 			b.col = Color(D.SPRINKLES[p.sprinkle_i % D.SPRINKLES.size()]) if w.kind == "sprinkle" else Color(w.col)   # one colour a shot, in order (user: random ones hardly ever made a rainbow)
 			b.pierce = w.get("pierce", 0) + p.pierce; b.bounce = w.get("bounce", 0) + (1 if p.ch == "mei" else 0); b.rot = a; b.ang = a; b.owner = p
 			if w.has("duo"):   # salt, pepper, salt, pepper...
@@ -3788,7 +3790,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	var w = b.w
 	var dmg = b.dmg
 	var crit = false
-	if (w.has("crit") and rng.randf() < w.crit) or rng.randf() < 0.1 * perk("strike"):
+	if (w.has("crit") and rng.randf() < w.crit * b.luck) or rng.randf() < 0.1 * perk("strike") * b.luck:
 		dmg *= 2; crit = true
 		if w.has("pearls"): _pearls(b, "boss" if is_boss else tg)
 	if w.has("rainbow") and b.owner != null: _rainbow_hit(b)
@@ -3819,7 +3821,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 		if is_boss and not tg.has("timer_t"): tg.timer_t = 0.0; tg.timer_dmg = 0.0; tg.timer_owner = null
 		if tg.timer_t <= 0: tg.timer_t = w.timer.t; tg.timer_dmg = 0.0; tg.timer_owner = b.owner; sfx("tink")
 	if w.has("cutter"):   # Cookie Cutter Shuriken: a share of its full health too (capped by the floor, so pinned test dummies stay fair)
-		dmg += minf(tg.max_hp * (w.cutter.boss if is_boss else w.cutter.pct), w.cutter.cap * hp_scale())
+		dmg += minf(tg.max_hp * (w.cutter.boss if is_boss else w.cutter.pct), w.cutter.cap * hp_scale()) * b.luck
 	if dmg > 0:
 		story_src = "bank" if b.banked else b.key
 		if is_boss: Bosses.damage(self, dmg, crit, false, b.owner)
@@ -3853,13 +3855,13 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	if w.has("bite"):   # Dragon Roll: each bite makes the dragon longer and hungrier
 		b.r *= w.bite.grow; b.dmg *= w.bite.mul; b.life += w.bite.life
 	if b.owner != null and b.owner.ch == "fizz" and not is_boss: tg.slow_t = maxf(tg.slow_t, 0.8)   # Cold Hands
-	if b.owner != null and b.owner.ch == "tex" and rng.randf() < 0.2:   # Smokehouse
+	if b.owner != null and b.owner.ch == "tex" and rng.randf() < 0.2 * b.luck:   # Smokehouse
 		tg.burn_t = maxf(tg.burn_t, 2.0); tg.burn_dps = maxf(tg.burn_dps, 1.2 * b.dmg_mul)
-	if perk("chili") > 0 and rng.randf() < 0.15 * perk("chili"):   # Chili Glaze
+	if perk("chili") > 0 and rng.randf() < 0.15 * perk("chili") * b.luck:   # Chili Glaze
 		tg.burn_t = maxf(tg.burn_t, 2.0); tg.burn_dps = maxf(tg.burn_dps, 1.5 * b.dmg_mul)
-	if w.has("chain"): _chain_zap(tg, is_boss, b.dmg * w.chain.mul, w.chain.n, w.chain.r, b.owner)
+	if w.has("chain") and rng.randf() < b.luck: _chain_zap(tg, is_boss, b.dmg * w.chain.mul, w.chain.n, w.chain.r, b.owner)
 	if w.has("stick"): _stick_bean(tg, is_boss, b)
-	if w.has("coin") and not is_boss:
+	if w.has("coin") and not is_boss and rng.randf() < b.luck:
 		drop_coins(tg.pos, 1); float_text(tg.pos + Vector2(0, -tg.r * 2 - 24), "LUCKY!", Color("#ffd23d"), 0.8, 16)
 	if w.has("shred"):
 		if is_boss and not tg.has("shred"): tg.shred = 0.0; tg.shred_t = 0.0

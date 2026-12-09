@@ -206,7 +206,7 @@ const FORTUNES = [
 ]
 const MEATBALL = {"kind": "blob", "col": "#9a5530", "r": 7.0, "life": 1.3, "homing": 3.5}
 
-const EXTRA_SHOT_DMG = 0.0    # (was 0.35, then 0.2, user: still too strong: each shot also rolls its own procs) each extra projectile (Extra Portion, Pancake Stack, Popcorn Party) adds this share of a shot, not a whole one (user: too strong)
+const EXTRA_SHOT_DMG = 0.2    # (was 0.35, user: too strong) each extra projectile adds this share of a shot; its crits, fire, zaps and coins roll at a share too (Bullet.luck), so they are not doubled each extra projectile (Extra Portion, Pancake Stack, Popcorn Party) adds this share of a shot, not a whole one (user: too strong)
 const MOVE_MUL = 1.25   # every chef walks this much faster than the speed on their card (user: walking felt slow)
 const CHARS = {
 	"gusto": {"name": "Gusto", "title": "The Head Chef", "col": "#ef4b3f", "hp": 6, "speed": 230.0, "weapon": "ketchup", "ult_cost": 75.0,
@@ -498,7 +498,7 @@ const RECIPES = [
 	{"id": "espresso", "name": "Triple Espresso", "chip": "+18% SPEED", "desc": "+18% move speed and a faster dash."},
 	{"id": "soup", "name": "Grandma's Soup", "chip": "+1 HEART", "desc": "+1 heart and a full heal."},
 	{"id": "garlic", "name": "Garlic Bread", "chip": "+1 PIERCE", "desc": "Shots pierce through one more veggie."},
-	{"id": "pancakes", "name": "Pancake Stack", "chip": "+1 SHOT", "desc": "+1 projectile on every shot (they share the damage)."},
+	{"id": "pancakes", "name": "Pancake Stack", "chip": "+1 SHOT", "desc": "+1 projectile on every shot (they share the damage, +20% in all)."},
 	{"id": "sushi", "name": "Sushi Platter", "chip": "+25% FIRE RATE", "desc": "+25% fire rate."},
 	{"id": "casserole", "name": "Mystery Casserole", "chip": "BIGGER SHOTS", "desc": "Bigger, juicier shots. Probably safe."},
 ]
@@ -548,7 +548,7 @@ const PERKS = {
 	"knives": {"name": "Sharp Knives", "desc": "+15% damage.", "chip": "+15% DAMAGE", "tier": "common", "max": 1, "icon": "perk_knives"},
 	"hands": {"name": "Fast Hands", "desc": "+12% fire rate.", "chip": "+12% FIRE RATE", "tier": "common", "max": 1, "icon": "perk_hands"},
 	"chili": {"name": "Chili Glaze", "desc": "Shots have a 15% chance to set veggies on fire.", "chip": "15% FIRE", "tier": "rare", "max": 1, "icon": "perk_chili"},
-	"portion": {"name": "Extra Portion", "desc": "One more projectile on every shot (they share the damage).", "chip": "+1 SHOT", "tier": "epic", "max": 1, "icon": "perk_portion"},
+	"portion": {"name": "Extra Portion", "desc": "One more projectile on every shot (they share the damage, +20% in all).", "chip": "+1 SHOT", "tier": "epic", "max": 1, "icon": "perk_portion"},
 	"splash": {"name": "Big Splash", "desc": "Shots are 20% bigger.", "chip": "+20% SHOT SIZE", "tier": "common", "max": 1, "icon": "perk_splash"},
 	"strike": {"name": "Lucky Strike", "desc": "10% chance to hit for double damage.", "chip": "10% DOUBLE HIT", "tier": "rare", "max": 1, "icon": "perk_strike"},
 	"heavy": {"name": "Heavy Hand", "desc": "Melee hits twice as hard and gives twice the energy.", "chip": "MELEE x2", "tier": "common", "max": 1, "icon": "perk_heavy"},
