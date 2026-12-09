@@ -1021,6 +1021,10 @@ func _draw_weapon(p, bob: float, mod: Color) -> void:
 		_draw_evolving(p, bob)
 		return
 	Art.draw(self, game.wkey(p, p.weapons[p.wi]), o, 0, false, a, Vector2(1, -1 if cos(p.aim) < 0 else 1), mod)
+	var gk: float = fmod(game.t + p.pid * 0.7, 2.6) / 0.3   # every few seconds a glint runs along the weapon's top
+	if gk < 1.0:
+		var up: Vector2 = Vector2.from_angle(a + (PI / 2 if cos(p.aim) < 0 else -PI / 2))
+		Px.sparkle(self, o + Vector2.from_angle(a) * lerpf(2, 30, gk) + up * 5, 1.0 + 2.5 * sin(gk * PI), Color(1, 1, 1, 0.9 * sin(gk * PI) * mod.a))
 	if game.evolved(p):   # an evolved mythic: red sparks swirl round the chef
 		for i in 6:
 			var f = fmod(game.t * 0.9 + i / 6.0, 1.0)
