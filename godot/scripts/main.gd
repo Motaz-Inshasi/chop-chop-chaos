@@ -64,7 +64,7 @@ func _ready() -> void:
 	menu.show_title()
 	Snd.play("menu")
 	var args = OS.get_cmdline_user_args()
-	if args.size() > 0: testing = true; _test_hook(args)
+	if args.size() > 0: testing = true; game.hard_veg = args.has("--vegtest"); _test_hook(args)
 
 ## Android: on some phones a volume press brings the status and navigation bars back for good. Godot can't see it
 ## (its mode still says full screen and the window keeps its size), so ask Android itself every second, and when
@@ -2137,6 +2137,88 @@ func _test_hook(args: Array) -> void:
 			await _wait(0.7)
 			if not g.ebul.is_empty(): bad.append("a veggie shot went through the nori wall")
 		print("SUSHIGUNS bad=", bad)
+		get_tree().quit()
+	if "--vegtest" in args:   # tougher veggies: more hp, they hop aside from shots aimed straight at them, and warn before attacking
+		var out: String = args[args.find("--vegtest") + 1]
+		var bad = []
+		_start_run()
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(2.8)
+		g.demo_zoom = 1.6; g.me.hp = 99; g.me.max_hp = 99
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		g.me.pos = c + Vector2(-160, 0)
+		var tom = g.spawn_enemy("tomato", c)
+		if absf(tom.max_hp - D.ENEMY.tomato.hp * g.hp_scale() * D.VEG_HP_MUL) > 0.01: bad.append("tomato hp not x VEG_HP_MUL")
+		var cone = g.spawn_enemy("cone", c + Vector2(0, 200))
+		if absf(cone.max_hp - D.ENEMY.cone.hp * g.hp_scale()) > 0.01: bad.append("cone (never dodges) got the extra hp")
+		cone.dead = true
+		g.fi = 4
+		var dodged = 0
+		for i in 20:
+			g.pbul.clear(); tom.state = "idle"; tom.dodge_t = 0.0; tom.dodge_cd = 0.0; tom.pos = g.me.pos + Vector2(150, 0)
+			g.me.aim = 0.0; g.me.fire_cd = 0.0; g.fire_weapon(g.me)
+			g._try_dodge(tom)
+			if tom.dodge_t > 0: dodged += 1
+		if dodged < 4 or dodged > 18: bad.append("dodged %d of 20 at a %.2f chance" % [dodged, D.DODGE_CHANCE[4]])
+		g.pbul.clear(); tom.state = "idle"; tom.dodge_cd = 0.0; tom.pos = g.me.pos + Vector2(150, 0)
+		var y0 = tom.pos.y
+		while tom.dodge_t <= 0:
+			g.pbul.clear(); tom.dodge_cd = 0.0; g.me.fire_cd = 0.0; g.fire_weapon(g.me); g._try_dodge(tom)
+		g.pbul.clear()
+		await _wait(0.25)
+		if absf(tom.pos.y - y0) < 25: bad.append("the dodge didn't move it aside (%.1f)" % absf(tom.pos.y - y0))
+		g.fi = 0
+		g.pbul.clear(); tom.pos = c + Vector2(-40, -60); tom.tame = true; tom.state = "wind"; tom.st = 0.4
+		var car = g.spawn_enemy("carrot", c + Vector2(120, 60)); car.tame = true
+		await _wait(0.8)
+		car.state = "aim"; car.st = 0.6; car.aim_a = (g.me.pos + Vector2(0, -14) - car.pos - Vector2(0, -18)).angle()
+		await _wait(0.1)
+		_grab().save_png(out + "/veg_warn.png")
+		var seen = {}   # every kitchen has its own crowd: no veggie in two kitchens' pools
+		for k in D.FLOOR_POOL.size():
+			for ty in D.FLOOR_POOL[k]:
+				if seen.has(ty) and seen[ty] != k: bad.append("%s is in kitchens %d and %d" % [ty, seen[ty], k])
+				seen[ty] = k
+		for ty in ["garlic", "cob", "lobster"]:
+			if not D.GUIDE.has(ty) or not D.INGREDIENT_OF.has(ty): bad.append(ty + " has no Guide page / ingredient")
+		for e in g.enemies: e.dead = true
+		g.enemies = []; g.ebul.clear()
+		for ty in ["garlic", "cob"]:   # each fires its volley
+			var v = g.spawn_enemy(ty, g.me.pos + Vector2(220, 0)); v.state = "idle"; v.cd = 0.0
+			var shots = 0
+			for i in 120:
+				var n0 = g.ebul.size()
+				EnemyAI.run(g, v, 1.0 / 60.0, g.me, g.me.pos - v.pos, v.pos.distance_to(g.me.pos))
+				shots += g.ebul.size() - n0
+			if shots < 6: bad.append("%s fired only %d shots in 2 s" % [ty, shots])
+			v.dead = true; g.ebul.clear()
+		g.enemies = []
+		var lob = g.spawn_enemy("lobster", g.me.pos + Vector2(160, 0)); lob.state = "idle"; lob.dir = PI   # facing the chef
+		g.pbul.clear(); g.me.aim = 0.0; g.me.fire_cd = 0.0; g.fire_weapon(g.me)
+		var b = g.pbul[0]
+		var hp0 = lob.hp
+		if not g.lobster_blocks(lob, b): bad.append("lobster didn't block a shot at its claws")
+		lob.dir = 0.0   # its back to the chef
+		if g.lobster_blocks(lob, b): bad.append("lobster blocked a shot in the back")
+		lob.dir = PI; lob.state = "open"
+		if g.lobster_blocks(lob, b): bad.append("lobster blocked with its claws open")
+		lob.state = "idle"; lob.dir = PI; g.pbul.clear(); lob.pos = g.me.pos + Vector2(120, 0)
+		for i in 3:
+			g.me.fire_cd = 0.0; g.fire_weapon(g.me)
+			await _wait(0.35)
+		if lob.hp < hp0: bad.append("shots got through the lobster's claws")
+		lob.tame = true; lob.pos = c + Vector2(60, 40)
+		var gar = g.spawn_enemy("garlic", c + Vector2(-90, 60)); gar.tame = true; gar.state = "spin"
+		var cob = g.spawn_enemy("cob", c + Vector2(150, -40)); cob.tame = true; cob.state = "heat"; cob.st = 0.5
+		g.me.pos = c + Vector2(-200, -40)
+		await _wait(1.0)
+		_grab().save_png(out + "/veg_new.png")
+		g.hard_veg = false
+		var t2 = g.spawn_enemy("tomato", c + Vector2(0, 100))
+		if absf(t2.max_hp - D.ENEMY.tomato.hp * g.hp_scale()) > 0.01: bad.append("hard_veg off still gave extra hp")
+		print("VEG bad=", bad)
 		get_tree().quit()
 	if "--mimictest" in args:   # a mimic chest: walk up, it bites, the room locks, chop it, loot and the doors open again
 		var out: String = args[args.find("--mimictest") + 1]

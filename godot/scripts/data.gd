@@ -368,6 +368,9 @@ const ENEMY = {
 	"shrimp": {"hp": 4.0, "r": 13.0, "speed": 95.0, "juice": "#ffcf8a", "body": "#f2b45a", "bit": "#ff7a5a"},
 	"octopus": {"hp": 6.0, "r": 16.0, "speed": 60.0, "juice": "#3a2a4a", "body": "#e0607a", "bit": "#ffd0d8"},
 	"puffer": {"hp": 5.0, "r": 14.0, "speed": 55.0, "juice": "#ffe9a0", "body": "#f2d070", "bit": "#ffffff"},
+	"garlic": {"hp": 6.0, "r": 15.0, "speed": 55.0, "juice": "#f2ebdd", "body": "#f2ebdd", "bit": "#b48ad0"},
+	"cob": {"hp": 6.0, "r": 15.0, "speed": 60.0, "juice": "#ffd23d", "body": "#ffd23d", "bit": "#7cc96b"},
+	"lobster": {"hp": 16.0, "r": 20.0, "speed": 70.0, "juice": "#ff8a6a", "body": "#e8452e", "bit": "#a8281a"},
 	"mimic": {"hp": 30.0, "r": 20.0, "speed": 95.0, "juice": "#ffb52e", "body": "#a86d36", "bit": "#ffdf5a"},   # a room chest with teeth (game._mimic_reveal)
 	# boss helpers (bosses.gd): Sundae's runaway scoops, Kraken's tentacles, Fromage's decoy wheels (one hit pops them)
 	"scoop": {"hp": 7.0, "r": 13.0, "speed": 120.0, "juice": "#ffa6c4", "body": "#ffa6c4", "bit": "#ffd0e0"},
@@ -385,7 +388,7 @@ const INGREDIENTS = {
 }
 const INGREDIENT_OF = {"tomato": "veg", "onion": "veg", "carrot": "veg", "broccoli": "greens", "pea": "greens", "maki": "greens",
 	"jalapeno": "spice", "puffer": "spice", "egg": "protein", "sausage": "protein", "burger": "protein", "shrimp": "protein", "octopus": "protein",
-	"cone": "sweet", "bubbly": "sweet",
+	"cone": "sweet", "bubbly": "sweet", "garlic": "spice", "cob": "veg", "lobster": "protein",
 	"boss:cabbage": "greens", "boss:sundae": "sweet", "boss:chili": "spice", "boss:kraken": "protein", "boss:fromage": "sweet"}
 const ORDER_TIPS = 10   # a ghost customer's order cooked on its floor (game.stats.order): tips, and a heart for everyone
 const INGREDIENT_DROP = 0.35   # chance a chopped veggie drops one; elites always drop two, bosses three
@@ -437,6 +440,9 @@ const GUIDE = {
 	"puffer": {"name": "Pufferfish", "desc": "Drifts closer, puffs up and bursts into spines. Pop it from afar."},
 	"mouse": {"name": "Kitchen Mouse", "desc": "Scurries fast and pounces. Never comes alone."},
 	"bubbly": {"name": "Bubbly", "desc": "Shakes itself up, pops its cork at you, then a ring of bubbles."},
+	"garlic": {"name": "Garlic", "desc": "Spins on the spot and sprays a spiral of cloves. Find the gap and slip through."},
+	"cob": {"name": "Corn Cob", "desc": "Heats up, then machine-guns popcorn at you. Get behind a counter when it starts to steam."},
+	"lobster": {"name": "Lobster", "desc": "Its claws block your shots from the front. Circle round it, or hit it while its claws are open after a snap."},
 	"mimic": {"name": "Mimic", "desc": "Looks just like a chest until you get close. Then it bites. Great loot inside."},
 	"boss:cabbage": {"name": "", "desc": "Wrapped in four leaves that soak up hits. Peel them all and he takes double damage until they grow back."},
 	"boss:sundae": {"name": "", "desc": "Melts into runaway scoops at 75% and 25%. Chop them before they crawl home and heal her."},
@@ -465,12 +471,18 @@ const INFO = {
 
 const FLOOR_POOL = [
 	["tomato", "tomato", "onion", "egg", "sausage"],
-	["tomato", "onion", "broccoli", "cone", "pea", "pea"],
-	["onion", "broccoli", "carrot", "jalapeno", "jalapeno", "burger", "egg"],
-	["maki", "maki", "shrimp", "shrimp", "octopus", "puffer", "carrot", "broccoli"],
-	["mouse", "mouse", "bubbly", "bubbly", "burger", "carrot", "onion", "cone", "broccoli"],
+	["broccoli", "broccoli", "cone", "pea", "pea", "garlic", "garlic"],
+	["carrot", "carrot", "jalapeno", "jalapeno", "burger", "cob", "cob"],
+	["maki", "maki", "shrimp", "shrimp", "octopus", "puffer"],
+	["mouse", "mouse", "bubbly", "bubbly", "lobster", "lobster"],
 ]
 const ELITE_CHANCE = [0.06, 0.1, 0.14, 0.16, 0.18]
+## Veggies that hop aside from a shot coming straight at them -> sidestep speed (game._try_dodge), the chance
+## per kitchen (+0.2 for elites), and how much tougher every dodging veggie is (game.spawn_enemy).
+const DODGE = {"tomato": 330.0, "onion": 300.0, "egg": 300.0, "broccoli": 260.0, "carrot": 360.0, "pea": 300.0, "jalapeno": 360.0,
+	"mouse": 420.0, "bubbly": 300.0, "shrimp": 380.0, "octopus": 320.0, "mimic": 300.0, "garlic": 300.0, "cob": 280.0}
+const DODGE_CHANCE = [0.3, 0.38, 0.45, 0.5, 0.55]
+const VEG_HP_MUL = 1.4
 const BOSS_DEF = [
 	{"name": "King Cabbage", "title": "Ruler of the Salad Bar", "kind": "cabbage", "hp": 400.0, "r": 44.0, "speed": 95.0, "attacks": ["spiral", "summon", "slam", "aimed", "slam"], "color": "#86cf6a", "bullet": "leaf"},
 	{"name": "Sundae Supreme", "title": "The Brain Freeze", "kind": "sundae", "hp": 620.0, "r": 44.0, "speed": 105.0, "attacks": ["ring", "mortar", "spiral2", "summon", "aimed"], "color": "#ffa6c4", "bullet": "sprinkle"},

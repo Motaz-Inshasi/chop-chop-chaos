@@ -22,6 +22,9 @@ static func run(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
 		"shrimp": _shrimp(g, e, dt, tg, dv, d)
 		"octopus": _octopus(g, e, dt, tg, d)
 		"puffer": _puffer(g, e, dt, tg, d)
+		"garlic": _garlic(g, e, dt, tg, d)
+		"cob": _cob(g, e, dt, tg, d)
+		"lobster": _lobster(g, e, dt, tg, dv, d)
 		"scoop": _scoop(g, e, dt, tg)
 		"tentacle": _tentacle(g, e, dt, tg, d)
 		"wheel": _wheel(g, e, dt)
@@ -311,6 +314,75 @@ static func puffer_burst(g, e) -> void:
 	for i in n: g.eshoot(c, off + float(i) / n * TAU, 200, "spine")
 	g.add_part({"pos": c, "type": "ring", "size": 70.0, "life": 0.3, "col": Color("#ffe9a0")})
 	g.sfx("pop"); g.add_shake(3)
+
+# ------------------------------------------------------- one of a kind per kitchen
+## Garlic (the pantry): circles you, winds up, then spins on the spot spraying a two-armed spiral of cloves.
+static func _garlic(g, e, dt: float, tg, d: float) -> void:
+	if e.state == "idle":
+		strafe(g, e, dt, tg, 220); e.cd -= dt
+		if e.cd <= 0 and d < 480:
+			e.state = "wind"; e.st = 0.5; e.aim_a = _aim(e.pos, tg)
+	elif e.state == "wind":
+		e.st -= dt
+		if e.st <= 0:
+			e.state = "spin"; e.st = 0.9; e.dir = 0.0
+	elif e.state == "spin":
+		e.st -= dt; e.dir -= dt
+		if e.dir <= 0:
+			e.dir = 0.09
+			var sp: Vector2 = e.pos + Vector2(0, -14)
+			for k in 2: g.eshoot(sp, e.aim_a + k * PI, 170 + g.fi * 12, "rice")
+			e.aim_a += 0.42 if e.wob > PI else -0.42
+		if e.st <= 0:
+			e.state = "idle"; e.cd = g.rng.randf_range(2.4, 3.4)
+
+## Corn cob (the grill): keeps its distance, steams up, then machine-guns popcorn at you.
+static func _cob(g, e, dt: float, tg, d: float) -> void:
+	if e.state == "idle":
+		strafe(g, e, dt, tg, 260); e.cd -= dt
+		if e.cd <= 0 and d < 560 and sees(g, e.pos + Vector2(0, -22), tg.pos + Vector2(0, -14)):
+			e.state = "heat"; e.st = 0.7; g.sfx("hiss")
+	elif e.state == "heat":
+		e.st -= dt
+		if g.rng.randf() < dt * 16: g.puff(e.pos + Vector2(g.rng.randf_range(-8, 8), -30), Color("#fff3c0"), 0.4)
+		if e.st <= 0:
+			e.state = "pop"; e.st = 0.8; e.dir = 0.0
+	elif e.state == "pop":
+		e.st -= dt; e.dir -= dt
+		if e.dir <= 0:
+			e.dir = 0.1
+			var sp: Vector2 = e.pos + Vector2(0, -22)
+			g.eshoot(sp, _aim(sp, tg) + g.rng.randf_range(-0.16, 0.16), 300 + g.fi * 15, "crumb")
+			if g.rng.randf() < 0.4: g.sfx("pop")
+		if e.st <= 0:
+			e.state = "idle"; e.cd = g.rng.randf_range(2.0, 3.0)
+
+## Lobster (the banquet): turns slowly to face you behind its claws (game.lobster_blocks stops shots from the front),
+## raises them, snaps forward, sprays spines, then stands there with its claws open for a moment.
+static func _lobster(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
+	if e.state == "idle":
+		e.dir = rotate_toward(e.dir, dv.angle(), 1.3 * dt)
+		if d > 90: g.move_e(e, Vector2.from_angle(e.dir) * e.speed * dt)
+		e.cd -= dt
+		if e.cd <= 0 and d < 260:
+			e.state = "raise"; e.st = 0.55; g.sfx("clang")
+	elif e.state == "raise":
+		e.st -= dt; e.dir = rotate_toward(e.dir, dv.angle(), 2.5 * dt)
+		if e.st <= 0:
+			e.state = "snap"; e.st = 0.3; g.sfx("whoosh")
+	elif e.state == "snap":
+		e.st -= dt
+		var hit = g.move_e(e, Vector2.from_angle(e.dir) * 380 * dt)
+		if e.st <= 0 or hit:
+			var sp: Vector2 = e.pos + Vector2(0, -12)
+			for i in 5: g.eshoot(sp, e.dir + (i - 2) * 0.25, 230 + g.fi * 10, "spine")
+			g.sfx("slam"); g.add_shake(3)
+			e.state = "open"; e.st = 1.0
+	elif e.state == "open":   # claws open: no shield
+		e.st -= dt
+		if e.st <= 0:
+			e.state = "idle"; e.cd = g.rng.randf_range(1.6, 2.4)
+	e.look = Vector2.from_angle(e.dir)
 
 # ---------------------------------------------------------------- boss helpers (see bosses.gd)
 ## Sundae Supreme's melted scoop: runs from the chef (weaving), then crawls home; getting there heals her.

@@ -158,6 +158,9 @@ class Enemy:
 	var wob = 0.0
 	var dir = 0.0
 	var aim_a = 0.0
+	var dodge_t = 0.0   # sidestepping a shot (game._try_dodge)
+	var dodge_cd = 1.0
+	var dodge_v = Vector2()
 	var dead = false
 	var elite = false
 	var hit_t = 0.0
@@ -266,6 +269,7 @@ var rng = RandomNumberGenerator.new()
 var guest = false
 var rooms: Array = []
 var fi = 0         # kitchen (theme, veggie pool, boss) 0-3
+var hard_veg = true   # veggies dodge shots and take D.VEG_HP_MUL; tests turn it off (main) unless they test it
 var floor_n = 0    # floor inside the kitchen: 0-3 normal, 4 is the boss floor
 var theme: Dictionary = D.THEMES[0]
 var room: World.Room
@@ -2011,7 +2015,7 @@ func take_pact(p: Player) -> void:
 			for i in D.CURSED_WAVE:
 				var pool: Array = D.FLOOR_POOL[fi]
 				var ty: String = pool[rng.randi_range(0, pool.size() - 1)]
-				if ty == "cone": ty = "tomato"
+				if ty == "cone": ty = D.FLOOR_POOL[fi][0]
 				spawn_enemy(ty, World.random_floor_spot(room, p.pos, 220, rng), i < D.CURSED_ELITES)
 			room.locked = true; room.lock_t = 0.0; room.ambush = true; World.compute_flow(room, p.pos)
 		"damned":   # Altar of the Damned: a cursed weapon on the floor; taking it is the price
@@ -2368,7 +2372,7 @@ func _challenge_tick(dt: float) -> void:
 		if enemies.filter(func(e): return not e.dead).size() < (7 if ch.kind == "survive" else 6):
 			var pool: Array = D.FLOOR_POOL[fi]
 			var type: String = pool[rng.randi_range(0, pool.size() - 1)]
-			if type == "cone": type = "tomato"   # a cone never comes to you
+			if type == "cone": type = D.FLOOR_POOL[fi][0]   # a cone never comes to you
 			spawn_enemy(type, World.random_floor_spot(room, me.pos, 200, rng))
 	if ch.kind == "combo": ch.n = combo   # Combo King counts the chain, not the kills
 	if ch.kind == "pot" and not turrets.any(func(q): return q.get("pot", false) and q.t > 0):
@@ -3111,6 +3115,8 @@ func update_pbullets(dt: float) -> void:
 			for e in enemies:
 				if e.state == "spawn" or e.dead or b.hits.has(e): continue
 				if b.pos.distance_to(e.pos + Vector2(0, -e.r)) < e.r + hr:
+					if e.type == "lobster" and lobster_blocks(e, b):
+						dead = true; break
 					b.hits[e] = true; _bullet_hit(b, e, false)
 					b.pierce -= 1
 					if b.pierce < 0:
@@ -4447,7 +4453,7 @@ func spawn_enemy(type: String, p: Vector2, elite = false) -> Enemy:
 	var d: Dictionary = D.ENEMY[type]
 	var e = Enemy.new()
 	e.uid = _next_uid(); e.type = type; e.pos = p; e.r = d.r; e.base_r = d.r
-	e.hp = d.hp * hp_scale(); e.speed = d.speed * (1 + 0.06 * fi)
+	e.hp = d.hp * hp_scale() * (D.VEG_HP_MUL if hard_veg and D.DODGE.has(type) else 1.0); e.speed = d.speed * (1 + 0.06 * fi)
 	e.t = rng.randf() * 10; e.cd = rng.randf_range(1, 2.2); e.wob = rng.randf() * TAU; e.dir = rng.randf() * TAU; e.elite = elite
 	if elite: e.r = d.r * 1.2; e.hp *= 2.2
 	if mod == "fast": e.speed *= 1.3
@@ -4554,6 +4560,12 @@ func update_enemies(dt: float) -> void:
 			var away: Vector2 = e.pos - e.fear_from
 			move_e(e, (away.normalized() if away.length() > 1 else Vector2.from_angle(e.wob)) * e.speed * 1.3 * dt)
 			continue
+		if e.dodge_t > 0:   # sidestepping a shot
+			e.dodge_t -= dt; move_e(e, e.dodge_v * dt)
+			if rng.randf() < dt * 40: puff(e.pos, Color(theme.dust), 0.45)
+			continue
+		e.dodge_cd -= dt
+		if hard_veg and e.dodge_cd <= 0 and e.state == "idle" and D.DODGE.has(e.type) and e.slow_t <= 0: _try_dodge(e)
 		EnemyAI.run(self, e, dt * minf(0.5 if e.slow_t > 0 or e.shrink_t > 0 or e.melt_t > 0 else 1.0, _stew_k(e.pos)), tg, dv, d)
 		if e.dead: continue
 		e.calm_t -= dt
@@ -4572,6 +4584,36 @@ func update_enemies(dt: float) -> void:
 				var u = dv / d
 				move_e(a, -u * push); move_e(b, u * push)
 	enemies = enemies.filter(_alive)
+
+## A lobster's claws stop shots coming at its front (about 130 degrees), unless they're open after a snap.
+func lobster_blocks(e, b) -> bool:
+	if e.state == "open" or e.state == "snap" or b.kind == "puddle" or b.kind == "flame" or b.vel.length_squared() < 900.0: return false
+	if Vector2.from_angle(e.dir).dot(-b.vel.normalized()) < 0.42: return false
+	juice(b.pos, Color("#e8e8e8"), 4, 0.5); sfx("clang")
+	if t - e.num_t > 0.6:
+		e.num_t = t; float_text(e.pos + Vector2(0, -e.r * 2 - 10), "BLOCKED", Color("#e8e8e8"), 0.6, 16)
+	return true
+
+## A shot heading straight at this veggie: it may hop aside (D.DODGE chance, better in later kitchens and for elites).
+func _try_dodge(e) -> void:
+	e.dodge_cd = 0.3
+	var c: Vector2 = e.pos + Vector2(0, -e.r)
+	for b in pbul:
+		if b.kind == "puddle" or b.w.has("lob") or b.vel.length_squared() < 22500.0: continue
+		var to: Vector2 = c - b.pos
+		var dist = to.length()
+		if dist < 45.0 or dist > 190.0: continue
+		var v: Vector2 = b.vel.normalized()
+		if v.dot(to / dist) < 0.94: continue
+		if rng.randf() > D.DODGE_CHANCE[mini(fi, D.DODGE_CHANCE.size() - 1)] + (0.2 if e.elite else 0.0):
+			e.dodge_cd = rng.randf_range(0.9, 1.5); return
+		var side = Vector2(-v.y, v.x)
+		if side.dot(to) < 0: side = -side   # away from the shot's line
+		if World.move_box(room, e.pos, side * 34.0, e.r)[1]: side = -side   # a wall there: the other way
+		e.dodge_v = side * D.DODGE[e.type]; e.dodge_t = 0.18
+		e.dodge_cd = rng.randf_range(1.2, 2.2) * (0.7 if e.elite else 1.0)
+		sfx("whoosh")
+		return
 
 func _alive(e) -> bool:
 	return not e.dead

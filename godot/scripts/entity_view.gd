@@ -7,7 +7,11 @@ const INK = Color("#2b1d2e")
 const CREAM = Color("#fff4e0")
 const FLASH = Color(1.4, 1.4, 1.4)   # a hit: the white silhouette a little brighter (3.2 made bosses under fire a glowing blob)
 const EDGE = Color(0.17, 0.11, 0.18)   # obstacles' outer dark edge (a silhouette drawn 1 art px out)
-const CROWN_Y = {"tomato": 2.3, "onion": 3.3, "broccoli": 2.9, "carrot": 3.4, "egg": 2.5, "sausage": 1.9, "cone": 3.2, "pea": 1.9, "peaMini": 2.3,
+## Each veggie's wind-up state: it shows a blinking "!" over its head (entity_view._draw_enemy)
+const WARN = {"tomato": "wind", "egg": "fuse", "onion": "cry", "broccoli": "flex", "carrot": "aim", "cone": "wind", "burger": "hop",
+	"sausage": "wind", "mimic": "crouch", "bubbly": "shake", "shrimp": "curl", "octopus": "squirt", "puffer": "puff",
+	"garlic": "wind", "cob": "heat", "lobster": "raise"}
+const CROWN_Y = {"garlic": 2.6, "cob": 3.4, "lobster": 1.7, "tomato": 2.3, "onion": 3.3, "broccoli": 2.9, "carrot": 3.4, "egg": 2.5, "sausage": 1.9, "cone": 3.2, "pea": 1.9, "peaMini": 2.3,
 	"jalapeno": 3.3, "burger": 2.6, "mouse": 2.3, "bubbly": 3.9}
 var game
 var font: Font
@@ -820,8 +824,15 @@ func _draw_enemy(e) -> void:
 	if e.elite and e.state != "spawn": Art.draw(self, "crown", e.pos + Vector2(0, -e.base_r * CROWN_Y.get(e.type, 2.4) * 1.2 - 4 + sin(t * 4) * 1.5 - rg.get("top", 0.0) * 0.05))
 	if game.any_pw("freeze") and e.state != "spawn":
 		_star(e.pos + Vector2(e.r * 0.6, -e.r * 1.8), 4 + sin(t * 6 + e.wob) * 2, Color.WHITE)
-	if (e.type == "tomato" and e.state == "wind") or (e.type == "egg" and e.state == "fuse"):
-		text(e.pos + Vector2(0, -e.r * 3.0), "!", 22, Color("#ffdf5a") if e.type == "tomato" else Color("#ff5a3c"), 5)
+	if WARN.get(e.type, "") == e.state:   # winding up an attack: a "!" that blinks faster as it comes
+		if fmod(t, 0.16 if e.st < 0.25 else 0.3) < 0.2:
+			text(e.pos + Vector2(0, -e.r * 3.0 - 4), "!", 22, Color("#ff5a3c") if e.type in ["egg", "puffer"] else Color("#ffdf5a"), 5)
+	if e.type == "carrot" and e.state == "aim":   # the carrot's aim: a dotted line, solid red just before it fires
+		var sp: Vector2 = e.pos + Vector2(0, -18)
+		var u = Vector2.from_angle(e.aim_a)
+		var col = Color(1, 0.25, 0.2, 0.85) if e.st < 0.3 else Color(1, 0.85, 0.3, 0.5)
+		for i in range(2, 34):
+			if i % 2 == 0 or e.st < 0.3: draw_rect(Rect2(Px.snap(sp + u * i * 18.0) - Vector2(2, 2), Vector2(4, 4)), col)
 	e.pos.y += lift
 
 func _rig(key: String) -> Dictionary:

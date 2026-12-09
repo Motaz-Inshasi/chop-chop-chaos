@@ -151,6 +151,30 @@ V = {
                 ".OYYYYYYYYYYYYWWYO..", "SOYYYSYYYYYYSYYYYYOS", ".OYYYYYYYYYYYYYYOOrO", "SOYYYYYYSYYYYYYYYYO.", ".OYYYYYYYYYYYYYYYYOS",
                 "..OYYYSYYYYYSYYYYO..", "S..OYYYYYYYYYYYYO..S", "....OOYYYYYYYYOO....", "...S.OOOOOOOOO.S....", ".....S...S...S......"],
     },
+    # ---- new veggies so each kitchen has its own crowd
+    "garlic": {   # the pantry: spins and sprays a spiral of cloves
+        "pal": {"B": "#f2ebdd", "b": "#cfc3ad", "P": "#b48ad0", "G": "#8fd06a", "g": "#4fa34a"},
+        "idle": ["......OGO......", ".....OGgO......", "......OGO......", "....OOBBBOO....", "...OBBPBBBBO...", "..OBBPBBBPBBO..",
+                 ".OBBPBBBBBPBBO.", ".OBBWOBBBWOBBO.", "OBBPWWBBBWWPBBO", "OBBPBBBBBBBPBBO", "OBBPBBBOBBBPbBO", ".ObBPBBBBBPbbO.",
+                 ".ObbBBBBBBBbbO.", "..OObbbbbbbOO..", "...O.O.O.O.O..."],
+        "act": ["......OGO......", "......OgGO.....", "......OGO......", "....OOBBBOO....", "...OBBPBBBBO...", "..OBOOBBBOOBO..",
+                ".OBBPWOBBWOPBBO", ".OBBWWBBBWWBBO.", "OBBPBBBBBBBPBBO", "OBBPBBOOOBBPBBO", "OBBPBBOrOBBPbBO", ".ObBPBBOOOPbbO.",
+                ".ObbBBBBBBBbbO.", "..OObbbbbbbOO..", "...O.O.O.O.O..."],
+    },
+    "cob": {   # the grill: heats up and machine-guns popcorn kernels
+        "pal": {"Y": "#ffd23d", "y": "#e0a820", "G": "#7cc96b", "g": "#4fa34a"},
+        "idle": ["....OOOOO....", "...OYyYyYO...", "..OYyYyYyYO..", "..OyYyYyYyO..", "..OYWOYWOYO..", "..OyWWyWWyO..", "..OYyYyYyYO..",
+                 "..OyYyOyYyO..", "..OYyYyYyYO..", "..OyYyYyYyO..", "OGOYyYyYyYOGO", "OGgOyYyYyOgGO", ".OGgOYyYOgGO.", ".OGGgOOOgGGO.",
+                 "..OGGgggGGO..", "...OOOOOOO..."],
+        "act": ["..W.OOOOO.W..", ".W.OYWYyWO.W.", "..OYyYyYyYO..", "..OWYyWyYWO..", "..OYOOYOOYO..", "..OyWOyWOyO..", "..OYyYyYyYO..",
+                "..OyYOOOyYO..", "..OYyOrOyYO..", "..OyYOOOyYO..", "OGOYyYyYyYOGO", "OGgOyYyYyOgGO", ".OGgOYyYOgGO.", ".OGGgOOOgGGO.",
+                "..OGGgggGGO..", "...OOOOOOO..."],
+    },
+    "lobster": {   # the banquet: its claws are a shield in front; circle round it, or hit it while its claws are open
+        "pal": {"R": "#e8452e", "r": "#a8281a"},
+        "idle": ["................OOOO....", "..............OORRRRO...", ".............ORRRRROO...", "..............ORRO......", "......OOOOOOOOOROO......", "OO..OORRrRRrRRRRRO.O....", "OROORrRRrRRrRRRWORROOOOO", "ORRRrRRrRRrRRRRWWRRRRO..", "OROORrRRrRRrRRRRRRRROOOO", "OO..OORRrRRrRRRRRO.O....", "......OOOOOOOOOROO......", "..............ORRO......", ".............ORRRRROO...", "..............OORRRRO...", "................OOOO...."],
+        "act": ["................OO.OO...", "..............OORO.ORO..", ".............ORRRO.RO...", "..............ORRO......", "......OOOOOOOOOROO......", "OO..OORRrRRrRRRRRO.O....", "OROORrRRrRRrRRRWORROOOOO", "ORRRrRRrRRrRRRRWWRROOO..", "OROORrRRrRRrRRRRRROrrOOO", "OO..OORRrRRrRRRRROOO....", "......OOOOOOOOOROO......", "..............ORRO......", ".............ORRRO.RO...", "..............OORO.ORO..", "................OO.OO..."],
+    },
     # ---- boss helpers (they never spawn on their own)
     "scoop": {   # Sundae Supreme melts into these; they run, then crawl home to heal her
         "pal": {"P": "#ffa6c4", "p": "#e07a9c", "h": "#ffd0e0"},

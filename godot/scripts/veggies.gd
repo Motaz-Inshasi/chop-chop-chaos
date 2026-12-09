@@ -8,7 +8,7 @@ const INK = Color("#2b1d2e")
 # how fast each veggie's idle bounce/step cycle runs (from the old drawings' timings)
 const RATE = {"tomato": 7.0, "onion": 5.0, "egg": 9.0, "sausage": 22.0, "cone": 3.0, "pea": 4.0, "peaMini": 12.0,
 	"jalapeno": 16.0, "burger": 5.0, "broccoli": 6.0, "carrot": 8.0, "mouse": 22.0, "bubbly": 3.0, "mimic": 6.0,
-	"maki": 14.0, "shrimp": 9.0, "octopus": 5.0, "puffer": 3.0}
+	"maki": 14.0, "shrimp": 9.0, "octopus": 5.0, "puffer": 3.0, "garlic": 5.0, "cob": 4.0, "lobster": 6.0}
 const STILL = ["wind", "charge", "stun"]   # tomato states that plant its feet
 
 static func update(r: Dictionary, e, dt: float) -> void:
@@ -47,9 +47,9 @@ static func draw(ci: CanvasItem, r: Dictionary, e, t: float, scale: Vector2, mod
 # hit flashes it white; it turns to face where it looks.
 const ACT = {"tomato": ["wind", "charge"], "onion": ["cry"], "egg": ["fuse"], "sausage": ["wind"], "broccoli": ["flex"], "carrot": ["aim"],
 	"cone": ["wind"], "burger": ["hop"], "mouse": ["pounce"], "bubbly": ["shake"], "mimic": ["crouch", "leap"],
-	"shrimp": ["curl", "spring"], "octopus": ["squirt"], "puffer": ["puff"], "scoop": ["flee"], "tentacle": ["wind", "lash"]}
+	"shrimp": ["curl", "spring"], "octopus": ["squirt"], "puffer": ["puff"], "garlic": ["wind", "spin"], "cob": ["heat", "pop"], "lobster": ["raise", "snap", "open"], "scoop": ["flee"], "tentacle": ["wind", "lash"]}
 const HOP = {"tomato": 2, "onion": 1, "egg": 2, "pea": 1, "peaMini": 2, "jalapeno": 1, "burger": 1, "broccoli": 1, "carrot": 1, "mouse": 1, "mimic": 2,
-	"shrimp": 2, "octopus": 1, "puffer": 1, "scoop": 2}
+	"shrimp": 2, "octopus": 1, "puffer": 1, "scoop": 2, "garlic": 1, "cob": 1, "lobster": 1}
 static var _px = {}
 
 static func _px_frames(type: String) -> Dictionary:
