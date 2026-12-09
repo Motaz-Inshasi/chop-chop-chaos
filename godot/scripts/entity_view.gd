@@ -288,7 +288,8 @@ func _draw_vendor(v: Dictionary) -> void:
 	var fr = 0
 	if v.say_t > 0: fr = 2
 	elif sin(t * 1.7) > 0.95: fr = 1
-	Art.draw(self, "vendor", Vector2(v.x, v.y), fr)
+	var hop = absf(sin(t * 2.6)) * 3.0 if v.say_t <= 0 else absf(sin(t * 9.0)) * 5.0   # bobs, and bounces while talking
+	Art.draw(self, "vendor", Vector2(v.x, v.y - hop), fr)
 
 func _draw_say(v: Dictionary) -> void:
 	var s: String = v.say
@@ -311,7 +312,15 @@ func _draw_shop_item(it: Dictionary) -> void:
 		text(p + Vector2(0, -18), "SOLD", 13, Color("#b9aab0"), 3)
 		return
 	var ip = p + Vector2(0, -30 + sin(t * 3 + it.x) * 3)
-	if it.kind == "weapon": Art.draw(self, "weapon_" + it.id, ip + Vector2(-14, 4).rotated(-0.3), 0, false, -0.3)
+	if it.kind == "weapon":   # a glow in its rarity's colour; rare and up sparkle too
+		var tier: int = D.WEAPONS[it.id].tier
+		var rc = Color(D.RARITY[tier].col)
+		Px.circle(self, ip, 24 + sin(t * 4 + it.x) * 2, Color(rc, 0.22)); Px.circle(self, ip, 15, Color(rc, 0.25))
+		if tier >= 2:
+			for k in tier:
+				var a = t * 1.4 + k * TAU / tier + it.x
+				_star(ip + Vector2(cos(a) * 26, sin(a) * 14), 2.5 + sin(t * 6 + k) * 1.2, rc.lightened(0.4))
+		Art.draw(self, "weapon_" + it.id, ip + Vector2(-14, 4).rotated(-0.3), 0, false, -0.3)
 	else: draw_item_icon(self, it.id, ip, 1.1)
 	var sb = Art.box()
 	sb.bg_color = Color(0.09, 0.06, 0.11, 0.92); sb.border_color = INK; sb.set_border_width_all(2); sb.set_corner_radius_all(6)

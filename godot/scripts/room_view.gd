@@ -66,10 +66,7 @@ func _room(r: World.Room, thd: Dictionary, halls: bool) -> void:
 		var sb3 = Art.box()
 		sb3.bg_color = Color(1.0, 0.85, 0.3, 0.2); sb3.set_corner_radius_all(6); sb3.border_color = Color(1, 0.87, 0.35, 0.6); sb3.set_border_width_all(4)
 		draw_style_box(sb3, Rect2((D.CX + 0.5) * T - 120, (D.CY + 0.5) * T - 70, 240, 150))
-	if r.type == "shop":
-		var sb2 = Art.box()
-		sb2.bg_color = Color(0.56, 0.86, 0.78, 0.18); sb2.set_corner_radius_all(6); sb2.border_color = Color(1, 0.87, 0.35, 0.45); sb2.set_border_width_all(3)
-		draw_style_box(sb2, Rect2(2.4 * T, (D.CY + 0.2) * T, 14.2 * T, 2.6 * T))
+	if r.type == "shop": _draw_market(thd)
 	if r.type == "boss":
 		var c = Vector2((D.CX + 0.5) * T, (D.CY + 0.5) * T)
 		Px.arc(self, c, 170, 0, TAU, 64, Color(0.94, 0.29, 0.25, 0.35), 10)
@@ -187,6 +184,58 @@ func _draw_cracks(r: World.Room) -> void:
 				p += Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(6, 12); pts.append(p)
 			draw_polyline(pts, Color(1, 0.93, 0.8, 0.45), 4.0 + dmg * 1.5)   # a pale edge so it reads on dark walls
 			draw_polyline(pts, ink, 2.0 + dmg * 1.5)
+
+## The shop's market stall: a red carpet with a gold border, a wooden counter behind the wares, and a striped
+## awning on two posts with a string of lights and a sign.
+func _draw_market(thd: Dictionary) -> void:
+	var x0 = 2.3 * T
+	var x1 = 16.7 * T
+	var ink = Color("#1b1420")
+	# carpet
+	var cy0 = (D.CY - 0.2) * T
+	var cy1 = (D.CY + 2.6) * T
+	draw_rect(Rect2(x0, cy0, x1 - x0, cy1 - cy0), Color("#7a2230"))
+	draw_rect(Rect2(x0 + 6, cy0 + 6, x1 - x0 - 12, cy1 - cy0 - 12), Color("#e8b84a"), false, 4.0)
+	var i = 0
+	for x in range(int(x0 + 18), int(x1 - 18), 16):   # a row of gold diamonds along the inner border
+		for y in [cy0 + 18, cy1 - 18]:
+			draw_colored_polygon(PackedVector2Array([Vector2(x, y - 4), Vector2(x + 4, y), Vector2(x, y + 4), Vector2(x - 4, y)]), Color("#c8963a") if i % 2 else Color("#e8b84a"))
+		i += 1
+	# counter (the wares stand in front of it)
+	var ky = (D.CY - 0.1) * T
+	draw_rect(Rect2(x0 + 8, ky, x1 - x0 - 16, 0.5 * T), Color("#9a6a3a"))
+	draw_rect(Rect2(x0 + 8, ky, x1 - x0 - 16, 6), Color("#c8925a"))
+	draw_rect(Rect2(x0 + 8, ky + 0.5 * T - 5, x1 - x0 - 16, 5), Color("#6a4424"))
+	for x in range(int(x0 + 60), int(x1 - 20), 84): draw_rect(Rect2(x, ky + 8, 3, 0.5 * T - 14), Color("#7a5030"))
+	draw_rect(Rect2(x0 + 8, ky, x1 - x0 - 16, 0.5 * T), ink, false, 3.0)
+	# posts and awning
+	var ay = (D.CY - 1.6) * T
+	for px in [x0 + 14, x1 - 24]:
+		draw_rect(Rect2(px, ay, 10, ky - ay + 4), Color("#6a4424")); draw_rect(Rect2(px, ay, 10, ky - ay + 4), ink, false, 2.0)
+	var stripe = 0.6 * T
+	var n = int(ceil((x1 - x0) / stripe))
+	var ah = 0.75 * T
+	for k in n:
+		var sx = x0 + k * stripe
+		var w = minf(stripe, x1 - sx)
+		var c = Color("#e0402f") if k % 2 == 0 else Color("#fff3dc")
+		draw_rect(Rect2(sx, ay, w, ah), c)
+		Px.circle(self, Vector2(sx + w / 2, ay + ah), w / 2, c)   # scalloped edge
+		Px.arc(self, Vector2(sx + w / 2, ay + ah), w / 2, 0, PI, 10, ink, 2)
+	draw_rect(Rect2(x0, ay, x1 - x0, ah), ink, false, 3.0)
+	draw_rect(Rect2(x0, ay - 8, x1 - x0, 10), Color("#c8302a")); draw_rect(Rect2(x0, ay - 8, x1 - x0, 10), ink, false, 2.0)
+	var cols = [Color("#ffdf5a"), Color("#6cd0ff"), Color("#ff7ab0"), Color("#8fe06a")]
+	for k in n:   # a string of lights under the scallops
+		var lp = Vector2(x0 + (k + 0.5) * stripe, ay + ah + stripe / 2 + 6)
+		Px.circle(self, lp, 4.5, ink); Px.circle(self, lp, 3, cols[k % cols.size()])
+	# sign
+	var sw = 150.0
+	var sx0 = (x0 + x1) / 2 - sw / 2
+	draw_rect(Rect2(sx0, ay - 40, sw, 34), Color("#3a2418")); draw_rect(Rect2(sx0, ay - 40, sw, 34), Color("#e8b84a"), false, 3.0)
+	var f = Art.font_outlined
+	var fs = Art.fs(22)
+	var tw = f.get_string_size("SHOP", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string(f, Vector2((x0 + x1) / 2 - tw / 2, ay - 15), "SHOP", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#ffdf5a"))
 
 func _draw_decals(r: World.Room) -> void:
 	var g = RandomNumberGenerator.new()
