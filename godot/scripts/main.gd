@@ -1799,6 +1799,10 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.3)
 		var p = g.me
 		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		g.room.altar = {"x": c.x, "y": c.y, "pact": "fire", "used": false}   # its sign: price and gift as pills
+		p.pos = c + Vector2(0, 50)
+		await _wait(2.8)
+		_grab().save_png(out + "/altar_sign.png")
 		var sp0: float = p.speed
 		for k in D.PACTS:
 			p.max_hp = 8; p.hp = 5; p.dmg_mul = 1.0; p.rate_mul = 1.0; p.max_energy = 200.0; p.energy = 200.0; p.ult = 0.0
@@ -2094,6 +2098,10 @@ func _test_hook(args: Array) -> void:
 			menu.show_cookbook()
 			await _wait(0.8)
 			_grab().save_png(out + "/cookbook.png")
+			menu.show_stove(true); menu._pot = ["spice", "veg", "veg"]; menu._stove_refresh()   # a known dish: its effect as a pill
+			await _wait(0.6)
+			if menu._stove.chips.get_child_count() != 1: bad.append("known dish shows %d pills" % menu._stove.chips.get_child_count())
+			_grab().save_png(out + "/stove_known.png")
 			menu.hide_all()
 		print("COOK bad=", bad)
 		get_tree().quit()

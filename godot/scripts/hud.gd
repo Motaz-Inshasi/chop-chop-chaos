@@ -642,6 +642,7 @@ func _tooltip_box(s: Vector2, a: Dictionary, key: String) -> void:
 	var body = []
 	var foot: String
 	var foot_col = Color("#ffdf5a")
+	var pills = []   # an altar's price and gift in a few big words: a red and a green pill
 	if a.kind == "station":
 		var si: Dictionary = D.STATION_INFO[a.id]
 		title = si.name; tcol = Color(si.col); tag = si.tag
@@ -673,6 +674,7 @@ func _tooltip_box(s: Vector2, a: Dictionary, key: String) -> void:
 		var pact: Dictionary = D.PACTS[g.room.altar.pact]
 		title = pact.name; tcol = Color(pact.col); tag = "ALTAR  ·  ONE PACT ONLY"
 		body = ["PRICE:  " + pact.cost, "GIFT:  " + pact.gain]
+		pills = str(pact.chip).split("|")
 		foot = key + "ACCEPT THE PACT"
 	else:
 		title = "Lucky Spoon Slots"; tcol = Color("#ffc23d"); tag = "SLOT MACHINE"
@@ -683,14 +685,21 @@ func _tooltip_box(s: Vector2, a: Dictionary, key: String) -> void:
 	var w = 380.0
 	var lines = []
 	for b in body: lines.append_array(_wrap(b, 20, w - 24))
-	var h = 80 + lines.size() * 22
+	var ph = 34.0 if pills.size() else 0.0
+	var h = 80 + lines.size() * 22 + ph
 	var sp: Vector2 = g.get_viewport().get_canvas_transform() * Vector2(a.x, a.y)
 	var x = clampf(sp.x - w / 2, 8, s.x - w - 8)
 	var y = clampf(sp.y - h - 8, 8, s.y - h - 8)
 	_shape(Rect2(x, y, w, h), Color(0.09, 0.06, 0.11, 0.92), tcol, 3, 14)
 	otext(Vector2(x + 12, y + 18), title, 17, tcol, -1, 3)
 	draw_string(font, Vector2(x + 12, y + 41), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, tcol)
-	for i in lines.size(): draw_string(font, Vector2(x + 12, y + 64 + i * 22), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, CREAM)
+	var px = x + 12
+	for i in pills.size():
+		var pw = font.get_string_size(pills[i], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.fs(16)).x + 18
+		_shape(Rect2(px, y + 50, pw, 26), Color("#d8402f") if i == 0 else Color("#2f9e5a"), INK, 2, 6)
+		otext(Vector2(px + 9, y + 62), pills[i], 16, Color.WHITE, -1, 3)
+		px += pw + 10
+	for i in lines.size(): draw_string(font, Vector2(x + 12, y + 64 + ph + i * 22), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, CREAM)
 	draw_string(font, Vector2(x + 12, y + h - 11), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, foot_col)
 
 func _tooltip(s: Vector2, a: Dictionary) -> void:

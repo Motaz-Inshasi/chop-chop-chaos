@@ -302,11 +302,16 @@ func show_info(id: String) -> void:
 		var each = []
 		for k in D.FLOOR_POOL[i]:   # the kitchen's crowd, each once
 			if not each.has(k): each.append(k); row.add_child(_guide_pic(k, Vector2(72, 72), minf(1.35, 21.0 / D.ENEMY[k].r)))
-	else: pic = _pic(d.pic, Vector2(200, 110))
-	v.add_child(label(tag, 16, MUSTARD, 5))
-	v.add_child(pic)
+	else: pic = _glow_pic(d.pic, Vector2(240, 130), MUSTARD)
+	var cc = CenterContainer.new(); cc.add_child(_band("  " + tag + "  ", TOMATO)); v.add_child(cc)
+	if D.GUIDE.has(id): v.add_child(_glow(pic, Vector2(300, 140), col))   # the veggie bobbing on a burst of light in its own colour
+	else: v.add_child(pic)
 	v.add_child(label(title, 30, col, 8))
-	var ds = label(desc, 16, CREAM, 5); ds.custom_minimum_size.x = 520; v.add_child(ds)
+	var info: Dictionary = D.GUIDE.get(id, d)
+	if info.has("does"):   # what it does and how to beat it, in a few big words
+		var chips = HBoxContainer.new(); chips.alignment = BoxContainer.ALIGNMENT_CENTER; chips.add_theme_constant_override("separation", 12)
+		chips.add_child(_chip(info.does, Color("#d8402f"))); chips.add_child(_chip(info.beat, Color("#2f9e5a"))); v.add_child(chips)
+	var ds = label(desc, 14, CREAM.darkened(0.15), 4); ds.custom_minimum_size.x = 520; v.add_child(ds)
 	var ok = button("Got it!", TOMATO, 24); v.add_child(ok); ok.pressed.connect(main.close_info)
 	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ok.grab_focus()
@@ -1243,19 +1248,22 @@ func show_perks(ids: Array, can_pick: bool) -> void:
 		var d: Dictionary = D.PERKS[id]
 		var tier: Dictionary = D.PERK_TIERS[d.tier]
 		var tc = Color(tier.col)
-		var b = Button.new(); b.custom_minimum_size = Vector2(230, 280); b.disabled = not can_pick
+		var b = Button.new(); b.custom_minimum_size = Vector2(230, 290); b.disabled = not can_pick
 		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
 			var sb = Art.box(); sb.bg_color = CREAM.darkened(0.06) if st == "hover" else CREAM
 			sb.border_color = MUSTARD if (st == "focus" or st == "hover") else (INK if d.tier == "common" else tc)
 			sb.set_border_width_all(6 if st == "focus" or d.tier != "common" else 4); sb.set_corner_radius_all(6)
 			b.add_theme_stylebox_override(st, sb)
 		var col = VBoxContainer.new(); col.set_anchors_preset(Control.PRESET_FULL_RECT); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.alignment = BoxContainer.ALIGNMENT_CENTER; col.add_theme_constant_override("separation", 4)
-		col.offset_left = 10; col.offset_right = -10
-		col.add_child(_perk_pic(d.icon, Vector2(180, 84)))
-		var tl = label(tier.name + ("  ·  x%d" % (main.game.perk(id) + 1) if main.game.perk(id) > 0 else ""), 12, tc, 0); tl.mouse_filter = Control.MOUSE_FILTER_IGNORE; col.add_child(tl)
+		col.add_theme_constant_override("separation", 3)
+		col.offset_left = 8; col.offset_right = -8; col.offset_top = 8; col.offset_bottom = -8
+		col.add_child(_band(tier.name + ("  ·  x%d" % (main.game.perk(id) + 1) if main.game.perk(id) > 0 else ""), tc))
+		col.add_child(_glow_pic(d.icon, Vector2(200, 104), tc.lerp(MUSTARD, 0.5)))
 		var nm = label(d.name, 18, INK, 0); nm.mouse_filter = Control.MOUSE_FILTER_IGNORE; col.add_child(nm)
-		var ds = label(d.desc, 13, INK, 0); ds.mouse_filter = Control.MOUSE_FILTER_IGNORE; ds.custom_minimum_size = Vector2(205, 0); col.add_child(ds)
+		var chips: PackedStringArray = str(d.get("chip", "")).split("|")
+		for i in chips.size():
+			if chips[i] != "": col.add_child(_chip(chips[i], Color("#2f9e5a") if i == 0 else Color("#d8402f")))
+		var ds = label(d.desc, 12, INK.lightened(0.35), 0); ds.mouse_filter = Control.MOUSE_FILTER_IGNORE; ds.custom_minimum_size = Vector2(205, 0); col.add_child(ds)
 		b.add_child(col)
 		b.pressed.connect(main.pick_perk.bind(id))
 		r.add_child(b)
@@ -1263,6 +1271,50 @@ func show_perks(ids: Array, can_pick: bool) -> void:
 		_flip_in.call_deferred(b, r.get_child_count() - 1)
 		if first == null: first = b
 	if first and can_pick: first.grab_focus()
+
+## A coloured strip with a word in it (the tier on a perk card, the kind on a reward card).
+func _band(txt: String, c: Color) -> Control:
+	var p = PanelContainer.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb = Art.box(); sb.bg_color = c; sb.set_corner_radius_all(4); sb.content_margin_top = 2; sb.content_margin_bottom = 2
+	p.add_theme_stylebox_override("panel", sb)
+	var l = label(txt, 13, Color.WHITE, 3); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.autowrap_mode = TextServer.AUTOWRAP_OFF; p.add_child(l)
+	return p
+
+## The effect in a few big words on a coloured pill: what a player who doesn't read still takes in.
+func _chip(txt: String, c: Color) -> Control:
+	var cc = CenterContainer.new(); cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var p = PanelContainer.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb = Art.box(); sb.bg_color = c; sb.set_corner_radius_all(6); sb.border_color = INK; sb.set_border_width_all(2)
+	sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 3; sb.content_margin_bottom = 3
+	p.add_theme_stylebox_override("panel", sb)
+	var l = label(txt, 17, Color.WHITE, 4); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.autowrap_mode = TextServer.AUTOWRAP_OFF; p.add_child(l)
+	cc.add_child(p)
+	return cc
+
+## A picture on a turning burst of light in colour c, bobbing gently (perk, dish, pact and new-thing cards).
+func _glow_pic(icon: String, size: Vector2, c: Color) -> Control:
+	return _glow(_perk_pic(icon, size * 0.82), size, c)
+
+func _glow(pic: Control, size: Vector2, c: Color) -> Control:
+	var holder = Control.new(); holder.custom_minimum_size = size; holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rays = Control.new(); rays.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rays.draw.connect(func():
+		var m = rays.size / 2
+		var r = minf(rays.size.x, rays.size.y) * 0.62
+		var a0 = Time.get_ticks_msec() / 1000.0 * 0.4
+		for i in 10:
+			var a = a0 + i * TAU / 10
+			rays.draw_colored_polygon(PackedVector2Array([m, m + Vector2.from_angle(a - 0.13) * r, m + Vector2.from_angle(a + 0.13) * r]), Color(c, 0.2))
+		Px.circle(rays, m, r * 0.5, Color(c, 0.25)))
+	holder.add_child(rays)
+	pic.position = (size - size * 0.82) / 2; pic.size = size * 0.82
+	holder.add_child(pic)
+	var tw = holder.create_tween().set_loops()
+	tw.tween_method(func(v: float):
+		if is_instance_valid(pic): pic.position.y = (size.y - size.y * 0.82) / 2 + sin(v) * 4
+		if is_instance_valid(rays): rays.queue_redraw(), 0.0, TAU, 1.6)
+	var cc = CenterContainer.new(); cc.mouse_filter = Control.MOUSE_FILTER_IGNORE; cc.add_child(holder)
+	return cc
 
 ## A perk's picture: baked art when there is some, else a drawn bolt (energy), star, or skull (cursed).
 func _perk_pic(icon: String, size: Vector2) -> Control:
@@ -1350,7 +1402,9 @@ func show_stove(can_cook: bool) -> void:
 		b.pressed.connect(_stove_take.bind(i))
 		pot.add_child(b); _stove.pot.append(b)
 	_stove.name = label("", 24, TOMATO, 8); v.add_child(_stove.name)
-	_stove.desc = label("", 16, CREAM, 5); v.add_child(_stove.desc)
+	_stove.chips = HBoxContainer.new(); _stove.chips.alignment = BoxContainer.ALIGNMENT_CENTER; _stove.chips.add_theme_constant_override("separation", 10)
+	_stove.chips.custom_minimum_size.y = 32; v.add_child(_stove.chips)
+	_stove.desc = label("", 14, CREAM.darkened(0.15), 4); v.add_child(_stove.desc)
 	var acts = _row(14)
 	_stove.cook = button("Cook!", TOMATO, 26); acts.add_child(_stove.cook); _stove.cook.pressed.connect(func(): main.cook(_pot.duplicate()))
 	var leave = button("Leave", CREAM, 20, INK); acts.add_child(leave); leave.pressed.connect(main.leave_stove)
@@ -1391,11 +1445,15 @@ x%d" % [D.INGREDIENTS[id].name, left], 13, INK, 0))
 		var b: Button = _stove.pot[i]
 		for c in b.get_children(): c.queue_free()
 		if i < _pot.size(): b.add_child(_stove_pic("ing_" + _pot[i], Vector2(56, 48)))
+	for c in _stove.chips.get_children(): c.queue_free()
 	if _pot.size() < 3:
 		_stove.name.text = "Add %d more" % (3 - _pot.size()); _stove.desc.text = " "
 	else:
 		var d: Dictionary = D.dish_for(_pot)
-		if Meta.cookbook.has(d.id): _stove.name.text = d.name; _stove.desc.text = d.desc + main.game.dish_note(main.game.me, d.id)
+		if Meta.cookbook.has(d.id):
+			_stove.name.text = d.name; _stove.desc.text = d.desc + main.game.dish_note(main.game.me, d.id)
+			var cs: PackedStringArray = str(d.get("chip", "")).split("|")
+			for i in cs.size(): _stove.chips.add_child(_chip(cs[i], Color("#2f9e5a") if i == 0 else Color("#d8402f")))
 		else: _stove.name.text = "??? A new recipe"; _stove.desc.text = "Cook it to find out!  ★ %d" % Meta.COOK_STARS
 	_stove.cook.disabled = _pot.size() < 3
 
