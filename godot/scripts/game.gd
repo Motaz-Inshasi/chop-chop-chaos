@@ -164,6 +164,10 @@ class Enemy:
 	var dodge_v = Vector2()
 	var dead = false
 	var elite = false
+	var etrait = ""      # an elite's trait (D.ELITE_TRAITS key)
+	var shield = 0       # Shielded: hits its bubble still soaks
+	var trait_t = 0.0    # Swift: time to its next lunge
+	var rage = false     # Enraged: under half health
 	var hit_t = 0.0
 	var pop_t = 0.0
 	var slow_t = 0.0
@@ -521,11 +525,14 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 			r.slot = {"x": (D.RW - 4.5) * T, "y": 4.7 * T, "spin": 0.0, "reels": ["star", "star", "star"]}   # between the vendor and the stalls, in view
 			r.tiles[4 * D.RW + D.RW - 5] = D.T_BLOCK   # the cabinet is solid
 		if r.type == "challenge":
-			var ck = D.CHALLENGES.keys().filter(func(k): return k != "knife")   # Knife Fight left out: the melee swing isn't clear enough yet (user)
+			var ck = D.CHALLENGES.keys()
 			r.challenge = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 10, "kind": ck[rng.randi_range(0, ck.size() - 1)], "state": "ready", "t": 0.0, "n": 0, "spawn": 0.0}
 		if r.type == "altar":
-			var pk = D.PACTS.keys()
+			if not stats.has("altars"): stats.altars = []
+			var pk = D.PACTS.keys().filter(func(k): return not stats.altars.has(k))   # user: the same altar never twice in a run
+			if pk.is_empty(): pk = D.PACTS.keys()
 			r.altar = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 10, "pact": pk[rng.randi_range(0, pk.size() - 1)], "used": false}
+			stats.altars.append(r.altar.pact)
 		if r.type == "exit":
 			r.hatch = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T, "t": 0.0, "used": false}
 			if opened >= D.OPEN_AT.cook: r.stove = {"x": (D.CX - 2.5) * T, "y": (D.CY - 0.5) * T, "used": false}
@@ -755,7 +762,7 @@ func lock_room() -> void:
 	sfx("slam"); add_shake(4); World.compute_flow(room, me.pos)
 	if room.type == "combat":
 		room.wave = 0; room.waves = 2 if fi < 2 else rng.randi_range(2, 3); room.wave_t = 0.35
-		room.left = D.ROOM_VEGGIES + 2 * fi + floor_n + (4 if players.size() > 1 else 0)
+		room.left = D.ROOM_VEGGIES + 3 * fi + floor_n + (4 if players.size() > 1 else 0)
 		if mod == "horde": room.left = int(room.left * 1.5)
 		if int(stats.get("horde", 0)) > 0: room.left += 5   # Altar of the Horde
 	elif room.type == "boss":
@@ -1316,10 +1323,11 @@ func update_player(p: Player, dt: float) -> void:
 	var knives = chr != null and chr.kind == "knife"
 	var dry = chr != null and chr.kind == "ammo" and chr.spent >= D.CHALLENGES.ammo.energy   # Short on Ammo: the tank is empty
 	var sk = "" if knives or dry else shot_weapon(p)
-	if sk == "":   # dry and the free starter was dropped (or a Knife Fight): the gun just clicks, the melee swing still works
+	if sk == "":   # out of energy (or a Knife Fight): the fire button swings the kitchen tool (user: only then, never by itself)
+		if p.inp.fire and p.dash_t <= 0: _melee(p)
 		if p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0:
-			p.fire_cd = 0.8; p.charge = 0.0; sfx("deny")
-			float_text(p.pos + Vector2(0, -84), "KNIVES ONLY!" if knives else ("OUT OF AMMO!" if dry else "OUT OF ENERGY!  GET CLOSE!"), Color("#ef4b3f") if knives or dry else Color("#4fc3ff"), 1.0, 16)
+			p.fire_cd = 0.8; p.charge = 0.0
+			float_text(p.pos + Vector2(0, -84), "KNIVES ONLY!" if knives else ("OUT OF AMMO!  FIRE TO CHOP!" if dry else "OUT OF ENERGY!  FIRE TO CHOP!"), Color("#ef4b3f") if knives or dry else Color("#4fc3ff"), 1.0, 16)
 	else:
 		var cw: Dictionary = D.WEAPONS[sk]
 		if cw.has("spin") and p.inp.fire and p.dash_t <= 0: p.spin = minf(1.0, p.spin + dt / cw.spin.t)
@@ -1354,7 +1362,7 @@ func update_player(p: Player, dt: float) -> void:
 		elif p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0: fire_weapon(p)
 	if p.fire_was and not p.inp.fire and not guest: _pop_all_jelly(p)   # letting go of fire pops the chef's jelly beans
 	p.fire_was = p.inp.fire
-	_melee(p, dt)
+	p.melee_cd -= dt
 	_find_interact(p)
 	if p.inp.use and p.act != null: _do_interact(p, p.act)
 	p.inp.use = false
@@ -1384,22 +1392,19 @@ func _unstash(p: Player) -> void:
 func max_weapons(p: Player) -> int:
 	return (3 if p.ch == "gusto" else 2) + perk("holster")
 
-## The weapon a shot really uses: the held one, the free starter when energy runs short (only while the chef
-## still carries it), or "" when nothing can fire (then only the melee swing is left).
+## The weapon a shot really uses: the held one while the chef can pay for it, else "" (the fire button chops).
+## The free starter fires only from the hand (user: Rosa's Cream Piper kept firing on empty from the bag).
 func shot_weapon(p: Player) -> String:
 	var k: String = p.weapons[p.wi]
-	if p.energy >= shot_cost(k) and (not D.WEAPONS[k].has("tip") or stats.coins >= 1): return k
-	var st: String = D.CHARS[p.ch].weapon
-	return st if p.weapons.has(st) else ""
+	return k if p.energy >= shot_cost(k) and (not D.WEAPONS[k].has("tip") or stats.coins >= 1) else ""
 
 ## Energy per shot after the Energy Saver perk.
 func shot_cost(k: String) -> float:
 	return D.shot_cost(k) * pow(0.8, perk("saver"))
 
-## Melee: the chef swings its kitchen tool (D.MELEE) at the nearest veggie or boss in reach, by itself and for
-## free; each hit gives back D.MELEE_ENERGY. The host swings for every chef.
-func _melee(p: Player, dt: float) -> void:
-	p.melee_cd -= dt
+## Melee: with nothing to shoot, the fire button swings the chef's kitchen tool (D.MELEE) at the nearest veggie or
+## boss in reach (at the air where it aims if none is); each hit gives back D.MELEE_ENERGY. The host swings for every chef.
+func _melee(p: Player) -> void:
 	if p.melee_cd > 0 or p.dash_t > 0 or guest: return
 	var eye: Vector2 = p.pos + Vector2(0, -16)
 	var best = null
@@ -1410,7 +1415,10 @@ func _melee(p: Player, dt: float) -> void:
 		if d < bd: bd = d; best = e
 	var bc = Vector2(boss.pos.x, boss.pos.y - boss.r) if boss != null else Vector2.ZERO
 	var on_boss = best == null and boss_hittable() and eye.distance_to(bc) - boss.r < D.MELEE_REACH
-	if best == null and not on_boss: return
+	if best == null and not on_boss:   # a swing at the air
+		p.melee_cd = D.MELEE_CD; sfx("whoosh")
+		add_part({"pos": eye + Vector2.from_angle(p.aim) * 24, "type": "slash", "size": 50.0, "life": 0.2, "rot": p.aim, "col": Color(D.CHARS[p.ch].col).lightened(0.45)})
+		return
 	var tp: Vector2 = bc if on_boss else best.pos + Vector2(0, -best.r)
 	var dir = (tp - eye).normalized()
 	var dmg = D.MELEE_DMG * p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * (1.0 + 0.25 * fi) * (1 + perk("heavy"))
@@ -1588,9 +1596,10 @@ func fire_weapon(p: Player, page := "") -> void:
 				pbul.append(m)
 			pbul.append(b)
 			if w.has("puppet"): _puppet_shots(p, b, hand)
-			if w.has("replay"):   # Yesterday's Special: each ghost fires this same shot from this same spot, `delay` later
+			if carries(p, "yesterday"):   # Yesterday's Special, held or not (user): each ghost fires this same shot from this same spot, `delay` later
 				p.shot_log.append(t)
-				for d in (w.replay.evo if evolved(p, "yesterday") else w.replay.delay):
+				var rp: Dictionary = D.WEAPONS.yesterday.replay
+				for d in (rp.evo if evolved(p, "yesterday") else rp.delay):
 					var c = Bullet.new()
 					c.pos = b.pos; c.vel = b.vel; c.r = b.r; c.r0 = b.r; c.dmg = b.dmg; c.dmg_mul = b.dmg_mul; c.life = b.life; c.kind = b.kind; c.key = "yesterday_ghost"
 					c.w = b.w; c.col = b.col; c.pierce = b.pierce; c.bounce = b.bounce; c.rot = b.rot; c.ang = b.ang; c.owner = p
@@ -3636,8 +3645,8 @@ func _drum_crash(p: Player, w: Dictionary, dmul: float) -> void:
 ## Yesterday's Special: keeps the last few seconds of the chef, and moves each ghost to where the chef was `delay` ago.
 ## On the host a ghost bonks the veggies it walks through (harder on a replayed dash). The guest only draws them.
 func _replay_tick(p: Player) -> void:
-	var w: Dictionary = D.WEAPONS[p.weapons[p.wi]]
-	if not w.has("replay") or p.dead:
+	var w: Dictionary = D.WEAPONS.yesterday
+	if not carries(p, "yesterday"):   # the ghosts stay while it's in either slot (user: worth its price and rarity)
 		if not p.hist.is_empty() or not p.ghosts.is_empty(): p.hist.clear(); p.ghosts.clear(); p.ghost_hit.clear()
 		return
 	p.hist.append([t, p.pos, p.aim, p.facing, p.moving, p.dash_t > 0, p.walk_t])
@@ -4511,9 +4520,13 @@ func spawn_enemy(type: String, p: Vector2, elite = false) -> Enemy:
 	var d: Dictionary = D.ENEMY[type]
 	var e = Enemy.new()
 	e.uid = _next_uid(); e.type = type; e.pos = p; e.r = d.r; e.base_r = d.r
-	e.hp = d.hp * hp_scale() * (D.VEG_HP_MUL if hard_veg and D.DODGE.has(type) else 1.0); e.speed = d.speed * D.VEG_SPEED * (1 + 0.06 * fi)
+	e.hp = d.hp * hp_scale() * (D.VEG_HP_MUL if hard_veg and D.DODGE.has(type) else 1.0); e.speed = d.speed * D.VEG_SPEED * (1 + 0.08 * fi)
 	e.t = rng.randf() * 10; e.cd = rng.randf_range(1, 2.2); e.wob = rng.randf() * TAU; e.dir = rng.randf() * TAU; e.elite = elite
-	if elite: e.r = d.r * 1.2; e.hp *= 2.2
+	if elite:
+		e.r = d.r * 1.2; e.hp *= 2.2
+		e.etrait = D.ELITE_TRAITS.keys()[rng.randi_range(0, D.ELITE_TRAITS.size() - 1)]
+		if e.etrait == "shield": e.shield = D.ELITE_SHIELD
+		e.trait_t = rng.randf_range(1.0, D.ELITE_DASH.every)
 	if mod == "fast": e.speed *= 1.3
 	if spice >= 4: e.speed *= 1.15
 	if stats.get("wind", false): e.speed *= 1.15   # Altar of the Wind
@@ -4524,7 +4537,7 @@ func spawn_enemy(type: String, p: Vector2, elite = false) -> Enemy:
 
 ## How much tougher veggies are here (and in a Brawl daily, or with Spice) than on floor 1-1.
 func hp_scale() -> float:
-	return D.VEG_HP * (1 + 0.3 * fi + 0.05 * floor_n) * (1.5 if mod == "brawl" else 1.0) * (1.25 if spice >= 1 else 1.0) * (1.15 if perk("greedy") > 0 else 1.0)
+	return D.VEG_HP * (1 + 0.5 * fi + 0.05 * floor_n) * (1.5 if mod == "brawl" else 1.0) * (1.25 if spice >= 1 else 1.0) * (1.15 if perk("greedy") > 0 else 1.0)
 
 func move_e(e, d: Vector2) -> bool:
 	var res = World.move_box(room, e.pos, d, e.r)
@@ -4535,6 +4548,10 @@ func update_enemies(dt: float) -> void:
 	var decoys = turrets.filter(func(q): return q.get("kind", "") == "decoy" and q.t > 0)
 	var crushes = enemies.filter(func(q): return q.rizz_t > 0)
 	for e in enemies:
+		if e.etrait == "boom" and e.state == "fuse":   # Volatile: counting down to its blast
+			e.st -= dt
+			if e.st <= 0: _elite_boom(e)
+			continue
 		var tg = nearest_player(e.pos)
 		for q in decoys:   # Cardboard Chef Cutout: every veggie goes for the nearest cutout instead
 			if tg is Player or e.pos.distance_squared_to(q.pos) < e.pos.distance_squared_to(tg.pos): tg = q
@@ -4618,14 +4635,16 @@ func update_enemies(dt: float) -> void:
 			var away: Vector2 = e.pos - e.fear_from
 			move_e(e, (away.normalized() if away.length() > 1 else Vector2.from_angle(e.wob)) * e.speed * 1.3 * dt)
 			continue
-		if e.dodge_t > 0:   # sidestepping a shot
+		if e.dodge_t > 0:   # sidestepping a shot (or a Swift elite's lunge, which bites)
 			e.dodge_t -= dt; move_e(e, e.dodge_v * dt)
+			if e.etrait == "fast" and e.calm_t <= 0: hurt_near(e.pos + Vector2(0, -e.r), e.r * 0.8 + 9, 1, 14)
 			if rng.randf() < dt * 40: puff(e.pos, Color(theme.dust), 0.45)
 			continue
 		e.dodge_cd -= dt
 		if hard_veg and e.dodge_cd <= 0 and e.state == "idle" and D.DODGE.has(e.type) and e.slow_t <= 0: _try_dodge(e)
 		EnemyAI.run(self, e, dt * minf(0.5 if e.slow_t > 0 or e.shrink_t > 0 or e.melt_t > 0 else 1.0, _stew_k(e.pos)), tg, dv, d)
 		if e.dead: continue
+		if e.etrait != "": _elite_trait(e, dt, tg)
 		e.calm_t -= dt
 		if e.calm_t <= 0: hurt_near(e.pos + Vector2(0, -e.r), e.r * 0.8 + 9, 1, 14)
 		if tg is Dictionary and e.pos.distance_to(tg.pos) < e.r + 22: _decoy_hit(tg)   # biting the cutout
@@ -4642,6 +4661,33 @@ func update_enemies(dt: float) -> void:
 				var u = dv / d
 				move_e(a, -u * push); move_e(b, u * push)
 	enemies = enemies.filter(_alive)
+
+## Swift elites lunge at the chef every few seconds; Enraged ones, under half health, speed up and attack twice as often.
+func _elite_trait(e: Enemy, dt: float, tg) -> void:
+	match e.etrait:
+		"fast":
+			e.trait_t -= dt
+			if e.trait_t <= 0 and e.state == "idle" and e.pos.distance_to(tg.pos) < D.ELITE_DASH.range:
+				e.trait_t = D.ELITE_DASH.every; e.dodge_t = D.ELITE_DASH.t; e.dodge_v = (tg.pos - e.pos).normalized() * D.ELITE_DASH.speed
+				sfx("whoosh"); puff(e.pos, Color(D.ELITE_TRAITS.fast.col), 1.0)
+		"rage":
+			if not e.rage and e.hp < e.max_hp * D.ELITE_RAGE.at:
+				e.rage = true; e.speed *= D.ELITE_RAGE.speed; sfx("roar")
+				float_text(e.pos + Vector2(0, -e.r * 2 - 30), "ENRAGED!", Color(D.ELITE_TRAITS.rage.col), 1.0, 19)
+			if e.rage:
+				if e.state == "idle": e.cd -= dt * EnemyAI.tempo(self)   # its attacks come round twice as fast
+				if rng.randf() < dt * 8: puff(e.pos + Vector2(rng.randf_range(-e.r, e.r), -e.r * 1.5), Color(D.ELITE_TRAITS.rage.col), 0.5)
+
+## A Volatile elite's blast: hurts chefs in the ring (not other veggies), then it's gone.
+func _elite_boom(e: Enemy) -> void:
+	var c: Vector2 = e.pos + Vector2(0, -e.r)
+	var R: float = D.ELITE_BOOM.r
+	if not guest: hurt_near(e.pos, R, 1)
+	add_part({"pos": c, "type": "flare", "size": R * 1.4, "life": 0.3, "col": Color("#fff1b0")})
+	add_part({"pos": e.pos, "type": "wave", "size": R * 2.0, "life": 0.35, "col": Color(D.ELITE_TRAITS.boom.col)})
+	juice(c, Color(D.ELITE_TRAITS.boom.col), 14, 1.2); flash_light(c, Color(1, 0.6, 0.3), 1.8, 1.8)
+	sfx("boom"); add_shake(6)
+	kill_enemy(e)
 
 ## A lobster's claws stop shots coming at its front (about 130 degrees), unless they're open after a snap.
 func lobster_blocks(e, b) -> bool:
@@ -4697,6 +4743,11 @@ func _charmed(e: Enemy, dt: float) -> void:
 
 func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null, dot = false) -> void:
 	if e.dead: return
+	if e.shield > 0 and not dot:   # Shielded elite: its bubble soaks a whole hit
+		e.shield -= 1; e.hit_t = 0.12; sfx("clang")
+		add_part({"pos": e.pos + Vector2(0, -e.r), "type": "ring", "size": e.r * 3.0, "life": 0.2, "col": Color(D.ELITE_TRAITS.shield.col)})
+		if e.shield == 0: float_text(e.pos + Vector2(0, -e.r * 2 - 30), "SHIELD BROKEN!", Color(D.ELITE_TRAITS.shield.col), 0.9, 17)
+		return
 	if owner != null and not dot and in_dark(owner, e.pos): dmg *= D.WEAPONS.lantern.dark.mul; crit = true   # Blackout Lantern
 	if e.glaze_t > 0: dmg *= D.GLAZE_DMG
 	if tex_team and e.burn_t > 0: dmg *= 1.25
@@ -4784,6 +4835,9 @@ func _halves(e: Enemy) -> void:
 
 func kill_enemy(e: Enemy, quiet = false) -> void:
 	if e.dead: return
+	if e.etrait == "boom" and not quiet:   # Volatile elite: a red ring on the floor, then it blows (update_enemies)
+		if e.state != "fuse": e.state = "fuse"; e.st = D.ELITE_BOOM.warn; e.hp = 0.0; sfx("hiss")
+		if e.st > 0: return
 	if room.challenge and room.challenge.state == "running": room.challenge.n += 1
 	e.dead = true; stats.kills += 1; stats.by[e.type] = stats.by.get(e.type, 0) + 1
 	if e.hit_w == "puppet" and e.hit_by is Player and not e.tame:
@@ -4869,7 +4923,7 @@ func _snapshot() -> Array:
 			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir, p.spin, p.heat, p.jam_t, p.marks, p.held_shots, p.ammo, p.reload_t, p.dough, _q(p.wind), p.juice, p.evo, p.evolved, p.fin_spent, p.stars])
 	var en = []
 	for e in enemies: en.append([e.uid, e.type, e.pos, _q(e.r), e.state, _q(e.st), _q(e.flash), e.look, e.elite, _q(e.hit_t), _q(e.pop_t), _q(e.dir), _q(e.aim_a), e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, _q(e.gum_t), snappedf(e.heat, 1), e.glaze_t > 0, e.frost_t > 0, e.jelly, e.salt, e.spore_t > 0,
-		_q(e.air_t), roundi(e.shred / D.WEAPONS.grater.shred.step) if e.shred_t > 0 else 0, _q(e.timer_t), e.fear_t > 0])
+		_q(e.air_t), roundi(e.shred / D.WEAPONS.grater.shred.step) if e.shred_t > 0 else 0, _q(e.timer_t), e.fear_t > 0, e.etrait, e.shield, e.rage])
 	var pb = []
 	for b in pbul: pb.append([b.pos, b.vel, b.key, b.kind, b.rot, b.life, b.col.to_html(), b.r, b.age, pbul.find(b.mate) if b.cut != null and b.mate != null else -1])
 	var eb = []
@@ -5024,6 +5078,7 @@ func apply_snapshot(s: Array) -> void:
 		e.salt = a[22] if a.size() > 22 else 0; e.spore_t = 1.0 if a.size() > 23 and a[23] else 0.0
 		if a.size() > 26: e.air_t = a[24]; e.shred = a[25] * D.WEAPONS.grater.shred.step; e.shred_t = 1.0 if a[25] > 0 else 0.0; e.timer_t = a[26]
 		if a.size() > 27: e.fear_t = 1.0 if a[27] else 0.0
+		if a.size() > 30: e.etrait = a[28]; e.shield = a[29]; e.rage = a[30]
 		if e.pos.distance_to(e.target) > 140: e.pos = e.target
 		en.append(e)
 	enemies = en

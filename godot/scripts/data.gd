@@ -472,7 +472,7 @@ const INFO = {
 	"kitchen:grill": {"tag": "NEW KITCHEN", "does": "FIRE GRATES", "beat": "STEP OFF ON SMOKE", "desc": "Hot! Flames burst out of the glowing grates in the floor. Step off a grate when it starts to smoke."},
 	"kitchen:sushi": {"tag": "NEW KITCHEN", "does": "SLOWING INK", "beat": "POP PUFFERS FAR", "desc": "Rolls bounce off the walls, shrimp leap and octopus ink slows you down. Pop pufferfish from far away."},
 	"kitchen:banquet": {"tag": "NEW KITCHEN", "does": "FALLING CRYSTALS", "beat": "WIN THE RUN", "desc": "The last kitchen and the toughest crowd. Chandelier crystals fall from above. Beat its boss to win the run!"},
-	"elite": {"tag": "ELITE VEGGIE", "name": "Elite veggies", "pic": "crown", "desc": "Bigger, wearing a crown, and twice as tough. Chop them for extra energy, ingredients and a shot at a power-up."},
+	"elite": {"tag": "ELITE VEGGIE", "name": "Elite veggies", "pic": "crown", "desc": "Crowned, twice as tough, and each has a trait written over it: SHIELDED, SWIFT, VOLATILE (step out of its ring!) or ENRAGED. Chop them for extra energy and a shot at a power-up."},
 	"shop": {"tag": "NEW ROOM", "name": "The Shop", "pic": "vendor", "desc": "Spend your tips on weapons, potions and power-ups. Walk up to a stand to see what's on it."},
 	"slot": {"tag": "NEW ROOM", "name": "Slot Machine", "pic": "slot", "desc": "Pay %d tips and spin. Three alike wins big, a pair gives a little back." % SLOT_COST},
 	"altar": {"tag": "NEW ROOM", "name": "Altar", "pic": "altar", "desc": "Each altar offers one pact: a price for a gift that lasts the whole run. Read it before you take it!"},
@@ -490,6 +490,13 @@ const FLOOR_POOL = [
 	["maki", "maki", "shrimp", "shrimp", "octopus", "puffer"],
 	["mouse", "mouse", "bubbly", "bubbly", "lobster", "lobster"],
 ]
+## Elite traits (user picked these four): one at random on each elite, its name over the crown and an aura in its colour.
+const ELITE_TRAITS = {"shield": {"name": "SHIELDED", "col": "#7fd0ff"}, "fast": {"name": "SWIFT", "col": "#7dffa0"},
+	"boom": {"name": "VOLATILE", "col": "#ff8a2a"}, "rage": {"name": "ENRAGED", "col": "#ff3045"}}
+const ELITE_SHIELD = 3   # hits the bubble soaks
+const ELITE_DASH = {"every": 2.6, "speed": 640.0, "t": 0.3, "range": 420.0}   # Swift: a lunge at the chef
+const ELITE_BOOM = {"r": 96.0, "warn": 0.9}   # Volatile: the ring, then the blast
+const ELITE_RAGE = {"at": 0.5, "speed": 1.35}   # Enraged: under half health, faster and attacking twice as often
 const ELITE_CHANCE = [0.09, 0.13, 0.17, 0.2, 0.22]   # (was 0.06-0.18; user: too easy)
 ## Veggies that hop aside from a shot coming straight at them -> sidestep speed (game._try_dodge), the chance
 ## per kitchen (+0.2 for elites), and how much tougher every dodging veggie is (game.spawn_enemy).
@@ -782,6 +789,22 @@ const NUM_X = 10   # every damage number the player sees is x10, so all are whol
 const ENERGY_ORB = 6.0
 
 ## Energy one shot of weapon k costs: priced so weapons of a rarity drain alike per second of fire. Starters are free.
+## A weapon's effects, as Px.FX_ICON keys in a fixed order (the little icons on its slot, its info box and the Codex).
+static func effects(w: Dictionary) -> Array:
+	var out = []
+	if w.has("burn"): out.append("burn")
+	if w.has("chain"): out.append("chain")
+	if w.has("slow") or w.has("frost") or w.has("freeze"): out.append("ice")
+	if w.has("explode"): out.append("explode")
+	if w.has("stun"): out.append("stun")
+	if w.has("homing"): out.append("homing")
+	if w.get("pierce", 0) > 0 and not w.has("melee"): out.append("pierce")
+	if w.get("bounce", 0) > 0: out.append("bounce")
+	if w.has("pull"): out.append("pull")
+	if w.has("knock"): out.append("knock")
+	if w.has("split"): out.append("split")
+	return out
+
 static func shot_cost(k: String) -> float:
 	for c in CHARS.values():
 		if c.weapon == k: return 0.0

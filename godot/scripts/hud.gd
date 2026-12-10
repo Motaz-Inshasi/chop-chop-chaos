@@ -201,6 +201,8 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	Art.draw(self, g.wkey(me, wk), Vector2(wx + 8, wy + 23), 0, false, -_swap_k * 0.8, Vector2(0.86, 0.86) * sp)
 	_lv_badge(Vector2(wx + 42, wy + 4), int(me.wlv.get(wk, 0)))
+	var wfx = D.effects(D.WEAPONS[wk])
+	for i in mini(wfx.size(), 3): Px.fx_icon(self, wfx[i], Vector2(wx + 1 + i * 15, wy + 31), 1.6)   # its effects along the slot's foot
 	var sx = wx + 52
 	for i in me.weapons.size():
 		if i == me.wi: continue
@@ -785,6 +787,10 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		_shape(Rect2(cx, y + 97, tw + 18, 27), Color("#c8283a") if bad else Color("#2f9e5a"), INK, 2, 6)
 		otext(Vector2(cx + 9, y + 116), chips[i], 16, Color.WHITE, -1, 3)
 		cx += tw + 24
+	if wid != "":   # its effects as pixel icons after the pills, as many as fit
+		for e in D.effects(D.WEAPONS[wid]):
+			if cx + 27 > x + w - 12: break
+			Px.fx_icon(self, e, Vector2(cx, y + 97), 3.0); cx += 31
 	for i in lines.size(): draw_string(font, Vector2(x + 12, y + top + 18 + i * 22), lines[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, lines[i][1])
 	draw_string(font, Vector2(x + 12, y + h - 11), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, foot_col)
 

@@ -111,3 +111,30 @@ static func flame(ci: CanvasItem, base: Vector2, w: float, h: float, col: Color)
 		var half = snappedf(w * 0.5 * (1.0 - float(j) / rows), PX)
 		if half <= 0: half = PX * 0.5
 		ci.draw_rect(Rect2(b.x - half, b.y - (j + 1) * PX, half * 2, PX), col)
+
+## Weapon effect icons (D.effects): 7x7 pixel pictures, a = main colour, b = highlight.
+const FX_ICON = {
+	"burn": ["#ff5a2a", "#ffd23d", "...a...", "..aa...", "..aba.a", ".aabbaa", ".abbba.", "aabbbaa", ".aaaaa."],
+	"chain": ["#ffe23a", "#ffffff", "...aaa.", "..aab..", ".aab...", ".aaaaa.", "...aa..", "..aa...", ".a....."],
+	"ice": ["#9fe6ff", "#ffffff", "...a...", ".a.a.a.", "..aba..", "aabbbaa", "..aba..", ".a.a.a.", "...a..."],
+	"explode": ["#ff8a2a", "#fff1b0", "a..a..a", ".aaaaa.", ".abbba.", "aabbbaa", ".abbba.", ".aaaaa.", "a..a..a"],
+	"stun": ["#ffdf5a", "#ffffff", "...a...", "...a...", "aaabaaa", ".aaaaa.", "..aaa..", ".aa.aa.", ".a...a."],
+	"homing": ["#ff4a6a", "#ffffff", "..aaa..", ".a...a.", "a..b..a", "a.bbb.a", "a..b..a", ".a...a.", "..aaa.."],
+	"pierce": ["#e8e8e8", "#a07ab0", "..b....", "..b.a..", "..b.aa.", "aaaaaaa", "..b.aa.", "..b.a..", "..b...."],
+	"bounce": ["#7fbf4d", "#b9c2cc", ".......", "a.....a", ".a...a.", "..a.a..", "...a...", ".......", "bbbbbbb"],
+	"pull": ["#ff4a4a", "#e8e8e8", ".aaaaa.", "aaaaaaa", "aa...aa", "aa...aa", "aa...aa", "bb...bb", "bb...bb"],
+	"knock": ["#ffb03a", "#ffffff", ".......", "a..a...", ".a..a..", "..a..a.", ".a..a..", "a..a...", "......."],
+	"split": ["#ff8ad8", "#ffffff", "......a", ".....a.", "....a..", "aaaab..", "....a..", ".....a.", "......a"],
+}
+const FX_NAME = {"burn": "BURNS", "chain": "CHAINS", "ice": "CHILLS", "explode": "BLASTS", "stun": "STUNS", "homing": "HOMING",
+	"pierce": "PIERCES", "bounce": "BOUNCES", "pull": "PULLS", "knock": "KNOCKBACK", "split": "SPLITS"}
+
+## One effect icon on a dark tile, top-left at `at`; each art pixel is `s` units, so the tile is 9 * s wide.
+static func fx_icon(ci: CanvasItem, kind: String, at: Vector2, s = 2.0) -> void:
+	var ic: Array = FX_ICON[kind]
+	ci.draw_rect(Rect2(at, Vector2(9, 9) * s), INK)
+	ci.draw_rect(Rect2(at + Vector2(s, s) * 0.5, Vector2(8, 8) * s), Color(0.16, 0.11, 0.19))
+	for y in 7:
+		var row: String = ic[2 + y]
+		for x in 7:
+			if row[x] != ".": ci.draw_rect(Rect2(at + Vector2(x + 1, y + 1) * s, Vector2(s, s)), Color(ic[0] if row[x] == "a" else ic[1]))

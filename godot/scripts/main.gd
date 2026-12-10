@@ -970,7 +970,7 @@ func _test_hook(args: Array) -> void:
 			_grab().save_png(out + "/elite.png")
 			if g.enemies.size() != D.CHALLENGES.elite.goal or not g.enemies.all(func(e): return e.elite): bad.append("elite duel: %d veggies" % g.enemies.size())
 			for e in g.enemies.duplicate(): g.kill_enemy(e)
-			await _wait(0.2)
+			await _wait(D.ELITE_BOOM.warn + 0.3)   # Volatile elites ring first
 			if ch.state != "offer": bad.append("elite duel: %s" % ch.state)
 			g.me.pos = Vector2(ch.x, ch.y + 80)
 			await _wait(0.5)
@@ -1493,6 +1493,61 @@ func _test_hook(args: Array) -> void:
 		print("COCO bad=", bad)
 		get_tree().quit()
 		return
+	if "--elitetest" in args:   # elite traits: Shielded soaks 3 hits, Swift lunges, Volatile rings then blows, Enraged speeds up; <dir> gets a shot
+		var out: String = args[args.find("--elitetest") + 1]
+		var bad = []
+		Meta.tutorial_done = true
+		_start_run()
+		var g = game
+		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+		cr.cleared = true; g.enter_room(cr, "")
+		await _wait(0.5)
+		g.enemies.clear(); g.demo_zoom = 1.4
+		var p = g.me
+		p.hp = 99; p.max_hp = 99
+		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
+		p.pos = c + Vector2(0, 90); g.snap_camera()
+		var el = {}
+		var i = 0
+		for k in D.ELITE_TRAITS:
+			var e = g.spawn_enemy("tomato", c + Vector2(-210 + i * 140, -20), true)
+			e.etrait = k; e.shield = D.ELITE_SHIELD if k == "shield" else 0; e.state = "idle"; e.calm_t = 99.0; e.trait_t = 99.0
+			el[k] = e; i += 1
+		for e in g.enemies:
+			if e.etrait == "": bad.append("an elite with no trait")
+		await _wait(0.6)
+		_grab().save_png(out + "/elites.png")
+		var sh = el.shield
+		var h0: float = sh.hp
+		for n in D.ELITE_SHIELD: g.damage_enemy(sh, 1.0, Vector2.ZERO, false)
+		if sh.hp != h0 or sh.shield != 0: bad.append("shield: hp %s left %d" % [sh.hp, sh.shield])
+		g.damage_enemy(sh, 1.0, Vector2.ZERO, false)
+		if sh.hp >= h0: bad.append("shield: the 4th hit did nothing")
+		var rg = el.rage
+		var s0: float = rg.speed
+		g.damage_enemy(rg, rg.max_hp * 0.6, Vector2.ZERO, false)
+		await _wait(0.1)
+		if not rg.rage or rg.speed <= s0: bad.append("rage: not enraged under half (%s, %s)" % [rg.rage, rg.speed])
+		var fs = el.fast
+		fs.trait_t = 0.0; fs.state = "idle"
+		var lunged = false
+		for f in 30:
+			fs.state = "idle"; p.pos = fs.pos + Vector2(0, 200); p.hp = 99
+			await get_tree().process_frame
+			if fs.dodge_t > 0: lunged = true; break
+		if not lunged: bad.append("swift: never lunged")
+		var bm = el.boom
+		p.pos = bm.pos + Vector2(30, 10); p.iframes = 0.0; p.hp = 99
+		g.kill_enemy(bm)
+		if bm.dead or bm.state != "fuse": bad.append("volatile: died at once (%s)" % bm.state)
+		await _wait(0.3)
+		_grab().save_png(out + "/elite_volatile.png")
+		await _wait(D.ELITE_BOOM.warn)
+		if not bm.dead: bad.append("volatile: never blew")
+		if p.hp >= 99: bad.append("volatile: the blast didn't hurt a chef in its ring")
+		print("ELITE bad=", bad)
+		get_tree().quit()
+		return
 	if "--meleetest" in args:   # two weapon slots (Gusto three), no free shots once the starter is dropped, melee hits refill energy; <dir> gets a shot
 		var out: String = args[args.find("--meleetest") + 1]
 		var bad = []
@@ -1509,15 +1564,19 @@ func _test_hook(args: Array) -> void:
 		if p.weapons.size() != 2: bad.append("rosa carries %d" % p.weapons.size())
 		if not g.room.pickups.any(func(q): return q.type == "weapon" and q.id == "honey"): bad.append("swapped weapon not dropped")
 		p.energy = 0.0
-		if g.shot_weapon(p) != st: bad.append("starter in the bag should fire for free, got %s" % g.shot_weapon(p))
-		p.wi = p.weapons.find(st); g.equip_weapon(p, "gum")
+		if g.shot_weapon(p) != "": bad.append("dry, the starter in the bag still fired %s (user: only from the hand)" % g.shot_weapon(p))
+		p.wi = p.weapons.find(st)
+		if g.shot_weapon(p) != st: bad.append("the starter in hand should fire for free, got %s" % g.shot_weapon(p))
+		g.equip_weapon(p, "gum")
 		if p.weapons.has(st): bad.append("starter still carried")
 		p.energy = 0.0
 		if g.shot_weapon(p) != "": bad.append("a dry chef with no starter still shoots %s" % g.shot_weapon(p))
 		g.room.pickups.clear(); g.pbul.clear()
 		p.hp = 99; p.max_hp = 99
 		var e = g.spawn_enemy("broccoli", p.pos + Vector2(34, 0))
-		e.state = "idle"; e.hp = 60.0; e.max_hp = 60.0
+		e.state = "idle"; e.hp = 60.0; e.max_hp = 60.0; e.calm_t = 99.0   # no bite: its knockback would push the chef out of reach
+		await _wait(0.4)
+		if e.hp < 60.0: bad.append("melee swung by itself (user: only on the fire button)")
 		test_fire = true
 		await _wait(0.25)
 		_grab().save_png(out + "/melee.png")
@@ -1527,6 +1586,8 @@ func _test_hook(args: Array) -> void:
 		if p.energy < D.MELEE_ENERGY: bad.append("melee gave no energy: %s" % p.energy)
 		if g.pbul.size() > 0: bad.append("a dry chef fired %d shots" % g.pbul.size())
 		if not g.texts.any(func(tx): return tx.txt.begins_with("OUT OF ENERGY")): bad.append("no out-of-energy note")
+		var hp0 = e.hp; e.pos = p.pos + Vector2(300, 0); p.melee_cd = 0.0; g._melee(p)   # nothing in reach: a swing at the air
+		if e.hp != hp0 or p.melee_cd <= 0: bad.append("an empty swing hit or didn't swing")
 		g.new_run(["gusto"], 0)
 		for k in ["honey", "meteor", "gum", "tesla"]: g.equip_weapon(g.me, k)
 		if g.me.weapons.size() != 3: bad.append("gusto carries %d" % g.me.weapons.size())
@@ -1536,7 +1597,7 @@ func _test_hook(args: Array) -> void:
 		g.boss.state = "idle"; g.boss.z = 0.0; g.cine = null; g.boss.leaves = 0   # leaves off: this checks the hit itself
 		g.me.pos = g.boss.pos + Vector2(0, 30); g.me.melee_cd = 0.0
 		var bhp: float = g.boss.hp
-		g._melee(g.me, 0.016)
+		g._melee(g.me)
 		if g.boss.hp >= bhp: bad.append("no melee on the boss")
 		print("MELEE bad=", bad)
 		get_tree().quit()
@@ -1866,11 +1927,15 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.3)
 		var g = game
 		var altars = 0
+		var seen = []
 		for n in 20:
 			g.start_floor(n / 5, n % 5)
 			for r in g.rooms:
-				if r.type == "altar" and r.altar != null: altars += 1
+				if r.type == "altar" and r.altar != null: altars += 1; seen.append(r.altar.pact)
 		if altars == 0: bad.append("no altar room in 20 floors")
+		var first = seen.slice(0, D.PACTS.size())
+		for k in first:
+			if first.count(k) > 1: bad.append("altar %s came twice before every altar was seen" % k); break
 		var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
 		cr.cleared = true; g.enter_room(cr, "")
 		await _wait(0.3)
@@ -2425,6 +2490,10 @@ func _test_hook(args: Array) -> void:
 		menu._codex_show("drone")
 		await _wait(0.3)
 		_grab().save_png(out + "/codex_drone.png")
+		menu._codex_show("tesla")   # its effect icons under the pills
+		await _wait(0.3)
+		_grab().save_png(out + "/codex_fx.png")
+		if D.effects(D.WEAPONS.cocoa) != ["ice"] or D.effects(D.WEAPONS.sprout) != ["bounce"] or not D.effects(D.WEAPONS.tesla).has("chain"): bad.append("weapon effect icons: %s %s %s" % [D.effects(D.WEAPONS.cocoa), D.effects(D.WEAPONS.sprout), D.effects(D.WEAPONS.tesla)])
 		# the grid scrolls under a finger (a phone sends touches, not mouse), down to the last (mythic) weapons
 		var sc: ScrollContainer = menu.find_children("*", "ScrollContainer", true, false)[0]
 		await _swipe(_mid_cell(sc), -300)
@@ -2721,6 +2790,7 @@ func _test_hook(args: Array) -> void:
 		for wk in ["flamer", "freezer", "katana", "ketchup"]:
 			g.me.weapons = [wk]; g.me.wi = 0
 			var e = g.spawn_enemy("tomato", g.me.pos + Vector2(150, 0), true); e.state = "idle"; e.tame = true; e.hp = 1.0
+			e.etrait = ""; e.shield = 0   # no trait: a shield or a Volatile fuse would hold the drop back
 			g.damage_enemy(e, 5.0, Vector2(300, 0), false, g.me)
 			var ids = g.room.pickups.filter(func(k): return k.type == "ingredient").map(func(k): return k.id)
 			if ids.is_empty() or ids.any(func(i): return i != "veg"): bad.append("%s dropped %s" % [wk, ids])
@@ -3147,14 +3217,17 @@ func _test_hook(args: Array) -> void:
 		var cols = {}
 		for b in g.pbul: cols[b.col.to_html()] = true
 		if cols.size() < 3 or D.WEAPONS.fortune.has("crit"): bad.append("fortunes: %d kinds" % cols.size())
-		# energy: a shot costs its price; when short, the chef's free starter fires instead
+		# energy: a shot costs its price; when short, nothing fires (the free starter only from the hand)
 		p.weapons = ["meteor"]; p.energy = 50.0; g.strikes.clear(); g.pbul.clear()
 		g.fire_weapon(p)
 		if g.strikes.is_empty() or absf(p.energy - (50.0 - D.shot_cost("meteor"))) > 0.01: bad.append("meteor shot cost: energy %s" % p.energy)
 		var starter: String = D.CHARS[p.ch].weapon
 		p.weapons = ["meteor", starter]; p.wi = 0; p.energy = 0.0; g.strikes.clear(); g.pbul.clear()
 		g.fire_weapon(p)
-		if not g.strikes.is_empty() or g.pbul.is_empty() or g.pbul[-1].key != starter or p.energy != 0.0: bad.append("empty energy did not fall back to " + starter)
+		if not g.strikes.is_empty() or not g.pbul.is_empty(): bad.append("empty energy fired the starter from the bag")
+		p.wi = 1; g.fire_weapon(p)
+		if g.pbul.is_empty() or g.pbul[-1].key != starter or p.energy != 0.0: bad.append("the starter in hand didn't fire for free")
+		p.wi = 0
 		p.weapons = ["meteor"]; p.energy = 0.0; g.pbul.clear()
 		g.fire_weapon(p)
 		if not g.strikes.is_empty() or not g.pbul.is_empty(): bad.append("dry with no starter still fired")
@@ -3277,8 +3350,8 @@ func _test_hook(args: Array) -> void:
 		open_lobby()
 		await get_tree().create_timer(0.5).timeout
 		var g = game
-		g.me.pos = Vector2(5.5, 9.5) * D.TILE; g.snap_camera()
-		for k in ["chopstick", "ladle", "katana", "hook", "lantern", "coffee"]:
+		g.me.pos = Vector2(5.5, 9.5) * D.TILE; g.snap_camera(); g.me.weapons[0] = "lemon"   # a held weapon with an effect icon on its slot
+		for k in ["chopstick", "ladle", "katana", "hook", "lantern", "coffee", "tesla"]:
 			g.room.pickups = g.room.pickups.filter(func(q): return q.type != "weapon")
 			g.room.pickups.append(g._pickup("weapon", k, g.me.pos + Vector2(30, 10), 0.0, Vector2.ZERO, 30.0))
 			await get_tree().create_timer(3.2).timeout   # past the legendary / mythic reveal's slow-mo
@@ -5075,6 +5148,14 @@ func _test_hook(args: Array) -> void:
 			await get_tree().process_frame
 			if g.pbul.any(func(q): return q.key == "yesterday_ghost"): ghost_shot = true; break
 		if not ghost_shot: bad.append("yesterday: the ghost never fired the shot again")
+		p.weapons = ["olive", "yesterday"]; p.wi = 0; g.pbul.clear(); p.fire_cd = 0.0; g.fire_weapon(p)   # in the other slot: the ghost stays and still fires (user)
+		ghost_shot = false
+		for f in 160:
+			p.pos = b_spot; p.hp = p.max_hp; p.inp.fire = false
+			await get_tree().process_frame
+			if g.pbul.any(func(q): return q.key == "yesterday_ghost"): ghost_shot = true; break
+		if p.ghosts.size() != 1 or not ghost_shot: bad.append("yesterday: holstered, the ghost left or stopped firing (%d ghosts, shot %s)" % [p.ghosts.size(), ghost_shot])
+		p.weapons = ["yesterday"]; p.wi = 0
 		p.evolved = {"yesterday": true}
 		for f in 90:
 			p.pos = b_spot + Vector2(sin(f * 0.1) * 90, cos(f * 0.07) * 50); p.hp = p.max_hp

@@ -764,6 +764,13 @@ func _draw_falling() -> void:
 func _draw_enemy(e) -> void:
 	var t: float = game.t
 	shadow(e.pos, e.r, e.r * 0.35)
+	if e.etrait != "" and e.state != "spawn":   # an elite's aura, in its trait's colour
+		ellipse(e.pos, e.r * 1.7, e.r * 0.65, Color(Color(D.ELITE_TRAITS[e.etrait].col), 0.28 + 0.1 * sin(t * 6 + e.wob)))
+	if e.etrait == "boom" and e.state == "fuse":   # Volatile: the ring it is about to blow
+		var k: float = 1.0 - clampf(e.st / D.ELITE_BOOM.warn, 0, 1)
+		var R: float = D.ELITE_BOOM.r
+		ellipse_ring(e.pos, R, R * 0.4, Color(1, 0.24, 0.16, 0.9) if int(t * 16) % 2 else Color.WHITE, 3, true)
+		ellipse(e.pos, R * k, R * 0.4 * k, Color(1, 0.35, 0.1, 0.3))
 	var sc =Vector2.ONE * (1.2 if e.elite else 1.0)
 	sc *= e.r / (e.base_r * (1.2 if e.elite else 1.0))   # Reduction Sauce boils it down
 	if e.hit_t > 0:
@@ -836,6 +843,13 @@ func _draw_enemy(e) -> void:
 		var sq: Vector2 = e.pos + Vector2(e.r * 0.9, -e.r * 2.0 + sin(t * 12) * 2)
 		draw_colored_polygon(PackedVector2Array([sq + Vector2(-5, 1), sq + Vector2(0, -9), sq + Vector2(5, 1)]), INK); Px.circle(self, sq + Vector2(0, 2), 5.0, INK)
 		draw_colored_polygon(PackedVector2Array([sq + Vector2(-3, 1), sq + Vector2(0, -6), sq + Vector2(3, 1)]), Color("#9fe0ff")); Px.circle(self, sq + Vector2(0, 2), 3.5, Color("#9fe0ff"))
+	if e.etrait != "" and e.state != "spawn":   # the trait's name over the crown, and a Shielded one's bubble
+		var tcol = Color(D.ELITE_TRAITS[e.etrait].col)
+		text(e.pos + Vector2(0, -e.base_r * CROWN_Y.get(e.type, 2.4) * 1.2 - 26 - rg.get("top", 0.0) * 0.05), D.ELITE_TRAITS[e.etrait].name, 11, tcol, 3)
+		if e.shield > 0:
+			var bc: Vector2 = e.pos + Vector2(0, -e.r)
+			Px.circle(self, bc, e.r * 1.55, Color(tcol, 0.16)); Px.arc(self, bc, e.r * 1.55, 0, TAU, 24, Color(tcol, 0.85), 2.5)
+			for i in e.shield: Px.circle(self, bc + Vector2((i - (e.shield - 1) / 2.0) * 9, e.r * 1.55 + 6), 3, tcol)   # one dot a hit left
 	if e.elite and e.state != "spawn": Art.draw(self, "crown", e.pos + Vector2(0, -e.base_r * CROWN_Y.get(e.type, 2.4) * 1.2 - 4 + sin(t * 4) * 1.5 - rg.get("top", 0.0) * 0.05))
 	if game.any_pw("freeze") and e.state != "spawn":
 		_star(e.pos + Vector2(e.r * 0.6, -e.r * 1.8), 4 + sin(t * 6 + e.wob) * 2, Color.WHITE)
@@ -1299,6 +1313,12 @@ func _draw_telegraphs() -> void:
 			var col = (Color.WHITE if int(g.t * 30) % 2 else Color("#ff2a4a")) if locked else Color(1, 0.16, 0.29, 0.55)
 			if locked: draw_line(from, from + Vector2.from_angle(e.aim_a) * L, col, 3)
 			else: draw_dashed_line(from, from + Vector2.from_angle(e.aim_a) * L, col, 2, 10)
+		elif e.type == "sausage" and e.state == "wind":   # the lane it is about to zoom down
+			var from: Vector2 = e.pos + Vector2(0, -8)
+			var L = game.ray_len(from, e.dir, EnemyAI.ZOOM_SPEED * EnemyAI.ZOOM_T)
+			draw_set_transform(from, e.dir, Vector2.ONE)
+			draw_rect(Rect2(0, -e.r, L, e.r * 2), Color(1, 0.24, 0.16, 0.16 + sin(g.t * 30) * 0.08) if e.st > 0.15 else Color(1, 0.16, 0.29, 0.4))
+			draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 		elif e.type == "tentacle" and (e.state == "wind" or e.state == "lash"):   # Kraken's arm: the warning, then the slam
 			draw_set_transform(e.pos, e.aim_a, Vector2.ONE)
 			if e.state == "wind": draw_rect(Rect2(20, -15, EnemyAI.LASH, 30), Color(1, 0.24, 0.35, 0.2 + sin(g.t * 30) * 0.1))

@@ -29,6 +29,10 @@ static func run(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
 		"tentacle": _tentacle(g, e, dt, tg, d)
 		"wheel": _wheel(g, e, dt)
 
+## How fast veggies get their attacks ready: 10% quicker in each kitchen after the first.
+static func tempo(g) -> float:
+	return D.VEG_TEMPO * (1 + 0.1 * g.fi)
+
 static func sees(g, a: Vector2, b: Vector2) -> bool:
 	return World.los(g.room, a, b)
 
@@ -79,7 +83,7 @@ static func _tomato(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
 
 static func _onion(g, e, dt: float, tg, d: float) -> void:
 	if e.state == "idle":
-		strafe(g, e, dt, tg, 200); e.cd -= dt * D.VEG_TEMPO
+		strafe(g, e, dt, tg, 200); e.cd -= dt * tempo(g)
 		if e.cd <= 0 and d < 480:
 			e.state = "cry"; e.st = 0.5
 	elif e.state == "cry":
@@ -120,20 +124,31 @@ static func _sausage(g, e, dt: float, dv: Vector2, d: float) -> void:
 			if absf(e.pos.y - (o.y + step.y)) > 0.5: e.dir = -e.dir
 			e.dir += g.rng.randf_range(-0.25, 0.25); g.sfx("boing"); g.puff(e.pos, Color.WHITE, 0.7)
 		if g.rng.randf() < dt * 10: g.puff(e.pos - Vector2(cos(e.dir) * 10, 0), Color.WHITE, 0.4)
-		e.cd -= dt * D.VEG_TEMPO
+		e.cd -= dt * tempo(g)
 		if e.cd <= 0 and d < 420:
-			e.state = "wind"; e.st = 0.45
+			e.state = "wind"; e.st = 0.6
 	elif e.state == "wind":
-		e.st -= dt; e.dir = dv.angle()
+		e.st -= dt
+		if e.st > 0.15: e.dir = dv.angle()   # the aim locks for the last 0.15 s, so a sidestep dodges it
 		if e.st <= 0:
-			e.state = "idle"; e.cd = g.rng.randf_range(2.2, 3.4); g.sfx("whoosh")
+			e.state = "zoom"; e.st = ZOOM_T; g.sfx("whoosh")
+	elif e.state == "zoom":   # a straight dash at where the chef was, until a wall or ZOOM_T runs out
+		e.st -= dt
+		var hit = g.move_e(e, Vector2.from_angle(e.dir) * ZOOM_SPEED * dt)
+		g.puff(e.pos - Vector2.from_angle(e.dir) * 12, Color("#ffd0b8"), 0.5)
+		if hit or e.st <= 0:
+			if hit: g.add_shake(3); g.sfx("bonk"); g.puff(e.pos, Color.WHITE, 1.0)
+			e.state = "idle"; e.cd = g.rng.randf_range(2.2, 3.4); e.dir += PI   # bounces back off whatever stopped it
+
+const ZOOM_SPEED = 800.0
+const ZOOM_T = 0.7
 
 static func _aim(from: Vector2, tg) -> float:
 	return (tg.pos + Vector2(0, -14) - from).angle()
 
 static func _broccoli(g, e, dt: float, tg, d: float) -> void:
 	if e.state == "idle":
-		chase(g, e, dt, tg); e.cd -= dt * D.VEG_TEMPO
+		chase(g, e, dt, tg); e.cd -= dt * tempo(g)
 		if e.cd <= 0 and d < 520 and sees(g, e.pos + Vector2(0, -20), tg.pos + Vector2(0, -14)):
 			e.state = "flex"; e.st = 0.4
 	elif e.state == "flex":
@@ -147,7 +162,7 @@ static func _broccoli(g, e, dt: float, tg, d: float) -> void:
 
 static func _carrot(g, e, dt: float, tg, d: float) -> void:
 	if e.state == "idle":
-		strafe(g, e, dt, tg, 300); e.cd -= dt * D.VEG_TEMPO
+		strafe(g, e, dt, tg, 300); e.cd -= dt * tempo(g)
 		if e.cd <= 0 and d < 620 and sees(g, e.pos + Vector2(0, -18), tg.pos + Vector2(0, -14)):
 			e.state = "aim"; e.st = 0.85
 	elif e.state == "aim":
@@ -160,7 +175,7 @@ static func _carrot(g, e, dt: float, tg, d: float) -> void:
 ## Ice-cream cone: stands still and lobs scoops.
 static func _cone(g, e, dt: float, tg, d: float) -> void:
 	if e.state == "idle":
-		e.cd -= dt * D.VEG_TEMPO
+		e.cd -= dt * tempo(g)
 		if e.cd <= 0 and d < 560 and sees(g, e.pos + Vector2(0, -30), tg.pos + Vector2(0, -14)):
 			e.state = "wind"; e.st = 0.45
 	elif e.state == "wind":
@@ -175,7 +190,7 @@ static func _cone(g, e, dt: float, tg, d: float) -> void:
 ## Jalapeno: weaves toward you and leaves a trail of flames.
 static func _jalapeno(g, e, dt: float, tg) -> void:
 	chase(g, e, dt, tg, 1 + sin(e.t * 3 + e.wob) * 0.25)
-	e.cd -= dt * D.VEG_TEMPO
+	e.cd -= dt * tempo(g)
 	if e.cd <= 0:
 		e.cd = 0.35
 		g.hazards.append({"pos": e.pos, "r": 18.0, "life": 1.6, "max": 1.6})
@@ -183,7 +198,7 @@ static func _jalapeno(g, e, dt: float, tg) -> void:
 ## Burger: hops, then lands with a ring of sesame seeds.
 static func _burger(g, e, dt: float, tg, d: float) -> void:
 	if e.state == "idle":
-		chase(g, e, dt, tg); e.cd -= dt * D.VEG_TEMPO
+		chase(g, e, dt, tg); e.cd -= dt * tempo(g)
 		if e.cd <= 0 and d < 420:
 			e.state = "hop"; e.st = 0.55; g.sfx("jump")
 	elif e.state == "hop":
@@ -205,7 +220,7 @@ static func _mouse(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
 			if fd != null: a = fd
 		else: a += sin(e.t * 9 + e.wob) * 0.55
 		g.move_e(e, Vector2.from_angle(a) * e.speed * dt)
-		e.cd -= dt * D.VEG_TEMPO
+		e.cd -= dt * tempo(g)
 		if e.cd <= 0 and d < 170 and see:
 			e.state = "pounce"; e.st = 0.3; e.dir = dv.angle(); g.sfx("squeak")
 	elif e.state == "pounce":
@@ -216,7 +231,7 @@ static func _mouse(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
 ## Mimic: hops after the chef, chomping; now and then crouches, shivers, and leaps mouth-first.
 static func _mimic(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
 	if e.state == "idle":
-		chase(g, e, dt, tg); e.cd -= dt * D.VEG_TEMPO
+		chase(g, e, dt, tg); e.cd -= dt * tempo(g)
 		if e.cd <= 0 and d < 280 and sees(g, e.pos + Vector2(0, -10), tg.pos + Vector2(0, -10)):
 			e.state = "crouch"; e.st = 0.45; g.sfx("chest")
 	elif e.state == "crouch":
@@ -233,7 +248,7 @@ static func _mimic(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
 ## Champagne bottle: keeps its distance, shakes, then pops a fast cork at you plus a ring of fizz.
 static func _bubbly(g, e, dt: float, tg, d: float) -> void:
 	if e.state == "idle":
-		strafe(g, e, dt, tg, 260); e.cd -= dt * D.VEG_TEMPO
+		strafe(g, e, dt, tg, 260); e.cd -= dt * tempo(g)
 		if e.cd <= 0 and d < 560 and sees(g, e.pos + Vector2(0, -40), tg.pos + Vector2(0, -14)):
 			e.state = "shake"; e.st = 0.7; g.sfx("fizz")
 	elif e.state == "shake":
@@ -253,7 +268,7 @@ static func _bubbly(g, e, dt: float, tg, d: float) -> void:
 static func _maki(g, e, dt: float, tg) -> void:
 	var step = Vector2.from_angle(e.dir) * e.speed * dt
 	var o: Vector2 = e.pos
-	e.cd -= dt * D.VEG_TEMPO
+	e.cd -= dt * tempo(g)
 	if g.move_e(e, step):
 		if absf(e.pos.x - (o.x + step.x)) > 0.5: e.dir = PI - e.dir
 		if absf(e.pos.y - (o.y + step.y)) > 0.5: e.dir = -e.dir
@@ -268,7 +283,7 @@ static func _maki(g, e, dt: float, tg) -> void:
 ## Tempura shrimp: chases you, curls up when close, then springs at you in one long straight leap.
 static func _shrimp(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
 	if e.state == "idle":
-		chase(g, e, dt, tg); e.cd -= dt * D.VEG_TEMPO
+		chase(g, e, dt, tg); e.cd -= dt * tempo(g)
 		if e.cd <= 0 and d < 280 and sees(g, e.pos + Vector2(0, -10), tg.pos + Vector2(0, -10)):
 			e.state = "curl"; e.st = 0.5
 	elif e.state == "curl":
@@ -286,7 +301,7 @@ static func _shrimp(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
 ## Octopus: keeps its distance and squirts three blobs of ink; each one leaves a puddle that slows you (Hazards).
 static func _octopus(g, e, dt: float, tg, d: float) -> void:
 	if e.state == "idle":
-		strafe(g, e, dt, tg, 240); e.cd -= dt * D.VEG_TEMPO
+		strafe(g, e, dt, tg, 240); e.cd -= dt * tempo(g)
 		if e.cd <= 0 and d < 520 and sees(g, e.pos + Vector2(0, -16), tg.pos + Vector2(0, -14)):
 			e.state = "squirt"; e.st = 0.55
 	elif e.state == "squirt":
@@ -319,7 +334,7 @@ static func puffer_burst(g, e) -> void:
 ## Garlic (the pantry): circles you, winds up, then spins on the spot spraying a two-armed spiral of cloves.
 static func _garlic(g, e, dt: float, tg, d: float) -> void:
 	if e.state == "idle":
-		strafe(g, e, dt, tg, 220); e.cd -= dt * D.VEG_TEMPO
+		strafe(g, e, dt, tg, 220); e.cd -= dt * tempo(g)
 		if e.cd <= 0 and d < 480:
 			e.state = "wind"; e.st = 0.5; e.aim_a = _aim(e.pos, tg)
 	elif e.state == "wind":
@@ -339,7 +354,7 @@ static func _garlic(g, e, dt: float, tg, d: float) -> void:
 ## Corn cob (the grill): keeps its distance, steams up, then machine-guns popcorn at you.
 static func _cob(g, e, dt: float, tg, d: float) -> void:
 	if e.state == "idle":
-		strafe(g, e, dt, tg, 260); e.cd -= dt * D.VEG_TEMPO
+		strafe(g, e, dt, tg, 260); e.cd -= dt * tempo(g)
 		if e.cd <= 0 and d < 560 and sees(g, e.pos + Vector2(0, -22), tg.pos + Vector2(0, -14)):
 			e.state = "heat"; e.st = 0.7; g.sfx("hiss")
 	elif e.state == "heat":
@@ -363,7 +378,7 @@ static func _lobster(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
 	if e.state == "idle":
 		e.dir = rotate_toward(e.dir, dv.angle(), 1.3 * dt)
 		if d > 90: g.move_e(e, Vector2.from_angle(e.dir) * e.speed * dt)
-		e.cd -= dt * D.VEG_TEMPO
+		e.cd -= dt * tempo(g)
 		if e.cd <= 0 and d < 260:
 			e.state = "raise"; e.st = 0.55; g.sfx("clang")
 	elif e.state == "raise":
@@ -425,13 +440,13 @@ static func _tentacle(g, e, dt: float, tg, d: float) -> void:
 			if e.st <= 0:
 				e.state = "idle"; e.cd = 1.8 if p2 else 2.4
 		_:
-			e.cd -= dt * D.VEG_TEMPO
+			e.cd -= dt * tempo(g)
 			if e.cd <= 0 and d < LASH + 90:
 				e.state = "wind"; e.st = 0.55 if p2 else 0.8; e.aim_a = (tg.pos - e.pos).angle()
 
 ## Le Grand Fromage's decoy wheel: rolls and bounces like him (crumbs at every wall) until he calls it off.
 static func _wheel(g, e, dt: float) -> void:
-	e.cd -= dt * D.VEG_TEMPO
+	e.cd -= dt * tempo(g)
 	var m = Vector2.from_angle(e.aim_a) * e.speed * dt
 	var o: Vector2 = e.pos
 	e.dir += dt * e.speed / e.r * (1.0 if cos(e.aim_a) >= 0 else -1.0)   # roll spin (drawn in quarter turns)

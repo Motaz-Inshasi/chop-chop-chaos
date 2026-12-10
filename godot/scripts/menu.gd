@@ -682,10 +682,19 @@ func _codex_cell(k: String, show := Callable(), hover := true, all := false) -> 
 	var pic = _pic("weapon_" + k, Vector2(48, 30)); pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if not known: pic.modulate = Color(0, 0, 0, 0.6)
 	b.add_child(pic)
+	var fx = D.effects(D.WEAPONS[k])
+	if known and not fx.is_empty():   # its first effect, small in the corner
+		var ic = _fx_pic(fx[0], 1.3); ic.position = Vector2(52 - 13, 40 - 13); b.add_child(ic)
 	var f: Callable = _codex_show if show.is_null() else show
 	b.pressed.connect(f.bind(k)); b.focus_entered.connect(f.bind(k))
 	if hover: b.mouse_entered.connect(f.bind(k))
 	return b
+
+## A weapon effect icon (Px.FX_ICON) as a control, `s` units an art pixel.
+func _fx_pic(kind: String, s: float) -> Control:
+	var c = Control.new(); c.custom_minimum_size = Vector2(9, 9) * s; c.size = c.custom_minimum_size; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func(): Px.fx_icon(c, kind, Vector2.ZERO, s))
+	return c
 
 func _codex_show(k: String, reveal := false) -> void:
 	for c in _codex_info.get_children(): c.queue_free()
@@ -701,6 +710,14 @@ func _codex_show(k: String, reveal := false) -> void:
 		lines.append(["DMG %s%s   ·   DPS %d" % [str(roundi(d.dmg * D.NUM_X)), (" x%d" % d.count) if d.count > 1 else "", main.game.dps(d)], 14, CREAM])
 		lines.append(["COST  1 tip per shot" if d.has("tip") or d.has("coin") else ("ENERGY  free (it fires itself)" if d.has("possessed") else "ENERGY  free (a chef's starter)" if cost == 0 else "ENERGY  %d a second of fire" % roundi(D.ENERGY_PER_SEC[d.tier])), 14, Color("#9fe0ff")])
 		lines.append([d.chip.replace("|", "  ·  "), 15, Color("#6fdc6a")])
+		var fx = D.effects(d)
+		if not fx.is_empty():   # its effects as pixel icons, each with its word
+			var row = HFlowContainer.new(); row.custom_minimum_size.x = 280; row.add_theme_constant_override("h_separation", 10)
+			for e in fx:
+				var cell = HBoxContainer.new(); cell.add_theme_constant_override("separation", 4)
+				var fl = label(Px.FX_NAME[e], 12, CREAM, 3); fl.autowrap_mode = TextServer.AUTOWRAP_OFF   # else it wraps a letter a line
+				cell.add_child(_fx_pic(e, 2.0)); cell.add_child(fl); row.add_child(cell)
+			lines.append(row)
 		lines.append([d.get("more", d.trait), 14, CREAM])
 		if d.has("curse"): lines.append(["CURSE: " + d.curse + " It never lets go. Found only at the Altar of the Damned and in the Cursed Chest.", 13, Color("#ff6a8a")])
 		lines.append(["Picked up %d time%s" % [int(Meta.codex.get(k, 0)), "" if int(Meta.codex.get(k, 0)) == 1 else "s"], 12, MUSTARD])
@@ -716,6 +733,7 @@ func _codex_show(k: String, reveal := false) -> void:
 	else:
 		lines.append(["Not found yet. Look in chests, shops and on the floor.", 14, CREAM])
 	for ln in lines:
+		if ln is Control: _codex_info.add_child(ln); continue
 		var l = label(ln[0], ln[1], ln[2], 4); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; l.custom_minimum_size.x = 280
 		_codex_info.add_child(l)
 

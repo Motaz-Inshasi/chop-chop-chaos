@@ -8,7 +8,7 @@ const T = D.TILE
 static func spawn(g) -> void:
 	var d: Dictionary = D.BOSS_DEF[g.fi]
 	var by = (D.CY - 0.5) * T if g.me.pos.y > (D.CY + 0.5) * T else (D.CY + 1.5) * T
-	var hp: float = d.hp * (1.5 if g.players.size() > 1 else 1.0) * (1.5 if g.mod == "brawl" else 1.0) * (1.3 if g.spice >= 4 else 1.0)
+	var hp: float = d.hp * 1.2 * (1.5 if g.players.size() > 1 else 1.0) * (1.5 if g.mod == "brawl" else 1.0) * (1.3 if g.spice >= 4 else 1.0)
 	g.boss = {"name": d.name, "title": d.title, "kind": d.kind, "color": d.color, "bullet": d.bullet, "r": d.r, "cr": d.r * 0.8, "speed": d.speed,
 		"pos": Vector2((D.CX + 0.5) * T, by), "hp": hp, "max_hp": hp, "state": "drop", "st": 0.7, "vz": 0.0, "z": 620.0, "t": 0.0, "flash": 0.0,
 		"queue": [], "atk": "", "at": 0.0, "n": 0, "sub": 0, "phase2": false, "spin": 0.0, "cool": 0.0, "land_t": 0.0, "roar_t": 0.0,
@@ -240,6 +240,7 @@ static func update(g, dt: float) -> void:
 		b.phase2 = true; b.roar_t = 1.2; b.z = 0.0; b.atk = ""; b.state = "idle"
 		g.ebul.clear(); g.mortars.clear(); g.pbul.clear()
 		g.sfx("roar"); Snd.boss_phase2(); g.add_shake(14); g.white_flash = 0.5
+		g.drop_energy(b.pos, 8)   # a refill for the harder half
 		if Lan.role == "host": Lan.send(["fx", "p2"])
 		g.cine = {"kind": "enrage", "t": 0.0, "dur": 1.6}
 		return
