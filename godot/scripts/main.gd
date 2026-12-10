@@ -3159,6 +3159,33 @@ func _test_hook(args: Array) -> void:
 		print("HDGUN done")
 		get_tree().quit()
 		return
+	if "--wdesctest" in args:   # weapon info boxes: short text and effect pills (cursed: the bad one red) and the Codex page; <dir> gets shots
+		var out: String = args[args.find("--wdesctest") + 1]
+		var bad = []
+		for k in D.WEAPONS:
+			var d: Dictionary = D.WEAPONS[k]
+			if str(d.get("chip", "")) == "": bad.append("no chip: " + k)
+			if d.trait.length() > 72: bad.append("long trait: " + k)
+		open_lobby()
+		await get_tree().create_timer(0.5).timeout
+		var g = game
+		g.me.pos = Vector2(5.5, 9.5) * D.TILE; g.snap_camera()
+		for k in ["chopstick", "ladle", "katana", "hook", "lantern", "coffee"]:
+			g.room.pickups = g.room.pickups.filter(func(q): return q.type != "weapon")
+			g.room.pickups.append(g._pickup("weapon", k, g.me.pos + Vector2(30, 10), 0.0, Vector2.ZERO, 30.0))
+			await get_tree().create_timer(3.2).timeout   # past the legendary / mythic reveal's slow-mo
+			if g.me.act == null or g.me.act.get("id", "") != k: bad.append("no info box for " + k)
+			_grab().save_png(out + "/wdesc_%s.png" % k)
+		paused = true; g.state = "pause"
+		menu.show_codex()
+		await get_tree().process_frame
+		menu._codex_show("hook", true)
+		await get_tree().create_timer(0.5).timeout
+		_grab().save_png(out + "/wdesc_codex.png")
+		leave_to_title()
+		print("WDESC bad=", bad)
+		get_tree().quit()
+		return
 	if "--recipetest" in args:   # the Chef's special cards after a boss: a glowing dish and a green pill each; <dir> gets a shot
 		var out: String = args[args.find("--recipetest") + 1]
 		open_lobby()

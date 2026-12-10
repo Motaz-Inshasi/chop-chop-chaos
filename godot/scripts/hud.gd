@@ -724,6 +724,7 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		return
 	if a.kind == "weapon": wid = a.id
 	elif a.get("item_kind", "") == "weapon": wid = a.id
+	var chips = []   # a weapon's effect in a few words, as pills (the last one red on a cursed weapon)
 	var stats = []   # a weapon's stat row: [label, value, colour]; the last cell pictures melee or ranged
 	if wid != "":
 		var d: Dictionary = D.WEAPONS[wid]
@@ -734,11 +735,12 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 			["DPS", str(g.dps(d)), Color("#ffdf5a")],
 			["CRIT", "%d%%" % roundi(100 * (d.get("crit", 0.0) + 0.1 * g.perk("strike"))), Color("#ffb03a")],
 			["MELEE" if d.has("melee") else "RANGED", "", CREAM]]
+		chips = Array(d.chip.split("|"))
 		body.append(d.trait)
-		if d.has("curse"): body.append("CURSE  " + d.curse + "  It never leaves you.")
+		if d.has("curse"): body.append("CURSE: " + d.curse)
 		if me.weapons.has(wid):
 			var lv = int(me.wlv.get(wid, 0))
-			body.append("MAXED - trade it for %d tips" % D.MAXED_TIPS if lv >= D.WEAPON_MAX_LV else "UPGRADE yours +%d -> +%d: +25%% damage, +10%% fire rate" % [lv, lv + 1])
+			body.append("MAXED: trade it for %d tips" % D.MAXED_TIPS if lv >= D.WEAPON_MAX_LV else "UPGRADE +%d: +25%% DMG, +10%% RATE" % (lv + 1))
 	else:
 		var inf = D.item_info(a.id)
 		title = inf.name; tcol = Color(inf.col); tag = "INSTANT" if a.id == "heart" else "BELT ITEM"
@@ -750,9 +752,10 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		foot = key + "BUY  ·  %d tips" % a.price + ("" if afford else "  (you have %d)" % g.stats.coins)
 		if not afford: foot_col = Color("#ff6a5e")
 	var w = 380.0 if stats else 360.0
-	var lines = []
-	for b in body: lines.append_array(_wrap(b, 20, w - 24))
-	var top = 94 if stats else 48   # where the text starts: under the header band, and under the stat row
+	var lines = []   # [text, colour]: the curse in red
+	for b in body:
+		for ln in _wrap(b, 20, w - 24): lines.append([ln, Color("#ff6a8a") if b.begins_with("CURSE") else CREAM])
+	var top = (94 if stats else 48) + (34 if chips else 0)   # where the text starts: under the header band, the stat row and the pills
 	var h = top + 33 + lines.size() * 22
 	var sp: Vector2 = g.get_viewport().get_canvas_transform() * Vector2(a.x, a.y)
 	var x = clampf(sp.x - w / 2, 8, s.x - w - 8)
@@ -774,7 +777,14 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		else:   # a shot with its trail
 			draw_circle(cr.get_center() + Vector2(5, 5), 4.0, CREAM)
 			for dy in [2, 8]: draw_line(cr.get_center() + Vector2(-9, dy), cr.get_center() + Vector2(-1, dy), Color(CREAM, 0.5), 2.0)
-	for i in lines.size(): draw_string(font, Vector2(x + 12, y + top + 18 + i * 22), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, CREAM)
+	var cx = x + 12
+	for i in chips.size():
+		var bad = i > 0 and wid != "" and D.WEAPONS[wid].tier == D.CURSED
+		var tw = font.get_string_size(chips[i], HORIZONTAL_ALIGNMENT_LEFT, -1, Art.fs(16)).x
+		_shape(Rect2(cx, y + 97, tw + 18, 27), Color("#c8283a") if bad else Color("#2f9e5a"), INK, 2, 6)
+		otext(Vector2(cx + 9, y + 116), chips[i], 16, Color.WHITE, -1, 3)
+		cx += tw + 24
+	for i in lines.size(): draw_string(font, Vector2(x + 12, y + top + 18 + i * 22), lines[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, lines[i][1])
 	draw_string(font, Vector2(x + 12, y + h - 11), foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, foot_col)
 
 ## A weapon's info box: the rarer, the richer the frame - Common plain, Uncommon a header band, Rare corner studs,

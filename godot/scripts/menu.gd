@@ -667,8 +667,9 @@ func _codex_show(k: String, reveal := false) -> void:
 		var cost = D.shot_cost(k)
 		lines.append(["DMG %s%s   ·   DPS %d" % [str(roundi(d.dmg * D.NUM_X)), (" x%d" % d.count) if d.count > 1 else "", main.game.dps(d)], 14, CREAM])
 		lines.append(["COST  1 tip per shot" if d.has("tip") or d.has("coin") else ("ENERGY  free (it fires itself)" if d.has("possessed") else "ENERGY  free (a chef's starter)" if cost == 0 else "ENERGY  %d a second of fire" % roundi(D.ENERGY_PER_SEC[d.tier])), 14, Color("#9fe0ff")])
-		lines.append([d.trait, 14, CREAM])
-		if d.has("curse"): lines.append(["CURSE  " + d.curse + " It never leaves you. Found only at the Altar of the Damned and in the Cursed Chest.", 13, rc])
+		lines.append([d.chip.replace("|", "  ·  "), 15, Color("#6fdc6a")])
+		lines.append([d.get("more", d.trait), 14, CREAM])
+		if d.has("curse"): lines.append(["CURSE: " + d.curse + " It never lets go. Found only at the Altar of the Damned and in the Cursed Chest.", 13, Color("#ff6a8a")])
 		lines.append(["Picked up %d time%s" % [int(Meta.codex.get(k, 0)), "" if int(Meta.codex.get(k, 0)) == 1 else "s"], 12, MUSTARD])
 		if D.EVOLVE.has(k):   # its evolution: what fills it, what it gives and its boss finisher
 			var ev: Dictionary = D.EVOLVE[k]

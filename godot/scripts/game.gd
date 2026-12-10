@@ -1115,7 +1115,7 @@ func _rare_reveal(id: String, at: Vector2) -> void:
 	flash_light(at, col, 2.2 if myth else 1.8, 2.4 if myth else 2.0)
 	add_part({"pos": at, "type": "wave", "size": 260.0 if myth else 180.0, "life": 0.7, "col": col})
 	for i in (40 if myth else 26): add_part({"pos": at + Vector2(rng.randf_range(-18, 18), -10), "vel": Vector2(rng.randf_range(-60, 60), rng.randf_range(-420, -160)), "type": "star", "size": rng.randf_range(3, 7), "life": rng.randf_range(0.6, 1.1), "col": col.lightened(rng.randf() * 0.4), "drag": 1.5})
-	banner = {"title": "MYTHIC!" if myth else "LEGENDARY!", "sub": d.name, "t": 0.3, "dur": 2.7, "col": col}   # starts fully shown: the slow-mo would slow its fade-in
+	banner = {"title": "CURSED!" if d.tier == D.CURSED else "MYTHIC!" if myth else "LEGENDARY!", "sub": d.name, "t": 0.3, "dur": 2.7, "col": col}   # starts fully shown: the slow-mo would slow its fade-in
 
 func drop_coins(p: Vector2, n: int) -> void:
 	if int(stats.get("horde", 0)) > 0: n *= 2   # Altar of the Horde
