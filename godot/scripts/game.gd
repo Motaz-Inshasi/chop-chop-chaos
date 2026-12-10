@@ -4680,6 +4680,8 @@ func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null,
 			var kb = 0.0 if e.type == "cone" else (90.0 if (e.type == "broccoli" or e.type == "burger" or e.elite) else 170.0)
 			e.kb += push.normalized() * kb
 		sfx("hit"); juice(e.pos + Vector2(0, -e.r), Color(D.ENEMY[e.type].juice), 3, 0.6)
+		var hp: Vector2 = e.pos + Vector2(0, -e.r) - (push.normalized() * e.r * 0.7 if push.length() > 0 else Vector2.ZERO)   # a white spark where the blow lands
+		add_part({"pos": hp, "type": "star", "size": 7.0 if crit else 5.0, "life": 0.1, "col": Color.WHITE})
 	if crit: float_text(e.pos + Vector2(rng.randf_range(-8, 8), -e.r * 2 - 12), "CRIT " + fmt(dmg), Color("#ffdf5a"), 0.7, 19)
 	else:
 		e.num_acc += dmg

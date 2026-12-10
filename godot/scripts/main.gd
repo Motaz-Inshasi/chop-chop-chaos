@@ -3159,6 +3159,30 @@ func _test_hook(args: Array) -> void:
 		print("HDGUN done")
 		get_tree().quit()
 		return
+	if "--lifetest" in args:   # the chef's squash & stretch and breathing, and the hit sparks: run, stop, dash, stand, shoot a veggie; <dir> gets life_<n>.png frames
+		var out: String = args[args.find("--lifetest") + 1]
+		open_lobby()
+		await get_tree().create_timer(0.5).timeout
+		var g = game
+		g.me.pos = Vector2(4.0, 9.5) * D.TILE; g.snap_camera()
+		var e = g.spawn_enemy("tomato", g.me.pos + Vector2(250, 0)); e.state = "idle"; e.hp = 9999.0
+		var plan = [[0.7, Vector2(1, 0), false, false], [0.6, Vector2.ZERO, false, false], [0.05, Vector2(1, 0), false, true], [0.6, Vector2.ZERO, false, false], [1.0, Vector2.ZERO, false, false], [1.2, Vector2(0, 0.001), true, false]]
+		var n = 0
+		var bad = []
+		for st in plan:
+			test_move = st[1]; test_fire = st[2]
+			if st[3]: g.me.inp.dash = true
+			var tt = 0.0
+			while tt < st[0]:
+				g.me.energy = 999; e.pos.y = g.me.pos.y; e.hp = 9999.0
+				await get_tree().create_timer(0.05).timeout
+				tt += 0.05
+				_grab().save_png(out + "/life_%03d.png" % n); n += 1
+		test_move = Vector2.ZERO; test_fire = false
+		leave_to_title()
+		print("LIFE frames=%d bad=%s" % [n, bad])
+		get_tree().quit()
+		return
 	if "--wdesctest" in args:   # weapon info boxes: short text and effect pills (cursed: the bad one red) and the Codex page; <dir> gets shots
 		var out: String = args[args.find("--wdesctest") + 1]
 		var bad = []

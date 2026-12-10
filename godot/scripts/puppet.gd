@@ -306,6 +306,16 @@ static func chef_update(r: Dictionary, p, g, dt: float) -> void:
 	r["blink"] = bt
 	# knocked out: fall over with a bounce
 	spring(r, "ko", 1.0 if p.dead else 0.0, 160.0, 9.0, dt)
+	# squash & stretch, a jelly spring back to 0 (>0 wide and short, <0 tall and thin; drawn from the feet, user: the
+	# chef felt stiff): stretched out through a dash, a bounce when it ends, a squat on stopping, a wobble when hit,
+	# a little squat at every shot
+	var dashing: bool = p.dash_t > 0 and not p.dead
+	if r.get("dashing", false) and not dashing: kick(r, "sq", -5.0)
+	if moving != r.get("was_moving", moving) and not moving and not dashing: kick(r, "sq", 2.2)
+	if p.muzzle_t > 0.05 and not r.get("sq_fired", false): kick(r, "sq", 1.2)
+	r["sq_fired"] = p.muzzle_t > 0.05
+	r["dashing"] = dashing; r["was_moving"] = moving
+	spring(r, "sq", 0.2 if dashing else 0.0, 520.0, 13.0, dt)
 	# dash afterimages
 	var gh: Array = r.get("ghosts", [])
 	for q in gh: q.a -= dt * 3.5
@@ -407,12 +417,15 @@ static func _draw_px(ci: CanvasItem, a: Dictionary, r: Dictionary, p, t: float, 
 	var ko: float = r.get("ko", 0.0)
 	var moving = r.get("move", 0.0) > 0.4 and not p.dead
 	var step = int(floor(r.get("phase", 0.0) / (PI / 2.0))) % 4   # 4 frames for every two steps
-	var by = ([0, -1, 0, -1][step] if moving else (1 if int(t * 2.5) % 2 == 1 else 0))
+	var by = ([0, -1, 0, -1][step] if moving else (1 if fmod(t * 0.7 + p.pid * 0.31, 1.0) > 0.5 else 0))   # standing: a slow breath
 	if p.dash_t > 0: by = -1
 	var sw = [0, 1, 0, -1][step] if moving else 0
 	var white = r.get("hit", 0.0) > 0.75
 	a.cur = _px_tex(a, p.outfit)
-	var base = Transform2D(-f * PI / 2 * ko, _snap(p.pos)) * Transform2D(0.0, Vector2(f * PX, PX), 0.0, Vector2.ZERO)
+	var hit: float = r.get("hit", 0.0)
+	var q: float = clampf(r.get("sq", 0.0) + sin(hit * 22.0) * 0.14 * hit, -0.3, 0.35) * (1.0 - ko)   # squash & stretch, plus the hit wobble
+	var turn: float = r.get("turn", 0.0)
+	var base = Transform2D(-f * PI / 2 * ko, _snap(p.pos)) * Transform2D(0.0, Vector2(f * PX * (1.0 + q) * (1.0 - 0.3 * turn), PX * (1.0 - q * 0.8)), 0.0, Vector2.ZERO)
 	var L: Dictionary = a.lay
 	var hold = ko < 0.1
 	var aim_up = sin(p.aim) < -0.25
