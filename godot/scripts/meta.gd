@@ -46,35 +46,48 @@ var daily = {"day": -1, "best": 0, "runs": 0, "streak": 0, "last": -1}
 
 const PATH = "user://meta.json"
 
+## The saved progress: meta.json, or its last good copy (meta.json.bak) when that is missing or broken.
+func _read_save():
+	for path in [PATH, PATH + ".bak"]:
+		if not FileAccess.file_exists(path): continue
+		var f = FileAccess.open(path, FileAccess.READ)
+		var d = JSON.parse_string(f.get_as_text()) if f else null
+		if d is Dictionary: return d
+	return null
+
 func _ready() -> void:
-	if FileAccess.file_exists(PATH):
-		var f = FileAccess.open(PATH, FileAccess.READ)
-		var d = JSON.parse_string(f.get_as_text())
-		if d is Dictionary:
-			stars = int(d.get("stars", stars)); unlocked = d.get("unlocked", unlocked); up = d.get("up", up)
-			total_kills = int(d.get("total_kills", 0)); best = d.get("best", best); vibration = d.get("vibration", true)
-			missions = d.get("missions", missions); daily = d.get("daily", daily)
-			tutorial_done = d.get("tutorial_done", total_kills > 0)   # players from before the tutorial skip it
-			gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
-			codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
-			spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
-			achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", "")); lore_seen = bool(d.get("lore_seen", false)); pity = int(d.get("pity", 0)); evolved = d.get("evolved", {}); design_cards = int(d.get("design_cards", 0)); blueprints = d.get("blueprints", {}); phoenix_heart = bool(d.get("phoenix_heart", false)); skin_tickets = int(d.get("skin_tickets", 0)); bought = d.get("bought", {}); starter_until = float(d.get("starter_until", 0.0))
-			outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
-			for o in outfits_owned.keys():   # a retired outfit pays its stars back
-				if not D.OUTFITS.has(o): stars += int(D.OLD_OUTFITS.get(o, 0)); outfits_owned.erase(o)
-			skins_owned = d.get("skins_owned", {}); skin = d.get("skin", {})
-			if float(resto.t) <= 0 and not cookbook.is_empty(): resto.t = Time.get_unix_time_from_system()
-			var fpk = int(d.get("fpk", 5))   # floors per kitchen when the best floor was set (kitchens went from 5 floors to 3)
-			if fpk != D.FLOORS_PER_KITCHEN and int(best.get("floor", 0)) > 1:
-				var f0 = int(best.floor) - 1
-				best.floor = f0 / fpk * D.FLOORS_PER_KITCHEN + mini(f0 % fpk, D.FLOORS_PER_KITCHEN - 1) + 1
+	var d = _read_save()
+	if d is Dictionary:
+		stars = int(d.get("stars", stars)); unlocked = d.get("unlocked", unlocked); up = d.get("up", up)
+		total_kills = int(d.get("total_kills", 0)); best = d.get("best", best); vibration = d.get("vibration", true)
+		missions = d.get("missions", missions); daily = d.get("daily", daily)
+		tutorial_done = d.get("tutorial_done", total_kills > 0)   # players from before the tutorial skip it
+		gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
+		codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
+		spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
+		achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", "")); lore_seen = bool(d.get("lore_seen", false)); pity = int(d.get("pity", 0)); evolved = d.get("evolved", {}); design_cards = int(d.get("design_cards", 0)); blueprints = d.get("blueprints", {}); phoenix_heart = bool(d.get("phoenix_heart", false)); skin_tickets = int(d.get("skin_tickets", 0)); bought = d.get("bought", {}); starter_until = float(d.get("starter_until", 0.0))
+		outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
+		for o in outfits_owned.keys():   # a retired outfit pays its stars back
+			if not D.OUTFITS.has(o): stars += int(D.OLD_OUTFITS.get(o, 0)); outfits_owned.erase(o)
+		skins_owned = d.get("skins_owned", {}); skin = d.get("skin", {})
+		if float(resto.t) <= 0 and not cookbook.is_empty(): resto.t = Time.get_unix_time_from_system()
+		var fpk = int(d.get("fpk", 5))   # floors per kitchen when the best floor was set (kitchens went from 5 floors to 3)
+		if fpk != D.FLOORS_PER_KITCHEN and int(best.get("floor", 0)) > 1:
+			var f0 = int(best.floor) - 1
+			best.floor = f0 / fpk * D.FLOORS_PER_KITCHEN + mini(f0 % fpk, D.FLOORS_PER_KITCHEN - 1) + 1
 	unlocked["gusto"] = true; outfits_owned["classic"] = true
 	Haptic.on = vibration
 	refresh_missions()
 
+## Never half a file (user: players must not lose progress): written beside it, then swapped in, and the old one kept
+## as meta.json.bak, so a crash mid-write or a broken file falls back to the last good save (_read_save).
 func save() -> void:
-	var f = FileAccess.open(PATH, FileAccess.WRITE)
+	var f = FileAccess.open(PATH + ".tmp", FileAccess.WRITE)
+	if f == null: return
 	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "starter_until": starter_until, "fpk": D.FLOORS_PER_KITCHEN}))
+	f.close()
+	if FileAccess.file_exists(PATH): DirAccess.rename_absolute(PATH, PATH + ".bak")
+	DirAccess.rename_absolute(PATH + ".tmp", PATH)
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"

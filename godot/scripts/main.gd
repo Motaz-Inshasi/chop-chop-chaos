@@ -3159,6 +3159,24 @@ func _test_hook(args: Array) -> void:
 		print("HDGUN done")
 		get_tree().quit()
 		return
+	if "--savesafetest" in args:   # progress survives a broken or missing meta.json: the last good save (meta.json.bak) loads instead
+		var bad = []
+		var was: int = Meta.stars
+		Meta.stars = 1234; Meta.save()
+		Meta.stars = 1235; Meta.save()
+		if FileAccess.file_exists(Meta.PATH + ".tmp"): bad.append("tmp left behind")
+		var d = Meta._read_save()
+		if not (d is Dictionary) or int(d.stars) != 1235: bad.append("save not read back: %s" % [d.get("stars") if d is Dictionary else d])
+		var f = FileAccess.open(Meta.PATH, FileAccess.WRITE); f.store_string("{\"stars\": 12"); f.close()   # cut off mid-write
+		d = Meta._read_save()
+		if not (d is Dictionary) or int(d.stars) != 1234: bad.append("broken save: no fallback")
+		DirAccess.remove_absolute(Meta.PATH)
+		d = Meta._read_save()
+		if not (d is Dictionary) or int(d.stars) != 1234: bad.append("missing save: no fallback")
+		Meta.stars = was; Meta.save()
+		print("SAVESAFE bad=", bad)
+		get_tree().quit()
+		return
 	if "--lifetest" in args:   # the chef's squash & stretch and breathing, and the hit sparks: run, stop, dash, stand, shoot a veggie; <dir> gets life_<n>.png frames
 		var out: String = args[args.find("--lifetest") + 1]
 		open_lobby()
