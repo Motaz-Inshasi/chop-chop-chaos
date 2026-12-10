@@ -490,13 +490,18 @@ const FLOOR_POOL = [
 	["maki", "maki", "shrimp", "shrimp", "octopus", "puffer"],
 	["mouse", "mouse", "bubbly", "bubbly", "lobster", "lobster"],
 ]
-const ELITE_CHANCE = [0.06, 0.1, 0.14, 0.16, 0.18]
+const ELITE_CHANCE = [0.09, 0.13, 0.17, 0.2, 0.22]   # (was 0.06-0.18; user: too easy)
 ## Veggies that hop aside from a shot coming straight at them -> sidestep speed (game._try_dodge), the chance
 ## per kitchen (+0.2 for elites), and how much tougher every dodging veggie is (game.spawn_enemy).
 const DODGE = {"tomato": 330.0, "onion": 300.0, "egg": 300.0, "broccoli": 260.0, "carrot": 360.0, "pea": 300.0, "jalapeno": 360.0,
 	"mouse": 420.0, "bubbly": 300.0, "shrimp": 380.0, "octopus": 320.0, "mimic": 300.0, "garlic": 300.0, "cob": 280.0}
 const DODGE_CHANCE = [0.3, 0.38, 0.45, 0.5, 0.55]
 const VEG_HP_MUL = 1.4
+## Veggies made tougher across the board (user, 2026-12: "the enemies are still easy"): health, speed and how
+## often they attack (ai.gd counts its cooldowns down this much faster).
+const VEG_HP = 1.25
+const VEG_SPEED = 1.12
+const VEG_TEMPO = 1.2
 const BOSS_DEF = [
 	{"name": "King Cabbage", "title": "Ruler of the Salad Bar", "kind": "cabbage", "hp": 400.0, "r": 44.0, "speed": 95.0, "attacks": ["spiral", "summon", "slam", "aimed", "slam"], "color": "#86cf6a", "bullet": "leaf"},
 	{"name": "Sundae Supreme", "title": "The Brain Freeze", "kind": "sundae", "hp": 620.0, "r": 44.0, "speed": 105.0, "attacks": ["ring", "mortar", "spiral2", "summon", "aimed"], "color": "#ffa6c4", "bullet": "sprinkle"},
@@ -578,15 +583,15 @@ const PERK_TIERS = {"common": {"w": 60.0, "col": "#8a7f8c", "name": "COMMON"}, "
 # Challenge rooms: ring the service bell for one timed try; win it for a treasure chest (game.start_challenge).
 const CHALLENGE_CHANCE = 0.4
 const CHALLENGES = {   # goal 0: hold out till the clock runs down. Each has its own prize (D.PRIZES).
-	"survive": {"name": "Untouchable", "t": 20.0, "goal": 0, "col": "#8fdcc8", "prize": "chest"},
-	"speed": {"name": "Rush Order", "t": 22.0, "goal": 14, "col": "#ffc23d", "prize": "coins"},
-	"knife": {"name": "Knife Fight", "t": 30.0, "goal": 7, "col": "#ef4b3f", "prize": "level"},
-	"hot": {"name": "Hot Floor", "t": 20.0, "goal": 0, "col": "#ff7a2a", "prize": "chest"},
-	"pot": {"name": "Guard the Pot", "t": 25.0, "goal": 0, "col": "#c8945a", "prize": "perk", "hp": 16},
-	"golden": {"name": "Golden Veggie", "t": 15.0, "goal": 1, "col": "#ffd23d", "prize": "coins"},
-	"combo": {"name": "Combo King", "t": 25.0, "goal": 15, "col": "#ff8ad8", "prize": "heart"},
-	"ammo": {"name": "Short on Ammo", "t": 30.0, "goal": 10, "col": "#9fe0ff", "prize": "level", "shots": 20},
-	"elite": {"name": "Elite Duel", "t": 25.0, "goal": 2, "col": "#b48cff", "prize": "perk"},
+	"survive": {"name": "Untouchable", "t": 25.0, "goal": 0, "col": "#8fdcc8", "prize": "chest"},   # all harder (user, 2026-12: "the challenges are very easy")
+	"speed": {"name": "Rush Order", "t": 20.0, "goal": 18, "col": "#ffc23d", "prize": "coins"},
+	"knife": {"name": "Knife Fight", "t": 25.0, "goal": 10, "col": "#ef4b3f", "prize": "level"},
+	"hot": {"name": "Hot Floor", "t": 25.0, "goal": 0, "col": "#ff7a2a", "prize": "chest"},
+	"pot": {"name": "Guard the Pot", "t": 30.0, "goal": 0, "col": "#c8945a", "prize": "perk", "hp": 14, "crowd": 16},   # a crowd goes for it (user)
+	"golden": {"name": "Golden Veggie", "t": 10.0, "goal": 1, "col": "#ffd23d", "prize": "coins"},
+	"combo": {"name": "Combo King", "t": 20.0, "goal": 20, "col": "#ff8ad8", "prize": "heart"},
+	"ammo": {"name": "Short on Ammo", "t": 30.0, "goal": 10, "col": "#9fe0ff", "prize": "level", "energy": 50.0},   # a 50-energy tank, every shot paid from it, a free one 1 (user)
+	"elite": {"name": "Elite Duel", "t": 45.0, "goal": 10, "col": "#b48cff", "prize": "perk"},
 }
 const PRIZES = {"coins": "25 tips", "heart": "Full health", "perk": "Pick a perk", "level": "Your weapon +1 level", "chest": "A treasure chest"}
 const PRIZE_COINS = 25
@@ -605,7 +610,7 @@ static func challenge_text(kind: String, goal := -1, t := -1.0) -> String:
 		"pot": return "The veggies go for the soup pot. Keep it standing for %d seconds." % s
 		"golden": return "A golden veggie runs from you. Catch it within %d seconds!" % s
 		"combo": return "Reach a x%d combo within %d seconds." % [g, s]
-		"ammo": return "Only %d shots! Chop %d veggies with them." % [d.shots, g]
+		"ammo": return "Only %d energy, every shot costs! Chop %d veggies with it." % [int(d.energy), g]
 		"elite": return "%d elite veggies. Chop them all within %d seconds." % [g, s]
 	return "Guns are off! Chop %d veggies with your kitchen tool in %d seconds." % [g, s]
 
@@ -699,7 +704,7 @@ const COIN_ELITE = 0.15    # chance an elite drops one (x2 with Big Game Hunter)
 const COIN_CRATE = 0.05    # chance a broken crate or sack drops one
 const KILLS_PER_STAR = 15  # end-of-run stars for veggies chopped (10 before fights had 20+ veggies)
 const CLEAR_TIPS = 2      # tips a cleared fight room drops
-const ROOM_VEGGIES = 14    # (was 20: a floor took 3-5 minutes, a run over an hour) veggies in a fight room on the first floor of kitchen 1, over 2+ waves (game.lock_room)
+const ROOM_VEGGIES = 16    # (was 20: a floor took 3-5 minutes, a run over an hour) veggies in a fight room on the first floor of kitchen 1, over 2+ waves (game.lock_room)
 const FOOT_RY = 6.0        # half-height of a chef's footprint against walls and obstacles (its half-width stays p.r)
 const MAX_FIGHTS = 4       # fight rooms on a floor at most (user); attached altar/secret/challenge rooms are extra
 const EXIT_DIST = 5        # the exit or boss room is at least this many rooms from the start (World.make_floor)

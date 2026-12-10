@@ -470,7 +470,7 @@ func _challenge_bar(s: Vector2, Tp: float) -> void:
 	var secs = maxi(0, int(ceil(ch.t)))
 	var goal: int = ch.get("goal", d.goal)
 	var txt = "%s  ·  %d/%d  ·  %ds" % [d.name.to_upper(), ch.n, goal, secs] if goal > 0 else "%s  ·  %ds" % [d.name.to_upper(), secs]
-	if ch.kind == "ammo": txt += "  ·  %d SHOTS" % maxi(0, d.shots - int(ch.get("shots", 0)))
+	if ch.kind == "ammo": txt += "  ·  %d ENERGY" % maxi(0, ceili(d.energy - float(ch.get("spent", 0.0))))
 	if ch.kind == "pot":
 		var pot = game.turrets.filter(func(q): return q.get("pot", false))
 		if pot.size(): txt += "  ·  POT %d" % pot[0].hp

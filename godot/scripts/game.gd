@@ -521,7 +521,7 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 			r.slot = {"x": (D.RW - 4.5) * T, "y": 4.7 * T, "spin": 0.0, "reels": ["star", "star", "star"]}   # between the vendor and the stalls, in view
 			r.tiles[4 * D.RW + D.RW - 5] = D.T_BLOCK   # the cabinet is solid
 		if r.type == "challenge":
-			var ck = D.CHALLENGES.keys()
+			var ck = D.CHALLENGES.keys().filter(func(k): return k != "knife")   # Knife Fight left out: the melee swing isn't clear enough yet (user)
 			r.challenge = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 10, "kind": ck[rng.randi_range(0, ck.size() - 1)], "state": "ready", "t": 0.0, "n": 0, "spawn": 0.0}
 		if r.type == "altar":
 			var pk = D.PACTS.keys()
@@ -1314,7 +1314,7 @@ func update_player(p: Player, dt: float) -> void:
 	else: p.heat = maxf(0.0, p.heat - hcfg.cool * dt)
 	var chr = room.challenge if room.challenge != null and room.challenge.state == "running" else null
 	var knives = chr != null and chr.kind == "knife"
-	var dry = chr != null and chr.kind == "ammo" and chr.shots >= D.CHALLENGES.ammo.shots   # Short on Ammo: the shots are spent
+	var dry = chr != null and chr.kind == "ammo" and chr.spent >= D.CHALLENGES.ammo.energy   # Short on Ammo: the tank is empty
 	var sk = "" if knives or dry else shot_weapon(p)
 	if sk == "":   # dry and the free starter was dropped (or a Knife Fight): the gun just clicks, the melee swing still works
 		if p.inp.fire and p.fire_cd <= 0 and p.dash_t <= 0:
@@ -1430,9 +1430,9 @@ func fire_weapon(p: Player, page := "") -> void:
 	var wk = page if page != "" else shot_weapon(p)
 	if wk == "": return
 	var chr = room.challenge if room.challenge != null and room.challenge.state == "running" and room.challenge.kind == "ammo" else null
-	if chr != null and page == "":   # Short on Ammo: count the shot; the last one leaves a moment for the shots in the air
-		chr.shots += 1
-		if chr.shots >= D.CHALLENGES.ammo.shots: chr.t = minf(chr.t, 2.5)
+	if chr != null and page == "":   # Short on Ammo: the shot is paid from the tank (a free one 1); empty, a moment for the shots in the air
+		chr.spent += maxf(1.0, shot_cost(wk))
+		if chr.spent >= D.CHALLENGES.ammo.energy: chr.t = minf(chr.t, 2.5)
 	var w: Dictionary = D.WEAPONS[wk]
 	if w.has("chaos"):   # Chaos Cookbook: a random page each shot (each page never fired before this run charges it); evolved, two rare-or-better pages
 		var evo_on: bool = evolved(p, "cookbook")
@@ -2396,7 +2396,7 @@ func start_challenge() -> void:
 	var dbl: bool = ch.get("double", false)
 	ch.goal = int(ceil(d.goal * D.DOUBLE.goal)) if dbl and d.goal > 1 else d.goal
 	ch.dur = d.t * (D.DOUBLE.hold if d.goal == 0 else D.DOUBLE.t) if dbl else d.t
-	ch.state = "running"; ch.t = ch.dur; ch.n = 0; ch.spawn = 0.6; ch.shots = 0
+	ch.state = "running"; ch.t = ch.dur; ch.n = 0; ch.spawn = 0.6; ch.spent = 0.0
 	lock_room()
 	var pool: Array = D.FLOOR_POOL[fi].filter(func(ty): return ty != "cone")   # a cone never comes to you
 	match ch.kind:
@@ -2404,7 +2404,7 @@ func start_challenge() -> void:
 			turrets.append({"kind": "decoy", "pot": true, "pos": Vector2(ch.x, ch.y + 100), "t": ch.dur + 5.0, "max": ch.dur + 5.0, "cd": 0.0, "recoil": 0.0, "owner": me, "ang": 0.0, "dmg": 0.0, "hp": d.hp, "inv": 0.0})
 		"golden":
 			var e = spawn_enemy("tomato", World.random_floor_spot(room, me.pos, 260, rng))
-			e.gold = true; e.speed *= 1.7; e.hp = 8.0 * hp_scale(); e.max_hp = e.hp
+			e.gold = true; e.speed *= 3.5; e.hp = 12.0 * hp_scale(); e.max_hp = e.hp
 		"elite":
 			for i in ch.goal: spawn_enemy(pool[rng.randi_range(0, pool.size() - 1)], World.random_floor_spot(room, me.pos, 240, rng), true)
 	sfx("ready")
@@ -2416,15 +2416,17 @@ func _challenge_tick(dt: float) -> void:
 	ch.t -= dt; ch.spawn -= dt
 	if ch.kind == "hot":   # Hot Floor: no veggies; flames burst where the chef stands (and around), warned first
 		if ch.spawn <= 0:
-			ch.spawn = 0.8 if ch.get("double", false) else 1.0
-			for i in 3:
+			ch.spawn = 0.6 if ch.get("double", false) else 0.75
+			for i in 4:
 				var off = Vector2.ZERO if i == 0 else Vector2(rng.randf_range(-130, 130), rng.randf_range(-90, 90))
 				var tp = Vector2(clampf(me.pos.x + off.x, T * 1.5, (D.RW - 1.5) * T), clampf(me.pos.y + off.y, T * 1.8, (D.RH - 1.4) * T))
-				vents.append({"pos": tp, "t": 0.0, "warn": 0.9})
+				vents.append({"pos": tp, "t": 0.0, "warn": 0.75})
 	elif ch.kind in ["golden", "elite"]: pass   # only the veggies it started with
 	elif ch.spawn <= 0:
-		ch.spawn = 1.1 if ch.kind == "survive" else 0.8
-		if enemies.filter(func(e): return not e.dead).size() < (7 if ch.kind == "survive" else 6):
+		ch.spawn = 0.8 if ch.kind == "survive" else (0.35 if ch.kind == "pot" else 0.6)
+		var cap: int = 9 if ch.kind == "survive" else D.CHALLENGES[ch.kind].get("crowd", 8)
+		for k in (2 if ch.kind == "pot" else 1):
+			if enemies.filter(func(e): return not e.dead).size() >= cap: break
 			var pool: Array = D.FLOOR_POOL[fi]
 			var type: String = pool[rng.randi_range(0, pool.size() - 1)]
 			if type == "cone": type = D.FLOOR_POOL[fi][0]   # a cone never comes to you
@@ -4509,7 +4511,7 @@ func spawn_enemy(type: String, p: Vector2, elite = false) -> Enemy:
 	var d: Dictionary = D.ENEMY[type]
 	var e = Enemy.new()
 	e.uid = _next_uid(); e.type = type; e.pos = p; e.r = d.r; e.base_r = d.r
-	e.hp = d.hp * hp_scale() * (D.VEG_HP_MUL if hard_veg and D.DODGE.has(type) else 1.0); e.speed = d.speed * (1 + 0.06 * fi)
+	e.hp = d.hp * hp_scale() * (D.VEG_HP_MUL if hard_veg and D.DODGE.has(type) else 1.0); e.speed = d.speed * D.VEG_SPEED * (1 + 0.06 * fi)
 	e.t = rng.randf() * 10; e.cd = rng.randf_range(1, 2.2); e.wob = rng.randf() * TAU; e.dir = rng.randf() * TAU; e.elite = elite
 	if elite: e.r = d.r * 1.2; e.hp *= 2.2
 	if mod == "fast": e.speed *= 1.3
@@ -4522,7 +4524,7 @@ func spawn_enemy(type: String, p: Vector2, elite = false) -> Enemy:
 
 ## How much tougher veggies are here (and in a Brawl daily, or with Spice) than on floor 1-1.
 func hp_scale() -> float:
-	return (1 + 0.3 * fi + 0.05 * floor_n) * (1.5 if mod == "brawl" else 1.0) * (1.25 if spice >= 1 else 1.0) * (1.15 if perk("greedy") > 0 else 1.0)
+	return D.VEG_HP * (1 + 0.3 * fi + 0.05 * floor_n) * (1.5 if mod == "brawl" else 1.0) * (1.25 if spice >= 1 else 1.0) * (1.15 if perk("greedy") > 0 else 1.0)
 
 func move_e(e, d: Vector2) -> bool:
 	var res = World.move_box(room, e.pos, d, e.r)

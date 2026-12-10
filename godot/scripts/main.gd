@@ -953,8 +953,8 @@ func _test_hook(args: Array) -> void:
 			again.call("ammo")
 			g.me.energy = 200.0
 			g.me.fire_cd = 0.0; g.fire_weapon(g.me)
-			if ch.shots != 1: bad.append("ammo: a shot counted %d" % ch.shots)
-			ch.shots = D.CHALLENGES.ammo.shots - 1
+			if ch.spent < 1.0: bad.append("ammo: a shot cost %.2f" % ch.spent)
+			ch.spent = D.CHALLENGES.ammo.energy - 0.5
 			g.me.fire_cd = 0.0; g.fire_weapon(g.me)
 			if ch.t > 2.6: bad.append("ammo: the last shot left %.1f s" % ch.t)
 			g.pbul.clear()
@@ -968,7 +968,7 @@ func _test_hook(args: Array) -> void:
 			again.call("elite")
 			await _wait(0.5)
 			_grab().save_png(out + "/elite.png")
-			if g.enemies.size() != 2 or not g.enemies.all(func(e): return e.elite): bad.append("elite duel: %d veggies" % g.enemies.size())
+			if g.enemies.size() != D.CHALLENGES.elite.goal or not g.enemies.all(func(e): return e.elite): bad.append("elite duel: %d veggies" % g.enemies.size())
 			for e in g.enemies.duplicate(): g.kill_enemy(e)
 			await _wait(0.2)
 			if ch.state != "offer": bad.append("elite duel: %s" % ch.state)
