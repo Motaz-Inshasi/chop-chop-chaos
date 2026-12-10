@@ -282,6 +282,7 @@ func _set_paused(on: bool) -> void:
 
 func _on_ended(win: bool) -> void:
 	playing = false
+	if game.arena.has("trial"): _end_trial(game.arena.skin); return   # a skin tried on: back to the Wardrobe
 	if not game.arena.is_empty(): open_test(); return   # nothing to settle: back to the Test Kitchen's screen
 	var st: Dictionary = game.story
 	var done = not st.is_empty() and st.n >= st.need
@@ -318,6 +319,22 @@ func start_test() -> void:
 	game.autosave = false; game.spice = 0; game.opened = 99
 	game.start_arena(test_kit.ch, test_kit.weapons, test_kit.perks, test_kit.god, test_kit.energy, test_kit.get("skin", ""), test_kit.get("outfit", "classic"))
 	playing = true; paused = false
+
+## The Wardrobe's Try: a legendary skin worn for D.TRY_T seconds in the Test Kitchen, its ult always ready,
+## then back to the Wardrobe (user: show what a skin does before it's bought).
+func try_skin(id: String) -> void:
+	coop = ""; daily_run = false; story_ch = ""; in_lobby = false
+	menu.hide_all()
+	game.autosave = false; game.spice = 0; game.opened = 99
+	game.start_arena(D.SKINS[id].chef, [], {}, true, true, id)
+	game.arena["trial"] = D.TRY_T; game.arena["skin"] = id
+	playing = true; paused = false
+
+func _end_trial(id: String) -> void:
+	my_char = D.SKINS[id].chef
+	open_lobby()
+	paused = true; game.state = "pause"
+	menu.sel = my_char; menu.show_wardrobe()
 
 func _on_perks(ids: Array) -> void:
 	menu.show_perks(ids, coop != "guest")
@@ -1561,6 +1578,55 @@ func _test_hook(args: Array) -> void:
 		_grab().save_png(out + "/chars.png")
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("OUTFIT bad=", bad)
+		get_tree().quit()
+		return
+	if "--skinvideo" in args:   # a short showcase of legendary skins for a video (run with --write-movie)
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.stars = 100; Meta.skins_owned = {}; Meta.skin = {}; Meta.tutorial_done = true
+		menu.sel = "mei"; menu.show_wardrobe("")
+		await _wait(1.6)
+		for sid in ["mei_storm", "yuki_kitsune", "coco_pirate", "gusto_pharaoh", "tex_phantom"]:
+			try_skin(sid)
+			await _wait(1.0)
+			for k in 6:
+				var e = game.spawn_enemy(["tomato", "carrot", "onion"][k % 3], game.me.pos + Vector2.from_angle(k * TAU / 6 + 0.3) * Vector2(170, 110))
+				e.hp = 4.0; e.max_hp = 4.0
+			test_move = Vector2(1, 0.2); await _wait(0.25)
+			game.me.inp.dash = true; await _wait(0.35); test_move = Vector2.ZERO
+			await _wait(0.3)
+			Ults.activate(game, game.me)
+			await _wait(2.4)
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		get_tree().quit()
+		return
+	if "--trytest" in args:   # a legendary skin tried on from the Wardrobe: worn in the Test Kitchen, ult always ready, then back; <dir> gets shots
+		var out: String = args[args.find("--trytest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		Meta.stars = 100; Meta.skins_owned = {}; Meta.skin = {}; Meta.tutorial_done = true
+		menu.sel = "mei"; menu.show_wardrobe("")
+		await _wait(0.8)
+		_grab().save_png(out + "/try_wardrobe.png")
+		try_skin("mei_storm")
+		await _wait(0.4)
+		_grab().save_png(out + "/try_entrance.png")
+		if game.me.skin != "mei_storm" or not game.arena.has("trial"): bad.append("not trying: %s %s" % [game.me.skin, game.arena])
+		await _wait(2.5)
+		if game.me.ult < 1.0: bad.append("ult not ready")
+		Ults.activate(game, game.me)
+		await _wait(1.0)
+		_grab().save_png(out + "/try_ult.png")
+		if game.me.ult_kind != "tornado": bad.append("ult did not go: " + game.me.ult_kind)
+		game.me.inp.dash = true
+		await _wait(0.08)
+		_grab().save_png(out + "/try_dash.png")
+		game.arena.trial = 0.5
+		await _wait(1.6)
+		if menu.screen != "wardrobe" or not in_lobby: bad.append("not back in the Wardrobe: %s lobby %s" % [menu.screen, in_lobby])
+		if Meta.skins_owned.has("mei_storm") or Meta.stars != 100: bad.append("trying cost or gave something")
+		_grab().save_png(out + "/try_back.png")
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("TRY bad=", bad)
 		get_tree().quit()
 		return
 	if "--skintest" in args:   # buy and wear a legendary skin: the run's chef is redrawn, its ult restyled, kept through save/continue; <dir> gets shots

@@ -245,6 +245,7 @@ class Bullet:
 	var kind = "blob"
 	var key = "ketchup"
 	var col = Color.WHITE
+	var skin = ""            # fired from a legendary skin's own starting weapon: glows and trails its signature
 	var w = {}
 	var pierce = 0
 	var bounce = 0
@@ -462,8 +463,16 @@ func start_arena(ch: String, kit: Array, perks: Dictionary, god: bool, energy: b
 	enter_room(r, "")
 	me.pos = Vector2((D.CX + 0.5) * T, (D.CY + 2.5) * T)
 	Pets.regroup(self); snap_camera()
+	skin_entrance(me)
 
 func _arena_tick(dt: float) -> void:
+	if arena.has("trial"):   # trying a skin on: its ult always ready, and the clock runs out
+		for p in players:
+			if p.ult_t <= 0 and p.ult_seq == null: p.ult = 1.0
+		arena.trial -= dt
+		if arena.trial <= 0 and state == "play":
+			state = "over"; get_tree().create_timer(0.3).timeout.connect(_emit_end.bind(true))
+			return
 	if arena.energy:
 		for p in players: p.energy = p.max_energy
 	if boss or not enemies.is_empty(): return
@@ -547,7 +556,18 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 	enter_room(rooms[saved.room] if back else rooms[0], "")
 	Snd.play(theme.song)
 	banner = {"title": "FLOOR " + D.floor_name(abs_floor() + 1), "sub": theme.name + ("  ·  BOSS FLOOR" if boss_floor() else ""), "t": 0.0, "dur": 2.6}
+	for p in players: skin_entrance(p)
 	snap_camera()
+
+## A legendary skin arrives in style at every floor: a column of its colour, a ring and a burst of its signature.
+func skin_entrance(p) -> void:
+	if p.skin == "" or p.dead: return
+	var col: Color = D.skin_col(p, Color.WHITE)
+	add_part({"pos": p.pos, "type": "wave", "size": 220.0, "life": 0.7, "col": col})
+	add_part({"pos": p.pos + Vector2(0, -30), "type": "flare", "size": 120.0, "life": 0.45, "col": col})
+	for i in 10: add_part({"pos": p.pos + Vector2(rng.randf_range(-14, 14), -rng.randf_range(0, 20)), "vel": Vector2(0, -rng.randf_range(260, 520)), "type": "star", "size": rng.randf_range(4, 7), "life": 0.6, "col": col, "drag": 1.0})
+	skin_burst(p.skin, p.pos + Vector2(0, -24), 22, 260.0, true)
+	flash_light(p.pos, col, 1.2, 1.6)
 
 ## Lays a saved floor's room states over the freshly rebuilt floor; false if the layout no longer matches.
 func _restore_rooms(rs: Array) -> bool:
@@ -1049,6 +1069,17 @@ func add_part(o: Dictionary) -> void:
 	if Lan.role == "host" and Lan.is_live() and not o.get("local", false) and _net_fx.size() < NET_PARTS:
 		_net_fx.append([0, p.type, p.pos, p.vel, _q(p.z), _q(p.vz), _q(p.g), _q(p.life), _q(p.size), p.col.to_html(), _q(p.drag), _q(p.spin), p.p2, _q(p.rot)])
 
+## A legendary skin's signature (D.SKIN_FX): n of its shapes in its colours flung out from pos (fx_view "icon").
+func skin_burst(skin: String, pos: Vector2, n: int, spd = 160.0, big = false, local = false) -> void:
+	var fx: Array = D.SKIN_FX.get(skin, [])
+	if fx.is_empty(): return
+	var idx: int = FxView.ICON_ORDER.find(fx[0])
+	for i in n:
+		var a = rng.randf() * TAU
+		var s = rng.randf_range(0.35, 1.0) * spd
+		add_part({"pos": pos + Vector2(rng.randf_range(-6, 6), rng.randf_range(-6, 6)), "vel": Vector2(cos(a) * s, sin(a) * s * 0.7 - spd * 0.25), "type": "icon",
+			"size": 6.0 if big else 4.0, "life": rng.randf_range(0.5, 0.9), "col": Color(fx[1].pick_random()), "drag": 2.5, "p2": Vector2(idx, 0), "local": local})
+
 func puff(p: Vector2, col: Color, s = 1.0, local = false) -> void:
 	add_part({"pos": p, "vel": Vector2(rng.randf_range(-40, 40), rng.randf_range(-40, 40)), "type": "puff", "size": rng.randf_range(5, 9) * s, "life": rng.randf_range(0.35, 0.6), "col": col, "local": local})
 
@@ -1209,13 +1240,16 @@ func _steer(p: Player, dt: float) -> void:
 		else: sfx("dash")
 		if p == me: Haptic.buzz(12)
 		for i in 6: puff(p.pos + Vector2(0, -4), Color(theme.dust), 0.9, coast)
+		if p.skin != "": skin_burst(p.skin, p.pos + Vector2(0, -20), 8, 140.0, false, coast)
 	p.inp.dash = false
 	if p.dash_t > 0:
 		p.dash_t -= dt
 		if not coast: p.vel = p.dash_dir * 720
 		add_part({"pos": p.pos, "type": "ghost", "life": 0.25, "size": 1.0, "col": D.skin_col(p, Color("#9fc0ff") if p.ch == "yuki" else Color("#bfe9ff")), "local": coast})
 		if p.ch == "yuki" and not guest: _yuki_dash_cut(p)
+		if p.skin != "" and rng.randf() < dt * 40: skin_burst(p.skin, p.pos + Vector2(0, -18), 1, 40.0, false, coast)
 	elif not coast:
+		if p.skin != "" and p.moving and rng.randf() < dt * 3.0: skin_burst(p.skin, p.pos + Vector2(rng.randf_range(-10, 10), -4), 1, 30.0)
 		var k = 1 - exp(-(4.5 if theme.ice else 16.0) * dt)
 		var hw: Dictionary = D.WEAPONS[p.weapons[p.wi]]
 		var spd = p.speed * D.MOVE_MUL * (1.4 if pw(p, "speed") else 1.0) * (1.5 if p.ult_kind == "sugar" else 1.0) * (0.55 if p.ink_t > 0 else 1.0) * (hw.flail.slow if hw.has("flail") and p.recoil > 0 else 1.0) * (hw.guard.slow if hw.has("guard") and p.inp.fire else 1.0)
@@ -1506,6 +1540,7 @@ func fire_weapon(p: Player, page := "") -> void:
 			b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.luck = luck; b.life = w.life * rng.randf_range(0.9, 1.1); b.kind = w.kind; b.key = wk; b.w = w
 			b.col = Color(D.SPRINKLES[p.sprinkle_i % D.SPRINKLES.size()]) if w.kind == "sprinkle" else Color(w.col)   # one colour a shot, in order (user: random ones hardly ever made a rainbow)
 			b.pierce = w.get("pierce", 0) + p.pierce; b.bounce = w.get("bounce", 0) + (1 if p.ch == "mei" else 0); b.rot = a; b.ang = a; b.owner = p
+			if p.skin != "" and wk == D.CHARS[p.ch].weapon: b.skin = p.skin; b.col = D.skin_col(p, b.col)
 			if w.has("duo"):   # salt, pepper, salt, pepper...
 				p.duo_n += 1
 				if p.duo_n % 2 == 0: b.key = "duo_pepper"; b.col = Color("#4a3a40")
@@ -3100,6 +3135,7 @@ func update_pbullets(dt: float) -> void:
 			if b.lag_until <= t: b.lag_until = 0.0; b.vel *= w.lag.mul   # ...and off it goes, faster
 		var o = b.pos
 		b.pos += b.vel * dt; b.rot += dt * (14.0 if b.kind == "wheel" else 10.0)
+		if b.skin != "" and rng.randf() < dt * 12: skin_burst(b.skin, b.pos, 1, 30.0, false, true)
 		if not b.ported and portals.size() >= 2: _portal_pass(b)
 		if w.has("wave"): b.pos += b.vel.orthogonal().normalized() * cos(b.age * w.wave.f) * w.wave.a * w.wave.f * dt
 		if b.mate != null:   # String Cheese Bolas: once far enough apart the balls fly on side by side; the string cuts what it crosses
@@ -4760,6 +4796,7 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 	for i in 5: puff(c, Color.WHITE, 0.8)
 	add_part({"pos": c, "type": "ring", "size": e.r * 3, "life": 0.3, "col": Color.WHITE})
 	flash_light(c, Color(d.juice).lightened(0.3), 0.9, 1.0)
+	if e.hit_by is Player and e.hit_by.skin != "": skin_burst(e.hit_by.skin, c, 6, 170.0)
 	if quiet: return
 	if e.spore_t > 0: _spore_burst(e)
 	if e.rizz_t > 0: e.rizz_t = 0.0; _rizz_pop(e)   # chopped while it was the crush: the heartbreak goes off now

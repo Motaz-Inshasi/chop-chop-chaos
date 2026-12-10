@@ -1,9 +1,36 @@
 extends Node2D
+class_name FxView
 ## Shots, particles and floating text (drawn above the characters).
 
 const INK = Color("#2b1d2e")
 const SPIN_KINDS = ["wheel", "egg", "kernel", "cleaver", "chicken", "cookie", "snowball", "coin", "bola", "cutter", "dynamo"]
 const UPRIGHT = ["ghost", "gum", "steam", "gingerman"]   # never tilt; face the way they drift
+## Legendary skins' signature particles (D.SKIN_FX, game.skin_burst): 7x7 pixel shapes, "#" filled.
+const ICONS = {
+	"spark": ["...#...", "...#...", "..###..", "#######", "..###..", "...#...", "...#..."],
+	"star": ["...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", ".#...#."],
+	"petal": ["..##...", ".####..", ".#####.", "..#####", "...####", "....##.", "......."],
+	"snow": ["#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"],
+	"bubble": ["..###..", ".#...#.", "#.#...#", "#.....#", "#.....#", ".#...#.", "..###.."],
+	"coin": ["..###..", ".##.##.", "##.#.##", "##.#.##", "##.#.##", ".##.##.", "..###.."],
+	"flame": ["...#...", "..##...", "..###..", ".####..", ".#####.", ".#####.", "..###.."],
+	"bolt": ["...###.", "..###..", ".###...", "#####..", "...##..", "..##...", ".##...."],
+	"gear": [".#.#.#.", "#######", ".##.##.", "###.###", ".##.##.", "#######", ".#.#.#."],
+	"ghost": ["..###..", ".#####.", "##.#.##", "#######", "#######", "#######", "#.#.#.#"],
+	"crown": ["#..#..#", "#.###.#", "#######", "#######", ".#####.", ".......", "......."],
+	"diamond": ["...#...", "..###..", ".#####.", "#######", ".#####.", "..###..", "...#..."],
+	"shuriken": ["#..#...", ".#.#.##", "..###..", "##.#.#.", "...#..#", ".......", "......."],
+	"leaf": ["....###", "..#####", ".#####.", "#####..", "####...", ".##....", "#......"],
+	"bone": [".......", "##...##", ".#####.", ".#####.", "##...##", ".......", "......."],
+	"drop": ["...#...", "..###..", ".#####.", ".#####.", "#######", ".#####.", "..###.."],
+	"sun": ["#..#..#", ".#####.", ".#####.", "#######", ".#####.", ".#####.", "#..#..#"],
+	"feather": [".....##", "....###", "...###.", "..###..", ".###...", ".#.....", "#......"],
+	"candy": ["#.....#", "##...##", ".#####.", ".##.##.", ".#####.", "##...##", "#.....#"],
+	"sand": [".#...#.", "...#...", "#.....#", "..#..#.", ".#.....", "....#..", "#..#..."],
+	"moon": ["..###..", ".##....", "##.....", "##.....", "##.....", ".##....", "..###.."],
+	"note": ["...####", "...#..#", "...#..#", "...#..#", ".###.##", "####.##", ".##...."],
+}
+const ICON_ORDER = ["spark", "star", "petal", "snow", "bubble", "coin", "flame", "bolt", "gear", "ghost", "crown", "diamond", "shuriken", "leaf", "bone", "drop", "sun", "feather", "candy", "sand", "moon", "note"]
 var game
 var font: Font
 
@@ -66,6 +93,8 @@ func _draw() -> void:
 		if b.kind == "whip" or b.kind == "thrust":
 			_whip(b)
 			continue
+		if b.skin != "":   # a legendary skin's own shot glows in its colour
+			Px.circle(self, b.pos, b.r + 9, Color(b.col, 0.22)); Px.circle(self, b.pos, b.r + 4, Color(b.col, 0.45))
 		var key: String = b.key if b.kind == "bat" else "pb_" + b.key   # a batted veggie shot keeps its look
 		if not Art.has(key): key = "pb_ketchup"
 		var lw: Dictionary = D.WEAPONS.get(b.key, {})
@@ -124,6 +153,17 @@ func _part(p: Dictionary, t: float) -> void:
 			var n: Vector2 = d.orthogonal().normalized() * maxf(2.0, p.size * 0.09 * k)
 			draw_colored_polygon(PackedVector2Array([pos - d, pos + n, pos + d, pos - n * 0.35]), Color(p.col, minf(1.0, k * 1.6)))
 		"half": _half(p, pos, k)
+		"icon":   # a skin's signature shape, an ink shadow under it, popping in and shrinking away
+			var px: float = Px.PX * (1.0 if p.size < 5.0 else 1.5) * (0.6 + 0.4 * minf(1.0, k * 2.0))
+			var rows: Array = ICONS[ICON_ORDER[int(p.p2.x) % ICON_ORDER.size()]]
+			var o: Vector2 = Px.snap(pos) - Vector2(3.5, 3.5) * px
+			var a: float = minf(1.0, k * 2.5)
+			for y in 7:
+				for x in 7:
+					if rows[y][x] == "#": draw_rect(Rect2(o + Vector2(x, y) * px + Vector2(px, px) * 0.5, Vector2(px, px)), Color(INK, a * 0.6))
+			for y in 7:
+				for x in 7:
+					if rows[y][x] == "#": draw_rect(Rect2(o + Vector2(x, y) * px, Vector2(px, px)), Color(p.col, a))
 
 ## One half of a chopped veggie (game._halves): its idle picture clipped by the cut through its middle, a line of
 ## its juice along the cut, turning about the cut's middle and fading at the end.

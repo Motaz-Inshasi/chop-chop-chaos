@@ -37,6 +37,11 @@ static func activate(g, p) -> void:
 	for i in 16:
 		var a = i / 16.0 * TAU
 		g.add_part({"pos": p.pos + Vector2(0, -24), "vel": Vector2(cos(a) * 240, sin(a) * 170), "type": "star", "size": g.rng.randf_range(4, 7), "life": 0.5, "col": col, "drag": 4.0})
+	if p.skin != "":   # a legendary skin's cast: its own colours and shapes, twice the show
+		col = D.skin_col(p, col)
+		g.add_part({"pos": p.pos, "type": "wave", "size": 300.0, "life": 0.7, "col": col})
+		g.skin_burst(p.skin, p.pos + Vector2(0, -24), 30, 320.0, true)
+		g.flash_light(p.pos, col, 1.4, 2.0); g.add_shake(6)
 	match p.ch:
 		"gusto":
 			p.ult_kind = "pan"; p.ult_t = 0.55; p.ult_dur = 0.55; p.pan_done = false; g.sfx("jump")
@@ -84,6 +89,7 @@ static func glaze_all(g, p) -> void:
 	for e in g.enemies:
 		if e.dead or e.state == "spawn": continue
 		e.stun_t = maxf(e.stun_t, D.GLAZE_T); e.glaze_t = D.GLAZE_T
+		if p.skin != "": g.skin_burst(p.skin, e.pos + Vector2(0, -e.r), 4, 120.0, true)
 		for i in 4: g.puff(e.pos + Vector2(g.rng.randf_range(-e.r, e.r), -g.rng.randf_range(0, e.r * 2)), gc, 1.0)
 	if g.boss != null and not g.boss.dead: g.boss.glaze_t = D.GLAZE_T
 
@@ -94,6 +100,9 @@ static func update(g, p, dt: float) -> void:
 		if p.ult_kind == "pan" and not p.pan_done and p.ult_t <= 0.2:
 			p.pan_done = true; pan_slam(g, p)
 		if p.ult_kind == "cleavers": _cleaver_tick(g, p, dt)
+		if p.skin != "" and g.rng.randf() < dt * 16:
+			if p.ult_kind == "cleavers": g.skin_burst(p.skin, cleaver_pos(g, p, g.rng.randi() % 4), 1, 60.0, true)
+			else: g.skin_burst(p.skin, p.pos + Vector2.from_angle(g.rng.randf() * TAU) * Vector2(40, 22) + Vector2(0, -22), 1, 70.0, true)
 		if p.ult_kind == "sugar" and g.rng.randf() < dt * 30:
 			g.add_part({"pos": p.pos + Vector2(g.rng.randf_range(-16, 16), -g.rng.randf_range(5, 50)), "vel": Vector2(g.rng.randf_range(-40, 40), g.rng.randf_range(-80, -20)), "type": "star", "size": g.rng.randf_range(3, 6), "life": 0.6, "col": Color(D.SKINS.get(p.skin, {}).get("dust", D.SPRINKLES).pick_random()), "drag": 2.0})
 		if p.ult_t <= 0:
@@ -120,6 +129,11 @@ static func pan_slam(g, p) -> void:
 		var s = g.rng.randf_range(150, 420)
 		g.add_part({"pos": c, "vel": Vector2(cos(a) * s, sin(a) * s * 0.5), "type": "puff", "size": g.rng.randf_range(8, 15), "life": g.rng.randf_range(0.4, 0.8), "col": Color(g.theme.dust), "drag": 4.0})
 	g.add_part({"pos": c + Vector2(0, -20), "type": "flare", "size": 110.0, "life": 0.3, "col": D.skin_col(p, Color("#fff1b0"))})
+	if p.skin != "":
+		var fx: Array = D.SKIN_FX.get(p.skin, ["star", ["#ffffff"]])
+		for i in 28:
+			var a = i / 28.0 * TAU
+			g.add_part({"pos": c, "vel": Vector2(cos(a) * 520, sin(a) * 300), "type": "icon", "size": 6.0, "life": 0.7, "col": Color(fx[1][i % fx[1].size()]), "drag": 2.2, "p2": Vector2(FxView.ICON_ORDER.find(fx[0]), 0)})
 	g.splat(c + Vector2(0, 4), 60, Color(0.16, 0.08, 0.12, 0.3))
 	g.flash_light(c, D.skin_col(p, Color(1, 0.9, 0.6)), 1.2, 1.6)   # a local light, not a whole-screen wash
 	g.sfx("bigslam"); g.add_shake(18); g.hitstop = 0.08
@@ -155,7 +169,8 @@ static func omakase_tick(g, p, dt: float) -> void:
 	s.t += dt
 	p.iframes = maxf(p.iframes, 0.3); p.moving = true; p.walk_t += dt
 	var fc: Color = D.skin_col(p, Color("#9fc0ff"))   # Kitsune Yuki dances in blue foxfire
-	g.add_part({"pos": p.pos, "type": "ghost", "life": 0.3, "size": 1.0, "col": fc})
+	g.add_part({"pos": p.pos, "type": "ghost", "life": 0.45 if p.skin != "" else 0.3, "size": 1.0, "col": fc})
+	if p.skin != "": g.skin_burst(p.skin, p.pos + Vector2(0, -22), 1, 50.0, true)
 	if not s.back:
 		var tg = s.targets[s.i] if s.i < s.targets.size() else null
 		while tg != null and not _target_ok(g, tg):
@@ -177,6 +192,9 @@ static func omakase_tick(g, p, dt: float) -> void:
 			else: g.damage_enemy(tg, 9 * p.dmg_mul, dest - s.from, false, p)
 			g.add_part({"pos": tpos + Vector2(0, -tr), "type": "slash", "size": tr * 3.4, "life": 0.25, "rot": g.rng.randf_range(-0.8, 0.8), "col": Color.WHITE if p.skin == "" else fc})
 			if p.skin != "":
+				g.add_part({"pos": tpos + Vector2(0, -tr), "type": "slash", "size": tr * 4.2, "life": 0.3, "rot": g.rng.randf_range(0.8, 2.3), "col": Color.WHITE})
+				g.skin_burst(p.skin, tpos + Vector2(0, -tr), 10, 220.0, true)
+				g.flash_light(tpos, fc, 0.6, 0.9)
 				for j in 5: g.add_part({"pos": tpos + Vector2(g.rng.randf_range(-tr, tr), -g.rng.randf_range(0, tr * 2)), "vel": Vector2(0, -g.rng.randf_range(30, 90)), "type": "star", "size": g.rng.randf_range(4, 7), "life": 0.5, "col": fc, "drag": 2.0})
 			g.sfx("slice"); g.add_shake(4); g.hitstop = maxf(g.hitstop, 0.03)
 			s.i += 1; s.t = 0.0; s.from = p.pos
@@ -187,6 +205,7 @@ static func omakase_tick(g, p, dt: float) -> void:
 		if k >= 1:
 			p.ult_seq = null; p.moving = false; p.iframes = maxf(p.iframes, 0.5); p.warp += 1; p.remote_t = 0.0   # a guest picks up from here
 			g.add_part({"pos": p.pos, "type": "wave", "size": 120.0, "life": 0.35, "col": D.skin_col(p, Color("#3a6ad6"))})
+			if p.skin != "": g.skin_burst(p.skin, p.pos + Vector2(0, -24), 24, 280.0, true)
 
 ## Nonna's pot: fires homing meatballs at the nearest veggie.
 ## Dr. Fizz's Liquid Nitrogen: every veggie in the room freezes solid (D.NITRO_T), enemy shots shatter, and a
@@ -198,6 +217,7 @@ static func freeze_all(g, p) -> void:
 	for e in g.enemies:
 		if e.dead or e.state == "spawn": continue
 		e.stun_t = maxf(e.stun_t, D.NITRO_T); e.frost_t = D.NITRO_T
+		if p.skin != "": g.skin_burst(p.skin, e.pos + Vector2(0, -e.r), 4, 120.0, true)
 		for i in 3: g.puff(e.pos + Vector2(g.rng.randf_range(-e.r, e.r), -g.rng.randf_range(0, e.r * 2)), ic, 1.0)
 	for b in g.ebul: g.puff(b.pos, ic, 0.7)
 	g.ebul.clear()
@@ -254,10 +274,14 @@ static func _tornado_tick(g, tt: Dictionary, dt: float) -> void:
 			if e.dead or e.state == "spawn" or e.pos.distance_to(tt.pos) > 74: continue
 			g.damage_enemy(e, 1.3 * o.dmg_mul, Vector2.ZERO, false, o)
 			e.burn_t = maxf(e.burn_t, 1.5); e.burn_dps = maxf(e.burn_dps, 1.0 * o.dmg_mul)
+			if tt.get("skin", "") != "" and g.rng.randf() < 0.5:
+				var sc: Color = Color(D.SKINS[tt.skin].col)
+				g.add_part({"pos": e.pos + Vector2(0, -60), "type": "slash", "size": 130.0, "life": 0.18, "rot": PI / 2 + g.rng.randf_range(-0.2, 0.2), "col": Color.WHITE if D.SKINS[tt.skin].get("bolts", false) else sc})
+				g.skin_burst(tt.skin, e.pos + Vector2(0, -e.r), 3, 140.0, true)
 		if g.boss_hittable() and g.boss.pos.distance_to(tt.pos) < 74 + g.boss.r: Bosses.damage(g, 1.3 * o.dmg_mul, false, false, o)
 	if g.rng.randf() < dt * 24:
 		var a = g.rng.randf() * TAU
-		g.add_part({"pos": tt.pos + Vector2(cos(a) * 40, -g.rng.randf_range(10, 90)), "vel": Vector2(-sin(a) * 160, g.rng.randf_range(-120, -40)), "type": "ember", "size": g.rng.randf_range(2, 4), "life": 0.5, "col": Color("#ff8a2a"), "drag": 1.0})
+		g.add_part({"pos": tt.pos + Vector2(cos(a) * 40, -g.rng.randf_range(10, 90)), "vel": Vector2(-sin(a) * 160, g.rng.randf_range(-120, -40)), "type": "ember", "size": g.rng.randf_range(2, 4), "life": 0.5, "col": Color(D.SKINS[tt.skin].funnel[1]) if D.SKINS.has(tt.get("skin", "")) and D.SKINS[tt.skin].has("funnel") else Color("#ff8a2a"), "drag": 1.0})
 
 ## A planted Salt Shaker: a little fan of salt at the nearest veggie in range.
 static func _shaker_tick(g, tt: Dictionary) -> void:
@@ -310,6 +334,13 @@ static func update_turrets(g, dt: float) -> void:
 			for k in 8: g.puff(tt.pos + Vector2(g.rng.randf_range(-20, 20), -10 + g.rng.randf_range(-10, 10)), Color.WHITE, 1.0)
 			g.turrets.remove_at(i)
 			continue
+		if tt.get("skin", "") != "" and g.rng.randf() < dt * (30.0 if tt.get("kind", "") == "tornado" else 8.0):
+			var h = g.rng.randf()
+			var a = g.rng.randf() * TAU
+			var up: bool = tt.get("kind", "") == "tornado"
+			var at: Vector2 = tt.pos + (Vector2(cos(a) * (16 + h * 60), -12 - h * 150) if up else Vector2(cos(a) * 26, sin(a) * 12 - 16))
+			var fx: Array = D.SKIN_FX.get(tt.skin, ["star", ["#ffffff"]])
+			g.add_part({"pos": at, "vel": Vector2(-sin(a) * 200, -60) if up else Vector2(0, -50), "type": "icon", "size": 6.0, "life": 0.6, "col": Color(fx[1].pick_random()), "drag": 1.5, "p2": Vector2(FxView.ICON_ORDER.find(fx[0]), 0)})
 		if tt.get("kind", "") == "helper":
 			_helper_tick(g, tt, dt)
 			continue

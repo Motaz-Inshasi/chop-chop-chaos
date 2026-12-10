@@ -424,6 +424,7 @@ func _draw_tornado(tt: Dictionary) -> void:
 	var sk: Dictionary = D.SKINS.get(tt.get("skin", ""), {})   # Storm Mei's twister is blue and crackles with lightning
 	var fn: Array = sk.get("funnel", ["#ff6a2a", "#ffd25a"])
 	var c0 = Color(fn[0]); var c1 = Color(fn[1])
+	var big: float = 1.35 if not sk.is_empty() else 1.0
 	draw_set_transform(p, 0, Vector2(1, 0.34))
 	Px.arc(self, Vector2.ZERO, D.TORNADO_R, 0, TAU, 56, Color(c0, 0.22 * fade), 3)
 	Px.circle(self, Vector2.ZERO, 74, Color(c0, 0.12 * fade))
@@ -431,21 +432,22 @@ func _draw_tornado(tt: Dictionary) -> void:
 	ellipse(p + Vector2(0, -4), 32, 9, Color("#2a2a33", fade)); ellipse_ring(p + Vector2(0, -4), 32, 9, Color(INK, fade), 3)
 	for i in 8:
 		var k = i / 7.0
-		var rx = 14.0 + k * 50.0
+		var rx = (14.0 + k * 50.0) * big
 		var a0 = t * (8.0 + i * 0.7) + i * 1.3
-		draw_set_transform(p + Vector2(sin(t * 3.0 + i) * 7.0 * k, -12.0 - k * 118.0), 0, Vector2(1, 0.3))
+		draw_set_transform(p + Vector2(sin(t * 3.0 + i) * 7.0 * k, -12.0 - k * 118.0 * big), 0, Vector2(1, 0.3))
 		var col = c0.lerp(c1, k)
-		Px.arc(self, Vector2.ZERO, rx, a0, a0 + PI * 1.25, 18, Color(col, 0.85 * fade), 7.0)
+		Px.arc(self, Vector2.ZERO, rx, a0, a0 + PI * 1.25, 18, Color(col, 0.85 * fade), 7.0 * big)
 		Px.arc(self, Vector2.ZERO, rx, a0 + PI * 1.1, a0 + PI * 1.75, 10, Color(1, 0.95, 0.8, 0.6 * fade), 3.0)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	if sk.get("bolts", false):   # two jagged bolts flicker down the funnel
-		for j in 2:
+		for j in 4:
 			if int(t * 14.0 + j * 5) % 3 == 0: continue
 			var pts = PackedVector2Array()
-			for s in 6:
-				pts.append(p + Vector2(sin(t * 37.0 + j * 2.1 + s * 1.7) * (10 + s * 6), -128 + s * 23))
-			draw_polyline(pts, Color(1, 0.95, 0.5, fade), 3.0)
-			draw_polyline(pts, Color(1, 1, 1, fade), 1.0)
+			for s in 7:
+				pts.append(p + Vector2(sin(t * 37.0 + j * 2.1 + s * 1.7) * (12 + s * 9), -170 + s * 28))
+			draw_polyline(pts, Color(c0, 0.7 * fade), 9.0)
+			draw_polyline(pts, Color(1, 0.95, 0.6, fade), 4.0)
+			draw_polyline(pts, Color(1, 1, 1, fade), 2.0)
 
 ## A challenge room's service bell on a pedestal: it hops while ready, shakes during the try, then goes gold or grey.
 func _draw_challenge(ch: Dictionary) -> void:
@@ -854,6 +856,18 @@ func _rig(key: String) -> Dictionary:
 		rigs[key] = {}
 	return rigs[key]
 
+## A legendary skin's 7x7 signature shape (FxView.ICONS), drawn small with an ink shadow.
+func _icon(c: Vector2, shape: String, col: Color) -> void:
+	var rows: Array = FxView.ICONS.get(shape, FxView.ICONS.star)
+	var px: float = Px.PX
+	var o: Vector2 = Px.snap(c) - Vector2(3.5, 3.5) * px
+	for y in 7:
+		for x in 7:
+			if rows[y][x] == "#": draw_rect(Rect2(o + Vector2(x, y) * px + Vector2(px, px) * 0.5, Vector2(px, px)), Color(INK, col.a * 0.6))
+	for y in 7:
+		for x in 7:
+			if rows[y][x] == "#": draw_rect(Rect2(o + Vector2(x, y) * px, Vector2(px, px)), col)
+
 func _star(c: Vector2, r: float, col: Color) -> void:
 	var pts = PackedVector2Array()
 	for i in 8:
@@ -1021,7 +1035,21 @@ func _draw_weapon(p, bob: float, mod: Color) -> void:
 		_draw_evolving(p, bob)
 		return
 	if not w.has("melee"): a -= minf(p.recoil, 10.0) * 0.03 * (1.0 if cos(p.aim) >= 0 else -1.0)   # the muzzle jumps up on each shot
-	Art.draw(self, game.wkey(p, p.weapons[p.wi]), o, 0, false, a, Vector2(1, -1 if cos(p.aim) < 0 else 1), mod)
+	var wsc = Vector2(1, -1 if cos(p.aim) < 0 else 1)
+	var themed: bool = p.skin != "" and p.weapons[p.wi] == D.CHARS[p.ch].weapon
+	if themed:   # a legendary skin's own weapon: a glowing outline in its colour
+		var gc: Color = D.skin_col(p, Color.WHITE)
+		var ga: float = (0.3 + 0.12 * sin(game.t * 5.0)) * mod.a
+		for i in 4: Px.circle(self, o + Vector2.from_angle(a) * (4 + i * 9), 13 - i, Color(gc, ga))
+	Art.draw(self, game.wkey(p, p.weapons[p.wi]), o, 0, false, a, wsc, mod)
+	if themed:
+		var fx: Array = D.SKIN_FX.get(p.skin, [])
+		if not fx.is_empty():
+			for i in 2:
+				var f = fmod(game.t * 0.8 + i * 0.5, 1.0)
+				var q: Vector2 = o + Vector2.from_angle(a) * (8 + 18 * i) + Vector2(0, -6 - 14 * f)
+				var c: Color = Color(fx[1][i % fx[1].size()], sin(f * PI) * mod.a)
+				_icon(q, fx[0], c)
 	if p.muzzle_t > 0 and not w.has("melee"):   # a flash at the muzzle in the shot's colour
 		var fk: float = clampf(p.muzzle_t / 0.06, 0.0, 1.0)
 		var m: Vector2 = o + Vector2.from_angle(a) * Puppet.MUZZLE

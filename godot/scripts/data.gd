@@ -999,6 +999,53 @@ const SKINS = {
 		"ult_desc": "Stops time for every veggie in the room for 4 seconds, wipes out their shots, and slows a boss to half speed."},
 }
 
+const TRY_T = 20.0   # seconds a legendary skin can be tried on from the Wardrobe (main.try_skin)
+
+## Each legendary skin's signature (user: a legendary skin must look legendary, not just recoloured): a particle shape
+## (fx_view.ICONS) and its colours, thrown by its ult, its dashes, its kills and its entrance (game.skin_burst).
+const SKIN_FX = {
+	"gusto_knight": ["spark", ["#7ec8ff", "#ffffff", "#ffd23d"]],
+	"brutus_viking": ["flame", ["#ff9a2e", "#ffd23d", "#c8f4ff"]],
+	"nonna_witch": ["bubble", ["#7cf05a", "#c86aff", "#e8ffd0"]],
+	"rosa_fairy": ["spark", ["#8ad8f0", "#fff6b0", "#ffc8f0"]],
+	"yuki_kitsune": ["flame", ["#7ad8ff", "#c8f4ff", "#3a6aff"]],
+	"coco_pirate": ["coin", ["#ffc23d", "#fff3a0", "#c89a2a"]],
+	"mei_storm": ["bolt", ["#5a8aff", "#c8f0ff", "#ffffff"]],
+	"pip_robot": ["gear", ["#7af0ff", "#c8d0d8", "#ffd23d"]],
+	"tex_phantom": ["ghost", ["#5cffb0", "#e8fff4", "#2a8a6a"]],
+	"fizz_cosmo": ["star", ["#b48aff", "#ffffff", "#7ad8ff"]],
+	"gusto_samurai": ["petal", ["#ff6a7a", "#ffc0d0", "#ffffff"]],
+	"brutus_gladiator": ["leaf", ["#ffb03a", "#ffe27a", "#c8862a"]],
+	"nonna_queen": ["crown", ["#ffd23d", "#ff8ad8", "#ffffff"]],
+	"rosa_mermaid": ["bubble", ["#4ae0d0", "#9af0ff", "#ffffff"]],
+	"yuki_ninja": ["shuriken", ["#b06aff", "#e0c8ff", "#3a2058"]],
+	"coco_medusa": ["diamond", ["#b8c0b0", "#e8f0e0", "#7f8a7a"]],
+	"mei_sakura": ["petal", ["#ff8ac8", "#ffe0f0", "#ff5a9a"]],
+	"pip_dino": ["leaf", ["#7ae05a", "#c8f08a", "#3f8a3a"]],
+	"tex_inferno": ["flame", ["#ff7a2a", "#ffd23d", "#ff3a2a"]],
+	"fizz_magma": ["drop", ["#ff6a2a", "#ffb03a", "#8a2a1a"]],
+	"gusto_pharaoh": ["sun", ["#ffd65a", "#fff3a0", "#3a8ad8"]],
+	"brutus_caveman": ["bone", ["#f4ecd8", "#c8b890", "#ffffff"]],
+	"nonna_claus": ["snow", ["#ffffff", "#ff5a5a", "#3fa34d"]],
+	"rosa_angel": ["feather", ["#ffffff", "#ffe88a", "#fff6b0"]],
+	"yuki_snow": ["snow", ["#d8f4ff", "#ffffff", "#7ad8ff"]],
+	"coco_candy": ["candy", ["#ff8ad8", "#ffffff", "#7ad8ff"]],
+	"mei_sand": ["sand", ["#e8b060", "#fff0c0", "#c8904a"]],
+	"pip_penguin": ["snow", ["#8ad8ff", "#ffffff", "#ffd23d"]],
+	"tex_space": ["star", ["#b06aff", "#ffd23d", "#ffffff"]],
+	"fizz_toxic": ["drop", ["#8aff5a", "#d8ffa0", "#3a8a2a"]],
+	"gusto_wizard": ["moon", ["#b06aff", "#ffd23d", "#7ad8ff"]],
+	"brutus_mecha": ["gear", ["#7af0ff", "#ff5a5a", "#c8d0d8"]],
+	"nonna_harvest": ["leaf", ["#ff9a2e", "#ffd23d", "#c85a2a"]],
+	"rosa_popstar": ["note", ["#ff5ad8", "#ffd23d", "#7ad8ff"]],
+	"yuki_dragon": ["flame", ["#ff6a3a", "#ffd23d", "#ff3a2a"]],
+	"coco_jelly": ["bubble", ["#c86aff", "#ff8ad8", "#ffffff"]],
+	"mei_cosmic": ["star", ["#8a5aff", "#ffffff", "#ff8ad8"]],
+	"pip_wizard": ["spark", ["#5ad88a", "#ffd23d", "#ffffff"]],
+	"tex_frost": ["snow", ["#c8f0ff", "#ffffff", "#5a8aff"]],
+	"fizz_clock": ["gear", ["#ffd65a", "#fff3a0", "#8a6a20"]],
+}
+
 static func skin_art(p, key: String) -> String:
 	return skin_key(p.skin, key)
 

@@ -877,7 +877,7 @@ func show_wardrobe(coop_role = "") -> void:
 	var sc = _scroller(v, get_viewport().get_visible_rect().size.y - 190)   # four skins and the outfits: more than one screen
 	var inner = VBoxContainer.new(); inner.add_theme_constant_override("separation", 10); sc.add_child(inner)
 	if not own_skins.is_empty():   # legendary skins first, two to a row: the chef redrawn, its ult restyled
-		var sr = GridContainer.new(); sr.columns = 2; sr.add_theme_constant_override("h_separation", 8); sr.add_theme_constant_override("v_separation", 8)
+		var sr = GridContainer.new(); sr.columns = 1; sr.add_theme_constant_override("h_separation", 8); sr.add_theme_constant_override("v_separation", 8)
 		inner.add_child(sr)
 		for id in own_skins:
 			var sd: Dictionary = D.SKINS[id]
@@ -886,17 +886,23 @@ func show_wardrobe(coop_role = "") -> void:
 			var sb = Art.box(); sb.bg_color = Color(0.2, 0.12, 0.04, 0.92); sb.set_corner_radius_all(6); sb.set_border_width_all(3)
 			sb.content_margin_left = 6; sb.content_margin_right = 12; sb.content_margin_top = 4; sb.content_margin_bottom = 6
 			card.add_theme_stylebox_override("panel", sb); sr.add_child(card)
-			var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 8); card.add_child(h)
-			h.add_child(_legend_pic(sel, id, Vector2(92, 104), 1.3))
+			var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 34); card.add_child(h)
+			h.add_child(_legend_pic(sel, id, Vector2(170, 170), 2.4))
 			_legend_frame(card, sb, Color(sd.col))
-			var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 2); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.custom_minimum_size.x = 260; h.add_child(c)
+			var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 3); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.custom_minimum_size.x = 410; h.add_child(c)
 			c.add_child(label("★ LEGENDARY SKIN ★" if worn != id else "★ WEARING ★", 11, Color("#ffd23d"), 3))
 			c.add_child(label(sd.name, 18, CREAM, 4))
 			c.add_child(label(sd.title, 11, Color(CREAM, 0.7), 3))
-			c.add_child(label("ULT: " + sd.ult, 12, Color(sd.col), 3))
+			c.add_child(label("ULT: " + sd.ult, 14, Color(sd.col).lightened(0.2), 3))
+			var ud = label(sd.ult_desc, 11, Color(CREAM, 0.85), 3); ud.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ud.custom_minimum_size.x = 400; c.add_child(ud)
+			c.add_child(label("+ weapon glow, dash, kills, entrance", 10, Color("#ffd23d"), 3))
+			var row = HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 10); c.add_child(row)
+			if not owned and coop_role == "":
+				var tb = button("Try %ds" % int(D.TRY_T), Color(sd.col).lightened(0.3), 16, INK); row.add_child(tb)
+				tb.pressed.connect(main.try_skin.bind(id))
 			var b = button("Take off" if worn == id else ("Wear" if owned else ("Use ticket" if Meta.skin_tickets > 0 else "★ %d" % sd.cost)), MUSTARD if worn == id else (MINT if owned else CREAM), 16, INK)
 			b.disabled = not owned and Meta.skin_tickets <= 0 and Meta.stars < sd.cost
-			b.pressed.connect(_pick_skin.bind("" if worn == id else id, coop_role)); c.add_child(b)
+			b.pressed.connect(_pick_skin.bind("" if worn == id else id, coop_role)); row.add_child(b)
 			if focus_b == null and not b.disabled: focus_b = b
 	if worn != "": inner.add_child(label("Outfits show again when the skin is off.", 12, Color(CREAM, 0.7), 3))
 	var r = HBoxContainer.new(); r.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_theme_constant_override("separation", 10); inner.add_child(r)
