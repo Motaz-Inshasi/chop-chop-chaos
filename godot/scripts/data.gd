@@ -286,13 +286,13 @@ const CRAFT_FINDS = [1, 2, 3, 4, 5, 6, 99]   # runs a weapon must be found in be
 ## hours after the first run; star packs that give more per dollar the bigger they are, the middle one marked popular;
 ## cosmetics at $2.99; the Phoenix Heart down from $9.99 (too much for one thing).
 const STORE = {
-	"starter_pack": {"name": "Starter Pack", "price": "$1.99", "desc": "500 stars, a Legendary Skin Ticket and a Design Card. Once only, for 48 hours.", "icon": "chest_treasure", "give": {"stars": 500, "tickets": 1, "cards": 1}, "once": true, "tag": "WORTH $6", "offer": true},
-	"stars_s": {"name": "Pocket of Stars", "price": "$0.99", "desc": "300 stars for chefs, upgrades and skins.", "icon": "slot_star", "give": {"stars": 300}},
-	"stars_m": {"name": "Bag of Stars", "price": "$4.99", "desc": "1,800 stars: 20% more per dollar.", "icon": "chest_room", "give": {"stars": 1800}, "tag": "MOST POPULAR"},
-	"stars_l": {"name": "Chest of Stars", "price": "$9.99", "desc": "4,200 stars: 40% more per dollar.", "icon": "chest_boss", "give": {"stars": 4200}, "tag": "BEST VALUE"},
-	"skin_ticket": {"name": "Legendary Skin Ticket", "price": "$2.99", "desc": "Take any legendary skin in the Wardrobe for free.", "icon": "station_wardrobe", "give": {"tickets": 1}},
-	"design_card": {"name": "Design Card", "price": "$0.99", "desc": "Unlocks one weapon at the Workbench for good, even one you've never found. Then build it for stars whenever you like.", "icon": "station_bench", "give": {"cards": 1}},
-	"phoenix_heart": {"name": "Phoenix Heart", "price": "$4.99", "desc": "Forever: once every run, when you fall you rise again with full hearts.", "icon": "perk_second", "give": {"phoenix": true}, "once": true},
+	"starter_pack": {"short": "500 ★ + Skin Ticket + Design Card", "name": "Starter Pack", "price": "$1.99", "desc": "500 stars, a Legendary Skin Ticket and a Design Card. Once only, for 48 hours.", "icon": "chest_treasure", "give": {"stars": 500, "tickets": 1, "cards": 1}, "once": true, "tag": "WORTH $6", "offer": true},
+	"stars_s": {"short": "300 ★", "name": "Pocket of Stars", "price": "$0.99", "desc": "300 stars for chefs, upgrades and skins.", "icon": "slot_star", "give": {"stars": 300}},
+	"stars_m": {"short": "1,800 ★", "name": "Bag of Stars", "price": "$4.99", "desc": "1,800 stars: 20% more per dollar.", "icon": "chest_room", "give": {"stars": 1800}, "tag": "MOST POPULAR"},
+	"stars_l": {"short": "4,200 ★", "name": "Chest of Stars", "price": "$9.99", "desc": "4,200 stars: 40% more per dollar.", "icon": "chest_boss", "give": {"stars": 4200}, "tag": "BEST VALUE"},
+	"skin_ticket": {"short": "Any legendary skin, free", "name": "Legendary Skin Ticket", "price": "$2.99", "desc": "Take any legendary skin in the Wardrobe for free.", "icon": "station_wardrobe", "give": {"tickets": 1}},
+	"design_card": {"short": "Unlock any weapon for good", "name": "Design Card", "price": "$0.99", "desc": "Unlocks one weapon at the Workbench for good, even one you've never found. Then build it for stars whenever you like.", "icon": "station_bench", "give": {"cards": 1}},
+	"phoenix_heart": {"short": "Revive once every run, forever", "name": "Phoenix Heart", "price": "$4.99", "desc": "Forever: once every run, when you fall you rise again with full hearts.", "icon": "perk_second", "give": {"phoenix": true}, "once": true},
 }
 const STARTER_HOURS = 48
 

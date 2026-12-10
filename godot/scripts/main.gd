@@ -5591,6 +5591,9 @@ func _test_hook(args: Array) -> void:
 		menu.show_store()
 		await _wait(0.4)
 		_grab().save_png(out + "/store_all.png")
+		for sc in menu.find_children("*", "ScrollContainer", true, false): sc.scroll_vertical = 9999
+		await _wait(0.3)
+		_grab().save_png(out + "/store_bottom.png")
 		menu.show_offer()
 		await _wait(0.8)
 		_grab().save_png(out + "/store_offer.png")
