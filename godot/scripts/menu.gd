@@ -1666,12 +1666,23 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 	v.custom_minimum_size.x = 760   # room for the stats and reward lines on one line each
 	var st: Dictionary = reward.get("story", {})
 	var won_story = not st.is_empty() and st.n >= st.need
-	var title = "Dinner is served!" if win else "You got cooked!"
+	var title = "KITCHENS SAVED!" if win else "You got cooked!"
 	if not st.is_empty(): title = "Mission complete!" if won_story else "Mission failed!"
 	v.add_child(label(title, 42, MUSTARD if win or won_story else TOMATO, 10))
 	if not st.is_empty(): v.add_child(label("%s  ·  %d/%d" % [D.STORIES[st.ch].text % st.need, st.n, st.need], 17, Color(D.CHARS[st.ch].col).lightened(0.45), 5))
 	elif not win: v.add_child(label(D.QUIPS_LOSE.pick_random(), 15, CREAM, 4))
-	elif stats.get("bosses", 0) >= D.BOSS_DEF.size():   # the whole run beaten: the story's end
+	else:   # the whole run beaten (user: finishing should feel like an achievement)
+		var n = int(reward.get("wins", 0))
+		var badge = "FIRST WIN!" if n == 1 else ("NEW FASTEST WIN!" if reward.get("record", false) else ("WIN #%d" % n if n > 1 else ""))
+		if badge != "":
+			var cb = CenterContainer.new(); cb.add_child(_band("  " + badge + "  ", TOMATO)); v.add_child(cb)
+		var row = HBoxContainer.new(); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.add_theme_constant_override("separation", 18)
+		for k in stats.get("beat", []):   # the bosses you beat, side by side like trophies
+			var bx = VBoxContainer.new(); bx.add_child(_guide_pic("boss:" + k, Vector2(130, 104), 0.62))
+			for bd in D.BOSS_DEF:
+				if bd.kind == k: bx.add_child(label(bd.name, 13, Color(bd.color).lightened(0.25), 3))
+			row.add_child(bx)
+		if row.get_child_count() > 0: v.add_child(row)
 		var le = label(D.LORE_END, 15, Color("#c8b8ff"), 4); le.custom_minimum_size.x = 720; v.add_child(le)
 	var stl = label("Floor %s  ·  %d veggies  ·  combo x%d  ·  %d bosses  ·  %d:%02d" % [D.floor_name(int(stats.get("floor", 1))), stats.kills, int(stats.get("combo", 0)), stats.bosses, int(stats.time) / 60, int(stats.time) % 60], 16, CREAM, 5)
 	stl.custom_minimum_size.x = 860; v.add_child(stl)

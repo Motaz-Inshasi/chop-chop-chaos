@@ -278,8 +278,8 @@ var rng = RandomNumberGenerator.new()
 var guest = false
 var rooms: Array = []
 var fi = 0         # kitchen slot 0-4: how far into the run, so how hard
-var areas = [0, 1, 2, 3, 4]   # the area each slot got this run (D.SLOT_AREAS): its theme, veggie pool and boss
-var same_areas = false   # tests: always the first five
+var areas = D.FIRST_AREAS.duplicate()   # the area each kitchen got this run (D.SLOT_AREAS): its theme, veggie pool and boss
+var same_areas = false   # tests: always the old five kitchens in order (fi 0-4)
 
 func area() -> int:
 	return areas[mini(fi, areas.size() - 1)]
@@ -393,7 +393,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	cards = false; arena = {}
 	fi = 0; floor_n = 0; story = {}
 	if daily_seed != 0: rng.seed = daily_seed
-	areas = [0, 1, 2, 3, 4]   # a first run (the tutorial) gets the old kitchens; a daily's come from its seed
+	areas = [0, 1, 2, 3, 4] if same_areas else D.FIRST_AREAS.duplicate()   # a first run (the tutorial) gets the old kitchens; a daily's come from its seed
 	if not same_areas and Meta.tutorial_done: areas = D.SLOT_AREAS.map(func(sl): return sl[rng.randi_range(0, sl.size() - 1)])
 	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}, "combo": 0, "spice": spice, "perks": {},
 		"pacts": 0, "jackpots": 0, "secrets": 0, "maxed": 0, "clean": 0, "coop": 1 if chars.size() > 1 else 0}
@@ -427,7 +427,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	if not saved.is_empty():
 		opened = int(saved.get("opened", 99))
 		stats = saved.stats
-		areas = saved.get("areas", [0, 1, 2, 3, 4])   # runs saved before the areas: the old kitchens
+		areas = saved.get("areas", D.FIRST_AREAS)   # runs saved before the areas: the old kitchens
 		spice = int(stats.get("spice", 0))
 		for k in RUN_FIELDS: me.set(k, saved.get(k, me.get(k)))
 		me.weapons = me.weapons.filter(func(w): return D.WEAPONS.has(w))   # an update may have renamed a weapon
@@ -878,6 +878,9 @@ func _process(delta: float) -> void:
 		return
 	if state != "play":
 		_fx_step(dt)
+		if banner:   # the win banner over the fireworks
+			banner.t += dt
+			if banner.t > banner.dur: banner = null
 		return
 	if hitstop > 0: hitstop -= dt; dt *= 0.2
 	if cine and cine.kind == "death" and cine.t < 1.9: dt *= 0.6
@@ -1902,13 +1905,28 @@ func game_over() -> void:
 	if Lan.role == "host": Lan.send(["end", false, stats])
 	get_tree().create_timer(1.2).timeout.connect(_emit_end.bind(false))
 
-func victory() -> void:
+## run: the whole run won (the banner and fireworks); a chef's story mission ends quicker.
+func victory(run = true) -> void:
 	if state != "play": return
 	state = "win"; Snd.stop(); Snd.jingle("win"); buzz_all(200)
 	if not guest and Lan.role == "": Meta.clear_run()
 	for i in 40: add_part({"pos": me.pos + Vector2(rng.randf_range(-120, 120), -rng.randf_range(40, 160)), "vel": Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 20)), "type": "star", "size": rng.randf_range(5, 9), "life": rng.randf_range(0.8, 1.6), "col": [Color("#ffdf5a"), Color("#ef4b3f"), Color("#8fdcc8"), Color.WHITE].pick_random()})
 	if Lan.role == "host": Lan.send(["end", true, stats])
-	get_tree().create_timer(1.4).timeout.connect(_emit_end.bind(true))
+	if not run:
+		get_tree().create_timer(1.4).timeout.connect(_emit_end.bind(true))
+		return
+	banner = {"title": "KITCHENS SAVED!", "sub": "Dinner is served!", "t": 0.0, "dur": 3.6, "col": Color("#ffdf5a")}   # user: winning should feel like it
+	for i in 9: get_tree().create_timer(0.2 + i * 0.36).timeout.connect(_firework)
+	get_tree().create_timer(3.8).timeout.connect(_emit_end.bind(true))
+
+func _firework() -> void:
+	var vs = get_viewport_rect().size / cam.zoom
+	var c = cam.position + Vector2(rng.randf_range(-0.38, 0.38) * vs.x, rng.randf_range(-0.36, 0.05) * vs.y)
+	var col: Color = [Color("#ffdf5a"), Color("#ef4b3f"), Color("#8fdcc8"), Color("#ff8ad8"), Color("#7fd0ff")].pick_random()
+	add_part({"pos": c, "type": "ring", "size": 90.0, "life": 0.4, "col": col})
+	for i in 22:
+		add_part({"pos": c, "vel": Vector2.from_angle(i * TAU / 22) * rng.randf_range(170, 270), "type": "star", "size": rng.randf_range(4, 7), "life": rng.randf_range(0.8, 1.3), "col": col, "drag": 2.2})
+	sfx("pop"); add_shake(3)
 
 func _emit_end(win: bool) -> void:
 	ended.emit(win)
@@ -2027,7 +2045,7 @@ func _do_interact(p: Player, a: Dictionary) -> void:
 	elif a.kind == "stove": open_stove(p)
 	elif a.kind == "hatch" and room.hatch and not room.hatch.used:
 		room.hatch.used = true
-		if perk_floor(): open_perks()   # a perk on the way out of every 2nd floor (7 in a whole run)
+		if perk_floor(): open_perks()   # a perk on the way out of every floor but a boss's (6 in a run)
 		else: next_floor()
 	elif a.kind == "station": station_opened.emit(a.id)
 	elif a.kind == "npc": chef_met.emit(a.id)
@@ -2205,7 +2223,7 @@ func equip_weapon(p: Player, id: String) -> void:
 
 ## A weapon of min_tier or better, more often rarer with bonus; Mythic only when asked for (boss and golden chests).
 func roll_weapon(min_tier: int, bonus = 0.0, avoid = [], mythic = false) -> String:
-	var row: Array = D.TIER_W[mini(fi, D.TIER_W.size() - 1)]
+	var row: Array = D.TIER_W[mini(fi * 2, D.TIER_W.size() - 1)]   # 3 kitchens step through the 5 rows (the last gets the best)
 	if mod == "lucky": bonus += 1.0
 	var wts = []
 	for i in row.size(): wts.append(0.0 if i < min_tier or (i >= 5 and not mythic) else row[i] * (1.0 + bonus * i))
@@ -2541,9 +2559,9 @@ func roll_perks(n: int) -> Array:
 				break
 	return out
 
-## Floors count 1..15 across the run; the hatch out of every D.PERK_EVERY-th one offers a perk (user: 7 a run, spread evenly).
+## The hatch out of every floor but a boss's offers a perk: 6 in a 9-floor run (there were 7 in 15 floors).
 func perk_floor() -> bool:
-	return (fi * D.FLOORS_PER_KITCHEN + floor_n + 1) % D.PERK_EVERY == 0
+	return not boss_floor()
 
 ## The hatch out of a perk floor: pick a perk (the host picks for a co-op team), then go down.
 func open_perks() -> void:
@@ -4830,7 +4848,7 @@ func story_add(key: String) -> void:
 	story.n += 1
 	if story.n < story.need: return
 	toast_for(me, "MISSION COMPLETE!", D.STORIES[story.ch].text % story.need, Color("#ffdf5a"), 2.0)
-	victory()
+	victory(false)
 
 ## Missions that count a veggie chopped in some state, or by some shot.
 func _story_kill(e: Enemy) -> void:

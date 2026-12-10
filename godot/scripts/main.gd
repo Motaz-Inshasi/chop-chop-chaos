@@ -988,17 +988,17 @@ func _test_hook(args: Array) -> void:
 		var g = game
 		var r3 = g.roll_perks(3)
 		if r3.size() != 3 or r3[0] == r3[1] or r3[1] == r3[2] or r3[0] == r3[2]: bad.append("roll %s" % [r3])
-		var perk_at = []   # 7 a run, every 2nd floor (the last boss ends the run, no hatch)
+		var perk_at = []   # 6 a run: every floor but a boss's (the last boss ends the run, no hatch)
 		for f in D.SLOT_AREAS.size() * D.FLOORS_PER_KITCHEN - 1:
 			g.fi = f / D.FLOORS_PER_KITCHEN; g.floor_n = f % D.FLOORS_PER_KITCHEN
 			if g.perk_floor(): perk_at.append(f + 1)
-		if perk_at != [2, 4, 6, 8, 10, 12, 14]: bad.append("perks after floors %s" % [perk_at])
-		g.start_floor(0, 0)
+		if perk_at != [1, 2, 4, 5, 7, 8]: bad.append("perks after floors %s" % [perk_at])
+		g.start_floor(0, 2)   # a boss's floor: no perk on the way out (its chest and dish instead)
 		await _wait(0.4)
 		g.room.hatch = {"x": g.me.pos.x, "y": g.me.pos.y, "t": 1.0, "used": false}
 		g.me.inp.use = true
 		await _wait(0.3)
-		if g.state == "perk": bad.append("a perk after floor 1")
+		if g.state == "perk": bad.append("a perk after a boss floor")
 		await _wait(1.5)
 		g.start_floor(0, 1)
 		await _wait(0.4)
@@ -1849,7 +1849,7 @@ func _test_hook(args: Array) -> void:
 		var st = g.stats
 		if st.pacts != 1 or st.jackpots != 1 or st.maxed != 1 or st.clean != 1: bad.append("counters pacts %d jackpots %d maxed %d clean %d" % [st.pacts, st.jackpots, st.maxed, st.clean])
 		g.state = "over"   # no more mid-run pops
-		var end = Meta.check_achievements(st.merged({"time": 900.0, "spice": 5}, true), true, true)
+		var end = Meta.check_achievements(st.merged({"time": 600.0, "spice": 5}, true), true, true)
 		var ids = end.map(func(a): return a.id)
 		for k in ["win", "rush", "spice3", "spice5", "pact", "jackpot", "maxed", "clean"]:
 			if not Meta.achs.has(k): bad.append("missing " + k)
@@ -2780,7 +2780,7 @@ func _test_hook(args: Array) -> void:
 		if g.parts.any(func(p): return p.type == "half"): bad.append("halves still there after 0.9 s")
 		print("SLICE bad=", bad)
 		get_tree().quit()
-	if "--areatest" in args:   # each run picks one of 3 areas per kitchen slot; the 10 new areas have everything they need
+	if "--areatest" in args:   # each run picks one of 5 areas for each of its 3 kitchens; the 10 new areas have everything they need
 		var out: String = args[args.find("--areatest") + 1]
 		var bad = []
 		var keep_run = FileAccess.get_file_as_bytes(Meta.RUN_PATH) if FileAccess.file_exists(Meta.RUN_PATH) else PackedByteArray()
@@ -2804,19 +2804,19 @@ func _test_hook(args: Array) -> void:
 			if not D.FLOOR_POOL.any(func(pl): return pl.has(ty)): bad.append(ty + " is in no area")
 		# the pick: every slot sees all 3 of its areas over 30 runs, and a run keeps its areas through a save
 		print("AREAT data ", Time.get_ticks_msec())
-		var got = [{}, {}, {}, {}, {}]
-		for i in 15:
+		var got = [{}, {}, {}]
+		for i in 20:
 			game.new_run(["gusto"], 0)
-			for f in 5:
+			for f in 3:
 				if not D.SLOT_AREAS[f].has(game.areas[f]): bad.append("slot %d got area %d" % [f, game.areas[f]])
 				got[f][game.areas[f]] = true
-		for f in 5:
-			if got[f].size() < 2: bad.append("slot %d only got %s" % [f, got[f].keys()])
+		for f in 3:
+			if got[f].size() < 3: bad.append("slot %d only got %s" % [f, got[f].keys()])
 		print("AREAT picks ", Time.get_ticks_msec())
 		var g = game
-		g.areas = [5, 7, 9, 11, 13]; g.start_floor(1, 0); g.autosave = true; g.save_run()
+		g.areas = [5, 9, 13]; g.start_floor(1, 0); g.autosave = true; g.save_run()
 		g.new_run(["gusto"], 0, false, [], {}, Meta.load_run())
-		if g.areas != [5, 7, 9, 11, 13] or g.theme.key != "market": bad.append("after a save: areas %s, theme %s" % [g.areas, g.theme.key])
+		if g.areas != [5, 9, 13] or g.theme.key != "pizza": bad.append("after a save: areas %s, theme %s" % [g.areas, g.theme.key])
 		var dd = {"seed": 4242}
 		g.new_run(["gusto"], 0, false, [], dd); var a1 = g.areas.duplicate()
 		g.new_run(["gusto"], 0, false, [], dd)
@@ -2857,8 +2857,13 @@ func _test_hook(args: Array) -> void:
 					await get_tree().process_frame
 					if g.state != "play": break
 				if g.state != "win": bad.append("beating %s left the game in %s" % [D.BOSS_DEF[a].kind, g.state])
+				await _wait(1.2)
+				if out != "": _grab().save_png(out + "/win_fireworks.png")
+				await _wait(3.5)   # the banner and fireworks, then the end screen
+				if out != "": _grab().save_png(out + "/win_screen.png")
+				if menu.screen != "end" or not menu.find_children("*", "Label", true, false).any(func(l): return l.text == "KITCHENS SAVED!"): bad.append("no win screen")
 				break
-			if D.slot_of(a) < 4:
+			if D.slot_of(a) < 2:
 				Bosses._kill(g)
 				while g.boss != null: await get_tree().process_frame
 			else: g.boss = null; g.cine = null   # (a last-slot boss would end the run here)
@@ -3077,7 +3082,7 @@ func _test_hook(args: Array) -> void:
 				if g.arena.wave == wave and (g.boss != null or not g.enemies.is_empty()): break
 			if g.arena.wave != wave: bad.append("wave %d never came (at %d)" % [wave, g.arena.wave]); break
 			var k = (wave - 1) / 4 % D.THEMES.size()
-			if g.fi != k: bad.append("wave %d is kitchen %d, wanted %d" % [wave, g.fi, k])
+			if g.area() != k: bad.append("wave %d is area %d, wanted %d" % [wave, g.area(), k])
 			if wave % 4 == 0:
 				if g.boss == null or g.boss.kind != D.BOSS_DEF[k].kind: bad.append("wave %d: no %s" % [wave, D.BOSS_DEF[k].kind]); continue
 				kinds.append(g.boss.kind)

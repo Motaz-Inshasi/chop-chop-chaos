@@ -587,7 +587,10 @@ const FLOOR_POOL = [
 ]
 ## Each run picks one area for each kitchen slot (user: so no two runs feel the same). An area is an index into THEMES,
 ## BOSS_DEF and FLOOR_POOL; Game.fi stays the slot (how hard it is), Game.area() the area.
-const SLOT_AREAS = [[0, 5, 6], [1, 7, 8], [2, 9, 10], [3, 11, 12], [4, 13, 14]]
+## A run is 3 kitchens (user: 5 made a run over an hour), 5 areas each, from the easier crowds to the toughest.
+const SLOT_AREAS = [[0, 5, 6, 1, 7], [8, 2, 9, 10, 3], [11, 12, 4, 13, 14]]
+const FIRST_AREAS = [0, 2, 4]   # a first run (the tutorial): the Greasy Spoon, the Inferno Grill, the Grand Banquet
+const BOSS_HP = [420.0, 820.0, 1100.0]   # by kitchen, whichever boss it is
 static func slot_of(a: int) -> int:
 	for i in SLOT_AREAS.size():
 		if SLOT_AREAS[i].has(a): return i
@@ -795,7 +798,6 @@ const QUIPS_LOSE = ["The broccoli sends its regards.", "Back to dish duty.", "Ev
 const BOSS_DPS_CAP = 0.045
 # Each kitchen is 3 floors: 2 normal floors that end at an exit hatch, then a 3rd floor with the boss.
 const FLOORS_PER_KITCHEN = 3
-const PERK_EVERY = 2   # a perk on the way out of floors 2, 4, 6 ... 14: 7 in a whole run
 
 # Combo: veggies chopped in a chain, each within COMBO_TIME of the last. Reaching a tier pays out once per chain
 # (past the last tier, every 25 more pays it again).
@@ -959,7 +961,7 @@ const MISSIONS_DAILY = [
 	{"id": "tips80", "text": "Earn 50 tips", "stat": "tips_earned", "goal": 50, "stars": 8},
 	{"id": "ult3", "text": "Use your ultimate 3 times", "stat": "ults", "goal": 3, "stars": 8},
 	{"id": "dash40", "text": "Dash 40 times", "stat": "dashes", "goal": 40, "stars": 6},
-	{"id": "floor2", "text": "Reach the Frozen Pantry (floor 2-1)", "stat": "floor_max", "goal": 4, "stars": 10},
+	{"id": "floor2", "text": "Reach kitchen 2 (floor 2-1)", "stat": "floor_max", "goal": 4, "stars": 10},
 	{"id": "buy2", "text": "Buy 2 things from the vendor", "stat": "buys", "goal": 2, "stars": 8},
 	{"id": "potion2", "text": "Drink 2 potions", "stat": "potions", "goal": 2, "stars": 6},
 	{"id": "combo15", "text": "Chain a x15 combo", "stat": "combo:15", "goal": 1, "stars": 8},
@@ -972,7 +974,7 @@ const MISSIONS_WEEKLY = [
 	{"id": "combo35", "text": "Chain a x35 combo", "stat": "combo:35", "goal": 1, "stars": 30},
 	{"id": "daily3", "text": "Play 3 daily challenges", "stat": "daily", "goal": 3, "stars": 30},
 	{"id": "tips800", "text": "Earn 400 tips", "stat": "tips_earned", "goal": 400, "stars": 30},
-	{"id": "floor4", "text": "Reach the Grand Banquet (floor 5-1)", "stat": "floor_max", "goal": 13, "stars": 35},
+	{"id": "floor4", "text": "Reach the last kitchen (floor 3-1)", "stat": "floor_max", "goal": 7, "stars": 35},
 	{"id": "mice40", "text": "Chop 150 kitchen mice", "stat": "by:mouse", "goal": 150, "stars": 30},
 ]
 # The daily challenge: everyone gets the same floors that day, plus one twist.
@@ -1004,7 +1006,7 @@ const ACHIEVEMENTS = [
 	{"id": "first_chop", "name": "First Chop", "desc": "Chop your first veggie", "stat": "kills", "goal": 1, "stars": 10},
 	{"id": "boss1", "name": "Sous Chef", "desc": "Beat a boss", "stat": "bosses", "goal": 1, "stars": 15},
 	{"id": "win", "name": "Dinner Is Served", "desc": "Win a run", "stat": "wins", "goal": 1, "stars": 50},
-	{"id": "rush", "name": "Rush Hour", "desc": "Win a run in under 25 minutes", "stat": "fast_win", "goal": 1, "stars": 60},
+	{"id": "rush", "name": "Rush Hour", "desc": "Win a run in under 15 minutes", "stat": "fast_win", "goal": 1, "stars": 60},
 	{"id": "combo20", "name": "On a Roll", "desc": "Reach a x20 combo", "stat": "combo", "goal": 20, "stars": 20},
 	{"id": "combo50", "name": "Chop Frenzy", "desc": "Reach a x50 combo", "stat": "combo", "goal": 50, "stars": 50},
 	{"id": "tips300", "name": "Big Tipper", "desc": "Earn 150 tips in one run", "stat": "tips_earned", "goal": 150, "stars": 25},

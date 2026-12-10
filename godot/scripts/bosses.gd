@@ -8,7 +8,7 @@ const T = D.TILE
 static func spawn(g) -> void:
 	var d: Dictionary = D.BOSS_DEF[g.area()]
 	var by = (D.CY - 0.5) * T if g.me.pos.y > (D.CY + 0.5) * T else (D.CY + 1.5) * T
-	var hp: float = d.hp * 1.2 * (1.5 if g.players.size() > 1 else 1.0) * (1.5 if g.mod == "brawl" else 1.0) * (1.3 if g.spice >= 4 else 1.0)
+	var hp: float = D.BOSS_HP[mini(g.fi, D.BOSS_HP.size() - 1)] * 1.2 * (1.5 if g.players.size() > 1 else 1.0) * (1.5 if g.mod == "brawl" else 1.0) * (1.3 if g.spice >= 4 else 1.0)
 	g.boss = {"name": d.name, "title": d.title, "kind": d.kind, "color": d.color, "bullet": d.bullet, "r": d.r, "cr": d.r * 0.8, "speed": d.speed,
 		"pos": Vector2((D.CX + 0.5) * T, by), "hp": hp, "max_hp": hp, "state": "drop", "st": 0.7, "vz": 0.0, "z": 620.0, "t": 0.0, "flash": 0.0,
 		"queue": [], "atk": "", "at": 0.0, "n": 0, "sub": 0, "phase2": false, "spin": 0.0, "cool": 0.0, "land_t": 0.0, "roar_t": 0.0,
@@ -186,6 +186,8 @@ static func _kill(g) -> void:
 	var b = g.boss
 	if b.dying: return
 	b.dying = true; b.hp = 0.0; b.z = 0.0; b.atk = ""; b.roar_t = 1.7; g.stats.bosses += 1
+	if not g.stats.has("beat"): g.stats.beat = []
+	g.stats.beat.append(b.kind)   # the win screen shows them
 	g.stats.by["boss:" + b.kind] = int(g.stats.by.get("boss:" + b.kind, 0)) + 1   # for the Veggie Guide
 	g.ebul.clear(); g.mortars.clear(); g.hazards.clear(); g.pbul.clear()
 	for e in g.enemies: g.kill_enemy(e, true)

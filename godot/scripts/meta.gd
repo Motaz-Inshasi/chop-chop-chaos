@@ -299,11 +299,12 @@ func settle(stats: Dictionary, win: bool) -> Dictionary:
 	total_kills += stats.kills
 	best.floor = max(best.floor, stats.get("floor", 1))
 	best["combo"] = max(int(best.get("combo", 0)), int(stats.get("combo", 0)))
+	var record = win and best.fastest > 0 and stats.time < best.fastest   # the win screen cheers a new fastest win
 	if win:
 		best.wins += 1
 		best.fastest = stats.time if best.fastest == 0 else min(best.fastest, stats.time)
 	save()
-	return {"earned": earned, "parts": parts, "spice_up": spice_up}
+	return {"earned": earned, "parts": parts, "spice_up": spice_up, "record": record, "wins": int(best.wins)}
 
 ## Trophies newly earned by this run's stats (paid and saved at once), at most `limit` of them.
 ## counted: the run's kills are already in total_kills (after settle).
@@ -319,7 +320,7 @@ func check_achievements(stats: Dictionary, win: bool, counted = false, limit = 9
 func ach_value(stat: String, stats: Dictionary, win: bool, counted = true) -> int:
 	match stat:
 		"wins": return 1 if win else 0
-		"fast_win": return 1 if win and float(stats.get("time", 9999.0)) < 1500.0 else 0
+		"fast_win": return 1 if win and float(stats.get("time", 9999.0)) < 900.0 else 0
 		"spice_win": return int(stats.get("spice", 0)) if win else 0
 		"total_kills": return total_kills + (0 if counted else int(stats.get("kills", 0)))
 		"codex": return codex.size()
