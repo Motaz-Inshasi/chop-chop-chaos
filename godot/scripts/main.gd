@@ -65,7 +65,7 @@ func _ready() -> void:
 	menu.show_title()
 	Snd.play("menu")
 	var args = OS.get_cmdline_user_args()
-	if args.size() > 0: testing = true; game.hard_veg = args.has("--vegtest"); _test_hook(args)
+	if args.size() > 0: testing = true; game.hard_veg = args.has("--vegtest"); game.same_areas = not args.has("--areatest"); _test_hook(args)
 
 ## Android: on some phones a volume press brings the status and navigation bars back for good. Godot can't see it
 ## (its mode still says full screen and the window keeps its size), so ask Android itself every second, and when
@@ -989,7 +989,7 @@ func _test_hook(args: Array) -> void:
 		var r3 = g.roll_perks(3)
 		if r3.size() != 3 or r3[0] == r3[1] or r3[1] == r3[2] or r3[0] == r3[2]: bad.append("roll %s" % [r3])
 		var perk_at = []   # 7 a run, every 2nd floor (the last boss ends the run, no hatch)
-		for f in D.THEMES.size() * D.FLOORS_PER_KITCHEN - 1:
+		for f in D.SLOT_AREAS.size() * D.FLOORS_PER_KITCHEN - 1:
 			g.fi = f / D.FLOORS_PER_KITCHEN; g.floor_n = f % D.FLOORS_PER_KITCHEN
 			if g.perk_floor(): perk_at.append(f + 1)
 		if perk_at != [2, 4, 6, 8, 10, 12, 14]: bad.append("perks after floors %s" % [perk_at])
@@ -2190,6 +2190,7 @@ func _test_hook(args: Array) -> void:
 		var c = Vector2((D.CX + 0.5) * D.TILE, (D.CY + 0.5) * D.TILE)
 		g.me.pos = c; g.me.hp = 99; g.me.max_hp = 99
 		var e = g.spawn_enemy("tomato", c + Vector2(60, 0), true); e.state = "idle"
+		e.etrait = ""; e.shield = 0   # no trait: a shield or a Volatile fuse would hold the drop back
 		g.damage_enemy(e, 999.0, Vector2.ZERO, false, g.me)
 		var drops = g.room.pickups.filter(func(k): return k.type == "ingredient")
 		if drops.size() != 2 or drops.any(func(k): return k.id != "veg"): bad.append("an elite tomato dropped %s" % [drops.map(func(k): return k.id)])
@@ -2326,8 +2327,8 @@ func _test_hook(args: Array) -> void:
 		car.state = "aim"; car.st = 0.6; car.aim_a = (g.me.pos + Vector2(0, -14) - car.pos - Vector2(0, -18)).angle()
 		await _wait(0.1)
 		_grab().save_png(out + "/veg_warn.png")
-		var seen = {}   # every kitchen has its own crowd: no veggie in two kitchens' pools
-		for k in D.FLOOR_POOL.size():
+		var seen = {}   # the old kitchens each have their own crowd: no veggie in two of their pools (the new areas mix)
+		for k in D.SLOT_AREAS.size():
 			for ty in D.FLOOR_POOL[k]:
 				if seen.has(ty) and seen[ty] != k: bad.append("%s is in kitchens %d and %d" % [ty, seen[ty], k])
 				seen[ty] = k
@@ -2724,7 +2725,7 @@ func _test_hook(args: Array) -> void:
 			var g = game
 			if g.opened != runs or Meta.runs != runs + 1: bad.append("run %d: opened %d, Meta.runs %d" % [runs + 1, g.opened, Meta.runs])
 			var has = {}
-			for f in D.THEMES.size():
+			for f in D.SLOT_AREAS.size():
 				for n in D.FLOORS_PER_KITCHEN:
 					g.start_floor(f, n)
 					for r in g.rooms:
@@ -2736,6 +2737,7 @@ func _test_hook(args: Array) -> void:
 				g._room_chest(g.room)
 				if g.room.chest.mimic: has.mimic = true
 			var e = g.spawn_enemy("tomato", g.me.pos + Vector2(200, 0), true)
+			e.etrait = ""; e.shield = 0   # a Volatile fuse would hold the drop back
 			g.kill_enemy(e)
 			if g.room.pickups.any(func(p): return p.type == "ingredient"): has.ingredient = true
 			var want = {"stove": runs >= 1, "ingredient": runs >= 1, "altar": runs >= 2, "challenge": runs >= 2, "secret": runs >= 3, "slot": runs >= 3, "mimic": runs >= 3}
@@ -2777,6 +2779,95 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.6)
 		if g.parts.any(func(p): return p.type == "half"): bad.append("halves still there after 0.9 s")
 		print("SLICE bad=", bad)
+		get_tree().quit()
+	if "--areatest" in args:   # each run picks one of 3 areas per kitchen slot; the 10 new areas have everything they need
+		var out: String = args[args.find("--areatest") + 1]
+		var bad = []
+		var keep_run = FileAccess.get_file_as_bytes(Meta.RUN_PATH) if FileAccess.file_exists(Meta.RUN_PATH) else PackedByteArray()
+		Meta.tutorial_done = true
+		for a in D.THEMES.size():
+			var th: Dictionary = D.THEMES[a]; var bd: Dictionary = D.BOSS_DEF[a]
+			if not D.INFO.has("kitchen:" + th.key): bad.append(th.key + ": no card")
+			for fr in ["floor0_0", "floor1_2", "wall", "wallface", "wallfront_3", "counter_3"]:
+				if not ResourceLoader.exists("res://assets/pixel/sprites/tile_%s_%s.png" % [th.key, fr]): bad.append("%s: no tile %s" % [th.key, fr])
+			for fr in ["idle", "attack", "p2idle", "p2attack"]:
+				if not ResourceLoader.exists("res://assets/pixel/bosses/%s_%s.png" % [bd.kind, fr]): bad.append("%s: no %s frame" % [bd.kind, fr])
+			if not ResourceLoader.exists("res://assets/pixel/sprites/eb_%s.png" % bd.bullet): bad.append("%s: no eb_%s" % [bd.kind, bd.bullet])
+			for song in [th.song, bd.get("song", bd.kind)]:
+				if not ResourceLoader.exists("res://assets/audio/music_%s.mp3" % song): bad.append("no music " + song)
+			if not D.GUIDE.has("boss:" + bd.kind) or not D.INGREDIENT_OF.has("boss:" + bd.kind) or D.BOSS_LINES.get(bd.name, "") == "": bad.append(bd.kind + ": no guide/ingredient/line")
+			for ty in D.FLOOR_POOL[a].filter(func(t): return D.VEG_AS.has(t)):   # (old ones like the mouse never had all of these)
+				if not D.ENEMY.has(ty) or not D.GUIDE.has(ty) or not D.INGREDIENT_OF.has(ty): bad.append(ty + ": no stats/guide/ingredient")
+				for fr in ["idle", "act"]:
+					if not ResourceLoader.exists("res://assets/pixel/veggies/%s_%s.png" % [ty, fr]): bad.append("%s: no %s frame" % [ty, fr])
+		for ty in D.VEG_AS:
+			if not D.FLOOR_POOL.any(func(pl): return pl.has(ty)): bad.append(ty + " is in no area")
+		# the pick: every slot sees all 3 of its areas over 30 runs, and a run keeps its areas through a save
+		print("AREAT data ", Time.get_ticks_msec())
+		var got = [{}, {}, {}, {}, {}]
+		for i in 15:
+			game.new_run(["gusto"], 0)
+			for f in 5:
+				if not D.SLOT_AREAS[f].has(game.areas[f]): bad.append("slot %d got area %d" % [f, game.areas[f]])
+				got[f][game.areas[f]] = true
+		for f in 5:
+			if got[f].size() < 2: bad.append("slot %d only got %s" % [f, got[f].keys()])
+		print("AREAT picks ", Time.get_ticks_msec())
+		var g = game
+		g.areas = [5, 7, 9, 11, 13]; g.start_floor(1, 0); g.autosave = true; g.save_run()
+		g.new_run(["gusto"], 0, false, [], {}, Meta.load_run())
+		if g.areas != [5, 7, 9, 11, 13] or g.theme.key != "market": bad.append("after a save: areas %s, theme %s" % [g.areas, g.theme.key])
+		var dd = {"seed": 4242}
+		g.new_run(["gusto"], 0, false, [], dd); var a1 = g.areas.duplicate()
+		g.new_run(["gusto"], 0, false, [], dd)
+		if g.areas != a1: bad.append("a daily's areas changed: %s %s" % [a1, g.areas])
+		# play each new area's first floor for a few seconds, then its boss
+		_start_run()
+		g = game
+		g.me.hp = 999; g.me.max_hp = 999
+		for a in range(5, D.THEMES.size()):
+			var f = D.slot_of(a)
+			g.areas[f] = a; g.start_floor(f, 0)
+			if g.theme.key != D.THEMES[a].key: bad.append("area %d: theme %s" % [a, g.theme.key])
+			var cr = g.rooms.filter(func(r): return r.type == "combat")[0]
+			g.enter_room(cr, ""); g.lock_room()
+			g.me.hp = 999
+			await _wait(3.0)
+			var types = {}
+			for e in g.enemies: types[e.type] = true
+			if types.is_empty() or types.keys().any(func(ty): return not D.FLOOR_POOL[a].has(ty) and not ["peaMini", "mimic"].has(ty)): bad.append("area %d: veggies %s" % [a, types.keys()])
+			if out != "": _grab().save_png(out + "/area_%s.png" % D.THEMES[a].key)
+			print("AREAT ", a, " ", Time.get_ticks_msec())
+			for e in g.enemies.duplicate(): g.kill_enemy(e)
+			await _wait(1.2)
+			for e in g.enemies.duplicate(): g.kill_enemy(e)
+			g.enemies.clear(); g.ebul.clear()
+			Bosses.spawn(g)
+			if g.boss == null or g.boss.kind != D.BOSS_DEF[a].kind: bad.append("area %d: boss %s" % [a, g.boss.kind if g.boss else "none"]); continue
+			while g.cine != null: await get_tree().process_frame
+			g.me.hp = 999
+			await _wait(5.0)
+			if out != "": _grab().save_png(out + "/boss_%s.png" % g.boss.kind)
+			g.boss.hp = g.boss.max_hp * 0.4   # phase two
+			await _wait(4.0)
+			if out != "": _grab().save_png(out + "/boss_%s_p2.png" % g.boss.kind)
+			if a == D.THEMES.size() - 1:   # the last slot's boss wins the run, whichever area it is
+				Bosses._kill(g)
+				for i in 300:
+					await get_tree().process_frame
+					if g.state != "play": break
+				if g.state != "win": bad.append("beating %s left the game in %s" % [D.BOSS_DEF[a].kind, g.state])
+				break
+			if D.slot_of(a) < 4:
+				Bosses._kill(g)
+				while g.boss != null: await get_tree().process_frame
+			else: g.boss = null; g.cine = null   # (a last-slot boss would end the run here)
+			for e in g.enemies.duplicate(): g.kill_enemy(e)
+			g.enemies.clear(); g.ebul.clear(); g.me.hp = 999
+		if keep_run.is_empty(): DirAccess.remove_absolute(Meta.RUN_PATH)
+		else:
+			var fw = FileAccess.open(Meta.RUN_PATH, FileAccess.WRITE); fw.store_buffer(keep_run); fw.close()
+		print("AREA bad=", bad)
 		get_tree().quit()
 	if "--styletest" in args:   # the Grilled/Frozen/Fresh styles are gone (user): every weapon drops the same plain ingredient
 		var out: String = args[args.find("--styletest") + 1]

@@ -2230,5 +2230,1341 @@
   "oy": 86,
   "frames": 2,
   "fps": 6
+ },
+ "tile_bakery_floor0_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_floor0_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_floor0_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_floor1_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_floor1_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_floor1_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_wall": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_wallfront_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_counter_0": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_wallfront_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_counter_1": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_wallfront_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_counter_2": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_wallfront_3": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_bakery_counter_3": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_floor0_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_floor0_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_floor0_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_floor1_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_floor1_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_floor1_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_wall": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_wallfront_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_counter_0": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_wallfront_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_counter_1": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_wallfront_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_counter_2": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_wallfront_3": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_taco_counter_3": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_floor0_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_floor0_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_floor0_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_floor1_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_floor1_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_floor1_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_wall": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_wallfront_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_counter_0": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_wallfront_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_counter_1": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_wallfront_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_counter_2": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_wallfront_3": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_market_counter_3": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_floor0_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_floor0_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_floor0_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_floor1_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_floor1_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_floor1_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_wall": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_wallfront_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_counter_0": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_wallfront_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_counter_1": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_wallfront_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_counter_2": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_wallfront_3": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_candy_counter_3": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_floor0_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_floor0_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_floor0_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_floor1_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_floor1_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_floor1_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_wall": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_wallfront_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_counter_0": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_wallfront_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_counter_1": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_wallfront_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_counter_2": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_wallfront_3": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_pizza_counter_3": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_floor0_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_floor0_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_floor0_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_floor1_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_floor1_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_floor1_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_wall": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_wallfront_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_counter_0": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_wallfront_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_counter_1": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_wallfront_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_counter_2": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_wallfront_3": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_curry_counter_3": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_floor0_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_floor0_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_floor0_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_floor1_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_floor1_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_floor1_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_wall": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_wallfront_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_counter_0": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_wallfront_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_counter_1": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_wallfront_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_counter_2": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_wallfront_3": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_noodle_counter_3": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_floor0_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_floor0_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_floor0_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_floor1_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_floor1_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_floor1_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_wall": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_wallfront_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_counter_0": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_wallfront_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_counter_1": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_wallfront_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_counter_2": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_wallfront_3": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_dimsum_counter_3": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_floor0_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_floor0_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_floor0_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_floor1_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_floor1_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_floor1_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_wall": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_wallfront_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_counter_0": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_wallfront_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_counter_1": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_wallfront_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_counter_2": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_wallfront_3": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_wedding_counter_3": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_floor0_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_floor0_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_floor0_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_floor1_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_floor1_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_floor1_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_wall": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_wallface": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_wallfront_0": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_counter_0": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_wallfront_1": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_counter_1": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_wallfront_2": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_counter_2": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_wallfront_3": {
+  "w": 48,
+  "h": 48,
+  "ox": 0,
+  "oy": 0,
+  "frames": 1,
+  "fps": 6
+ },
+ "tile_lab_counter_3": {
+  "w": 48,
+  "h": 56,
+  "ox": 0,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "eb_salsa": {
+  "w": 14,
+  "h": 12,
+  "ox": 6,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ },
+ "eb_disc": {
+  "w": 14,
+  "h": 14,
+  "ox": 6,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ },
+ "eb_spice": {
+  "w": 14,
+  "h": 14,
+  "ox": 6,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ },
+ "eb_noodle": {
+  "w": 22,
+  "h": 10,
+  "ox": 10,
+  "oy": 4,
+  "frames": 1,
+  "fps": 6
+ },
+ "eb_steam": {
+  "w": 16,
+  "h": 12,
+  "ox": 8,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ },
+ "eb_frosting": {
+  "w": 14,
+  "h": 14,
+  "ox": 6,
+  "oy": 6,
+  "frames": 1,
+  "fps": 6
+ },
+ "eb_potion": {
+  "w": 14,
+  "h": 16,
+  "ox": 6,
+  "oy": 8,
+  "frames": 1,
+  "fps": 6
  }
 }

@@ -264,7 +264,7 @@ static func _smoke_tick(g, tt: Dictionary, dt: float) -> void:
 static func _tornado_tick(g, tt: Dictionary, dt: float) -> void:
 	var o = tt.owner
 	for e in g.enemies:
-		if e.dead or e.state == "spawn" or e.type == "cone": continue
+		if e.dead or e.state == "spawn" or e.kind == "cone": continue
 		var d: Vector2 = tt.pos - e.pos
 		var L = d.length()
 		if L < D.TORNADO_R and L > 10: e.kb += d / L * 1500.0 * dt

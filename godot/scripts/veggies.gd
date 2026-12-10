@@ -16,8 +16,8 @@ static func update(r: Dictionary, e, dt: float) -> void:
 	var spd = v.length()
 	r["spd"] = spd
 	var old: float = r.get("phase", e.wob)
-	var phase = old + dt * RATE.get(e.type, 6.0) * (0.7 + minf(spd, 200.0) / 200.0 * 0.6)
-	if e.type == "tomato" and e.state in STILL: phase = round(old / PI) * PI
+	var phase = old + dt * RATE.get(e.kind, 6.0) * (0.7 + minf(spd, 200.0) / 200.0 * 0.6)
+	if e.kind == "tomato" and e.state in STILL: phase = round(old / PI) * PI
 	r["phase"] = phase
 	r["dy"] = (absf(sin(phase)) - absf(sin(old))) / maxf(dt, 0.001)
 	Puppet.spring(r, "top", -r.dy * 0.02, 240.0, 8.0, dt)        # leaves, cherry, ears, cork, stem
@@ -77,11 +77,11 @@ static func _px_set(img: Image) -> Dictionary:
 
 static func _px_draw(ci: CanvasItem, a: Dictionary, r: Dictionary, e, t: float, scale: Vector2, mod: Color, coat: Color) -> void:
 	var phase: float = r.get("phase", 0.0)
-	var act = e.state in ACT.get(e.type, []) and a.has("act")
+	var act = e.state in ACT.get(e.kind, []) and a.has("act")
 	var fr = "act" if act else ("idle2" if a.has("idle2") and int(phase / PI) % 2 == 1 else "idle")
 	var sq = _squash(phase)
 	var v = "_sq" if sq.x > 1.07 else ("_st" if sq.y > 1.05 else "")
-	var hop = 0.0 if act else round(absf(sin(phase)) * HOP.get(e.type, 0))
+	var hop = 0.0 if act else round(absf(sin(phase)) * HOP.get(e.kind, 0))
 	var ox = 0.0
 	match e.state:
 		"wind", "fuse", "shake", "crouch", "curl", "squirt", "puff":   # trembling before the attack
@@ -104,7 +104,7 @@ static func _px_draw(ci: CanvasItem, a: Dictionary, r: Dictionary, e, t: float, 
 	ci.draw_texture_rect(f.white if e.flash > 0 else f.tex, Rect2(Vector2(-floor(sz.x / 2), -sz.y), sz), false, mod)
 	if coat.a > 0: ci.draw_texture_rect(f.white, Rect2(Vector2(-floor(sz.x / 2), -sz.y), sz), false, coat)
 	ci.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	if e.type == "tomato" and e.state == "charge":   # speed lines trailing behind
+	if e.kind == "tomato" and e.state == "charge":   # speed lines trailing behind
 		var back = -Vector2.from_angle(e.dir)
 		for i in 3:
 			var o = (e.pos + Vector2(0, -e.base_r) + back * (e.base_r + 6 + i * 3) + back.orthogonal() * (i - 1) * 8.0).snapped(Vector2(2, 2))

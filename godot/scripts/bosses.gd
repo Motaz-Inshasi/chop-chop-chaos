@@ -6,7 +6,7 @@ extends RefCounted
 const T = D.TILE
 
 static func spawn(g) -> void:
-	var d: Dictionary = D.BOSS_DEF[g.fi]
+	var d: Dictionary = D.BOSS_DEF[g.area()]
 	var by = (D.CY - 0.5) * T if g.me.pos.y > (D.CY + 0.5) * T else (D.CY + 1.5) * T
 	var hp: float = d.hp * 1.2 * (1.5 if g.players.size() > 1 else 1.0) * (1.5 if g.mod == "brawl" else 1.0) * (1.3 if g.spice >= 4 else 1.0)
 	g.boss = {"name": d.name, "title": d.title, "kind": d.kind, "color": d.color, "bullet": d.bullet, "r": d.r, "cr": d.r * 0.8, "speed": d.speed,
@@ -72,7 +72,7 @@ static func cine_step(g, dt: float) -> void:
 		elif done == "enrage" and b:
 			b.state = "idle"; b.st = 0.3; b.flash = 0.0; b.recent = 0.0
 			var pool = []
-			for k in D.FLOOR_POOL[g.fi]:
+			for k in D.FLOOR_POOL[g.area()]:
 				if k != "cone": pool.append(k)
 			for i in 2 + g.fi: g.spawn_enemy(pool.pick_random(), World.random_floor_spot(g.room, g.me.pos, 200, g.rng))
 			g.sfx("summon")
@@ -98,7 +98,7 @@ static func _after(g) -> void:
 	g.revive_all()
 	g.boss = null
 	if not g.arena.is_empty(): return   # the Test Kitchen: no chest, no dish, no win; the next wave just comes
-	if g.fi >= D.THEMES.size() - 1:
+	if g.fi >= D.SLOT_AREAS.size() - 1:   # the last kitchen slot, whichever area it got
 		g.later(0.6, g.victory)
 		return
 	g.later(1.6, Snd.play.bind(g.theme.song))
@@ -269,7 +269,7 @@ static func update(g, dt: float) -> void:
 static func _start(g) -> void:
 	var b = g.boss
 	if b.queue.is_empty():
-		b.queue = D.BOSS_DEF[g.fi].attacks.duplicate(); b.queue.shuffle()
+		b.queue = D.BOSS_DEF[g.area()].attacks.duplicate(); b.queue.shuffle()
 	var a: String = b.queue.pop_back()
 	if a == "summon" and g.enemies.size() >= 3: a = "aimed"
 	if a == "mice" and g.enemies.size() >= 4: a = "swiss"
@@ -322,7 +322,7 @@ static func _run(g, dt: float, tg) -> void:
 		"summon":
 			if b.n == 0:
 				b.n = 1
-				for i in (3 if p2 else 2): g.spawn_enemy(D.FLOOR_POOL[g.fi].pick_random(), World.random_floor_spot(g.room, tg.pos, 200, rng))
+				for i in (3 if p2 else 2): g.spawn_enemy(D.FLOOR_POOL[g.area()].pick_random(), World.random_floor_spot(g.room, tg.pos, 200, rng))
 				g.sfx("summon")
 			if b.at > 1.0: _end(g, 1.2)
 		"slam": _slam(g, b, tg, p2, kind)
@@ -342,12 +342,12 @@ static func _run(g, dt: float, tg) -> void:
 			else:
 				var hit = _move(g, b, Vector2.from_angle(b.aim_a) * 620 * dt)
 				b.trail_t -= dt
-				if b.trail_t <= 0:
+				if b.trail_t <= 0 and b.kind == "chili":   # only Chili's dash sets the floor alight
 					g.hazards.append({"pos": b.pos, "r": 24.0, "life": 3.2, "max": 3.2}); b.trail_t = 0.06
 				if hit or b.at > 1.2:
 					g.add_shake(8); g.sfx("slam")
 					if p2:
-						for i in 10: g.eshoot(sp, i * TAU / 10, 170, "fire")
+						for i in 10: g.eshoot(sp, i * TAU / 10, 170, kind)   # the boss's own bullet (Chili's is fire)
 					b.n += 1
 					if b.n < (4 if p2 else 3):
 						b.sub = 0; b.at = 0.0

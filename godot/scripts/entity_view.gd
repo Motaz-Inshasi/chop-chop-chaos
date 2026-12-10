@@ -12,7 +12,8 @@ const WARN = {"tomato": "wind", "egg": "fuse", "onion": "cry", "broccoli": "flex
 	"sausage": "wind", "mimic": "crouch", "bubbly": "shake", "shrimp": "curl", "octopus": "squirt", "puffer": "puff",
 	"garlic": "wind", "cob": "heat", "lobster": "raise"}
 const CROWN_Y = {"garlic": 2.6, "cob": 3.4, "lobster": 1.7, "tomato": 2.3, "onion": 3.3, "broccoli": 2.9, "carrot": 3.4, "egg": 2.5, "sausage": 1.9, "cone": 3.2, "pea": 1.9, "peaMini": 2.3,
-	"jalapeno": 3.3, "burger": 2.6, "mouse": 2.3, "bubbly": 3.9}
+	"jalapeno": 3.3, "burger": 2.6, "mouse": 2.3, "bubbly": 3.9,
+	"croissant": 2.1, "bagel": 2.1, "muffin": 2.7, "donut": 2.6, "nacho": 2.4, "bean": 2.1, "grape": 3.0, "banana": 4.4, "strawberry": 2.9, "watermelon": 2.6, "gummy": 2.7, "lollipop": 3.7, "mushroom": 2.7, "anchovy": 4.3, "lentil": 2.4, "naan": 1.8, "samosa": 2.6, "pakora": 2.1, "tofu": 2.4, "fishcake": 2.6, "dumpling": 2.4, "bao": 1.7, "springroll": 3.1, "fortune": 1.8, "cupcake": 3.1, "macaron": 2.2, "jelly": 2.4, "cauli": 2.4}   # the new ones from their sprite's height
 var game
 var font: Font
 var rigs = {}   # live puppet animation state, by "p<pid>" / "e<uid>"
@@ -853,10 +854,10 @@ func _draw_enemy(e) -> void:
 	if e.elite and e.state != "spawn": Art.draw(self, "crown", e.pos + Vector2(0, -e.base_r * CROWN_Y.get(e.type, 2.4) * 1.2 - 4 + sin(t * 4) * 1.5 - rg.get("top", 0.0) * 0.05))
 	if game.any_pw("freeze") and e.state != "spawn":
 		_star(e.pos + Vector2(e.r * 0.6, -e.r * 1.8), 4 + sin(t * 6 + e.wob) * 2, Color.WHITE)
-	if WARN.get(e.type, "") == e.state:   # winding up an attack: a "!" that blinks faster as it comes
+	if WARN.get(e.kind, "") == e.state:   # winding up an attack: a "!" that blinks faster as it comes
 		if fmod(t, 0.16 if e.st < 0.25 else 0.3) < 0.2:
-			text(e.pos + Vector2(0, -e.r * 3.0 - 4), "!", 22, Color("#ff5a3c") if e.type in ["egg", "puffer"] else Color("#ffdf5a"), 5)
-	if e.type == "carrot" and e.state == "aim":   # the carrot's aim: a dotted line, solid red just before it fires
+			text(e.pos + Vector2(0, -e.r * 3.0 - 4), "!", 22, Color("#ff5a3c") if e.kind in ["egg", "puffer"] else Color("#ffdf5a"), 5)
+	if e.kind == "carrot" and e.state == "aim":   # the carrot's aim: a dotted line, solid red just before it fires
 		var sp: Vector2 = e.pos + Vector2(0, -18)
 		var u = Vector2.from_angle(e.aim_a)
 		var col = Color(1, 0.25, 0.2, 0.85) if e.st < 0.3 else Color(1, 0.85, 0.3, 0.5)
@@ -1306,14 +1307,14 @@ func _draw_doors(r: World.Room) -> void:
 func _draw_telegraphs() -> void:
 	var g = game
 	for e in g.enemies:
-		if e.type == "carrot" and e.state == "aim":
+		if e.kind == "carrot" and e.state == "aim":
 			var from: Vector2 = e.pos + Vector2(0, -18)
 			var L = game.ray_len(from, e.aim_a, 900)
 			var locked: bool = e.st <= 0.3
 			var col = (Color.WHITE if int(g.t * 30) % 2 else Color("#ff2a4a")) if locked else Color(1, 0.16, 0.29, 0.55)
 			if locked: draw_line(from, from + Vector2.from_angle(e.aim_a) * L, col, 3)
 			else: draw_dashed_line(from, from + Vector2.from_angle(e.aim_a) * L, col, 2, 10)
-		elif e.type == "sausage" and e.state == "wind":   # the lane it is about to zoom down
+		elif e.kind == "sausage" and e.state == "wind":   # the lane it is about to zoom down
 			var from: Vector2 = e.pos + Vector2(0, -8)
 			var L = game.ray_len(from, e.dir, EnemyAI.ZOOM_SPEED * EnemyAI.ZOOM_T)
 			draw_set_transform(from, e.dir, Vector2.ONE)

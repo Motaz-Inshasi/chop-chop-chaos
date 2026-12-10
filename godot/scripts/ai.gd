@@ -4,7 +4,7 @@ extends RefCounted
 ## g is the Game; tg is the chef this veggie is going after (the nearest one still standing).
 
 static func run(g, e, dt: float, tg, dv: Vector2, d: float) -> void:
-	match e.type:
+	match e.kind:
 		"tomato": _tomato(g, e, dt, tg, dv, d)
 		"onion": _onion(g, e, dt, tg, d)
 		"egg": _egg(g, e, dt, tg, d)

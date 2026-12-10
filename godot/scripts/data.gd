@@ -363,6 +363,11 @@ const UPGRADES = [
 	{"id": "potion", "name": "Packed Lunch", "desc": "Start every run with a Health Potion.", "costs": [50]},
 ]
 
+## The new areas' veggies borrow an old veggie's moves (ai.gd, attack frames, warnings): Game.Enemy.kind.
+const VEG_AS = {"croissant": "tomato", "bagel": "sausage", "muffin": "cone", "donut": "onion", "nacho": "broccoli", "bean": "peaMini", "grape": "peaMini", "banana": "carrot", "strawberry": "tomato", "watermelon": "egg", "gummy": "burger", "lollipop": "garlic", "mushroom": "puffer", "anchovy": "carrot", "lentil": "peaMini", "naan": "sausage", "samosa": "egg", "pakora": "broccoli", "tofu": "tomato", "fishcake": "garlic", "dumpling": "egg", "bao": "burger", "springroll": "tomato", "fortune": "onion", "cupcake": "cone", "macaron": "onion", "jelly": "bubbly", "cauli": "broccoli"}
+static func kind(t: String) -> String:
+	return VEG_AS.get(t, t)
+
 const ENEMY = {
 	"tomato": {"hp": 3.0, "r": 15.0, "speed": 75.0, "juice": "#d8342a", "body": "#ef4b3f", "bit": "#3fae4a"},
 	"onion": {"hp": 4.0, "r": 14.0, "speed": 60.0, "juice": "#e6c6ef", "body": "#c98ad6", "bit": "#f3e3f7"},
@@ -389,6 +394,35 @@ const ENEMY = {
 	"scoop": {"hp": 7.0, "r": 13.0, "speed": 120.0, "juice": "#ffa6c4", "body": "#ffa6c4", "bit": "#ffd0e0"},
 	"tentacle": {"hp": 8.0, "r": 15.0, "speed": 0.0, "juice": "#3a2a4a", "body": "#e0607a", "bit": "#ffd0d8"},
 	"wheel": {"hp": 0.5, "r": 40.0, "speed": 400.0, "juice": "#ffe07a", "body": "#ffe07a", "bit": "#e8a92a"},
+	# the 10 new areas' veggies (after the old ones: co-op and fx_view count on the old order)
+	"croissant": {"hp": 3.5, "r": 16.0, "speed": 80.0, "juice": "#ffd98a", "body": "#e8a64a", "bit": "#b86a2a"},
+	"bagel": {"hp": 4.0, "r": 15.0, "speed": 250.0, "juice": "#f2c98a", "body": "#d99a4a", "bit": "#fff3d8"},
+	"muffin": {"hp": 6.0, "r": 15.0, "speed": 0.0, "juice": "#7fb8ff", "body": "#e8b45a", "bit": "#6a4ab8"},
+	"donut": {"hp": 4.0, "r": 15.0, "speed": 60.0, "juice": "#ff8ac0", "body": "#ffa6c4", "bit": "#d99a4a"},
+	"nacho": {"hp": 6.0, "r": 16.0, "speed": 52.0, "juice": "#ffd23d", "body": "#f2b43a", "bit": "#ef4b3f"},
+	"bean": {"hp": 2.0, "r": 9.0, "speed": 125.0, "juice": "#8a5030", "body": "#a86a40", "bit": "#6a3a20"},
+	"grape": {"hp": 2.0, "r": 9.0, "speed": 120.0, "juice": "#b48ad0", "body": "#8a5ab8", "bit": "#5aa84a"},
+	"banana": {"hp": 3.0, "r": 11.0, "speed": 92.0, "juice": "#fff3a0", "body": "#ffd23d", "bit": "#6a4a2a"},
+	"strawberry": {"hp": 3.0, "r": 14.0, "speed": 85.0, "juice": "#ff6a7a", "body": "#e8343f", "bit": "#5aa84a"},
+	"watermelon": {"hp": 4.0, "r": 18.0, "speed": 70.0, "juice": "#ff5a6a", "body": "#3fae4a", "bit": "#2a7a3a"},
+	"gummy": {"hp": 10.0, "r": 16.0, "speed": 42.0, "juice": "#ff6a7a", "body": "#ff5060", "bit": "#ffb0b8"},
+	"lollipop": {"hp": 6.0, "r": 13.0, "speed": 55.0, "juice": "#ff8ad8", "body": "#ff8ac0", "bit": "#ffffff"},
+	"mushroom": {"hp": 5.0, "r": 15.0, "speed": 55.0, "juice": "#e8d8c8", "body": "#e8343f", "bit": "#fff3e8"},
+	"anchovy": {"hp": 3.0, "r": 10.0, "speed": 95.0, "juice": "#c8d8f0", "body": "#8ab0d8", "bit": "#5a7aa8"},
+	"lentil": {"hp": 1.8, "r": 8.0, "speed": 130.0, "juice": "#ff8a3a", "body": "#e8742a", "bit": "#b8501a"},
+	"naan": {"hp": 4.0, "r": 15.0, "speed": 250.0, "juice": "#f2dcae", "body": "#e8c890", "bit": "#b88a5a"},
+	"samosa": {"hp": 2.5, "r": 14.0, "speed": 85.0, "juice": "#ffb040", "body": "#e8a040", "bit": "#5aa84a"},
+	"pakora": {"hp": 7.0, "r": 15.0, "speed": 48.0, "juice": "#f2a040", "body": "#d88a2a", "bit": "#5aa84a"},
+	"tofu": {"hp": 6.0, "r": 15.0, "speed": 65.0, "juice": "#fffbe8", "body": "#f4efe0", "bit": "#c8c0a8"},
+	"fishcake": {"hp": 6.0, "r": 14.0, "speed": 55.0, "juice": "#ffd0e0", "body": "#f4efe8", "bit": "#ff8ac0"},
+	"dumpling": {"hp": 2.5, "r": 15.0, "speed": 85.0, "juice": "#fff3e0", "body": "#f4efe0", "bit": "#c8b8a0"},
+	"bao": {"hp": 11.0, "r": 16.0, "speed": 40.0, "juice": "#fff8f0", "body": "#f8f4ec", "bit": "#ef4b3f"},
+	"springroll": {"hp": 3.5, "r": 15.0, "speed": 85.0, "juice": "#e8a040", "body": "#d8902a", "bit": "#8a5020"},
+	"fortune": {"hp": 4.0, "r": 15.0, "speed": 60.0, "juice": "#ffe0a0", "body": "#e8b860", "bit": "#ffffff"},
+	"cupcake": {"hp": 6.0, "r": 15.0, "speed": 0.0, "juice": "#ff8ac0", "body": "#ffa6c4", "bit": "#e8b45a"},
+	"macaron": {"hp": 4.0, "r": 14.0, "speed": 60.0, "juice": "#a8e8c8", "body": "#8fdcb8", "bit": "#fff3e8"},
+	"jelly": {"hp": 6.0, "r": 15.0, "speed": 55.0, "juice": "#7dff8a", "body": "#3fc84a", "bit": "#b8ffb8"},
+	"cauli": {"hp": 7.0, "r": 17.0, "speed": 48.0, "juice": "#f4efe0", "body": "#f4efdc", "bit": "#5aa84a"},
 }
 # "Cook what you chop": chopped veggies drop ingredients of five kinds into the team's pantry (game.stats.pantry),
 # to be cooked into dishes at stoves.
@@ -402,6 +436,8 @@ const INGREDIENTS = {
 const INGREDIENT_OF = {"tomato": "veg", "onion": "veg", "carrot": "veg", "broccoli": "greens", "pea": "greens", "maki": "greens",
 	"jalapeno": "spice", "puffer": "spice", "egg": "protein", "sausage": "protein", "burger": "protein", "shrimp": "protein", "octopus": "protein",
 	"cone": "sweet", "bubbly": "sweet", "garlic": "spice", "cob": "veg", "lobster": "protein",
+	"croissant": "sweet", "bagel": "veg", "muffin": "sweet", "donut": "sweet", "nacho": "spice", "bean": "protein", "grape": "sweet", "banana": "veg", "strawberry": "sweet", "watermelon": "greens", "gummy": "sweet", "lollipop": "sweet", "mushroom": "greens", "anchovy": "protein", "lentil": "protein", "naan": "veg", "samosa": "spice", "pakora": "spice", "tofu": "protein", "fishcake": "protein", "dumpling": "protein", "bao": "sweet", "springroll": "greens", "fortune": "sweet", "cupcake": "sweet", "macaron": "sweet", "jelly": "sweet", "cauli": "greens", 
+	"boss:baguette": "sweet", "boss:taco": "spice", "boss:pineapple": "sweet", "boss:goliath": "sweet", "boss:pepperoni": "spice", "boss:masala": "spice", "boss:ronin": "protein", "boss:steamer": "protein", "boss:cake": "sweet", "boss:frank": "protein", 
 	"boss:cabbage": "greens", "boss:sundae": "sweet", "boss:chili": "spice", "boss:kraken": "protein", "boss:fromage": "sweet"}
 const ORDER_TIPS = 10   # a ghost customer's order cooked on its floor (game.stats.order): tips, and a heart for everyone
 const INGREDIENT_DROP = 0.35   # chance a chopped veggie drops one; elites always drop two, bosses three
@@ -458,6 +494,44 @@ const GUIDE = {
 	"cob": {"name": "Corn Cob", "does": "POPCORN GUN", "beat": "TAKE COVER", "desc": "Heats up, then machine-guns popcorn at you. Get behind a counter when it starts to steam."},
 	"lobster": {"name": "Lobster", "does": "SHIELD CLAWS", "beat": "HIT ITS BACK", "desc": "Its claws block your shots from the front. Circle round it, or hit it while its claws are open after a snap."},
 	"mimic": {"name": "Mimic", "does": "FAKE CHEST", "beat": "BIG LOOT", "desc": "Looks just like a chest until you get close. Then it bites. Great loot inside."},
+	"croissant": {"name": "Croissant", "does": "HEADBUTTS", "beat": "SIDESTEP ON !", "desc": "A flaky bruiser. Hops close, winds up and headbutts. Sidestep on the \"!\"."},
+	"bagel": {"name": "Bagel", "does": "ZOOMS ACROSS", "beat": "STEP OUT OF LINE", "desc": "Rolls up speed, then zooms across the room like a wheel. Step out of its lane."},
+	"muffin": {"name": "Muffin", "does": "LOBS A SPREAD", "beat": "GET CLOSE", "desc": "Sits tight and lobs over the counters. Get close and chop it."},
+	"donut": {"name": "Donut", "does": "RINGS OF TEARS", "beat": "SLIP THROUGH GAPS", "desc": "Keeps its distance and cries rings of sugary tears at you."},
+	"nacho": {"name": "Nacho", "does": "FAN OF CHIPS", "beat": "STRAFE SIDEWAYS", "desc": "Flexes and flings a fan of chips. Crunchy, and tough to chop."},
+	"bean": {"name": "Jumping Bean", "does": "FAST + TINY", "beat": "ONE HIT EACH", "desc": "Tiny, fast and always in a crowd. One good hit each."},
+	"grape": {"name": "Grape", "does": "FAST + TINY", "beat": "SPRAY THEM", "desc": "Rolls in by the bunch. Tiny, quick and squishy."},
+	"banana": {"name": "Banana", "does": "SNIPER SHOT", "beat": "MOVE OFF THE LINE", "desc": "Takes careful aim along its curve, then fires one very fast shot."},
+	"strawberry": {"name": "Strawberry", "does": "HEADBUTTS", "beat": "SIDESTEP ON !", "desc": "Small, sweet and quick to charge. Dodge when it shows the \"!\"."},
+	"watermelon": {"name": "Watermelon", "does": "BLOWS UP", "beat": "BACK OFF", "desc": "Rolls right up and lights its fuse. A big melon makes a big splash: back off!"},
+	"gummy": {"name": "Gummy Bear", "does": "BOUNCE SLAM", "beat": "STAY FAR", "desc": "Bounces high and slams down, spraying sticky bits all around."},
+	"lollipop": {"name": "Lollipop", "does": "SWIRL SPIRAL", "beat": "FIND THE GAP", "desc": "Spins on its stick and sprays a spiral. Find the gap and slip through."},
+	"mushroom": {"name": "Mushroom", "does": "SPORE BURST", "beat": "POP IT FROM AFAR", "desc": "Creeps closer, puffs up its cap and bursts. Pop it from afar."},
+	"anchovy": {"name": "Anchovy", "does": "SNIPER DART", "beat": "MOVE OFF THE LINE", "desc": "A salty sharpshooter. Aims, then fires one very fast dart."},
+	"lentil": {"name": "Lentil", "does": "FAST + TINY", "beat": "ONE HIT EACH", "desc": "A swarm of tiny orange lentils. Quick, fragile, and never alone."},
+	"naan": {"name": "Naan", "does": "ZOOMS ACROSS", "beat": "STEP OUT OF LINE", "desc": "Winds up, then slides across the room like a frisbee. Step out of its lane."},
+	"samosa": {"name": "Samosa", "does": "BLOWS UP", "beat": "BACK OFF", "desc": "Runs up and lights its own fuse. Very spicy inside. Back off!"},
+	"pakora": {"name": "Pakora", "does": "FAN OF CRUMBS", "beat": "STRAFE SIDEWAYS", "desc": "Crunchy and tough. Flexes and throws a fan of crumbs."},
+	"tofu": {"name": "Tofu", "does": "HEADBUTTS", "beat": "SIDESTEP ON !", "desc": "Solid, square and stubborn. Takes a lot of chopping, and headbutts hard."},
+	"fishcake": {"name": "Fishcake", "does": "SWIRL SPIRAL", "beat": "FIND THE GAP", "desc": "Spins like its pink swirl and sprays a spiral. Find the gap."},
+	"dumpling": {"name": "Dumpling", "does": "BLOWS UP", "beat": "BACK OFF", "desc": "Waddles up and lights a fuse in its pleats. Back off before it pops!"},
+	"bao": {"name": "Bao Bun", "does": "BOUNCE SLAM", "beat": "STAY FAR", "desc": "Soft but heavy. Hops high and slams down, spraying bits all around."},
+	"springroll": {"name": "Spring Roll", "does": "HEADBUTTS", "beat": "SIDESTEP ON !", "desc": "Crispy and quick. Winds up and rams you. Sidestep on the \"!\"."},
+	"fortune": {"name": "Fortune Cookie", "does": "RINGS OF TEARS", "beat": "SLIP THROUGH GAPS", "desc": "Keeps its distance and cries rings of crumbs. Its fortune: you'll dodge."},
+	"cupcake": {"name": "Cupcake", "does": "LOBS A SPREAD", "beat": "GET CLOSE", "desc": "Never moves. Lobs frosting over the tables. Get close and chop it."},
+	"macaron": {"name": "Macaron", "does": "RINGS OF TEARS", "beat": "SLIP THROUGH GAPS", "desc": "Fancy and fragile. Keeps away and cries rings of tears."},
+	"jelly": {"name": "Jelly", "does": "WOBBLE + BUBBLES", "beat": "DODGE THE BLOB", "desc": "Wobbles itself up, pops a blob at you, then a ring of bubbles."},
+	"cauli": {"name": "Cauliflower", "does": "FAN OF FLORETS", "beat": "STRAFE SIDEWAYS", "desc": "Broccoli's pale cousin. Flexes and throws a fan of florets."},
+	"boss:baguette": {"name": "", "does": "DASH + SLASH", "beat": "SIDESTEP HIS CHARGE", "desc": "A crusty swordsman. Lunges across the room in straight dashes, then rains crumbs. Sidestep and punish."},
+	"boss:taco": {"name": "", "does": "SALSA SPIRALS", "beat": "CIRCLE AROUND", "desc": "Spins like a top, spraying salsa in spirals and rings. Keep circling and find the gaps."},
+	"boss:pineapple": {"name": "", "does": "SPIKE RINGS", "beat": "KEEP MOVING", "desc": "Fires rings and aimed volleys of spines and calls in fruit. Keep moving and clear the fruit fast."},
+	"boss:goliath": {"name": "", "does": "BIG SLAMS", "beat": "RUN WHEN HE JUMPS", "desc": "A giant gummy bear. Leaps and slams down, sending sprinkles everywhere. Run when he jumps."},
+	"boss:pepperoni": {"name": "", "does": "SAUCE DISCS", "beat": "SLIP THROUGH GAPS", "desc": "Throws rings of pepperoni with holes in them. Find the gap and slip through."},
+	"boss:masala": {"name": "", "does": "SPICE STORM", "beat": "AVOID THE PUDDLES", "desc": "Swirls spice in spirals and splashes curry that slows you down. Stay on clean floor."},
+	"boss:ronin": {"name": "", "does": "NOODLE DASH", "beat": "SIDESTEP + SHOOT", "desc": "Dashes across the room blade first, then whips noodles in rings. Sidestep and punish."},
+	"boss:steamer": {"name": "", "does": "STEAM VOLLEYS", "beat": "CHOP THE BUNS", "desc": "A tower of steamers that lobs steam and calls dumplings to help. Thin out the crowd first."},
+	"boss:cake": {"name": "", "does": "FROSTING RINGS", "beat": "SLIP THROUGH GAPS", "desc": "Three tiers of terror. Slams, lobs frosting and fires rings with gaps in them."},
+	"boss:frank": {"name": "", "does": "MAD POTIONS", "beat": "AVOID THE PUDDLES", "desc": "A mad hot dog with a lab full of potions. Splashes, splits and spirals."},
 	"boss:cabbage": {"name": "", "does": "LEAF ARMOUR", "beat": "PEEL THE LEAVES", "desc": "Wrapped in four leaves that soak up hits. Peel them all and he takes double damage until they grow back."},
 	"boss:sundae": {"name": "", "does": "MELTS + HEALS", "beat": "CHOP THE SCOOPS", "desc": "Melts into runaway scoops at 75% and 25%. Chop them before they crawl home and heal her."},
 	"boss:chili": {"name": "", "does": "BURNING FLOOR", "beat": "FIND COOL TILES", "desc": "Dashes in flames and sets the floor tiles alight in patterns. Watch the glow and step to a cool tile."},
@@ -472,6 +546,16 @@ const INFO = {
 	"kitchen:grill": {"tag": "NEW KITCHEN", "does": "FIRE GRATES", "beat": "STEP OFF ON SMOKE", "desc": "Hot! Flames burst out of the glowing grates in the floor. Step off a grate when it starts to smoke."},
 	"kitchen:sushi": {"tag": "NEW KITCHEN", "does": "SLOWING INK", "beat": "POP PUFFERS FAR", "desc": "Rolls bounce off the walls, shrimp leap and octopus ink slows you down. Pop pufferfish from far away."},
 	"kitchen:banquet": {"tag": "NEW KITCHEN", "does": "FALLING CRYSTALS", "beat": "WIN THE RUN", "desc": "The last kitchen and the toughest crowd. Chandelier crystals fall from above. Beat its boss to win the run!"},
+	"kitchen:bakery": {"tag": "NEW KITCHEN", "does": "FLAKY CHARGERS", "beat": "LEARN THE !", "desc": "Fresh from the oven: croissants charge, bagels zoom and donuts cry sugar. Every kitchen is 3 floors: two to clear, then its boss."},
+	"kitchen:taco": {"tag": "NEW KITCHEN", "does": "CHIPS + BEANS", "beat": "STRAFE THE FANS", "desc": "A food truck gone wild. Nachos fling chips and jumping beans swarm you. Every kitchen is 3 floors: two to clear, then its boss."},
+	"kitchen:market": {"tag": "NEW KITCHEN", "does": "SWARMS + SNIPERS", "beat": "KEEP MOVING", "desc": "Grapes roll in by the bunch, bananas take aim and watermelons blow up. Keep moving."},
+	"kitchen:candy": {"tag": "NEW KITCHEN", "does": "BOUNCES + SPIRALS", "beat": "FIND THE GAPS", "desc": "Sugar everywhere. Gummy bears slam, lollipops spin and cones lob from afar."},
+	"kitchen:pizza": {"tag": "NEW KITCHEN", "does": "SPORES + SNIPERS", "beat": "POP THEM FAR", "desc": "Mushrooms burst, anchovies snipe and burgers slam. Keep your distance."},
+	"kitchen:curry": {"tag": "NEW KITCHEN", "does": "SPICY BLASTS", "beat": "BACK OFF", "desc": "Lentils swarm, naan zooms and samosas blow up. Hot, hot, hot."},
+	"kitchen:noodle": {"tag": "NEW KITCHEN", "does": "TOUGH CROWDS", "beat": "SIDESTEP ON !", "desc": "Tofu takes a beating, fishcakes spin and shrimp leap. Chop fast."},
+	"kitchen:dimsum": {"tag": "NEW KITCHEN", "does": "BOOMS + BOUNCES", "beat": "STAY FAR", "desc": "Dumplings blow up, bao buns slam and spring rolls charge. Mind your space."},
+	"kitchen:wedding": {"tag": "NEW KITCHEN", "does": "RINGS + CLAWS", "beat": "WIN THE RUN", "desc": "The last kitchen. Macarons cry, cupcakes lob and lobsters guard. Beat its boss to win the run!"},
+	"kitchen:lab": {"tag": "NEW KITCHEN", "does": "MAD MIX", "beat": "WIN THE RUN", "desc": "The last kitchen, and the strangest crowd. Jellies wobble, cauliflowers flex, puffers burst. Beat its boss to win the run!"},
 	"elite": {"tag": "ELITE VEGGIE", "name": "Elite veggies", "pic": "crown", "desc": "Crowned, twice as tough, and each has a trait written over it: SHIELDED, SWIFT, VOLATILE (step out of its ring!) or ENRAGED. Chop them for extra energy and a shot at a power-up."},
 	"shop": {"tag": "NEW ROOM", "name": "The Shop", "pic": "vendor", "desc": "Spend your tips on weapons, potions and power-ups. Walk up to a stand to see what's on it."},
 	"slot": {"tag": "NEW ROOM", "name": "Slot Machine", "pic": "slot", "desc": "Pay %d tips and spin. Three alike wins big, a pair gives a little back." % SLOT_COST},
@@ -489,7 +573,25 @@ const FLOOR_POOL = [
 	["carrot", "carrot", "jalapeno", "jalapeno", "burger", "cob", "cob"],
 	["maki", "maki", "shrimp", "shrimp", "octopus", "puffer"],
 	["mouse", "mouse", "bubbly", "bubbly", "lobster", "lobster"],
+	# the 10 new areas (5-14)
+	["croissant", "croissant", "bagel", "muffin", "donut"],
+	["nacho", "nacho", "bean", "bean", "tomato", "onion"],
+	["grape", "grape", "banana", "strawberry", "watermelon"],
+	["gummy", "gummy", "lollipop", "cone", "bubbly"],
+	["mushroom", "mushroom", "anchovy", "anchovy", "burger", "cob"],
+	["lentil", "lentil", "naan", "samosa", "pakora"],
+	["tofu", "tofu", "fishcake", "shrimp", "octopus"],
+	["dumpling", "dumpling", "bao", "springroll", "fortune"],
+	["macaron", "macaron", "cupcake", "cupcake", "lobster", "mouse"],
+	["jelly", "jelly", "cauli", "garlic", "puffer", "carrot"],
 ]
+## Each run picks one area for each kitchen slot (user: so no two runs feel the same). An area is an index into THEMES,
+## BOSS_DEF and FLOOR_POOL; Game.fi stays the slot (how hard it is), Game.area() the area.
+const SLOT_AREAS = [[0, 5, 6], [1, 7, 8], [2, 9, 10], [3, 11, 12], [4, 13, 14]]
+static func slot_of(a: int) -> int:
+	for i in SLOT_AREAS.size():
+		if SLOT_AREAS[i].has(a): return i
+	return 0
 ## Elite traits (user picked these four): one at random on each elite, its name over the crown and an aura in its colour.
 const ELITE_TRAITS = {"shield": {"name": "SHIELDED", "col": "#7fd0ff"}, "fast": {"name": "SWIFT", "col": "#7dffa0"},
 	"boom": {"name": "VOLATILE", "col": "#ff8a2a"}, "rage": {"name": "ENRAGED", "col": "#ff3045"}}
@@ -515,6 +617,16 @@ const BOSS_DEF = [
 	{"name": "Chili Con Carnage", "title": "Too Hot To Handle", "kind": "chili", "hp": 850.0, "r": 42.0, "speed": 120.0, "attacks": ["dash", "floor", "ring", "split", "floor", "spiral", "dash"], "color": "#ff5a3c", "bullet": "fire"},
 	{"name": "Kraken Maki", "title": "The Eight-Armed Roll", "kind": "kraken", "hp": 950.0, "r": 44.0, "speed": 100.0, "attacks": ["ink", "tentacles", "dive", "summon", "ring", "aimed", "tentacles"], "color": "#e0607a", "bullet": "rice"},
 	{"name": "Le Grand Fromage", "title": "The Big Cheese", "kind": "fromage", "hp": 1100.0, "r": 46.0, "speed": 100.0, "attacks": ["roll", "shell", "aimed", "mice", "swiss", "mortar", "shell"], "color": "#ffcf4a", "bullet": "wedge"},
+	{"name": "Baron Baguette", "title": "The Crusty Swordsman", "kind": "baguette", "hp": 400.0, "r": 44.0, "speed": 100.0, "attacks": ["dash", "aimed", "spiral", "slam", "dash", "split"], "color": "#e8a64a", "bullet": "crumb", "song": "sundae"},
+	{"name": "El Taco Loco", "title": "The Spicy Spinner", "kind": "taco", "hp": 400.0, "r": 44.0, "speed": 100.0, "attacks": ["spiral2", "ring", "split", "aimed", "spiral"], "color": "#ffd23d", "bullet": "salsa", "song": "chili"},
+	{"name": "Prince Pineapple", "title": "The Spiky Sovereign", "kind": "pineapple", "hp": 620.0, "r": 44.0, "speed": 105.0, "attacks": ["ring", "aimed", "summon", "spiral", "slam"], "color": "#ffcf3a", "bullet": "spine", "song": "cabbage"},
+	{"name": "Gummy Goliath", "title": "The Wobbling Giant", "kind": "goliath", "hp": 620.0, "r": 44.0, "speed": 105.0, "attacks": ["slam", "mortar", "summon", "slam", "ring"], "color": "#ff5060", "bullet": "sprinkle", "song": "fromage"},
+	{"name": "Don Pepperoni", "title": "The Saucy Boss", "kind": "pepperoni", "hp": 850.0, "r": 44.0, "speed": 110.0, "attacks": ["swiss", "aimed", "spiral2", "summon", "mortar"], "color": "#e8343f", "bullet": "disc", "song": "kraken"},
+	{"name": "Maharaja Masala", "title": "The Spice Lord", "kind": "masala", "hp": 850.0, "r": 44.0, "speed": 110.0, "attacks": ["spiral2", "ink", "mortar", "ring", "split"], "color": "#c8402a", "bullet": "spice", "song": "fromage"},
+	{"name": "Ramen Ronin", "title": "The Broth Blade", "kind": "ronin", "hp": 950.0, "r": 44.0, "speed": 115.0, "attacks": ["dash", "spiral", "aimed", "dash", "swiss", "summon"], "color": "#3a5ab8", "bullet": "noodle", "song": "chili"},
+	{"name": "Steamer Stack", "title": "The Tower of Buns", "kind": "steamer", "hp": 950.0, "r": 44.0, "speed": 115.0, "attacks": ["mortar", "ring", "summon", "spiral2", "split", "slam"], "color": "#d8b880", "bullet": "steam", "song": "sundae"},
+	{"name": "The Cake Colossus", "title": "Three Tiers of Terror", "kind": "cake", "hp": 1100.0, "r": 44.0, "speed": 120.0, "attacks": ["slam", "swiss", "mortar", "summon", "spiral2", "ring"], "color": "#ffc0d8", "bullet": "frosting", "song": "kraken"},
+	{"name": "Dr. Frankenfurter", "title": "The Mad Hot Dog", "kind": "frank", "hp": 1100.0, "r": 44.0, "speed": 120.0, "attacks": ["split", "ink", "spiral2", "summon", "dash", "mortar", "aimed"], "color": "#c8402a", "bullet": "potion", "song": "cabbage"},
 ]
 const RECIPES = [
 	{"id": "chili", "name": "Ghost Pepper Chili", "chip": "+30% DAMAGE", "desc": "+30% damage. Your eyes will water."},
@@ -638,6 +750,16 @@ const THEMES = [
 	{"key": "grill", "name": "The Inferno Grill", "song": "grill", "void": "#120909", "accent": "#ff7a2f", "dust": "#9b8a88", "ice": false, "ambient": Color(0.72, 0.6, 0.58), "boss_ambient": Color(0.7, 0.58, 0.56)},
 	{"key": "sushi", "name": "The Sushi Bar", "song": "sushi", "void": "#0d1820", "accent": "#ff8a6a", "dust": "#e8f4ff", "ice": false, "ambient": Color(0.8, 0.83, 0.9), "boss_ambient": Color(0.72, 0.75, 0.82)},
 	{"key": "banquet", "name": "The Grand Banquet", "song": "banquet", "void": "#170a12", "accent": "#ffcf5a", "dust": "#fff4e0", "ice": false, "ambient": Color(0.72, 0.62, 0.7), "boss_ambient": Color(0.66, 0.57, 0.64)},
+	{"key": "bakery", "name": "The Bakery", "song": "diner", "void": "#1f140c", "accent": "#ffb85a", "dust": "#fff3d8", "ice": false, "ambient": Color(0.86, 0.8, 0.76), "boss_ambient": Color(0.78, 0.72, 0.68)},
+	{"key": "taco", "name": "The Taco Truck", "song": "grill", "void": "#0c1a18", "accent": "#ff7a3a", "dust": "#ffe8b0", "ice": false, "ambient": Color(0.84, 0.8, 0.78), "boss_ambient": Color(0.76, 0.72, 0.7)},
+	{"key": "market", "name": "The Fruit Market", "song": "sushi", "void": "#1a1208", "accent": "#ff5a5a", "dust": "#fff3d8", "ice": false, "ambient": Color(0.82, 0.84, 0.78), "boss_ambient": Color(0.74, 0.76, 0.7)},
+	{"key": "candy", "name": "The Candy Factory", "song": "pantry", "void": "#2a1020", "accent": "#ff8ad8", "dust": "#ffffff", "ice": false, "ambient": Color(0.9, 0.82, 0.88), "boss_ambient": Color(0.8, 0.72, 0.8)},
+	{"key": "pizza", "name": "The Pizza Oven", "song": "diner", "void": "#160c08", "accent": "#ff5a3c", "dust": "#fff0d0", "ice": false, "ambient": Color(0.8, 0.72, 0.68), "boss_ambient": Color(0.72, 0.64, 0.6)},
+	{"key": "curry", "name": "The Curry House", "song": "grill", "void": "#1a0c10", "accent": "#ffb83a", "dust": "#ffe0a0", "ice": false, "ambient": Color(0.82, 0.72, 0.66), "boss_ambient": Color(0.74, 0.64, 0.6)},
+	{"key": "noodle", "name": "The Noodle Shop", "song": "pantry", "void": "#120c0a", "accent": "#ff4a3a", "dust": "#fff3e0", "ice": false, "ambient": Color(0.74, 0.7, 0.72), "boss_ambient": Color(0.68, 0.64, 0.66)},
+	{"key": "dimsum", "name": "The Dim Sum Palace", "song": "sushi", "void": "#1a0808", "accent": "#ffcf3a", "dust": "#fff3e0", "ice": false, "ambient": Color(0.84, 0.74, 0.72), "boss_ambient": Color(0.76, 0.66, 0.64)},
+	{"key": "wedding", "name": "The Wedding Hall", "song": "banquet", "void": "#1e1418", "accent": "#ffb8d0", "dust": "#ffffff", "ice": false, "ambient": Color(0.9, 0.86, 0.88), "boss_ambient": Color(0.8, 0.76, 0.8)},
+	{"key": "lab", "name": "The Midnight Lab", "song": "banquet", "void": "#080c10", "accent": "#7dff8a", "dust": "#c8ffd8", "ice": false, "ambient": Color(0.62, 0.74, 0.7), "boss_ambient": Color(0.56, 0.68, 0.64)},
 ]
 # Legendary halved (0.6/2/7/10/13 before) when each legendary got its own power: finding one should be rare.
 const TIER_W = [[55.0, 30.0, 12.0, 3.0, 0.3, 0.0], [35.0, 34.0, 20.0, 9.0, 1.0, 0.15], [18.0, 30.0, 28.0, 17.0, 3.5, 0.4], [14.0, 27.0, 29.0, 20.0, 5.0, 0.6], [10.0, 24.0, 30.0, 23.0, 6.5, 0.9]]
@@ -657,8 +779,18 @@ const BOSS_LINES = {
 	"Chili Con Carnage": "\"Lucky so far. Now things get spicy.\"",
 	"Kraken Maki": "\"Eight arms, and not one chef allowed.\"",
 	"Le Grand Fromage": "\"The storm? That was me. Every veggie works for the Big Cheese.\"",
+	"Baron Baguette": "\"En garde, chef! This bakery rises with the veggies.\"",
+	"El Taco Loco": "\"Hot salsa, hotter temper. Let's dance!\"",
+	"Prince Pineapple": "\"Kneel before the crown of the fruit market!\"",
+	"Gummy Goliath": "\"Me big. Me bouncy. You small.\"",
+	"Don Pepperoni": "\"This oven's my turf. Nobody slices my pie.\"",
+	"Maharaja Masala": "\"Taste the heat of a thousand spices!\"",
+	"Ramen Ronin": "\"My broth is hot, my blade is hotter.\"",
+	"Steamer Stack": "\"More buns than you have bullets, chef!\"",
+	"The Cake Colossus": "\"The Big Cheese sent me. Three tiers, and every one wants you gone.\"",
+	"Dr. Frankenfurter": "\"A fresh test subject! Hold still, this won't hurt... much.\"",
 }
-const LORE_END = "The Big Cheese is melted, and with him gone the spell fades. The veggies are just veggies again: a little confused, a little sorry. The kitchens are open, the stoves are hot, and tonight, dinner is served."
+const LORE_END = "The last kitchen is won, and with its boss gone the spell fades. The veggies are just veggies again: a little confused, a little sorry. The kitchens are open, the stoves are hot, and tonight, dinner is served."
 const QUIPS_LOSE = ["The broccoli sends its regards.", "Back to dish duty.", "Even the onion is crying for you.", "Tough crowd tonight."]
 const BOSS_DPS_CAP = 0.045
 # Each kitchen is 3 floors: 2 normal floors that end at an exit hatch, then a 3rd floor with the boss.

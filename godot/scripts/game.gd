@@ -140,6 +140,8 @@ class Player:
 
 class Enemy:
 	var uid = 0
+	var kind: String:   # whose moves it borrows: an old veggie, or itself (D.VEG_AS)
+		get: return D.kind(type)
 	var num_acc = 0.0   # damage not shown yet: numbers pop at most every NUM_GAP s per veggie, adding up the hits between
 	var num_t = -9.0
 	var type = ""
@@ -275,7 +277,12 @@ class Bullet:
 var rng = RandomNumberGenerator.new()
 var guest = false
 var rooms: Array = []
-var fi = 0         # kitchen (theme, veggie pool, boss) 0-3
+var fi = 0         # kitchen slot 0-4: how far into the run, so how hard
+var areas = [0, 1, 2, 3, 4]   # the area each slot got this run (D.SLOT_AREAS): its theme, veggie pool and boss
+var same_areas = false   # tests: always the first five
+
+func area() -> int:
+	return areas[mini(fi, areas.size() - 1)]
 var hard_veg = true   # veggies dodge shots and take D.VEG_HP_MUL; tests turn it off (main) unless they test it
 var floor_n = 0    # floor inside the kitchen: 0-3 normal, 4 is the boss floor
 var theme: Dictionary = D.THEMES[0]
@@ -386,6 +393,8 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	cards = false; arena = {}
 	fi = 0; floor_n = 0; story = {}
 	if daily_seed != 0: rng.seed = daily_seed
+	areas = [0, 1, 2, 3, 4]   # a first run (the tutorial) gets the old kitchens; a daily's come from its seed
+	if not same_areas and Meta.tutorial_done: areas = D.SLOT_AREAS.map(func(sl): return sl[rng.randi_range(0, sl.size() - 1)])
 	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}, "combo": 0, "spice": spice, "perks": {},
 		"pacts": 0, "jackpots": 0, "secrets": 0, "maxed": 0, "clean": 0, "coop": 1 if chars.size() > 1 else 0}
 	for i in chars.size():
@@ -418,6 +427,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	if not saved.is_empty():
 		opened = int(saved.get("opened", 99))
 		stats = saved.stats
+		areas = saved.get("areas", [0, 1, 2, 3, 4])   # runs saved before the areas: the old kitchens
 		spice = int(stats.get("spice", 0))
 		for k in RUN_FIELDS: me.set(k, saved.get(k, me.get(k)))
 		me.weapons = me.weapons.filter(func(w): return D.WEAPONS.has(w))   # an update may have renamed a weapon
@@ -484,13 +494,14 @@ func _arena_tick(dt: float) -> void:
 	if arena.t > 0: return
 	arena.wave += 1; arena.t = 1.2
 	var n: int = arena.wave
-	fi = (n - 1) / 4 % D.THEMES.size(); theme = D.THEMES[fi]   # waves 1-3 kitchen 1's veggies, wave 4 its boss, waves 5-7 kitchen 2's...
-	banner = {"title": "WAVE %d" % n, "sub": D.THEMES[fi].name + ("  ·  BOSS" if n % 4 == 0 else ""), "t": 0.0, "dur": 1.4}
+	var a = (n - 1) / 4 % D.THEMES.size()   # waves 1-3 area 0's veggies, wave 4 its boss, waves 5-7 area 1's... all 15 areas
+	fi = D.slot_of(a); areas[fi] = a; theme = D.THEMES[a]
+	banner = {"title": "WAVE %d" % n, "sub": theme.name + ("  ·  BOSS" if n % 4 == 0 else ""), "t": 0.0, "dur": 1.4}
 	if n % 4 == 0:
-		Snd.play(D.BOSS_DEF[fi].kind); Bosses.spawn(self)
+		Snd.play(boss_song()); Bosses.spawn(self)
 		return
 	if n % 4 == 1: Snd.play(theme.song)   # back from the boss music
-	var pool: Array = D.FLOOR_POOL[fi]
+	var pool: Array = D.FLOOR_POOL[area()]
 	for i in 10:
 		spawn_enemy(pool[rng.randi_range(0, pool.size() - 1)], World.random_floor_spot(room, me.pos, 220, rng), rng.randf() < 0.2)
 
@@ -503,6 +514,11 @@ func _new_player(cid: String) -> Player:
 	p.dash_cd_max = c.get("dash_cd", 0.8); p.weapons = [c.weapon]; p.belt = c.get("belt", []).duplicate()
 	return p
 
+## The new areas' bosses borrow an old boss's music for now.
+func boss_song() -> String:
+	var bd: Dictionary = D.BOSS_DEF[area()]
+	return bd.get("song", bd.kind)
+
 func abs_floor() -> int:
 	return fi * D.FLOORS_PER_KITCHEN + floor_n
 
@@ -510,7 +526,7 @@ func boss_floor() -> bool:
 	return floor_n == D.FLOORS_PER_KITCHEN - 1
 
 func start_floor(f: int, n = 0, saved = {}) -> void:
-	fi = f; floor_n = n; theme = D.THEMES[f]; stats.floor = abs_floor() + 1; floor_hit = false
+	fi = f; floor_n = n; theme = D.THEMES[area()]; stats.floor = abs_floor() + 1; floor_hit = false
 	if daily_seed != 0: rng.seed = hash([daily_seed, f, n])
 	elif saved.has("rng"): rng.state = saved.rng
 	floor_rng = rng.state
@@ -653,7 +669,7 @@ func save_run() -> void:
 	var rs = []
 	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type, r.secret, r.altar, r.challenge, r.stove])
 	var d = {"v": 4, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
-		"rng": floor_rng, "opened": opened, "room": room.idx, "pos": me.pos, "stats": stats, "rooms": rs, "ch": me.ch}
+		"rng": floor_rng, "opened": opened, "areas": areas, "room": room.idx, "pos": me.pos, "stats": stats, "rooms": rs, "ch": me.ch}
 	for k in RUN_FIELDS: d[k] = me.get(k)
 	Meta.save_run(d)
 
@@ -766,7 +782,7 @@ func lock_room() -> void:
 		if mod == "horde": room.left = int(room.left * 1.5)
 		if int(stats.get("horde", 0)) > 0: room.left += 5   # Altar of the Horde
 	elif room.type == "boss":
-		Snd.play(D.BOSS_DEF[fi].kind); pbul.clear(); Bosses.spawn(self)
+		Snd.play(boss_song()); pbul.clear(); Bosses.spawn(self)
 
 func _inside(p: Vector2, r: float) -> bool:
 	return p.x - r >= T and p.x + r <= (D.RW - 1) * T and p.y - r >= T and p.y + r <= (D.RH - 1) * T
@@ -774,7 +790,7 @@ func _inside(p: Vector2, r: float) -> bool:
 func spawn_wave() -> void:
 	var n = ceili(float(room.left) / maxi(room.waves - room.wave, 1))   # the fight's veggies split evenly over its waves
 	room.left -= n
-	var pool: Array = D.FLOOR_POOL[fi]
+	var pool: Array = D.FLOOR_POOL[area()]
 	var cones = 0
 	var i = 0
 	while i < n:
@@ -2073,9 +2089,9 @@ func take_pact(p: Player) -> void:
 		"cursed":
 			al.wave = true
 			for i in D.CURSED_WAVE:
-				var pool: Array = D.FLOOR_POOL[fi]
+				var pool: Array = D.FLOOR_POOL[area()]
 				var ty: String = pool[rng.randi_range(0, pool.size() - 1)]
-				if ty == "cone": ty = D.FLOOR_POOL[fi][0]
+				if D.kind(ty) == "cone": ty = D.FLOOR_POOL[area()][0]
 				spawn_enemy(ty, World.random_floor_spot(room, p.pos, 220, rng), i < D.CURSED_ELITES)
 			room.locked = true; room.lock_t = 0.0; room.ambush = true; World.compute_flow(room, p.pos)
 		"damned":   # Altar of the Damned: a cursed weapon on the floor; taking it is the price
@@ -2407,7 +2423,7 @@ func start_challenge() -> void:
 	ch.dur = d.t * (D.DOUBLE.hold if d.goal == 0 else D.DOUBLE.t) if dbl else d.t
 	ch.state = "running"; ch.t = ch.dur; ch.n = 0; ch.spawn = 0.6; ch.spent = 0.0
 	lock_room()
-	var pool: Array = D.FLOOR_POOL[fi].filter(func(ty): return ty != "cone")   # a cone never comes to you
+	var pool: Array = D.FLOOR_POOL[area()].filter(func(ty): return D.kind(ty) != "cone")   # a cone never comes to you
 	match ch.kind:
 		"pot":   # a soup pot the veggies go for (a decoy, like the Cardboard Chef Cutout)
 			turrets.append({"kind": "decoy", "pot": true, "pos": Vector2(ch.x, ch.y + 100), "t": ch.dur + 5.0, "max": ch.dur + 5.0, "cd": 0.0, "recoil": 0.0, "owner": me, "ang": 0.0, "dmg": 0.0, "hp": d.hp, "inv": 0.0})
@@ -2436,9 +2452,9 @@ func _challenge_tick(dt: float) -> void:
 		var cap: int = 9 if ch.kind == "survive" else D.CHALLENGES[ch.kind].get("crowd", 8)
 		for k in (2 if ch.kind == "pot" else 1):
 			if enemies.filter(func(e): return not e.dead).size() >= cap: break
-			var pool: Array = D.FLOOR_POOL[fi]
+			var pool: Array = D.FLOOR_POOL[area()]
 			var type: String = pool[rng.randi_range(0, pool.size() - 1)]
-			if type == "cone": type = D.FLOOR_POOL[fi][0]   # a cone never comes to you
+			if D.kind(type) == "cone": type = D.FLOOR_POOL[area()][0]   # a cone never comes to you
 			spawn_enemy(type, World.random_floor_spot(room, me.pos, 200, rng))
 	if ch.kind == "combo": ch.n = combo   # Combo King counts the chain, not the kills
 	if ch.kind == "pot" and not turrets.any(func(q): return q.get("pot", false) and q.t > 0):
@@ -2579,7 +2595,7 @@ func take_perk(id: String) -> void:
 
 ## A crate's ingredient: 3 in 4 are a kind this kitchen's veggies never drop, so every dish can be cooked from kitchen 1.
 func _crate_ingredient() -> String:
-	var have = D.FLOOR_POOL[fi].map(func(ty): return D.INGREDIENT_OF.get(ty, ""))
+	var have = D.FLOOR_POOL[area()].map(func(ty): return D.INGREDIENT_OF.get(ty, ""))
 	var kinds: Array = D.INGREDIENTS.keys()
 	var miss = kinds.filter(func(k): return not have.has(k))
 	if not miss.is_empty() and rng.randf() < 0.75: kinds = miss
@@ -2875,7 +2891,7 @@ func _portals_tick(dt: float) -> void:
 	var pr: float = D.WEAPONS.portal.portal.r
 	for e in enemies:
 		e.port_cd -= dt
-		if e.dead or e.tame or e.state == "spawn" or e.type == "cone" or e.port_cd > 0: continue
+		if e.dead or e.tame or e.state == "spawn" or e.kind == "cone" or e.port_cd > 0: continue
 		for gt in portals:
 			if e.pos.distance_to(gt.pos) >= pr: continue
 			var other: Array = portals.filter(func(q): return q.owner == gt.owner and q != gt)
@@ -3057,7 +3073,7 @@ func _ohio_odd(b: Bullet, e: Enemy, odd: String) -> void:
 		"flip":   # flipped like a pancake
 			if e.air_t <= 0: e.air_t = D.WEAPONS.flipper.flip.t; e.stun_t = maxf(e.stun_t, e.air_t); e.kb = Vector2.ZERO
 		"warp":   # gone, and somewhere else in the room
-			if e.type != "cone" and not e.tame:
+			if e.kind != "cone" and not e.tame:
 				puff(e.pos + Vector2(0, -e.r), Color("#7affe0"), 1.2)
 				e.pos = World.random_floor_spot(room, e.pos, 140.0, rng)
 				puff(e.pos + Vector2(0, -e.r), Color("#7affe0"), 1.2)
@@ -3894,7 +3910,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 			if e != tg and not e.dead and e.state != "spawn" and b.pos.distance_to(e.pos + Vector2(0, -e.r)) < e.r + 60: damage_enemy(e, dmg * 0.5, e.pos - b.pos, false, b.owner)
 		for i in 8: add_part({"pos": b.pos, "vel": Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(90, 220), "type": "chunk", "size": 4.0, "life": 0.4, "col": Color("#cff4ff"), "drag": 2.5})
 		sfx("glass")
-	if w.has("knock") and not is_boss and tg.type != "cone": tg.kb += b.vel.normalized() * 170.0 * (w.knock - 1.0)
+	if w.has("knock") and not is_boss and tg.kind != "cone": tg.kb += b.vel.normalized() * 170.0 * (w.knock - 1.0)
 	if w.has("burn"):
 		tg.burn_t = w.burn.t
 		tg.burn_dps = maxf(tg.burn_dps, w.burn.dps * b.dmg_mul)
@@ -3931,7 +3947,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 	if w.has("fear"): tg.fear_t = maxf(tg.fear_t, w.fear); tg.fear_from = b.pos
 	if w.has("gum"):
 		tg.gum_t = w.gum.t; tg.gum_dmg = w.gum.dmg * b.dmg_mul; tg.gum_owner = b.owner; tg.stun_t = maxf(tg.stun_t, w.gum.t)
-	if w.has("pull") and b.owner != null and tg.type != "cone":
+	if w.has("pull") and b.owner != null and tg.kind != "cone":
 		var dv: Vector2 = b.owner.pos - tg.pos
 		tg.kb = dv.normalized() * clampf(dv.length() - 56, 0, 300) * 10   # knockback decays at 10/s, so this lands ~56 px from the chef
 	if w.has("snow") and tg.dead: _snow_eat(b, tg)
@@ -4004,7 +4020,7 @@ func _swing(p: Player, w: Dictionary, dmul: float, rmul: float) -> void:
 		damage_enemy(e, maxf(w.dmg * dmul, e.hp + 0.01) if chop else w.dmg * dmul, dir, chop or fin, p)
 		if chop: float_text(ep + Vector2(0, -34), "CHOP!", Color("#ff6a5e"), 0.8, 20)
 		if w.has("bonk"): bonked = true   # Bonk Baguette: flattened and seeing stars
-		if e.dead or e.type == "cone": continue
+		if e.dead or e.kind == "cone": continue
 		if w.has("bonk"): e.stun_t = maxf(e.stun_t, w.bonk.stun); e.bonk_t = 0.4
 		e.kb += dir * 170.0 * (w.get("knock", 1.0) - 1.0)
 		if w.has("flip") and e.air_t <= 0:   # Pancake Flipper: up in the air, helpless, till it lands
@@ -4468,7 +4484,7 @@ func hit_prop(pr: Dictionary, dmg: float) -> void:
 		World.compute_flow(room, me.pos)
 		_build_occluders(); room_view.queue_redraw()
 
-const EB_SIZE = {"tear": 6.0, "floret": 8.0, "dart": 5.0, "leaf": 7.0, "sprinkle": 5.0, "scoop": 9.0, "fire": 8.0, "bomb": 12.0, "drip": 5.0, "sesame": 5.0, "wedge": 9.0, "crumb": 5.0, "bubble": 7.0, "cork": 6.0, "rice": 5.0, "ink": 7.0, "spine": 5.0}
+const EB_SIZE = {"tear": 6.0, "floret": 8.0, "dart": 5.0, "leaf": 7.0, "sprinkle": 5.0, "scoop": 9.0, "fire": 8.0, "bomb": 12.0, "drip": 5.0, "sesame": 5.0, "wedge": 9.0, "crumb": 5.0, "bubble": 7.0, "cork": 6.0, "rice": 5.0, "ink": 7.0, "spine": 5.0, "salsa": 6.0, "disc": 8.0, "spice": 5.0, "noodle": 6.0, "steam": 7.0, "frosting": 6.0, "potion": 7.0}
 const EB_COLS = ["#ef4b3f", "#ffc23d", "#7fd0ff", "#8fdcc8", "#ffffff", "#ff8ad8"]
 
 func eshoot(p: Vector2, a: float, sp: float, kind: String, life = 6.0, split = 0) -> void:
@@ -4520,7 +4536,7 @@ func spawn_enemy(type: String, p: Vector2, elite = false) -> Enemy:
 	var d: Dictionary = D.ENEMY[type]
 	var e = Enemy.new()
 	e.uid = _next_uid(); e.type = type; e.pos = p; e.r = d.r; e.base_r = d.r
-	e.hp = d.hp * hp_scale() * (D.VEG_HP_MUL if hard_veg and D.DODGE.has(type) else 1.0); e.speed = d.speed * D.VEG_SPEED * (1 + 0.08 * fi)
+	e.hp = d.hp * hp_scale() * (D.VEG_HP_MUL if hard_veg and D.DODGE.has(D.kind(type)) else 1.0); e.speed = d.speed * D.VEG_SPEED * (1 + 0.08 * fi)
 	e.t = rng.randf() * 10; e.cd = rng.randf_range(1, 2.2); e.wob = rng.randf() * TAU; e.dir = rng.randf() * TAU; e.elite = elite
 	if elite:
 		e.r = d.r * 1.2; e.hp *= 2.2
@@ -4641,14 +4657,14 @@ func update_enemies(dt: float) -> void:
 			if rng.randf() < dt * 40: puff(e.pos, Color(theme.dust), 0.45)
 			continue
 		e.dodge_cd -= dt
-		if hard_veg and e.dodge_cd <= 0 and e.state == "idle" and D.DODGE.has(e.type) and e.slow_t <= 0: _try_dodge(e)
+		if hard_veg and e.dodge_cd <= 0 and e.state == "idle" and D.DODGE.has(e.kind) and e.slow_t <= 0: _try_dodge(e)
 		EnemyAI.run(self, e, dt * minf(0.5 if e.slow_t > 0 or e.shrink_t > 0 or e.melt_t > 0 else 1.0, _stew_k(e.pos)), tg, dv, d)
 		if e.dead: continue
 		if e.etrait != "": _elite_trait(e, dt, tg)
 		e.calm_t -= dt
 		if e.calm_t <= 0: hurt_near(e.pos + Vector2(0, -e.r), e.r * 0.8 + 9, 1, 14)
 		if tg is Dictionary and e.pos.distance_to(tg.pos) < e.r + 22: _decoy_hit(tg)   # biting the cutout
-		if e.type == "onion" and rng.randf() < dt * 4: add_part({"pos": e.pos + Vector2(rng.randf_range(-6, 6), -12), "vel": Vector2(0, 20), "type": "dot", "size": 2.0, "life": 0.4, "col": Color("#7fd0ff")})
+		if e.kind == "onion" and rng.randf() < dt * 4: add_part({"pos": e.pos + Vector2(rng.randf_range(-6, 6), -12), "vel": Vector2(0, 20), "type": "dot", "size": 2.0, "life": 0.4, "col": Color("#7fd0ff")})
 	for i in enemies.size():
 		for j in range(i + 1, enemies.size()):
 			var a: Enemy = enemies[i]
@@ -4714,7 +4730,7 @@ func _try_dodge(e) -> void:
 		var side = Vector2(-v.y, v.x)
 		if side.dot(to) < 0: side = -side   # away from the shot's line
 		if World.move_box(room, e.pos, side * 34.0, e.r)[1]: side = -side   # a wall there: the other way
-		e.dodge_v = side * D.DODGE[e.type]; e.dodge_t = 0.18
+		e.dodge_v = side * D.DODGE[e.kind]; e.dodge_t = 0.18
 		e.dodge_cd = rng.randf_range(1.2, 2.2) * (0.7 if e.elite else 1.0)
 		sfx("whoosh")
 		return
@@ -4766,7 +4782,7 @@ func damage_enemy(e: Enemy, dmg: float, push: Vector2, crit: bool, owner = null,
 		e.hit_t = 0.12
 		if push.length() > 0:
 			e.cut = push
-			var kb = 0.0 if e.type == "cone" else (90.0 if (e.type == "broccoli" or e.type == "burger" or e.elite) else 170.0)
+			var kb = 0.0 if e.kind == "cone" else (90.0 if (e.kind == "broccoli" or e.kind == "burger" or e.elite) else 170.0)
 			e.kb += push.normalized() * kb
 		sfx("hit"); juice(e.pos + Vector2(0, -e.r), Color(D.ENEMY[e.type].juice), 3, 0.6)
 		var hp: Vector2 = e.pos + Vector2(0, -e.r) - (push.normalized() * e.r * 0.7 if push.length() > 0 else Vector2.ZERO)   # a white spark where the blow lands
@@ -4866,7 +4882,7 @@ func kill_enemy(e: Enemy, quiet = false) -> void:
 		drop_ingredients(e.pos, ing, 2 if e.elite else 1)
 	combo += 1; combo_t = D.COMBO_TIME + perk("combo"); stats.combo = maxi(int(stats.get("combo", 0)), combo)
 	_combo_payout()
-	match e.type:
+	match e.kind:
 		"egg": EnemyAI.egg_boom(self, e)
 		"puffer": EnemyAI.puffer_burst(self, e)
 		"pea":
@@ -4963,7 +4979,7 @@ func _send_floor() -> void:
 		var doors = {}
 		for k in r.doors: doors[k] = r.doors[k].idx
 		rs.append([r.gx, r.gy, r.type, doors, r.secret, r.tiles])
-	Lan.send(["floor", fi, rs, floor_n])
+	Lan.send(["floor", fi, rs, floor_n, area()])
 
 func _send_room() -> void:
 	Lan.send(["room", [room.idx, room.tiles, room.props, room.decals, room.type, room.vendor, room.shop]])
@@ -4997,7 +5013,9 @@ var got_snap = false
 var _last_room = -1
 
 func guest_floor(m: Array) -> void:
-	fi = m[1]; floor_n = m[3] if m.size() > 3 else 0; theme = D.THEMES[fi]
+	fi = m[1]; floor_n = m[3] if m.size() > 3 else 0
+	if m.size() > 4: areas[fi] = int(m[4])
+	theme = D.THEMES[area()]
 	rooms = []
 	for i in m[2].size():
 		var r = World.Room.new(); r.idx = i
