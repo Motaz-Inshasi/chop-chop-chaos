@@ -453,11 +453,21 @@ func show_codex() -> void:
 	v.add_child(label("Weapon Codex", 32, TOMATO, 8))
 	v.add_child(label("%d / %d found   ·   ★ %d for each new one" % [found, keys.size(), Meta.CODEX_STARS], 14, MUSTARD, 4))
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
-	var grid = _weapon_grid(h)
+	var sc = _scroller(h, get_viewport_rect().size.y - 222)
+	var col = VBoxContainer.new(); col.add_theme_constant_override("separation", 6); sc.add_child(col)
 	_info_column(h)
 	var first = null
-	for k in keys:
-		var b = _codex_cell(k); grid.add_child(b)
+	var grid: GridContainer = null
+	for k in keys:   # one section a rarity, each under its name and count (user: the cursed ones got lost at the bottom)
+		var tr: int = D.WEAPONS[k].tier
+		if grid == null or tr != D.WEAPONS[grid.get_child(0).get_meta("w")].tier:
+			var ks = keys.filter(func(x): return D.WEAPONS[x].tier == tr)
+			var hd = label("%s   %d / %d%s" % [D.RARITY[tr].name.to_upper(), ks.filter(func(x): return Meta.codex.has(x)).size(), ks.size(),
+				"   ·   from cursed altars and chests" if tr == D.CURSED else ""], 14, D.RARITY[tr].col, 4)
+			hd.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; col.add_child(hd)
+			grid = GridContainer.new(); grid.columns = 10
+			grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4); col.add_child(grid)
+		var b = _codex_cell(k); b.set_meta("w", k); grid.add_child(b)
 		if first == null: first = b
 	var br = _row(12)
 	var vg = button("Veggie Guide", MUSTARD, 20, INK); br.add_child(vg); vg.pressed.connect(show_guide)
