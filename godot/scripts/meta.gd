@@ -46,6 +46,7 @@ var missions = {"day": -1, "week": -1, "daily": [], "weekly": []}   # entries: {
 var daily = {"day": -1, "best": 0, "runs": 0, "streak": 0, "last": -1}
 
 const PATH = "user://meta.json"
+const SAVE_V = 1   # meta.json's layout; a file without "v" (v 0) is from before, and loads as is: every field read has a default
 
 ## The saved progress: meta.json, or its last good copy (meta.json.bak) when that is missing or broken.
 func _read_save():
@@ -85,7 +86,7 @@ func _ready() -> void:
 func save() -> void:
 	var f = FileAccess.open(PATH + ".tmp", FileAccess.WRITE)
 	if f == null: return
-	f.store_string(JSON.stringify({"stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "tokens": tokens, "starter_until": starter_until, "fpk": D.FLOORS_PER_KITCHEN}))
+	f.store_string(JSON.stringify({"v": SAVE_V, "stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "tokens": tokens, "starter_until": starter_until, "fpk": D.FLOORS_PER_KITCHEN}))
 	f.close()
 	if FileAccess.file_exists(PATH): DirAccess.rename_absolute(PATH, PATH + ".bak")
 	DirAccess.rename_absolute(PATH + ".tmp", PATH)

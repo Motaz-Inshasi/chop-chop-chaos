@@ -72,6 +72,9 @@ func _ready() -> void:
 ## the bars show, hide them the way the engine does when the app resumes.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN: _hide_bars()
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:   # Android may kill a backgrounded app without a word
+		if game: game.save_run()
+		Meta.save()
 
 func _hide_bars() -> void:
 	if not Engine.has_singleton("AndroidRuntime"): return
@@ -3411,6 +3414,7 @@ func _test_hook(args: Array) -> void:
 	if "--savesafetest" in args:   # progress survives a broken or missing meta.json: the last good save (meta.json.bak) loads instead
 		var bad = []
 		var was: int = Meta.stars
+		var keep: String = FileAccess.get_file_as_string(Meta.PATH)   # the player's own save, put back as it was at the end
 		Meta.stars = 1234; Meta.save()
 		Meta.stars = 1235; Meta.save()
 		if FileAccess.file_exists(Meta.PATH + ".tmp"): bad.append("tmp left behind")
@@ -3422,7 +3426,25 @@ func _test_hook(args: Array) -> void:
 		DirAccess.remove_absolute(Meta.PATH)
 		d = Meta._read_save()
 		if not (d is Dictionary) or int(d.stars) != 1234: bad.append("missing save: no fallback")
+		if int(Meta._read_save().get("v", 0)) != Meta.SAVE_V: bad.append("no version in meta.json")
+		f = FileAccess.open(Meta.PATH, FileAccess.WRITE); f.store_string("{\"stars\": 777, \"fpk\": 3}"); f.close()   # a save from before versions
+		Meta._ready()
+		if Meta.stars != 777: bad.append("an old save without v didn't load (%d stars)" % Meta.stars)
+		# leaving the app: the run in progress and the progress are saved, from play or from the pause menu
+		Meta.clear_run(); Meta.stars = 4321
+		_start_run()
+		await _wait(0.5)
+		Meta.clear_run(); toggle_pause()
+		_notification(NOTIFICATION_APPLICATION_PAUSED)
+		if Meta.load_run().is_empty(): bad.append("leaving the app didn't save the run")
+		if int(Meta._read_save().get("stars", 0)) != 4321: bad.append("leaving the app didn't save the progress")
+		toggle_pause(); Meta.clear_run()
+		_notification(NOTIFICATION_WM_CLOSE_REQUEST)
+		if Meta.load_run().is_empty(): bad.append("closing didn't save the run")
+		Meta.clear_run()
 		Meta.stars = was; Meta.save()
+		if keep != "":
+			f = FileAccess.open(Meta.PATH, FileAccess.WRITE); f.store_string(keep); f.close(); Meta._ready()
 		print("SAVESAFE bad=", bad)
 		get_tree().quit()
 		return

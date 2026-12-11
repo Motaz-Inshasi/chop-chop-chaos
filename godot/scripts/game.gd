@@ -665,7 +665,7 @@ func end_tutorial() -> void:
 
 ## Solo runs are saved at every door, room clear and dish, so closing the app costs at most the room you're in.
 func save_run() -> void:
-	if not autosave or guest or Lan.role != "" or players.size() != 1 or state != "play": return
+	if not autosave or guest or Lan.role != "" or players.size() != 1 or not state in ["play", "pause"]: return   # pause: the app left from the pause menu
 	var rs = []
 	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type, r.secret, r.altar, r.challenge, r.stove])
 	var d = {"v": 4, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
