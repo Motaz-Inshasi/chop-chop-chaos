@@ -10,6 +10,8 @@ var client = null   # BillingClient once the plugin is there
 var prices = {}     # product id -> the price Play shows in the player's currency
 var note = ""       # the last thing to tell the player ("" = nothing)
 var _waiting = {}   # purchase token -> product id, a Design Card being consumed (it's granted once Play confirms)
+var _retry_in = 5.0   # seconds before reconnecting after Play drops us; doubles each time up to a minute
+var _retrying = false
 
 func available() -> bool:
 	return client != null
@@ -23,9 +25,27 @@ func _ready() -> void:
 	client.query_purchases_response.connect(_on_purchases)
 	client.on_purchase_updated.connect(_on_purchases)
 	client.consume_purchase_response.connect(_on_consumed)
+	client.disconnected.connect(_reconnect_later)
 	client.start_connection()
 
+## Back in the game: a payment that went through while it was in the background (a pending one, say) is picked up
+## now, not at the next start.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_APPLICATION_RESUMED or client == null: return
+	if client.is_ready(): client.query_purchases(BillingClient.ProductType.INAPP)
+	elif client.get_connection_state() != BillingClient.ConnectionState.CONNECTING: client.start_connection()
+
+## Play dropped the connection: try again after a pause (5 s, then 10, 20... at most a minute), never in a tight loop.
+func _reconnect_later() -> void:
+	if _retrying or client == null: return
+	_retrying = true
+	get_tree().create_timer(_retry_in).timeout.connect(func():
+		_retrying = false
+		if not client.is_ready() and client.get_connection_state() != BillingClient.ConnectionState.CONNECTING: client.start_connection())
+	_retry_in = minf(_retry_in * 2.0, 60.0)
+
 func _on_connected() -> void:
+	_retry_in = 5.0
 	client.query_product_details(PackedStringArray(D.STORE.keys()), BillingClient.ProductType.INAPP)
 	client.query_purchases(BillingClient.ProductType.INAPP)   # restore: a Phoenix Heart bought before, a card not yet consumed
 
