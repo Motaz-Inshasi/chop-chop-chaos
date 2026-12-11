@@ -22,6 +22,7 @@ func _clear() -> void:
 	_box = null; _anim_pics.clear()
 
 func _process(_dt: float) -> void:
+	if main: main.fit_safe(self)   # screens sit inside the notch and the rounded corners
 	_anim_pics = _anim_pics.filter(func(c): return is_instance_valid(c))   # the guide swaps its big picture
 	for c in _anim_pics: c.queue_redraw()
 
@@ -48,8 +49,14 @@ func _input(ev: InputEvent) -> void:
 		_drag_sc.scroll_vertical = _drag_y0 - int(ev.position.y - _drag_from.y)
 		get_viewport().set_input_as_handled()
 
+## The screen's height less a notch or rounded corners at the top or bottom: how tall a list may grow.
+func _safe_h() -> float:
+	var i: Array = main.safe_insets()
+	return get_viewport_rect().size.y - i[1] - i[3]
+
 func _scrim() -> void:
 	var bg = ColorRect.new(); bg.color = Color(0.11, 0.08, 0.13, 0.82); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.offset_left = -200; bg.offset_top = -200; bg.offset_right = 200; bg.offset_bottom = 200   # under the notch too
 	add_child(bg)
 
 ## The dark board under a screen.
@@ -245,7 +252,7 @@ func show_test() -> void:
 		b.pressed.connect(flip)
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 12); v.add_child(h)
 	var grid = _weapon_grid(h)
-	grid.get_parent().custom_minimum_size.y = get_viewport_rect().size.y - 326
+	grid.get_parent().custom_minimum_size.y = _safe_h() - 326
 	_test_cells.clear()
 	for k in _weapon_order():
 		var c = _codex_cell(k, func(w): _test_info.text = "%s  ·  %s  ·  %s" % [D.WEAPONS[w].name, D.RARITY[D.WEAPONS[w].tier].name, D.WEAPONS[w].trait], false, true)
@@ -453,7 +460,7 @@ func show_codex() -> void:
 	v.add_child(label("Weapon Codex", 32, TOMATO, 8))
 	v.add_child(label("%d / %d found   ·   ★ %d for each new one" % [found, keys.size(), Meta.CODEX_STARS], 14, MUSTARD, 4))
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
-	var sc = _scroller(h, get_viewport_rect().size.y - 222)
+	var sc = _scroller(h, _safe_h() - 222)
 	var col = VBoxContainer.new(); col.add_theme_constant_override("separation", 6); sc.add_child(col)
 	_info_column(h)
 	var first = null
@@ -478,7 +485,7 @@ func show_codex() -> void:
 
 ## The 10-wide grid of weapon cells, in a box that scrolls: 121 weapons run past the bottom of the screen.
 func _weapon_grid(parent: Control) -> GridContainer:
-	var sc = _scroller(parent, get_viewport_rect().size.y - 222)
+	var sc = _scroller(parent, _safe_h() - 222)
 	var grid = GridContainer.new(); grid.columns = 10
 	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4); sc.add_child(grid)
 	return grid
@@ -486,7 +493,7 @@ func _weapon_grid(parent: Control) -> GridContainer:
 ## The info column beside a weapon grid: as tall as the grid, and it scrolls on its own, so a long description
 ## never makes the page taller and shifts everything (user).
 func _info_column(h: HBoxContainer) -> void:
-	var sc = _scroller(h, get_viewport_rect().size.y - 222); sc.custom_minimum_size.x = 292
+	var sc = _scroller(h, _safe_h() - 222); sc.custom_minimum_size.x = 292
 	_codex_info = VBoxContainer.new(); _codex_info.custom_minimum_size = Vector2(280, 0); sc.add_child(_codex_info)
 
 ## A box h tall that scrolls (under a finger too, see _input), for lists taller than the screen.
@@ -543,7 +550,7 @@ func show_store() -> void:
 	var v = _column(8)
 	v.add_child(label("The Store", 34, MUSTARD, 8))
 	v.add_child(label("★ %d   ·   Skin Tickets %d   ·   Design Cards %d" % [Meta.stars, Meta.skin_tickets, Meta.design_cards], 14, CREAM, 3))
-	var list = VBoxContainer.new(); list.add_theme_constant_override("separation", 10); _scroller(v, get_viewport().get_visible_rect().size.y - 190).add_child(list)
+	var list = VBoxContainer.new(); list.add_theme_constant_override("separation", 10); _scroller(v, _safe_h() - 190).add_child(list)
 	var grid = GridContainer.new(); grid.columns = 3; grid.add_theme_constant_override("h_separation", 10); grid.add_theme_constant_override("v_separation", 10)
 	var first: Button = null
 	for id in D.STORE:   # the one-time offer as a wide card on top, then every item as an even card, three to a row
@@ -925,7 +932,7 @@ func show_wardrobe(coop_role = "") -> void:
 	var focus_b = null
 	var own_skins = D.SKINS.keys().filter(func(k): return D.SKINS[k].chef == sel)
 	var worn: String = Meta.skin_for(sel)
-	var sc = _scroller(v, get_viewport().get_visible_rect().size.y - 190)   # four skins and the outfits: more than one screen
+	var sc = _scroller(v, _safe_h() - 190)   # four skins and the outfits: more than one screen
 	var inner = VBoxContainer.new(); inner.add_theme_constant_override("separation", 10); sc.add_child(inner)
 	if not own_skins.is_empty():   # legendary skins first, two to a row: the chef redrawn, its ult restyled
 		var sr = GridContainer.new(); sr.columns = 1; sr.add_theme_constant_override("h_separation", 8); sr.add_theme_constant_override("v_separation", 8)
@@ -1096,7 +1103,7 @@ func show_trophies() -> void:
 	v.add_child(label("%d / %d earned" % [done, D.ACHIEVEMENTS.size()], 14, CREAM, 4))
 	var grid = GridContainer.new(); grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 6)
-	_scroller(v, get_viewport_rect().size.y - 190).add_child(grid)
+	_scroller(v, _safe_h() - 190).add_child(grid)
 	for a in D.ACHIEVEMENTS: grid.add_child(_trophy_cell(a))
 	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(_home)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; back.grab_focus()

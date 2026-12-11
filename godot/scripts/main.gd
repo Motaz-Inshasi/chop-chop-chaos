@@ -76,6 +76,22 @@ func _notification(what: int) -> void:
 		if game: game.save_run()
 		Meta.save()
 
+## The screen's edges a notch, a camera hole or rounded corners cover, in game pixels: [left, top, right, bottom].
+## The HUD and the menus sit inside them (fit_safe). Phones only: on a desktop the "safe area" is the screen minus the taskbar.
+var test_insets = []   # --notchtest fakes a notch
+func safe_insets() -> Array:
+	if not test_insets.is_empty(): return test_insets
+	var ws := Vector2(DisplayServer.window_get_size())
+	if not OS.has_feature("mobile") or ws.x <= 0 or ws.y <= 0: return [0.0, 0.0, 0.0, 0.0]
+	var sa := Rect2(DisplayServer.get_display_safe_area())
+	var wp := Vector2(DisplayServer.window_get_position())
+	var k: Vector2 = get_viewport().get_visible_rect().size / ws
+	return [maxf(0.0, sa.position.x - wp.x) * k.x, maxf(0.0, sa.position.y - wp.y) * k.y, maxf(0.0, wp.x + ws.x - sa.end.x) * k.x, maxf(0.0, wp.y + ws.y - sa.end.y) * k.y]
+
+func fit_safe(c: Control) -> void:
+	var i: Array = safe_insets()
+	c.offset_left = i[0]; c.offset_top = i[1]; c.offset_right = -i[2]; c.offset_bottom = -i[3]
+
 func _hide_bars() -> void:
 	if not Engine.has_singleton("AndroidRuntime"): return
 	if JavaClassWrapper.wrap("android.os.Build$VERSION").SDK_INT < 30: return   # shortcut: isVisible needs Android 11+, older phones keep the bug
@@ -3411,6 +3427,38 @@ func _test_hook(args: Array) -> void:
 		print("HDGUN done")
 		get_tree().quit()
 		return
+	if "--notchtest" in args:   # a phone with a notch: the HUD and the menus move in from the covered edges, and a touch still lands
+		var out: String = args[args.find("--notchtest") + 1]
+		var bad = []
+		test_insets = [44.0, 0.0, 30.0, 12.0]
+		_start_run()
+		await _wait(0.8)
+		hud.touch = true
+		var vs: Vector2 = get_viewport().get_visible_rect().size
+		var cover = CanvasLayer.new(); cover.layer = 30; add_child(cover)   # the notch and the corner, drawn black in the shots
+		for r in [Rect2(0, 0, 44, vs.y), Rect2(vs.x - 30, 0, 30, vs.y), Rect2(0, vs.y - 12, vs.x, 12)]:
+			var cr = ColorRect.new(); cr.color = Color.BLACK; cr.position = r.position; cr.size = r.size; cover.add_child(cr)
+		await _wait(0.3)
+		if hud.global_position != Vector2(44, 0) or absf(hud.size.x - (vs.x - 74)) > 0.5 or absf(hud.size.y - (vs.y - 12)) > 0.5: bad.append("hud at %s size %s" % [hud.global_position, hud.size])
+		var b = hud._buttons()
+		for k in b:
+			var c: Vector2 = b[k][0] + hud.global_position
+			if c.x - b[k][1] < 44 or c.x + b[k][1] > vs.x - 30 or c.y - b[k][1] < 0 or c.y + b[k][1] > vs.y - 12: bad.append("%s under the notch at %s" % [k, c])
+		var tp = InputEventScreenTouch.new(); tp.index = 2; tp.pressed = true; tp.position = b.fire[0] + hud.global_position   # in screen pixels
+		hud.taps.clear(); hud._input(tp)
+		if hud.fire_id != 2 and not hud.taps.has("use"): bad.append("a touch on FIRE missed")
+		tp.pressed = false; hud._input(tp); hud.taps.clear()
+		if not hud.over_slot(hud._slot_rects[0][0].get_center() + hud.global_position) if hud._slot_rects.size() else false: bad.append("a weapon slot missed")
+		_grab().save_png(out + "/notch_hud.png")
+		toggle_pause()
+		await _wait(0.5)
+		if menu.global_position != Vector2(44, 0): bad.append("menu at %s" % menu.global_position)
+		_grab().save_png(out + "/notch_pause.png")
+		toggle_pause(); test_insets = []; cover.queue_free()
+		await _wait(0.2)
+		if hud.global_position != Vector2.ZERO: bad.append("no notch, still inset")
+		print("NOTCH bad=", bad)
+		get_tree().quit()
 	if "--savesafetest" in args:   # progress survives a broken or missing meta.json: the last good save (meta.json.bak) loads instead
 		var bad = []
 		var was: int = Meta.stars

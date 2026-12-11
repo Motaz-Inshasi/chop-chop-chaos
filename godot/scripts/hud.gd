@@ -45,6 +45,7 @@ var _last_wk = ""
 var _swap_k = 0.0
 
 func _process(d: float) -> void:
+	if main: main.fit_safe(self)   # inside the notch and the rounded corners; everything below is drawn and touched in this rect
 	var me = game.me if game else null
 	if me:
 		if _last_hp >= 0 and me.hp < _last_hp: _hurt_k = 1.0
@@ -73,7 +74,7 @@ func move_vec() -> Vector2:
 	return d / maxf(L, 56.0)
 
 func _buttons() -> Dictionary:
-	var s = get_viewport_rect().size
+	var s = size
 	var k: float = Meta.buttons   # Settings > Buttons: each button grows or shrinks from its corner
 	return {
 		"fire": [s - Vector2(80, 80) * k, 50.0 * k, "FIRE", Color("#ef4b3f")],
@@ -88,6 +89,7 @@ func _input(ev: InputEvent) -> void:
 	if not main.in_play():   # paused or in a menu: the finger's lift never reaches us, so let go of everything held (user: the stick stayed stuck after Settings)
 		joy_id = -1; fire_id = -1; belt_id = -1; belt_pick = -1
 		return
+	ev = make_input_local(ev)   # screen to HUD: the HUD is inset by the notch
 	if ev is InputEventScreenTouch:
 		touch = true
 		var p: Vector2 = ev.position
@@ -109,7 +111,7 @@ func _input(ev: InputEvent) -> void:
 					elif k == "fire": fire_id = ev.index
 					else: taps.append(k)
 					return
-			if p.x < get_viewport_rect().size.x * 0.6 and joy_id < 0:
+			if p.x < size.x * 0.6 and joy_id < 0:
 				joy_id = ev.index; joy_o = p; joy_p = p
 		else:
 			if ev.index == joy_id: joy_id = -1
@@ -138,6 +140,7 @@ func _input(ev: InputEvent) -> void:
 
 ## True when the pointer is over a HUD slot (so a click there doesn't also shoot).
 func over_slot(p: Vector2) -> bool:
+	p -= global_position
 	for r in _slot_rects + _belt_rects:
 		if r[0].has_point(p): return true
 	return false
@@ -172,7 +175,8 @@ func _heart(c: Vector2, fill: float, s = 1.0, cap = 1.0) -> void:
 func _draw() -> void:
 	var g = game
 	if g == null or g.me == null or not main.in_play(): return
-	var s = get_viewport_rect().size
+	var s = size
+	var full = Rect2(-position, get_viewport_rect().size)   # the whole screen, notch included, for the fades
 	var me = g.me
 	var L = 16.0
 	var Tp = 12.0
@@ -273,17 +277,17 @@ func _draw() -> void:
 	if g.trans:
 		var h: float = g.trans.dur / 2
 		var a: float = g.trans.t / h if g.trans.t < h else 1.0 - (g.trans.t - h) / h
-		draw_rect(Rect2(Vector2.ZERO, s), Color(0.09, 0.06, 0.1, clampf(a, 0, 1)))
+		draw_rect(full, Color(0.09, 0.06, 0.1, clampf(a, 0, 1)))
 	for fx in g.fin_fx:   # REWIND: the picture runs backwards for a moment
 		if fx.type != "rewind": continue
 		var rk: float = clampf(minf(fx.t / 0.2, (fx.dur - fx.t) / 0.4), 0, 1)
-		draw_rect(Rect2(Vector2.ZERO, s), Color(0.45, 0.3, 0.9, 0.18 * rk))
+		draw_rect(full, Color(0.45, 0.3, 0.9, 0.18 * rk))
 		for i in 7:
 			var ly: float = fmod(s.y - fx.t * 900.0 - i * s.y / 7.0, s.y)
 			if ly < 0: ly += s.y
 			draw_rect(Rect2(0, ly, s.x, 3), Color(0.85, 0.8, 1.0, 0.35 * rk))
 		otext(Vector2(60, 70), "<< REWIND", 22, Color(Color("#b8a0ff"), rk), -1, 4)
-	if g.white_flash > 0: draw_rect(Rect2(Vector2.ZERO, s), Color(1, 0.98, 0.92, minf(0.35, g.white_flash * 0.35)))   # soft, never a full white-out
+	if g.white_flash > 0: draw_rect(full, Color(1, 0.98, 0.92, minf(0.35, g.white_flash * 0.35)))   # soft, never a full white-out
 	if touch: _touch_controls(s)
 
 func _power_timers(at: Vector2) -> void:
