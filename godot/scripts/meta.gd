@@ -86,8 +86,10 @@ func _ready() -> void:
 func save() -> void:
 	var f = FileAccess.open(PATH + ".tmp", FileAccess.WRITE)
 	if f == null: return
-	f.store_string(JSON.stringify({"v": SAVE_V, "stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "tokens": tokens, "starter_until": starter_until, "fpk": D.FLOORS_PER_KITCHEN}))
-	f.close()
+	var txt: String = JSON.stringify({"v": SAVE_V, "stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "tokens": tokens, "starter_until": starter_until, "fpk": D.FLOORS_PER_KITCHEN})
+	f.store_string(txt); f.close()
+	if FileAccess.get_file_as_string(PATH + ".tmp") != txt:   # a failed write (full storage, say): keep the save there is
+		DirAccess.remove_absolute(PATH + ".tmp"); return
 	if FileAccess.file_exists(PATH): DirAccess.rename_absolute(PATH, PATH + ".bak")
 	DirAccess.rename_absolute(PATH + ".tmp", PATH)
 
@@ -97,7 +99,10 @@ const RUN_PATH = "user://run.save"
 func save_run(d: Dictionary) -> void:
 	var f = FileAccess.open(RUN_PATH + ".tmp", FileAccess.WRITE)
 	if f == null: return
-	f.store_var(d); f.close()
+	var ok: bool = f.store_var(d) and f.get_error() == OK
+	f.close()
+	if not ok:   # a failed write (full storage, say): keep the save there is
+		DirAccess.remove_absolute(RUN_PATH + ".tmp"); return
 	DirAccess.rename_absolute(RUN_PATH + ".tmp", RUN_PATH)   # whole file or nothing, even if the app dies mid-write
 
 ## The saved run, or {} when there is none or it no longer fits (another version, or a daily run from another day).
