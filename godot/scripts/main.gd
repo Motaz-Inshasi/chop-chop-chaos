@@ -222,6 +222,20 @@ func _test_shot(k: String):
 	b.vel = Vector2(300, 0); b.owner = game.me; b.col = Color.WHITE; b.life = 1.0
 	return b
 
+## Stands in for the Google Play plugin in --billtest: records what the Store asks of it.
+class FakePlay extends Node:
+	var consumed = []
+	var acked = []
+	var queries = 0
+	var starts = 0
+	var up = true
+	func consume_purchase(t): consumed.append(t)
+	func acknowledge_purchase(t): acked.append(t)
+	func query_purchases(_t, _s = false): queries += 1
+	func start_connection(): starts += 1
+	func is_ready(): return up
+	func get_connection_state(): return BillingClient.ConnectionState.CONNECTED if up else BillingClient.ConnectionState.DISCONNECTED
+
 func _start_run() -> void:
 	in_lobby = false
 	game.spice = D.STORY_LV[story_lv].spice if story_ch != "" else (0 if daily_run else Meta.spice)   # the daily has its own twist
@@ -5721,6 +5735,47 @@ func _test_hook(args: Array) -> void:
 		print("FUSE bad=%s" % [bad])
 		get_tree().quit()
 		return
+	if "--billtest" in args:   # Google Play purchases through a stand-in for the plugin: each token gives once, then is consumed / acknowledged
+		var bad = []
+		var fake = FakePlay.new()
+		Billing.client = fake; Billing._waiting.clear()
+		Meta.tokens = []; Meta.bought.erase("phoenix_heart"); Meta.phoenix_heart = false
+		var ok = BillingClient.BillingResponseCode.OK
+		var buy = func(id: String, tok: String, state = BillingClient.PurchaseState.PURCHASED, acked = false):
+			Billing._on_purchases({"response_code": ok, "purchases": [{"purchase_state": state, "product_ids": [id], "purchase_token": tok, "is_acknowledged": acked}]})
+		var s0: int = Meta.stars
+		buy.call("stars_s", "t1")
+		if Meta.stars != s0 + 300 or not Meta.tokens.has("t1") or fake.consumed != ["t1"]: bad.append("first: stars +%d tokens %s consumed %s" % [Meta.stars - s0, Meta.tokens, fake.consumed])
+		if not FileAccess.get_file_as_string(Meta.PATH).contains("\"t1\""): bad.append("the token isn't in meta.json before the consume")
+		buy.call("stars_s", "t1")   # Play tells us again while the consume is on its way
+		if Meta.stars != s0 + 300 or fake.consumed.size() != 1: bad.append("again: stars +%d consumed %s" % [Meta.stars - s0, fake.consumed])
+		Billing._on_consumed({"response_code": 6, "token": "t1"})   # the consume failed
+		buy.call("stars_s", "t1")   # the next query hands it back: consumed again, not granted again
+		if Meta.stars != s0 + 300 or fake.consumed != ["t1", "t1"]: bad.append("after a failed consume: stars +%d consumed %s" % [Meta.stars - s0, fake.consumed])
+		Billing._waiting.clear()   # an app that died after saving the token, before the consume: the restart only consumes
+		buy.call("stars_s", "t1")
+		if Meta.stars != s0 + 300 or fake.consumed.size() != 3: bad.append("after a restart: stars +%d consumed %s" % [Meta.stars - s0, fake.consumed])
+		buy.call("stars_s", "t3", BillingClient.PurchaseState.PENDING)
+		if Meta.stars != s0 + 300 or fake.consumed.size() != 3 or Meta.tokens.has("t3"): bad.append("a pending payment gave something")
+		buy.call("stars_s", "t3")   # ...until Play confirms it
+		if Meta.stars != s0 + 600 or fake.consumed.back() != "t3": bad.append("the confirmed payment: stars +%d" % (Meta.stars - s0))
+		buy.call("phoenix_heart", "t2")
+		if not Meta.phoenix_heart or fake.acked != ["t2"] or fake.consumed.has("t2"): bad.append("heart: %s acked %s" % [Meta.phoenix_heart, fake.acked])
+		buy.call("phoenix_heart", "t2", BillingClient.PurchaseState.PURCHASED, true)   # the restore at every start
+		if fake.acked.size() != 1: bad.append("an acknowledged heart was acknowledged again")
+		# back from the background: query when connected, else connect; a dropped connection retries after 5 s, then 10
+		fake.up = true; Billing._notification(NOTIFICATION_APPLICATION_RESUMED)
+		if fake.queries != 1: bad.append("no query on resume")
+		fake.up = false; Billing._notification(NOTIFICATION_APPLICATION_RESUMED)
+		if fake.starts != 1: bad.append("no connect on resume")
+		Billing._reconnect_later(); Billing._reconnect_later()
+		await _wait(4.0)
+		if fake.starts != 1: bad.append("reconnected too soon")
+		await _wait(1.5)
+		if fake.starts != 2 or Billing._retry_in != 10.0: bad.append("reconnect: starts %d next in %.0f" % [fake.starts, Billing._retry_in])
+		Billing.client = null; fake.free()
+		print("BILL bad=", bad)
+		get_tree().quit()
 	if "--storetest" in args:   # finds by rarity before the workbench builds, Design Cards skip them, the Phoenix Heart revives once a run; <dir> gets shots
 		var out: String = args[args.find("--storetest") + 1]
 		var bad = []

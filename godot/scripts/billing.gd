@@ -9,7 +9,7 @@ signal changed   # bought, restored or a message for the Store screen: it redraw
 var client = null   # BillingClient once the plugin is there
 var prices = {}     # product id -> the price Play shows in the player's currency
 var note = ""       # the last thing to tell the player ("" = nothing)
-var _waiting = {}   # purchase token -> product id, a Design Card being consumed (it's granted once Play confirms)
+var _waiting = {}   # purchase tokens being consumed (asked once, not again while Play answers)
 var _retry_in = 5.0   # seconds before reconnecting after Play drops us; doubles each time up to a minute
 var _retrying = false
 
@@ -64,24 +64,29 @@ func buy(id: String) -> void:
 	var r: Dictionary = client.purchase(id)
 	if r.get("response_code", -1) != BillingClient.BillingResponseCode.OK: _say("Couldn't open the purchase (%s)." % r.get("debug_message", "?"))
 
+## Each paid purchase is granted once, by its token: the token is saved in meta.json together with what it gave
+## (one save), and only then is it consumed (a currency) or acknowledged (a kept item). So a crash between the two
+## loses nothing (Play gives the purchase back unconsumed at the next query) and gives nothing twice (the token is known).
 func _on_purchases(r: Dictionary) -> void:
 	if r.response_code == BillingClient.BillingResponseCode.USER_CANCELED: return
 	if r.response_code != BillingClient.BillingResponseCode.OK: _say("Purchase failed (%s)." % r.debug_message); return
 	for pu in r.purchases:
 		if pu.purchase_state == BillingClient.PurchaseState.PENDING: _say("Payment pending: it arrives when Google Play confirms it."); continue
 		if pu.purchase_state != BillingClient.PurchaseState.PURCHASED: continue
-		for id in pu.product_ids:
-			if not D.STORE.has(id): continue
-			if D.STORE[id].get("once", false):
-				grant(id)
-				if not pu.is_acknowledged: client.acknowledge_purchase(pu.purchase_token)   # unacknowledged, Play refunds it in 3 days
-			elif not _waiting.has(pu.purchase_token):
-				_waiting[pu.purchase_token] = id; client.consume_purchase(pu.purchase_token)   # consumed, it can be bought again
+		var ids: Array = Array(pu.product_ids).filter(func(id): return D.STORE.has(id))
+		if ids.is_empty(): continue
+		var tok: String = pu.purchase_token
+		if not Meta.tokens.has(tok):
+			Meta.tokens.append(tok)
+			for id in ids: grant(id)
+			Meta.save()   # the token on disk with what it gave, before Play hears it was used
+		if ids.any(func(id): return D.STORE[id].get("once", false)):
+			if not pu.is_acknowledged: client.acknowledge_purchase(tok)   # unacknowledged, Play refunds it in 3 days
+		elif not _waiting.has(tok):
+			_waiting[tok] = true; client.consume_purchase(tok)   # consumed, it can be bought again
 
 func _on_consumed(r: Dictionary) -> void:
-	var id = _waiting.get(r.token, "")
-	_waiting.erase(r.token)
-	if r.response_code == BillingClient.BillingResponseCode.OK and id != "": grant(id)
+	_waiting.erase(r.get("token", ""))   # failed: the next query hands it back, and it's consumed then (not granted again)
 
 ## Gives the item (also what the tests call).
 func grant(id: String) -> void:
