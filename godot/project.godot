@@ -1,4 +1,10 @@
-; Chop Chop Chaos - Godot version (trial build)
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
 
 config_version=5
 
@@ -8,8 +14,8 @@ config/name="Chop Chop Chaos"
 config/description="A chef vs. angry vegetables roguelike shooter."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
-config/icon="res://icon.png"
 run/max_fps=60
+config/icon="res://icon.png"
 
 [autoload]
 
@@ -18,6 +24,7 @@ Meta="*res://scripts/meta.gd"
 Snd="*res://scripts/sound.gd"
 Lan="*res://scripts/lan.gd"
 Billing="*res://scripts/billing.gd"
+Ads="*res://scripts/ads.gd"
 
 [display]
 
@@ -26,7 +33,10 @@ window/size/viewport_height=540
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
-window/energy_saving/keep_screen_on=true
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg", "res://addons/admob/plugin.cfg")
 
 [gui]
 
@@ -34,19 +44,12 @@ theme/custom_font="res://assets/pixel/font/chop_pixel.fnt"
 
 [input_devices]
 
-pointing/emulate_touch_from_mouse=false
 pointing/emulate_mouse_from_touch=false
 
 [rendering]
 
-renderer/rendering_method="mobile"
-renderer/rendering_method.mobile="mobile"
-viewport/hdr_2d=true
 textures/canvas_textures/default_texture_filter=0
-environment/defaults/default_clear_color=Color(0.09, 0.06, 0.1, 1)
-rendering_device/fallback_to_opengl3=true
+renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
-
-[editor_plugins]
-
-enabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg")
+viewport/hdr_2d=true
+environment/defaults/default_clear_color=Color(0.09, 0.06, 0.1, 1)

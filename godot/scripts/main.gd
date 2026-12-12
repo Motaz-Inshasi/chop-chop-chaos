@@ -46,6 +46,7 @@ func _ready() -> void:
 	game.lobby_left.connect(_on_lobby_left)
 	game.chef_met.connect(_on_chef_met)
 	game.info_card.connect(_on_info)
+	game.ad_offer.connect(_on_ad_offer)
 	var pl = CanvasLayer.new(); pl.layer = 5; add_child(pl)
 	var rect = ColorRect.new(); rect.set_anchors_preset(Control.PRESET_FULL_RECT); rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	post = ShaderMaterial.new(); post.shader = load("res://scripts/post.gdshader"); rect.material = post
@@ -302,7 +303,7 @@ func leave_to_title() -> void:
 
 func toggle_pause() -> void:
 	if in_lobby and paused and menu.screen != "pause": back_to_lobby(); return   # Esc closes a station's screen
-	if not playing or game.state == "recipe" or game.state == "perk" or game.state == "cook" or game.state == "info" or waiting or rejoin_t > 0: return
+	if not playing or game.state == "recipe" or game.state == "perk" or game.state == "cook" or game.state == "info" or game.state == "adoffer" or waiting or rejoin_t > 0: return
 	if coop == "guest": Lan.send(["pause", not paused]); return
 	_set_paused(not paused)
 
@@ -330,6 +331,22 @@ func _on_ended(win: bool) -> void:
 		reward.story = st
 	if done: menu.show_chapter(st.ch, st.lv, menu.show_end.bind(win, game.stats, true, reward))
 	else: menu.show_end(win, game.stats, coop != "guest", reward)
+
+## Out of hearts with an ad ready (game.game_over): watch it to get back up, or let the fall stand.
+func _on_ad_offer() -> void:
+	paused = true; menu.show_ad_offer()
+
+func ad_watch() -> void:
+	menu.hide_all()
+	if not Ads.play(_ad_done): _ad_done(false)
+
+func ad_skip() -> void:
+	menu.hide_all(); _ad_done(false)
+
+func _ad_done(watched: bool) -> void:
+	paused = false
+	if watched: game.ad_revive()
+	else: game.ad_declined()
 
 ## A first-time card (game._new_thing): the game waits until it's closed.
 func _on_info(id: String) -> void:
@@ -3427,6 +3444,78 @@ func _test_hook(args: Array) -> void:
 		print("HDGUN done")
 		get_tree().quit()
 		return
+	if "--adtest" in args:   # rewarded ads through a stand-in: back up once a run, turned down / cut short / none = the fall stands, double stars, the daily gift
+		var out: String = args[args.find("--adtest") + 1]
+		var bad = []
+		var keep = [Meta.phoenix_heart, Meta.stars, Meta.design_cards, Meta.ad_gift_day]
+		Meta.phoenix_heart = false
+		var watched = [true]
+		Ads.fake = func(done: Callable): done.call_deferred(watched[0])
+		var die = func():
+			var p = game.me
+			p.iframes = 0.0; p.hp = 1
+			game.hurt_player(p, 99, p.pos + Vector2(40, 0))
+		var press = func(txt: String):
+			for b in menu.find_children("*", "Button", true, false):
+				if b.text.begins_with(txt) and not b.disabled: b.pressed.emit(); return true
+			return false
+		# watched to the end: back up with half the hearts, once a run, and the run is saved again
+		_start_run()
+		await _wait(0.6)
+		die.call()
+		await _wait(0.2)
+		if game.state != "adoffer" or menu.screen != "adoffer": bad.append("no offer: state %s screen %s" % [game.state, menu.screen])
+		if not Meta.load_run().is_empty(): bad.append("the run stayed saved on the offer")
+		toggle_pause()
+		if game.state != "adoffer": bad.append("pause slipped past the offer")
+		_grab().save_png(out + "/ad_offer.png")
+		if not press.call("Watch ad"): bad.append("no Watch ad button")
+		await _wait(0.2)
+		if game.state != "play" or game.me.hp != maxi(2, game.me.max_hp / 2) or not game.me.ad_used or paused: bad.append("revive: state %s hp %d used %s" % [game.state, game.me.hp, game.me.ad_used])
+		if Meta.load_run().is_empty(): bad.append("the revived run wasn't saved")
+		die.call()
+		await _wait(0.2)
+		if game.state != "over": bad.append("a second offer in one run (state %s)" % game.state)
+		await _wait(1.5)
+		# turned down, cut short, or no ad at all: the fall stands
+		for way in ["skip", "short", "none"]:
+			_start_run()
+			await _wait(0.6)
+			watched[0] = way != "short"
+			if way == "none": Ads.fake = null
+			die.call()
+			await _wait(0.2)
+			if way == "none":
+				if game.state != "over": bad.append("no ad, yet state %s" % game.state)
+			else:
+				press.call("No thanks" if way == "skip" else "Watch ad")
+				await _wait(0.2)
+				if game.state != "over" or game.me.ad_used: bad.append("%s: state %s" % [way, game.state])
+			await _wait(1.5)
+			Ads.fake = func(done: Callable): done.call_deferred(watched[0])
+		# the end screen: an ad doubles the run's stars, once
+		watched[0] = true
+		var s0: int = Meta.stars
+		menu.show_end(false, game.stats, true, {"earned": 50, "parts": [["Floors", 50]]})
+		await _wait(0.4)
+		_grab().save_png(out + "/ad_double.png")
+		if not press.call("Watch ad: double"): bad.append("no double button")
+		await _wait(0.2)
+		if Meta.stars != s0 + 50: bad.append("double gave %d" % (Meta.stars - s0))
+		if press.call("Watch ad: double"): bad.append("doubled twice")
+		# the daily gift on the title screen
+		Meta.ad_gift_day = 0; var c0: int = Meta.design_cards; s0 = Meta.stars
+		menu.show_title()
+		await _wait(0.3)
+		_grab().save_png(out + "/ad_gift.png")
+		if not press.call("Free gift"): bad.append("no free gift")
+		await _wait(0.2)
+		if Meta.ad_gift_day != Meta.today() or (Meta.stars - s0) + (Meta.design_cards - c0) * 100 != 100: bad.append("gift: stars +%d cards +%d" % [Meta.stars - s0, Meta.design_cards - c0])
+		if press.call("Free gift"): bad.append("a second gift today")
+		Ads.fake = null
+		Meta.phoenix_heart = keep[0]; Meta.stars = keep[1]; Meta.design_cards = keep[2]; Meta.ad_gift_day = keep[3]; Meta.save()
+		print("ADS bad=", bad)
+		get_tree().quit()
 	if "--notchtest" in args:   # a phone with a notch: the HUD and the menus move in from the covered edges, and a touch still lands
 		var out: String = args[args.find("--notchtest") + 1]
 		var bad = []

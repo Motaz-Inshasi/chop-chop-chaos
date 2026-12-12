@@ -21,6 +21,12 @@ func _clear() -> void:
 	for c in get_children(): c.queue_free()
 	_box = null; _anim_pics.clear()
 
+func _ready_ads() -> void:
+	if not Ads.changed.is_connected(_ads_changed): Ads.changed.connect(_ads_changed)
+
+func _ads_changed() -> void:
+	if screen == "title": show_title()   # an ad came in: the free gift shows up
+
 func _process(_dt: float) -> void:
 	if main: main.fit_safe(self)   # screens sit inside the notch and the rounded corners
 	_anim_pics = _anim_pics.filter(func(c): return is_instance_valid(c))   # the guide swaps its big picture
@@ -186,6 +192,9 @@ func show_title(msg = "") -> void:
 		cont.custom_minimum_size.x = 300
 	var play = button("NEW RUN" if cont else "PLAY", TOMATO, 30 if cont else 40); pr.add_child(play); play.pressed.connect(_play)
 	play.custom_minimum_size.x = 300 if cont else 420
+	_ready_ads()
+	if Ads.can_show() and Meta.ad_gift_day != Meta.today():   # once a day, the player's choice, beside PLAY (the column is full)
+		var gift = button("Free gift: watch an ad\n100 ★, or 1 in 10 a Design Card", MUSTARD, 14, INK); pr.add_child(gift); gift.pressed.connect(_ad_gift)
 	if cont: v.add_child(label("Continue: %s  ·  floor %s%s" % [D.CHARS[saved.ch].name, D.floor_name(saved.fi * D.FLOORS_PER_KITCHEN + saved.floor_n + 1), "  ·  daily" if saved.daily else ("  ·  spice %d" % saved.stats.spice if int(saved.stats.get("spice", 0)) > 0 else "")], 14, MINT, 4))
 	var r = _row(8)
 	for t in [["Daily!" if not Meta.daily_played_today() else "Daily", "cloche", MUSTARD, show_daily], ["Co-op", "station_chefs", MINT, show_coop],
@@ -375,6 +384,28 @@ const OPTS = {   # setting id -> [label, choices]; _opt_get reads the current ch
 }
 
 ## Settings, from the title or from the pause menu (Back returns there).
+## The title screen's free gift, once a day after an ad: 100 stars, or 1 time in 10 a Design Card.
+func _ad_gift() -> void:
+	Ads.play(func(watched: bool):
+		if not watched or Meta.ad_gift_day == Meta.today(): return
+		Meta.ad_gift_day = Meta.today()
+		var card = randi() % 10 == 0
+		if card: Meta.design_cards += 1
+		else: Meta.stars += 100
+		Meta.save(); Snd.sfx("legendary")
+		if screen == "title": show_title("FREE GIFT: A DESIGN CARD!" if card else "FREE GIFT: ★ +100!"))
+
+## Out of hearts, an ad ready (main._on_ad_offer).
+func show_ad_offer() -> void:
+	_clear(); screen = "adoffer"; _scrim()
+	var v = _column(10)
+	v.add_child(label("Out of hearts!", 42, TOMATO, 10))
+	v.add_child(label("Watch a short ad to get back up with half your hearts. Once a run.", 18, CREAM, 5))
+	var r = _row(14)
+	var watch = button("Watch ad", TOMATO, 28); r.add_child(watch); watch.pressed.connect(main.ad_watch)
+	var no = button("No thanks", MINT, 22, INK); r.add_child(no); no.pressed.connect(main.ad_skip)
+	watch.grab_focus()
+
 func show_settings(from_pause = false) -> void:
 	_clear(); screen = "settings"; _scrim()
 	var v = _column(10)
@@ -387,6 +418,8 @@ func show_settings(from_pause = false) -> void:
 	var r2 = _row(12)
 	var tut = button("Replay tutorial" if Meta.tutorial_done else "Tutorial: on next run", CREAM, 20, INK); r2.add_child(tut)
 	tut.pressed.connect(_replay_tutorial.bind(tut))
+	if Ads.privacy_needed():   # the law asks for a way to change the ads consent later
+		var pv = button("Privacy choices", CREAM, 20, INK); r2.add_child(pv); pv.pressed.connect(Ads.privacy_form)
 	var back = button("Back", MINT, 22, INK); r2.add_child(back)
 	back.pressed.connect(show_pause if from_pause else show_title.bind(""))
 	back.grab_focus()
@@ -1700,7 +1733,12 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 		var sl = label("★ +0 stars", 18, MUSTARD, 6)
 		v.add_child(sl)
 		_count_up(sl, "★ +%d stars   (%s)", reward.earned, [",  ".join(parts) if parts.size() else "keep cooking!"])
-		v.add_child(label("You have ★ %d" % Meta.stars, 14, CREAM, 4))
+		var have = label("You have ★ %d" % Meta.stars, 14, CREAM, 4)
+		v.add_child(have)
+		if reward.earned > 0 and Ads.can_show():   # the player's choice: an ad doubles this run's stars
+			var dr = _row(8)
+			var dbl = button("Watch ad: double to ★ +%d" % (reward.earned * 2), MUSTARD, 18, INK); dr.add_child(dbl)
+			dbl.pressed.connect(_ad_double.bind(dbl, have, int(reward.earned)))
 		if reward.get("spice_up", 0) > 0:
 			var su: int = reward.spice_up
 			v.add_child(label("SPICE %d UNLOCKED: %s!  Pick it on the chef screen." % [su, D.SPICE[su - 1].name.to_upper()], 20, Color(D.SPICE_COL), 7))
@@ -1723,6 +1761,17 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 	var menu = button("Menu", MINT, 22, INK); r.add_child(menu); menu.pressed.connect(main.leave_to_title)
 	if can_again: again.grab_focus()
 	else: menu.grab_focus()
+
+func _ad_double(b: Button, have: Label, earned: int) -> void:
+	b.disabled = true
+	if not Ads.play(func(watched: bool):
+		if not watched:
+			if is_instance_valid(b): b.disabled = false
+			return
+		Meta.stars += earned; Meta.save(); Snd.sfx("legendary")
+		if is_instance_valid(b): b.text = "★ +%d more!" % earned
+		if is_instance_valid(have): have.text = "You have ★ %d" % Meta.stars):
+		b.disabled = false
 
 func hide_all() -> void:
 	_clear(); screen = ""

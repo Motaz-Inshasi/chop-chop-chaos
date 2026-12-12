@@ -38,6 +38,7 @@ var phoenix_heart = false   # Store (real money, once): a free revive with full 
 var skin_tickets = 0   # Store: each takes one legendary skin in the Wardrobe for free
 var bought = {}        # Store items kept for good (D.STORE once) -> true, so a restore never gives them twice
 var tokens = []        # Google Play purchase tokens already granted (Billing): each paid purchase gives once
+var ad_gift_day = 0    # the day (today()) the title screen's free gift was last taken
 var starter_until = 0.0   # unix s the Starter Pack offer ends (0 = not offered yet: it starts after the first run)
 var evolved = {}    # mythic -> true once it evolved in any run (Codex page; each run it starts D.EVO_MASTERY charged)
 var lore_seen = false   # the story's opening pages were shown (the first PLAY)
@@ -67,7 +68,7 @@ func _ready() -> void:
 		gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
 		codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
 		spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
-		achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", "")); lore_seen = bool(d.get("lore_seen", false)); pity = int(d.get("pity", 0)); evolved = d.get("evolved", {}); design_cards = int(d.get("design_cards", 0)); blueprints = d.get("blueprints", {}); phoenix_heart = bool(d.get("phoenix_heart", false)); skin_tickets = int(d.get("skin_tickets", 0)); bought = d.get("bought", {}); tokens = d.get("tokens", []); starter_until = float(d.get("starter_until", 0.0))
+		achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", "")); lore_seen = bool(d.get("lore_seen", false)); pity = int(d.get("pity", 0)); evolved = d.get("evolved", {}); design_cards = int(d.get("design_cards", 0)); blueprints = d.get("blueprints", {}); phoenix_heart = bool(d.get("phoenix_heart", false)); skin_tickets = int(d.get("skin_tickets", 0)); bought = d.get("bought", {}); tokens = d.get("tokens", []); ad_gift_day = int(d.get("ad_gift_day", 0)); starter_until = float(d.get("starter_until", 0.0))
 		outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
 		for o in outfits_owned.keys():   # a retired outfit pays its stars back
 			if not D.OUTFITS.has(o): stars += int(D.OLD_OUTFITS.get(o, 0)); outfits_owned.erase(o)
@@ -86,7 +87,7 @@ func _ready() -> void:
 func save() -> void:
 	var f = FileAccess.open(PATH + ".tmp", FileAccess.WRITE)
 	if f == null: return
-	var txt: String = JSON.stringify({"v": SAVE_V, "stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "tokens": tokens, "starter_until": starter_until, "fpk": D.FLOORS_PER_KITCHEN})
+	var txt: String = JSON.stringify({"v": SAVE_V, "stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "tokens": tokens, "ad_gift_day": ad_gift_day, "starter_until": starter_until, "fpk": D.FLOORS_PER_KITCHEN})
 	f.store_string(txt); f.close()
 	if FileAccess.get_file_as_string(PATH + ".tmp") != txt:   # a failed write (full storage, say): keep the save there is
 		DirAccess.remove_absolute(PATH + ".tmp"); return

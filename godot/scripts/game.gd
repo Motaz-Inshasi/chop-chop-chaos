@@ -12,6 +12,7 @@ signal station_opened(id: String)   # the lobby: a station's screen
 signal lobby_left                   # the lobby: pulled into the cursed fridge
 signal chef_met(id: String)         # the lobby: walked up to another chef
 signal info_card(id: String)        # something met for the first time: its card (main._on_info)
+signal ad_offer                     # out of hearts: offer an ad to get back up (main shows the choice; ad_revive / ad_declined)
 
 const T = D.TILE
 
@@ -94,6 +95,7 @@ class Player:
 	var second_used = false   # Second Chance perk spent
 	var phoenix_used = false   # Phoenix Pepper's rebirth spent (once a run)
 	var heart_used = false     # the Store's Phoenix Heart spent (once a run)
+	var ad_used = false        # got back up after an ad (once a run)
 	var stonks = 0.0     # Stonks Soup Ladle: extra damage its kills bought (a hit halves it)
 	var aura = 0         # Aura Farmer Grinder: aura its kills farmed, toward the MAX AURA blast
 	var lag_t = 0.0      # Lag Spike Bagel: when the current lag window lets its shots go
@@ -322,7 +324,7 @@ var tut_n = 0.0      # progress inside the step (distance walked, dashes/ults wh
 var story = {}       # this run's story mission {ch, lv, key, need, n} (D.STORIES); {} in a normal run
 var story_src = ""   # the shot landing right now ("bank" once it bounced), for story missions
 const TUT = ["move", "shoot", "dash", "weapon", "ult", "go"]
-const RUN_FIELDS = ["evo", "evolved", "pages", "hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv", "outfit", "skin", "second_used", "phoenix_used", "heart_used", "stonks", "aura"]   # the chef's kit a saved run keeps
+const RUN_FIELDS = ["evo", "evolved", "pages", "hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv", "outfit", "skin", "second_used", "phoenix_used", "heart_used", "ad_used", "stonks", "aura"]   # the chef's kit a saved run keeps
 var daily_seed = 0   # daily runs reseed every floor from this, so everyone gets the same floors
 var t = 0.0
 var hitstop = 0.0
@@ -1900,6 +1902,27 @@ func _update_revive(dt: float) -> void:
 
 func game_over() -> void:
 	if state != "play": return
+	if players.size() == 1 and autosave and not guest and Lan.role == "" and arena.is_empty() and not me.ad_used and Ads.can_show():
+		state = "adoffer"; Meta.clear_run()   # cleared now: closing the app on the offer is no way out of the fall
+		add_shake(12); buzz_all(260)
+		ad_offer.emit()
+		return
+	_over()
+
+## Out of hearts and the ad watched to the end: back up with half the hearts (at least one), once a run.
+func ad_revive() -> void:
+	if state != "adoffer": return
+	state = "play"; me.ad_used = true
+	me.hp = maxi(2, me.max_hp / 2); me.spoil_hp = me.hp; me.iframes = 3.0; sfx("legendary"); white_flash = 0.4
+	float_text(me.pos + Vector2(0, -90), "BACK FOR SECONDS!", Color("#8fdcc8"), 2.0, 24)
+	add_part({"pos": me.pos, "type": "wave", "size": 160.0, "life": 0.5, "col": Color("#8fdcc8")})
+	save_run()
+
+## The ad turned down, closed early or not there: the fall stands.
+func ad_declined() -> void:
+	if state == "adoffer": _over()
+
+func _over() -> void:
 	state = "over"; Snd.stop(); Snd.jingle("lose"); add_shake(12); buzz_all(260)
 	if not guest and Lan.role == "" and arena.is_empty(): Meta.clear_run()   # a Test Kitchen death leaves the saved run alone
 	if Lan.role == "host": Lan.send(["end", false, stats])
