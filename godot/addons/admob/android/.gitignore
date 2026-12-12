@@ -1,2 +1,1 @@
-# Remove /bin folder line if you want to commit
-/bin
+# Chop Chop Chaos: bin is committed (the Android plugin files), so a fresh clone builds with ads
