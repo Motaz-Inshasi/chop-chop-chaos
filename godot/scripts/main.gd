@@ -1060,7 +1060,7 @@ func _test_hook(args: Array) -> void:
 		if g.state != "perk" or menu.screen != "perks": bad.append("no perk screen after floor 2: %s %s" % [g.state, menu.screen])
 		await _wait(1.2)
 		_grab().save_png(out + "/perks.png")
-		var tested = ["holster", "knives", "hands", "apron", "battery", "shoes", "coupon", "greedy", "saver", "slotclub"]
+		var tested = ["holster", "knives", "hands", "apron", "battery", "shoes", "coupon", "greedy", "saver"]
 		var first = "lunch"   # an offer the checks below don't measure: every buff can only be taken once
 		for o in g.perk_opts:
 			if not tested.has(o): first = o; break
@@ -1071,13 +1071,13 @@ func _test_hook(args: Array) -> void:
 		if g.floor_n != 2: bad.append("now on floor_n %d" % g.floor_n)
 		var p = g.me
 		var e0 = {"slots": g.max_weapons(p), "dmg": p.dmg_mul, "rate": p.rate_mul, "hp": p.max_hp, "en": p.max_energy, "spd": p.speed,
-			"heal": g.make_shop_stock(0)[0].price, "hps": g.hp_scale(), "cost": g.shot_cost("meteor"), "slot": g.slot_cost()}
+			"heal": g.make_shop_stock(0)[0].price, "hps": g.hp_scale(), "cost": g.shot_cost("meteor")}
 		for id in tested: g.take_perk(id)
 		if g.max_weapons(p) != e0.slots + 1: bad.append("holster: %d slots" % g.max_weapons(p))
 		if p.dmg_mul <= e0.dmg or p.rate_mul <= e0.rate or p.speed <= e0.spd: bad.append("knives/hands/shoes")
 		if p.max_hp != e0.hp + 2 or p.max_energy != e0.en + 50.0: bad.append("apron/battery: hp %d energy %s" % [p.max_hp, p.max_energy])
 		if g.make_shop_stock(0)[0].price >= e0.heal: bad.append("coupon: heal %d" % g.make_shop_stock(0)[0].price)
-		if g.hp_scale() <= e0.hps or g.shot_cost("meteor") >= e0.cost or g.slot_cost() != D.SLOT_COST / 2: bad.append("greedy/saver/slotclub")
+		if g.hp_scale() <= e0.hps or g.shot_cost("meteor") >= e0.cost: bad.append("greedy/saver")
 		g.take_perk("vip")
 		if not g.make_shop_stock(0).any(func(it): return it.price == 0): bad.append("vip: nothing free")
 		for i in 150:
@@ -1885,8 +1885,6 @@ func _test_hook(args: Array) -> void:
 		g.room.altar = {"x": c.x, "y": c.y, "pact": "kind", "used": false}
 		g.take_pact(g.me)
 		g.room.altar = null
-		g.room.slot = {"x": c.x, "y": c.y, "spin": 0.0, "reels": ["star", "star", "star"]}
-		g.stats.coins = 100; g.spin_slot(); g.room.slot.reels = ["coin", "coin", "coin"]
 		var wk: String = g.me.weapons[0]
 		for i in D.WEAPON_MAX_LV: g.equip_weapon(g.me, wk)
 		await _wait(1.8)
@@ -1897,11 +1895,11 @@ func _test_hook(args: Array) -> void:
 		g.next_floor()
 		await _wait(1.5)
 		var st = g.stats
-		if st.pacts != 1 or st.jackpots != 1 or st.maxed != 1 or st.clean != 1: bad.append("counters pacts %d jackpots %d maxed %d clean %d" % [st.pacts, st.jackpots, st.maxed, st.clean])
+		if st.pacts != 1 or st.maxed != 1 or st.clean != 1: bad.append("counters pacts %d maxed %d clean %d" % [st.pacts, st.maxed, st.clean])
 		g.state = "over"   # no more mid-run pops
 		var end = Meta.check_achievements(st.merged({"time": 600.0, "spice": 5}, true), true, true)
 		var ids = end.map(func(a): return a.id)
-		for k in ["win", "rush", "spice3", "spice5", "pact", "jackpot", "maxed", "clean"]:
+		for k in ["win", "rush", "spice3", "spice5", "pact", "maxed", "clean"]:
 			if not Meta.achs.has(k): bad.append("missing " + k)
 		print("  end trophies ", ids)
 		leave_to_title()
@@ -1970,7 +1968,7 @@ func _test_hook(args: Array) -> void:
 		print("SPICE bad=", bad)
 		get_tree().quit()
 		return
-	if "--altartest" in args:   # every pact does what it says (and refuses when unaffordable); the slot machine pays and spins
+	if "--altartest" in args:   # every pact does what it says (and refuses when unaffordable)
 		var out: String = args[args.find("--altartest") + 1]
 		var bad = []
 		_start_run()
@@ -2046,21 +2044,6 @@ func _test_hook(args: Array) -> void:
 		if p.act == null or p.act.kind != "altar": bad.append("no ACCEPT prompt by the altar")
 		_grab().save_png(out + "/altar.png")
 		g.room.altar = null
-		g.room.slot = {"x": c.x, "y": c.y, "spin": 0.0, "reels": ["star", "star", "star"]}
-		g.stats.coins = 100
-		g.spin_slot()
-		if g.stats.coins != 100 - D.SLOT_COST or g.room.slot.spin <= 0: bad.append("spin did not take %d tips" % D.SLOT_COST)
-		g.room.slot.reels = ["star", "star", "star"]; g.room.pickups.clear()
-		await _wait(0.6)
-		_grab().save_png(out + "/slot_spin.png")
-		await _wait(1.0)
-		if not g.room.pickups.any(func(q): return q.type == "weapon"): bad.append("three stars paid no weapon")
-		_grab().save_png(out + "/slot_win.png")
-		g.room.pickups.clear()
-		g.spin_slot(); g.room.slot.reels = ["coin", "coin", "cherry"]
-		await _wait(1.6)
-		var coins = g.room.pickups.filter(func(q): return q.type == "coin").size()
-		if coins != 12: bad.append("a pair paid %d coins" % coins)
 		print("ALTAR bad=", bad, " altar floors=", altars)
 		get_tree().quit()
 	if "--upgradetest" in args:   # copies level a weapon to +3 with stronger shots, a maxed copy pays tips, drops offer copies, saves keep levels
@@ -2781,7 +2764,6 @@ func _test_hook(args: Array) -> void:
 					for r in g.rooms:
 						has[r.type] = true
 						if r.stove: has.stove = true
-						if r.slot: has.slot = true
 			g.start_floor(0, 1)
 			for i in 60:
 				g._room_chest(g.room)
@@ -2790,7 +2772,7 @@ func _test_hook(args: Array) -> void:
 			e.etrait = ""; e.shield = 0   # a Volatile fuse would hold the drop back
 			g.kill_enemy(e)
 			if g.room.pickups.any(func(p): return p.type == "ingredient"): has.ingredient = true
-			var want = {"stove": runs >= 1, "ingredient": runs >= 1, "altar": runs >= 2, "challenge": runs >= 2, "secret": runs >= 3, "slot": runs >= 3, "mimic": runs >= 3}
+			var want = {"stove": runs >= 1, "ingredient": runs >= 1, "altar": runs >= 2, "challenge": runs >= 2, "secret": runs >= 3, "mimic": runs >= 3}
 			for k in want:
 				if has.get(k, false) != want[k]: bad.append("run %d: %s %s" % [runs + 1, k, "missing" if want[k] else "too early"])
 			leave_to_title()

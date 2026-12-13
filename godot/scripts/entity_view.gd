@@ -102,7 +102,6 @@ func _draw_all() -> void:
 	for tt in g.turrets: list.append([tt.pos.y, 9, tt])
 	for pt in g.pets: list.append([pt.pos.y, 13, pt])
 	if r.altar: list.append([r.altar.y, 14, r.altar])
-	if r.slot: list.append([r.slot.y, 15, r.slot])
 	if r.challenge: list.append([r.challenge.y, 16, r.challenge])
 	if r.stove: list.append([r.stove.y, 17, r.stove])
 	for s in r.stations: list.append([s.y, 19, s])
@@ -149,7 +148,6 @@ func _draw_all() -> void:
 			12: _draw_shield(it[2])
 			13: _draw_pet(it[2])
 			14: _draw_altar(it[2])
-			15: _draw_slot(it[2])
 			16: _draw_challenge(it[2])
 			17: _draw_stove(it[2])
 			19: _draw_station(it[2])
@@ -576,26 +574,6 @@ func _draw_altar(al: Dictionary) -> void:
 		return
 	Art.draw(self, "pact_flame", p + Vector2(0, -42 - round(absf(sin(t * 3.0)) * 2.0) * 2.0), int(t * 8.0) % 2, false, 0, Vector2.ONE, col.lightened(0.25))
 	text(p + Vector2(0, -88 + sin(t * 2.0) * 2), D.PACTS[al.pact].name, 13, col)
-
-## The shop's slot machine: three reels in a red cabinet; while spinning the reels blur and stop one by one and the lever is down.
-func _draw_slot(sl: Dictionary) -> void:
-	var t: float = game.t
-	var p = Vector2(sl.x, sl.y)
-	var spinning: bool = sl.spin > 0
-	shadow(p, 30, 8, 0.3)
-	Art.draw(self, "slot", p)
-	for i in 3:
-		var on = spinning and (int(t * 10) + i) % 2 == 0
-		draw_rect(Rect2(p.x - 18 + i * 16, p.y - 80, 4, 4), Color("#fff4e0") if on else Color("#7a3a2a"))
-	for i in 3:
-		var stop = sl.spin < 0.85 - i * 0.25
-		var sym: String = sl.reels[i] if (not spinning or stop) else D.SLOT_SYMBOLS[(int(t * 18) + i * 2) % D.SLOT_SYMBOLS.size()]
-		Art.draw(self, "slot_" + sym if Art.has("slot_" + sym) else "slot_star", p + Vector2([-17, -2, 14][i], -50))
-	var lever = 12.0 if spinning else -14.0   # a pixel lever: arm, stick, knob
-	draw_rect(Rect2(p.x + 28, p.y - 42, 8, 4), INK)
-	draw_rect(Rect2(p.x + 32, minf(p.y - 40, p.y - 40 + lever), 4, absf(lever) + 2), INK)
-	draw_rect(Rect2(p.x + 30, p.y - 44 + lever, 8, 8), INK); draw_rect(Rect2(p.x + 32, p.y - 42 + lever, 4, 4), Color("#ef4b3f"))
-	text(p + Vector2(0, -22), "%d" % game.slot_cost(), 12, Color("#ffdf5a"), 3)
 
 func _draw_pet(pt: Dictionary) -> void:
 	if pt.kind == "buzz": shadow(pt.pos, 6, 2, 0.12)

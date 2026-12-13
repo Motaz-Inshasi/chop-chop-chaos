@@ -558,7 +558,6 @@ const INFO = {
 	"kitchen:lab": {"tag": "NEW KITCHEN", "does": "MAD MIX", "beat": "WIN THE RUN", "desc": "The last kitchen, and the strangest crowd. Jellies wobble, cauliflowers flex, puffers burst. Beat its boss to win the run!"},
 	"elite": {"tag": "ELITE VEGGIE", "name": "Elite veggies", "pic": "crown", "desc": "Crowned, twice as tough, and each has a trait written over it: SHIELDED, SWIFT, VOLATILE (step out of its ring!) or ENRAGED. Chop them for extra energy and a shot at a power-up."},
 	"shop": {"tag": "NEW ROOM", "name": "The Shop", "pic": "vendor", "desc": "Spend your tips on weapons, potions and power-ups. Walk up to a stand to see what's on it."},
-	"slot": {"tag": "NEW ROOM", "name": "Slot Machine", "pic": "slot", "desc": "Pay %d tips and spin. Three alike wins big, a pair gives a little back." % SLOT_COST},
 	"altar": {"tag": "NEW ROOM", "name": "Altar", "pic": "altar", "desc": "Each altar offers one pact: a price for a gift that lasts the whole run. Read it before you take it!"},
 	"challenge": {"tag": "NEW ROOM", "name": "Challenge Room", "pic": "bell_stand", "desc": "Ring the bell to start a timed challenge. Win it for a treasure chest. You only get one try."},
 	"gas": {"tag": "NEW", "name": "Gas canister", "pic": "prop_gas", "desc": "Shoot it and it blows up every veggie around it, and the canisters next to it go off too. Lure them close first!"},
@@ -681,7 +680,6 @@ const PERKS = {
 	"tipjar": {"name": "Tip Jar", "desc": "Every coin has a 40% chance to count twice.", "chip": "COINS x2 (40%)", "tier": "common", "max": 1, "icon": "perk_tipjar"},
 	"savings": {"name": "Savings Account", "desc": "Each new floor pays 10% of your tips (up to 20).", "chip": "+10% TIPS A FLOOR", "tier": "rare", "max": 1, "icon": "perk_savings"},
 	"vip": {"name": "VIP Card", "desc": "The cheapest thing in every shop is free.", "chip": "1 FREE ITEM", "tier": "epic", "max": 1, "icon": "perk_vip"},
-	"slotclub": {"name": "Lucky Spoon Club", "desc": "Slot machine spins cost half.", "chip": "SPINS HALF PRICE", "tier": "common", "max": 1, "icon": "perk_slotclub"},
 	"hunter": {"name": "Elite Hunter", "desc": "Elites always drop a power-up and twice the coins.", "chip": "ELITE LOOT x2", "tier": "rare", "max": 1, "icon": "perk_hunter"},
 	"knives": {"name": "Sharp Knives", "desc": "+15% damage.", "chip": "+15% DAMAGE", "tier": "common", "max": 1, "icon": "perk_knives"},
 	"hands": {"name": "Fast Hands", "desc": "+12% fire rate.", "chip": "+12% FIRE RATE", "tier": "common", "max": 1, "icon": "perk_hands"},
@@ -874,14 +872,10 @@ const CURSED_ELITES = 4    # ...how many of them elite (was 2)
 const CURSED_MYTHIC = 0.15 # ...and the chest's mythic chance (was 0.4; user: too easy)
 const PACT_FLOORS = 3   # Horde and Silence: the floor they're taken on and the next 2
 const CURSES = {"pricey": "Shops cost 20% more", "tough": "Veggies have 10% more health", "weak": "25 less max energy"}   # Altar of Fate
-# Slot machine in every shop: pay, three reels spin; three alike win big, a pair refunds a little.
-const SLOT_COST = 10
-const SLOT_SYMBOLS = ["cherry", "coin", "heart", "bolt", "star"]
-const SLOT_RIG = 0.1   # chance the reels are set to land three alike
 const MIMIC_CHANCE = 0.15   # a cleared room's chest has teeth (from floor 1-2 on)
 ## A new player's first runs open the extras one at a time (game.opened = runs started before this one):
 ## run 1 is fights, chests, the shop and perks; cooking joins on run 2, altars and challenges on 3, the rest on 4.
-const OPEN_AT = {"gas": 1, "cook": 1, "order": 2, "altar": 2, "challenge": 2, "secret": 3, "slot": 3, "mimic": 3}
+const OPEN_AT = {"gas": 1, "cook": 1, "order": 2, "altar": 2, "challenge": 2, "secret": 3, "mimic": 3}
 const GAS_CHANCE = 0.15   # a fight room's crate or sack is a gas canister instead: shot, it blows up the veggies around it
 const GAS_BLAST = {"r": 95.0, "dmg": 7.0}   # damage x the floor's veggie toughness (game.hp_scale)
 const SECRET_CHANCE = 0.5   # a floor hides a treasure room behind a cracked wall
@@ -1012,7 +1006,6 @@ const ACHIEVEMENTS = [
 	{"id": "tips300", "name": "Big Tipper", "desc": "Earn 150 tips in one run", "stat": "tips_earned", "goal": 150, "stars": 25},
 	{"id": "maxed", "name": "Fully Seasoned", "desc": "Level a weapon up to +3", "stat": "maxed", "goal": 1, "stars": 25},
 	{"id": "pact", "name": "Sealed the Deal", "desc": "Accept an altar's pact", "stat": "pacts", "goal": 1, "stars": 15},
-	{"id": "jackpot", "name": "Jackpot!", "desc": "Three alike on the Lucky Spoon", "stat": "jackpots", "goal": 1, "stars": 25},
 	{"id": "secret", "name": "Behind the Wall", "desc": "Break into a secret room", "stat": "secrets", "goal": 1, "stars": 20},
 	{"id": "mimic", "name": "Not My Lunch", "desc": "Chop a mimic chest", "stat": "by:mimic", "goal": 1, "stars": 20},
 	{"id": "clean", "name": "Clean Plate", "desc": "Clear a floor without a scratch", "stat": "clean", "goal": 1, "stars": 30},

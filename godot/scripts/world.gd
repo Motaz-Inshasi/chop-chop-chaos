@@ -43,7 +43,6 @@ class Room:
 	var secret = ""           # door direction still hidden behind a cracked wall ("" if none or already broken)
 	var altar = null          # {x, y, pact, used}
 	var challenge = null      # {x, y, kind, state: ready/running/won/lost, t, n, spawn}
-	var slot = null           # shop slot machine {x, y, spin, reels}
 	var stove = null          # exit rooms: {x, y, used} - cook one dish from the pantry
 	var stations = []         # the lobby: {id, x, y} (D.STATIONS)
 	var secret_hp = 0.0

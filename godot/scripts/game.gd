@@ -398,7 +398,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	areas = [0, 1, 2, 3, 4] if same_areas else D.FIRST_AREAS.duplicate()   # a first run (the tutorial) gets the old kitchens; a daily's come from its seed
 	if not same_areas and Meta.tutorial_done: areas = D.SLOT_AREAS.map(func(sl): return sl[rng.randi_range(0, sl.size() - 1)])
 	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}, "combo": 0, "spice": spice, "perks": {},
-		"pacts": 0, "jackpots": 0, "secrets": 0, "maxed": 0, "clean": 0, "coop": 1 if chars.size() > 1 else 0}
+		"pacts": 0, "secrets": 0, "maxed": 0, "clean": 0, "coop": 1 if chars.size() > 1 else 0}
 	for i in chars.size():
 		var p = _new_player(chars[i]); p.pid = i
 		var u: Dictionary = ups[i] if i < ups.size() and ups[i] is Dictionary else {}
@@ -539,9 +539,6 @@ func start_floor(f: int, n = 0, saved = {}) -> void:
 		if r.type == "treasure": r.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "treasure"}
 		if r.type == "shop":
 			r.shop = make_shop_stock(f)
-			if opened < D.OPEN_AT.slot: continue
-			r.slot = {"x": (D.RW - 4.5) * T, "y": 4.7 * T, "spin": 0.0, "reels": ["star", "star", "star"]}   # between the vendor and the stalls, in view
-			r.tiles[4 * D.RW + D.RW - 5] = D.T_BLOCK   # the cabinet is solid
 		if r.type == "challenge":
 			var ck = D.CHALLENGES.keys()
 			r.challenge = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 10, "kind": ck[rng.randi_range(0, ck.size() - 1)], "state": "ready", "t": 0.0, "n": 0, "spawn": 0.0}
@@ -857,7 +854,7 @@ func _unseen() -> String:
 		ids.append(e.type)
 		if e.elite: ids.append("elite")
 	if _inside(me.pos, me.r):   # in the room proper, where its things are in view
-		if room.type == "shop": ids += ["shop", "slot"]
+		if room.type == "shop": ids.append("shop")
 		if room.type == "secret": ids.append("secret")
 		if room.altar: ids.append("altar")
 		if room.challenge: ids.append("challenge")
@@ -2025,9 +2022,6 @@ func _find_interact(p: Player) -> void:
 		var pz = p.pos.distance_squared_to(Vector2(chl.x, chl.y + 80))
 		if db < 64 * 64 and db < pz: bd = db; p.act = {"kind": "double", "x": chl.x, "y": chl.y - 90, "verb": "DOUBLE OR NOTHING"}
 		elif pz < 56 * 56: bd = pz; p.act = {"kind": "prize", "x": chl.x, "y": chl.y + 30, "verb": "TAKE PRIZE"}
-	var sl = room.slot
-	if sl and sl.spin <= 0 and p.pos.distance_squared_to(Vector2(sl.x, sl.y + 20)) < 60 * 60:
-		bd = p.pos.distance_squared_to(Vector2(sl.x, sl.y + 20)); p.act = {"kind": "slot", "x": sl.x, "y": sl.y - 80, "verb": "SPIN %d" % slot_cost(), "price": slot_cost()}
 	var sv = room.stove
 	if sv and not sv.used and p.pos.distance_squared_to(Vector2(sv.x, sv.y + 20)) < 64 * 64:
 		bd = p.pos.distance_squared_to(Vector2(sv.x, sv.y + 20)); p.act = {"kind": "stove", "x": sv.x, "y": sv.y - 70, "verb": "COOK"}
@@ -2064,7 +2058,6 @@ func _do_interact(p: Player, a: Dictionary) -> void:
 		room.challenge.double = true; room.challenge.state = "ready"; start_challenge()
 	elif a.kind == "prize" and room.challenge and room.challenge.state == "offer":
 		room.challenge.state = "won"; _challenge_prize(room.challenge, 1); save_run()
-	elif a.kind == "slot": spin_slot()
 	elif a.kind == "stove": open_stove(p)
 	elif a.kind == "hatch" and room.hatch and not room.hatch.used:
 		room.hatch.used = true
@@ -2155,49 +2148,6 @@ func take_pact(p: Player) -> void:
 	add_part({"pos": at, "type": "wave", "size": 160.0, "life": 0.5, "col": Color(pact.col)})
 	for i in 18: add_part({"pos": at + Vector2(0, -50), "vel": Vector2(rng.randf_range(-160, 160), rng.randf_range(-220, -40)), "type": "star", "size": rng.randf_range(3, 6), "life": 0.7, "col": Color(pact.col), "drag": 2.0})
 	save_run()
-
-## Slot machine: pay, and the reels land 1.3 s later (decided now; sometimes rigged to three alike).
-func slot_cost() -> int:
-	return D.SLOT_COST / 2 if perk("slotclub") > 0 else D.SLOT_COST
-
-func spin_slot() -> void:
-	var sl = room.slot
-	if sl == null or sl.spin > 0: return
-	if stats.coins < slot_cost():
-		sfx("deny"); float_text(Vector2(sl.x, sl.y - 90), "%d TIPS A SPIN" % slot_cost(), Color("#ff6a5e"), 1.0, 15)
-		return
-	stats.coins -= slot_cost()
-	var sy = D.SLOT_SYMBOLS
-	if rng.randf() < D.SLOT_RIG:
-		var one = sy[rng.randi_range(0, sy.size() - 1)]
-		sl.reels = [one, one, one]
-	else:
-		sl.reels = [sy[rng.randi_range(0, sy.size() - 1)], sy[rng.randi_range(0, sy.size() - 1)], sy[rng.randi_range(0, sy.size() - 1)]]
-	sl.spin = 1.3; sfx("whir")
-
-func _slot_payout(sl: Dictionary) -> void:
-	var r: Array = sl.reels
-	var at = Vector2(sl.x, sl.y + 34)
-	var msg = "SO CLOSE!"
-	if r[0] == r[1] and r[1] == r[2]:
-		match r[0]:
-			"star":
-				room.pickups.append(_pickup("weapon", roll_weapon(3, 0.5), at, 260.0, Vector2(0, 60), 30.0)); msg = "JACKPOT!"
-			"coin":
-				drop_coins(at, 30); msg = "COIN SHOWER!"
-			"cherry":
-				drop_coins(at, 20); msg = "CHERRIES! +20"
-			"heart":
-				for p in players: p.hp = p.max_hp
-				msg = "FULL HEALTH!"
-			"bolt":
-				drop_energy(at, 8); msg = "POWER SURGE!"
-		sfx("ready"); add_shake(6); buzz_all(90); stats.jackpots = int(stats.get("jackpots", 0)) + 1
-		for i in 20: add_part({"pos": at + Vector2(0, -60), "vel": Vector2(rng.randf_range(-200, 200), rng.randf_range(-260, -60)), "type": "confetti", "size": rng.randf_range(5, 9), "life": 0.9, "col": [Color("#ffdf5a"), Color("#ef4b3f"), Color("#8fdcc8")].pick_random(), "drag": 1.5})
-	elif r[0] == r[1] or r[1] == r[2] or r[0] == r[2]:
-		drop_coins(at, 12); msg = "A PAIR! +12"; sfx("coin")
-	else: sfx("deny")
-	float_text(Vector2(sl.x, sl.y - 96), msg, Color("#ffdf5a"), 1.4, 22)
 
 ## The held weapon's name over the chef after a swap, in its rarity colour and bigger the rarer it is.
 ## The chef has a mythic weapon out (it glows, hits harder, shoots bigger).
@@ -2392,10 +2342,6 @@ func update_interact(dt: float) -> void:
 		cl.t += dt
 		if not cl.open and _near_any(cl.x, cl.y, 50):
 			cl.open = true; sfx("open"); later(0.4, open_recipes)
-	var sl = room.slot
-	if sl and sl.spin > 0:
-		sl.spin -= dt
-		if sl.spin <= 0: _slot_payout(sl)
 	var h = room.hatch
 	if h:
 		h.t += dt
@@ -4992,7 +4938,7 @@ func _snapshot() -> Array:
 			boss.leaves, boss.bare_t, boss.tile_pat, boss.tile_t]
 	var pk = []
 	for k in room.pickups: pk.append([k.uid, k.type, k.id, k.pos, k.z, k.t, k.seed])
-	var rm = [room.locked, room.lock_t, room.chest, room.hatch, room.props, room.cloche, room.vendor, _shop_sold(), room.altar, room.slot, room.challenge, room.stove]
+	var rm = [room.locked, room.lock_t, room.chest, room.hatch, room.props, room.cloche, room.vendor, _shop_sold(), room.altar, null, room.challenge, room.stove]   # 9 was the slot machine: kept empty so old guests still line up
 	var flags = ""
 	for r in rooms: flags += str(int(r.seen) | (int(r.visited) << 1) | (int(r.cleared) << 2))
 	var tu = []
@@ -5169,7 +5115,7 @@ func apply_snapshot(s: Array) -> void:
 	var rm: Array = s[9]
 	room.locked = rm[0]; room.lock_t = rm[1]; room.chest = rm[2]; room.hatch = rm[3]; room.cloche = rm[5]; room.vendor = rm[6]
 	if rm.size() > 11: room.stove = rm[11]
-	room.altar = rm[8]; room.slot = rm[9]
+	room.altar = rm[8]
 	if rm.size() > 10: room.challenge = rm[10]
 	if room.shop:
 		for i in mini(room.shop.size(), rm[7].size()): room.shop[i].sold = rm[7][i]

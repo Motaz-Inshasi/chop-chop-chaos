@@ -1674,6 +1674,7 @@ func show_pause() -> void:
 		flow.add_theme_constant_override("h_separation", 6); flow.add_theme_constant_override("v_separation", 6)
 		v.add_child(flow); v.add_child(info)
 		for id in pk:
+			if not D.PERKS.has(id): continue   # a perk since removed (Lucky Spoon Club), in a run saved before
 			var d: Dictionary = D.PERKS[id]
 			var n = int(pk[id])
 			var b = Button.new(); b.custom_minimum_size = Vector2(60, 60); b.focus_mode = Control.FOCUS_ALL

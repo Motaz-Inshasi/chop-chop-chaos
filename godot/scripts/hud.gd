@@ -689,12 +689,6 @@ func _tooltip_box(s: Vector2, a: Dictionary, key: String) -> void:
 		body = ["PRICE:  " + pact.cost, "GIFT:  " + pact.gain]
 		pills = str(pact.chip).split("|")
 		foot = key + "ACCEPT THE PACT"
-	else:
-		title = "Lucky Spoon Slots"; tcol = Color("#ffc23d"); tag = "SLOT MACHINE"
-		body = ["Three alike: big prizes (a star is a jackpot weapon)", "A pair: 12 tips back"]
-		var afford: bool = g.stats.coins >= g.slot_cost()
-		foot = key + "SPIN  ·  %d tips" % g.slot_cost() + ("" if afford else "  (you have %d)" % g.stats.coins)
-		if not afford: foot_col = Color("#ff6a5e")
 	var w = 380.0
 	var lines = []
 	for b in body: lines.append_array(_wrap(b, 20, w - 24))
@@ -726,7 +720,7 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 	var foot_col = Color("#ffdf5a")
 	var key = "TAP " if touch else "[E] "
 	var wid = ""
-	if a.kind in ["altar", "slot", "challenge", "double", "prize", "stove", "station", "hatch", "npc"]:
+	if a.kind in ["altar", "challenge", "double", "prize", "stove", "station", "hatch", "npc"]:
 		_tooltip_box(s, a, key)
 		return
 	if a.kind == "weapon": wid = a.id
