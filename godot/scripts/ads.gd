@@ -4,9 +4,10 @@ extends Node
 ## plugin); anywhere else can_show() is false and no ad button shows. Where the law asks (Europe, the UK, some US states),
 ## Google's consent form (UMP) comes first, and ads start only once it allows them.
 
-## Google's TEST rewarded unit: it always serves a test ad. Before release swap it for the real unit from the AdMob
-## console, and the test app id in Project Settings > AdMob > General > Android for the real one.
-const UNIT = "ca-app-pub-3940256099942544/5224354917"
+## The real rewarded unit (AdMob app "Chop Chop Chaos"; its app id is in Project Settings > AdMob > General > Android).
+## Debug builds use Google's test unit instead, so testing never shows (or clicks) a real ad: AdMob bans accounts for that.
+const UNIT = "ca-app-pub-6642724243200777/3209421459"
+const TEST_UNIT = "ca-app-pub-3940256099942544/5224354917"
 
 signal changed   # an ad loaded or was used: ad buttons redraw
 
@@ -48,7 +49,7 @@ func _load() -> void:
 		_loading = false
 		get_tree().create_timer(_retry).timeout.connect(_load)
 		_retry = minf(_retry * 2.0, 120.0)
-	RewardedAdLoader.new().load(UNIT, AdRequest.new(), cb)
+	RewardedAdLoader.new().load(TEST_UNIT if OS.is_debug_build() else UNIT, AdRequest.new(), cb)
 
 ## An ad is loaded and can be shown now.
 func can_show() -> bool:

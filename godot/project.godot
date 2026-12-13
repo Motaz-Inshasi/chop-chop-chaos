@@ -8,6 +8,10 @@
 
 config_version=5
 
+[admob]
+
+general/android/app_id="ca-app-pub-6642724243200777~4845936751"
+
 [application]
 
 config/name="Chop Chop Chaos"
