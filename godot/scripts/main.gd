@@ -3498,6 +3498,56 @@ func _test_hook(args: Array) -> void:
 		Meta.phoenix_heart = keep[0]; Meta.stars = keep[1]; Meta.design_cards = keep[2]; Meta.ad_gift_day = keep[3]; Meta.save()
 		print("ADS bad=", bad)
 		get_tree().quit()
+	if "--cloudtest" in args:   # cloud save: which copy wins, the bytes survive the trip, taking Google's copy keeps this phone's settings
+		var out: String = args[args.find("--cloudtest") + 1]
+		var bad = []
+		var played = {"saved_at": 200.0, "cloud_at": 100.0, "total_kills": 50, "tokens": [], "skins_owned": {}}
+		var cases = [
+			[{"saved_at": 100.0}, {}, "local"],                                        # nothing up there yet
+			[{"saved_at": 300.0, "cloud_at": 300.0}, {"saved_at": 300.0}, "same"],
+			[played, {"saved_at": 100.0}, "local"],                                    # played since the last upload
+			[{"saved_at": 100.0, "cloud_at": 100.0, "total_kills": 9}, {"saved_at": 250.0}, "cloud"],   # another phone moved on
+			[{"saved_at": 5.0, "total_kills": 0, "tokens": [], "skins_owned": {}}, {"saved_at": 250.0}, "cloud"],   # reinstall
+			[played, {"saved_at": 250.0}, "ask"],                                      # both moved on
+			[{"saved_at": 9.0, "total_kills": 3}, {"saved_at": 250.0}, "ask"],        # never synced, has progress
+			[{"saved_at": 9.0, "total_kills": 0, "tokens": ["t"], "skins_owned": {}}, {"saved_at": 250.0}, "ask"],   # paid: not fresh
+		]
+		for c in cases:
+			var got = Cloud.pick(c[0], c[1])
+			if got != c[2]: bad.append("pick %s / %s -> %s, want %s" % [c[0], c[1], got, c[2]])
+		var d = {"stars": 1240, "unlocked": {"gusto": true, "rosa": true}, "name": "Café ★"}
+		var bytes = Cloud.encode(d)
+		if bytes.size() == 0: bad.append("encode empty")
+		for b in bytes:
+			if b > 127: bad.append("byte %d is not ASCII" % b); break
+		var signed = Array(bytes).map(func(x): return x - 256 if x > 127 else x)
+		for form in [bytes, Array(bytes), signed, bytes.get_string_from_utf8()]:
+			var back = Cloud.decode(form)
+			if str(back.get("name")) != d.name or int(back.get("stars", 0)) != 1240 or back.get("unlocked", {}).size() != 2: bad.append("decode of a %s failed: %s" % [type_string(typeof(form)), back])
+		if Cloud.decode(null) != {} or Cloud.decode("junk") != {}: bad.append("junk decoded to something")
+		Meta.vibration = false; Meta.gfx_low = true; Meta.tokens = ["mine"]; Meta.stars = 7
+		var cloud = Meta.to_dict(); cloud.stars = 999; cloud.vibration = true; cloud.gfx_low = false; cloud.tokens = ["theirs"]; cloud.saved_at = 4242.0
+		Cloud.pending = cloud; Cloud.pending_kind = "cloud"
+		Cloud.settle(true)
+		if Meta.stars != 999: bad.append("stars %d after taking the cloud copy" % Meta.stars)
+		if Meta.vibration or not Meta.gfx_low: bad.append("this phone's settings were replaced")
+		if not (Meta.tokens.has("mine") and Meta.tokens.has("theirs")): bad.append("tokens %s" % [Meta.tokens])
+		if Meta.saved_at != 4242.0 or Meta.cloud_at != 4242.0: bad.append("stamps %s / %s" % [Meta.saved_at, Meta.cloud_at])
+		var disk = JSON.parse_string(FileAccess.get_file_as_string(Meta.PATH))
+		if not (disk is Dictionary) or int(disk.stars) != 999 or float(disk.saved_at) != 4242.0: bad.append("meta.json not written as taken")
+		if Cloud.pick(Meta.to_dict(), cloud) != "same": bad.append("after taking it, the copies differ")
+		Meta.stars += 1; Meta.save()
+		if Cloud.pick(Meta.to_dict(), cloud) != "local": bad.append("a save after taking it should upload")
+		if Cloud.pending_kind != "" or not Cloud.pending.is_empty(): bad.append("still pending")
+		Meta.total_kills = 5; Meta.cloud_at = 1.0; Meta.save(false)   # played here, never matched the new copy below
+		cloud = cloud.duplicate(); cloud.saved_at = 9999999999.0
+		Cloud.pending = cloud; Cloud.pending_kind = "ask"
+		menu.show_title()
+		await _wait(0.6)
+		if menu.screen != "cloud": bad.append("no choice screen: %s" % menu.screen)
+		_grab().save_png(out + "/cloud_choice.png")
+		print("CLOUD bad=", bad)
+		get_tree().quit()
 	if "--notchtest" in args:   # a phone with a notch: the HUD and the menus move in from the covered edges, and a touch still lands
 		var out: String = args[args.find("--notchtest") + 1]
 		var bad = []

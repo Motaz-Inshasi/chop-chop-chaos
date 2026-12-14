@@ -28,6 +28,7 @@ Meta="*res://scripts/meta.gd"
 Snd="*res://scripts/sound.gd"
 Lan="*res://scripts/lan.gd"
 Billing="*res://scripts/billing.gd"
+Cloud="*res://scripts/cloud.gd"
 Ads="*res://scripts/ads.gd"
 
 [display]

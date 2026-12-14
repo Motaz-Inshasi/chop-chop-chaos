@@ -178,6 +178,12 @@ func _stars_label(size = 18) -> Label:
 	return label("★ %d stars" % Meta.stars, size, MUSTARD, 6)
 
 func show_title(msg = "") -> void:
+	if not Cloud.resolved.is_connected(_cloud_resolved): Cloud.resolved.connect(_cloud_resolved)
+	Cloud.recheck()
+	if Cloud.pending_kind == "ask": show_cloud_choice(); return
+	if Cloud.pending_kind == "cloud":
+		Cloud.settle(true)
+		if msg == "": msg = "Your progress is back from Google Play Games!"
 	_clear(); screen = "title"
 	var v = _column(10)
 	var l1 = label("Chop Chop", 46, CREAM, 12); v.add_child(l1)
@@ -423,6 +429,11 @@ func show_settings(from_pause = false) -> void:
 	var back = button("Back", MINT, 22, INK); r2.add_child(back)
 	back.pressed.connect(show_pause if from_pause else show_title.bind(""))
 	back.grab_focus()
+	if Cloud.available():   # Android with Google Play Games: where the progress is kept
+		var r3 = _row(12)
+		r3.add_child(label(Cloud.status_text(), 15, CREAM, 4))
+		if not Cloud.signed_in:
+			var si = button("Sign in", MINT, 18, INK); r3.add_child(si); si.pressed.connect(Cloud.sign_in)
 
 func _opt_get(id: String) -> int:
 	match id:
@@ -458,6 +469,21 @@ func _opt_label(b: Button, id: String) -> void:
 
 func _replay_tutorial(b: Button) -> void:
 	Meta.tutorial_done = false; Meta.save(); b.text = "Tutorial: on next run"
+
+## Google Play Games found a copy while the menu was up: the title screen takes it in (or asks).
+func _cloud_resolved() -> void:
+	if screen == "title": show_title()
+
+## This phone and Google Play Games both moved on since they last matched: the player keeps one of the two.
+func show_cloud_choice() -> void:
+	_clear(); screen = "cloud"; _scrim()
+	var v = _column(12)
+	v.add_child(label("Two saves found", 36, TOMATO, 10))
+	var note = label("Pick the one to keep. The other one is replaced.", 16, CREAM, 4); v.add_child(note)
+	var r = _row(16)
+	for it in [["Google Play Games", Cloud.pending, true, MINT], ["This phone", Meta.to_dict(), false, MUSTARD]]:
+		var b = button("%s\n%s" % [it[0], Cloud.summary(it[1])], it[3], 18, INK); b.custom_minimum_size = Vector2(320, 90); r.add_child(b)
+		b.pressed.connect(func(): Cloud.settle(it[2]); show_title("Kept the save from %s." % it[0].to_lower()))
 
 ## Weapon Codex: every weapon grouped by rarity. Found ones show their icon and stats, the rest a dark silhouette.
 var _codex_info: VBoxContainer

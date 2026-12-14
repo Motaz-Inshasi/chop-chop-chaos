@@ -45,6 +45,8 @@ var lore_seen = false   # the story's opening pages were shown (the first PLAY)
 const COOK_STARS = 10   # paid for each dish cooked for the first time
 var missions = {"day": -1, "week": -1, "daily": [], "weekly": []}   # entries: {"id", "prog", "done"}
 var daily = {"day": -1, "best": 0, "runs": 0, "streak": 0, "last": -1}
+var saved_at = 0.0   # unix s of the last save (Cloud compares it with the Google copy)
+var cloud_at = 0.0   # saved_at of the copy last uploaded to or loaded from Google Play Games on this phone (0: never)
 
 const PATH = "user://meta.json"
 const SAVE_V = 1   # meta.json's layout; a file without "v" (v 0) is from before, and loads as is: every field read has a default
@@ -60,39 +62,66 @@ func _read_save():
 
 func _ready() -> void:
 	var d = _read_save()
-	if d is Dictionary:
-		stars = int(d.get("stars", stars)); unlocked = d.get("unlocked", unlocked); up = d.get("up", up)
-		total_kills = int(d.get("total_kills", 0)); best = d.get("best", best); vibration = d.get("vibration", true)
-		missions = d.get("missions", missions); daily = d.get("daily", daily)
-		tutorial_done = d.get("tutorial_done", total_kills > 0)   # players from before the tutorial skip it
-		gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
-		codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
-		spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
-		achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", "")); lore_seen = bool(d.get("lore_seen", false)); pity = int(d.get("pity", 0)); evolved = d.get("evolved", {}); design_cards = int(d.get("design_cards", 0)); blueprints = d.get("blueprints", {}); phoenix_heart = bool(d.get("phoenix_heart", false)); skin_tickets = int(d.get("skin_tickets", 0)); bought = d.get("bought", {}); tokens = d.get("tokens", []); ad_gift_day = int(d.get("ad_gift_day", 0)); starter_until = float(d.get("starter_until", 0.0))
-		outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
-		for o in outfits_owned.keys():   # a retired outfit pays its stars back
-			if not D.OUTFITS.has(o): stars += int(D.OLD_OUTFITS.get(o, 0)); outfits_owned.erase(o)
-		skins_owned = d.get("skins_owned", {}); skin = d.get("skin", {})
-		if float(resto.t) <= 0 and not cookbook.is_empty(): resto.t = Time.get_unix_time_from_system()
-		var fpk = int(d.get("fpk", 5))   # floors per kitchen when the best floor was set (kitchens went from 5 floors to 3)
-		if fpk != D.FLOORS_PER_KITCHEN and int(best.get("floor", 0)) > 1:
-			var f0 = int(best.floor) - 1
-			best.floor = f0 / fpk * D.FLOORS_PER_KITCHEN + mini(f0 % fpk, D.FLOORS_PER_KITCHEN - 1) + 1
+	if d is Dictionary: _apply(d)
+	_after_load()
+
+## Takes a saved progress (meta.json, or the Google copy through Cloud.use_cloud) into the fields.
+func _apply(d: Dictionary) -> void:
+	stars = int(d.get("stars", stars)); unlocked = d.get("unlocked", unlocked); up = d.get("up", up)
+	total_kills = int(d.get("total_kills", 0)); best = d.get("best", best); vibration = d.get("vibration", true)
+	missions = d.get("missions", missions); daily = d.get("daily", daily)
+	tutorial_done = d.get("tutorial_done", total_kills > 0)   # players from before the tutorial skip it
+	gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
+	codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
+	spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
+	achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", "")); lore_seen = bool(d.get("lore_seen", false)); pity = int(d.get("pity", 0)); evolved = d.get("evolved", {}); design_cards = int(d.get("design_cards", 0)); blueprints = d.get("blueprints", {}); phoenix_heart = bool(d.get("phoenix_heart", false)); skin_tickets = int(d.get("skin_tickets", 0)); bought = d.get("bought", {}); tokens = d.get("tokens", []); ad_gift_day = int(d.get("ad_gift_day", 0)); starter_until = float(d.get("starter_until", 0.0))
+	outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
+	for o in outfits_owned.keys():   # a retired outfit pays its stars back
+		if not D.OUTFITS.has(o): stars += int(D.OLD_OUTFITS.get(o, 0)); outfits_owned.erase(o)
+	skins_owned = d.get("skins_owned", {}); skin = d.get("skin", {})
+	if float(resto.t) <= 0 and not cookbook.is_empty(): resto.t = Time.get_unix_time_from_system()
+	var fpk = int(d.get("fpk", 5))   # floors per kitchen when the best floor was set (kitchens went from 5 floors to 3)
+	if fpk != D.FLOORS_PER_KITCHEN and int(best.get("floor", 0)) > 1:
+		var f0 = int(best.floor) - 1
+		best.floor = f0 / fpk * D.FLOORS_PER_KITCHEN + mini(f0 % fpk, D.FLOORS_PER_KITCHEN - 1) + 1
+	saved_at = float(d.get("saved_at", 0.0)); cloud_at = float(d.get("cloud_at", 0.0))
+
+func _after_load() -> void:
 	unlocked["gusto"] = true; outfits_owned["classic"] = true
 	Haptic.on = vibration
 	refresh_missions()
 
 ## Never half a file (user: players must not lose progress): written beside it, then swapped in, and the old one kept
 ## as meta.json.bak, so a crash mid-write or a broken file falls back to the last good save (_read_save).
-func save() -> void:
+func save(stamp := true) -> void:
+	if stamp: saved_at = Time.get_unix_time_from_system()
 	var f = FileAccess.open(PATH + ".tmp", FileAccess.WRITE)
 	if f == null: return
-	var txt: String = JSON.stringify({"v": SAVE_V, "stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "tokens": tokens, "ad_gift_day": ad_gift_day, "starter_until": starter_until, "fpk": D.FLOORS_PER_KITCHEN})
+	var txt: String = JSON.stringify(to_dict())
 	f.store_string(txt); f.close()
 	if FileAccess.get_file_as_string(PATH + ".tmp") != txt:   # a failed write (full storage, say): keep the save there is
 		DirAccess.remove_absolute(PATH + ".tmp"); return
 	if FileAccess.file_exists(PATH): DirAccess.rename_absolute(PATH, PATH + ".bak")
 	DirAccess.rename_absolute(PATH + ".tmp", PATH)
+	if stamp: Cloud.changed()
+
+## Everything meta.json holds; also what goes up to Google Play Games.
+func to_dict() -> Dictionary:
+	return {"v": SAVE_V, "stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "tokens": tokens, "ad_gift_day": ad_gift_day, "starter_until": starter_until, "fpk": D.FLOORS_PER_KITCHEN,
+		"saved_at": saved_at, "cloud_at": cloud_at}
+
+## The Google copy wins (Cloud): its progress replaces this phone's, but this phone's own settings and the purchase
+## tokens it already granted stay. Saved without a new stamp, so both copies read as the same save.
+func use_cloud(d: Dictionary) -> void:
+	var keep = {"vibration": vibration, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons}
+	var toks = tokens.duplicate()
+	_apply(d)
+	for k in keep: set(k, keep[k])
+	for tk in toks:
+		if not tokens.has(tk): tokens.append(tk)
+	cloud_at = saved_at
+	_after_load()
+	save(false)
 
 # ------------------------------------------------------------------ the solo run in progress (game.save_run), so closing the app doesn't lose it
 const RUN_PATH = "user://run.save"
