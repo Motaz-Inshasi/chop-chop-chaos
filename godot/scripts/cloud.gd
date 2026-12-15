@@ -70,7 +70,7 @@ func recheck() -> void:
 
 ## Settings' line.
 func status_text() -> String:
-	if not signed_in: return "Cloud save: off (not signed in to Google Play Games)"
+	if not signed_in: return "Cloud save: off (sign in to Google Play Games)"
 	if last_push <= 0: return "Cloud save: on"
 	var m = int((Time.get_unix_time_from_system() - last_push) / 60.0)
 	return "Cloud save: on  ·  saved %s" % ("just now" if m < 1 else "%d min ago" % m if m < 60 else "%d h ago" % (m / 60))

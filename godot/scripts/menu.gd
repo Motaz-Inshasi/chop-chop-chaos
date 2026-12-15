@@ -431,7 +431,7 @@ func show_settings(from_pause = false) -> void:
 	back.grab_focus()
 	if Cloud.available():   # Android with Google Play Games: where the progress is kept
 		var r3 = _row(12)
-		r3.add_child(label(Cloud.status_text(), 15, CREAM, 4))
+		var cl = label(Cloud.status_text(), 15, CREAM, 4); cl.custom_minimum_size.x = 560; r3.add_child(cl)   # wraps: needs a width in a row
 		if not Cloud.signed_in:
 			var si = button("Sign in", MINT, 18, INK); r3.add_child(si); si.pressed.connect(Cloud.sign_in)
 

@@ -3546,6 +3546,14 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.6)
 		if menu.screen != "cloud": bad.append("no choice screen: %s" % menu.screen)
 		_grab().save_png(out + "/cloud_choice.png")
+		Cloud.pending = {}; Cloud.pending_kind = ""
+		Cloud.pgs = RefCounted.new()   # stands in for the Android plugin, so Settings shows the cloud line
+		menu.show_settings()
+		await _wait(0.6)
+		var line = menu.find_children("*", "Label", true, false).filter(func(l): return l.text.begins_with("Cloud save"))
+		if line.size() != 1 or line[0].size.y > 60: bad.append("cloud line in Settings: %s" % [line.map(func(l): return l.size)])
+		_grab().save_png(out + "/cloud_settings.png")
+		Cloud.pgs = null
 		print("CLOUD bad=", bad)
 		get_tree().quit()
 	if "--notchtest" in args:   # a phone with a notch: the HUD and the menus move in from the covered edges, and a touch still lands
