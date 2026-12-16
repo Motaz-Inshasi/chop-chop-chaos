@@ -778,7 +778,6 @@ func _cloche_legendary(got: Array) -> void:
 	v.add_child(label(D.SKINS[g0.key].name if g0.key != "" else "You have every skin: ★ %s" % _thousands(g0.stars), 28, CREAM, 8))
 	if g0.key != "":
 		v.add_child(label(D.SKINS[g0.key].title, 15, Color(CREAM, 0.7), 5))
-		v.add_child(label("Same ult, new look: " + D.SKINS[g0.key].ult, 15, Color(D.SKINS[g0.key].col).lightened(0.2), 5))
 	var b = button("Awesome!", MUSTARD, 24, INK); v.add_child(b); b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.pressed.connect(_cloche_results.bind(got) if got.size() > 1 else show_cloche); b.grab_focus()
 	_flash(Color("#fff6b0"), 0.9)
@@ -1288,7 +1287,7 @@ func _pick_skin(id: String, coop_role: String) -> void:
 	if ok and buying: show_skin_reveal(id, coop_role)
 	else: show_wardrobe(coop_role)
 
-## A legendary skin just bought: its own moment, the chef big in its glow, its restyled ult named.
+## A legendary skin just bought: its own moment, the chef big in its glow.
 func show_skin_reveal(id: String, coop_role = "") -> void:
 	_clear(); screen = "wardrobe"; _scrim()
 	var sd: Dictionary = D.SKINS[id]
@@ -1300,7 +1299,6 @@ func show_skin_reveal(id: String, coop_role = "") -> void:
 	pic.create_tween().tween_property(pic, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	v.add_child(label(sd.name, 30, CREAM, 8))
 	v.add_child(label(sd.title, 16, Color(CREAM, 0.7), 5))
-	v.add_child(label("SAME ULT, NEW LOOK: " + sd.ult, 20, Color(sd.col).lightened(0.2), 6))
 	var b = button("Awesome!", MUSTARD, 24, INK); v.add_child(b)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.pressed.connect(show_wardrobe.bind(coop_role)); b.grab_focus()
