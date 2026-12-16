@@ -810,49 +810,64 @@ func _cloche_legendary(got: Array) -> void:
 ## The prizes, a card each, turning over one after another.
 func _cloche_results(got: Array) -> void:
 	_clear(); screen = "cloche"; _scrim()
-	var v = _column(8)
-	v.add_child(label("You won!" if got.size() == 1 else "Your 10 prizes", 28, MUSTARD, 8))
-	var grid = GridContainer.new(); grid.columns = mini(got.size(), 5); grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8)
+	var v = _column(10)
+	v.add_child(label("You won!" if got.size() == 1 else "Your 10 prizes", 30, MUSTARD, 8))
+	var grid = GridContainer.new(); grid.columns = mini(got.size(), 5); grid.add_theme_constant_override("h_separation", 10); grid.add_theme_constant_override("v_separation", 10)
 	v.add_child(grid)
-	var big = got.size() == 1
 	for i in got.size():
-		var card = _prize_card(got[i], big)
+		var card = _prize_card(got[i], got.size() == 1)
 		grid.add_child(card); _flip_in(card, i)
-		if int(got[i].tier) >= 3: card.get_meta("frame").border_color = D.RARITY[got[i].tier].col
-	v.add_child(_stars_label())
-	var r = _row(10)
-	var again = button("Again x%d  ·  ★ %s" % [got.size(), _thousands(D.CLOCHE_TEN if got.size() == 10 else D.CLOCHE_COST)], TOMATO, 18); r.add_child(again)
-	again.disabled = Meta.stars < (D.CLOCHE_TEN if got.size() == 10 else D.CLOCHE_COST)
+	var r = _row(12)
+	r.add_child(_chip("★ " + _thousands(Meta.stars), Color("#3a2c42"), 16))
+	var cost: int = D.CLOCHE_TEN if got.size() == 10 else D.CLOCHE_COST
+	var again = button("Again x%d  ·  ★ %s" % [got.size(), _thousands(cost)], TOMATO if got.size() == 1 else Color("#c06bff"), 20); r.add_child(again)
+	again.disabled = Meta.stars < cost
 	again.pressed.connect(_cloche_go.bind(got.size(), "paid"))
-	var ok = button("OK", MINT, 18, INK); r.add_child(ok); ok.pressed.connect(show_cloche); ok.grab_focus()
+	var ok = button("OK", MINT, 20, INK); ok.custom_minimum_size.x = 110; r.add_child(ok); ok.pressed.connect(show_cloche); ok.grab_focus()
 
+## A prize: its rarity on a ribbon, its picture on a burst of the rarity's colour, its name.
 func _prize_card(g: Dictionary, big: bool) -> PanelContainer:
 	var rc: Color = D.RARITY[g.tier].col
-	var w = 230.0 if big else 150.0
+	var w = 250.0 if big else 150.0
 	var card = PanelContainer.new(); card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb = Art.box(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.95); sb.set_corner_radius_all(6); sb.set_border_width_all(3); sb.border_color = Color(rc, 0.7)
-	sb.content_margin_left = 6; sb.content_margin_right = 6; sb.content_margin_top = 4; sb.content_margin_bottom = 6
-	card.add_theme_stylebox_override("panel", sb); card.set_meta("frame", sb); card.custom_minimum_size.x = w + 12
+	var sb = Art.box(); sb.bg_color = rc.darkened(0.82); sb.set_corner_radius_all(8); sb.set_border_width_all(3 if g.tier < 3 else 4); sb.border_color = rc
+	sb.content_margin_left = 6; sb.content_margin_right = 6; sb.content_margin_top = 6; sb.content_margin_bottom = 8
+	card.add_theme_stylebox_override("panel", sb); card.custom_minimum_size.x = w + 12
 	var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 2); card.add_child(c)
-	c.add_child(label(D.RARITY[g.tier].name.to_upper(), 12 if not big else 16, rc, 3))
-	var ps = Vector2(w, 110 if big else 70)
+	c.add_child(_chip(D.RARITY[g.tier].name.to_upper(), rc.darkened(0.35), 15 if big else 12))
+	var ps = Vector2(w * 0.8, 130 if big else 76)
+	var pic: Control
 	var nm := ""
 	if g.stars > 0:
-		c.add_child(_perk_pic("star", ps)); nm = "★ %s (had them all)" % _thousands(g.stars)
+		pic = _perk_pic("star", ps); nm = "+%s ★" % _thousands(g.stars)
 	else:
 		match g.id:
-			"skin": c.add_child(_legend_pic(D.SKINS[g.key].chef, g.key, ps, 1.4 if big else 0.9)); nm = D.SKINS[g.key].name
-			"pet": c.add_child(_pet_pic(g.key, ps, 1.6 if big else 1.0)); nm = "Pet: " + D.PETS[g.key].name
-			"decor": c.add_child(_cloche_pic(ps)); nm = D.GOLD_DECOR[g.key].name
-			"card": c.add_child(_pic("station_bench", ps)); nm = "Design Card"
-			_: c.add_child(_pic(D.SNACKS[g.key].icon, ps)); nm = "%s x%d" % [D.SNACKS[g.key].name, g.n]
-	var nl = label(nm, 16 if big else 12, CREAM, 4); nl.custom_minimum_size.x = w; c.add_child(nl)
+			"skin": pic = _legend_pic(D.SKINS[g.key].chef, g.key, ps, 1.4 if big else 0.9); nm = D.SKINS[g.key].name
+			"pet": pic = _pet_pic(g.key, ps, 1.6 if big else 1.0); nm = D.PETS[g.key].name
+			"decor": pic = _decor_pic(g.key, ps, 1.6 if big else 1.0); nm = D.GOLD_DECOR[g.key].name
+			"card": pic = _pic("station_bench", ps); nm = "Design Card"
+			_: pic = _pic(D.SNACKS[g.key].icon, ps); nm = "%s x%d" % [D.SNACKS[g.key].name, g.n]
+	c.add_child(_glow(pic, Vector2(w, (150 if big else 92)), rc))
+	var nl = label(nm, 18 if big else 13, CREAM, 4); nl.custom_minimum_size.x = w; c.add_child(nl)
 	if big:
 		var why = {"decor": "+%d%% tips in your restaurant" % int(D.DECOR_BONUS * 100), "card": "Unlock any weapon at the Workbench",
 			"pet": "Pick it in the Pet Basket", "skin": "Wear it from the Wardrobe"}.get(g.id, D.SNACKS[g.key].desc if D.SNACKS.has(g.key) else "")
 		if g.stars == 0 and why != "":
-			var wl = label(why, 12, Color(CREAM, 0.8), 3); wl.custom_minimum_size.x = w; c.add_child(wl)
+			var wl = label(why, 13, Color(CREAM, 0.75), 3); wl.custom_minimum_size.x = w; c.add_child(wl)
 	return card
+
+## A golden decor piece as the lobby draws it (entity_view._draw_gold_decor), or the carpet, gold-edged red.
+func _decor_pic(key: String, size: Vector2, s: float) -> Control:
+	var c = Control.new(); c.custom_minimum_size = size; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if key == "carpet":
+		c.draw.connect(func():
+			var r = Rect2(c.size / 2 - Vector2(26, 18) * s, Vector2(52, 36) * s)
+			c.draw_rect(r, INK); c.draw_rect(r.grow(-2 * s), Color("#ffc23d")); c.draw_rect(r.grow(-6 * s), Color("#b3243a")))
+		return c
+	var ev = preload("res://scripts/entity_view.gd").new(); ev.game = main.game; ev.decor_only = key; ev.scale = Vector2(s, s)
+	c.add_child(ev); c.draw.connect(func(): ev.position = Vector2(c.size.x / 2, c.size.y * 0.92))   # follows the card's flip and bob
+	_anim_pics.append(c); _anim_pics.append(ev)
+	return c
 
 ## The Store: real money through Google Play (Billing, D.STORE). Off a Play build it says it's closed.
 func show_store() -> void:

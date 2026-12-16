@@ -38,7 +38,11 @@ func text(p: Vector2, s: String, size: int, col: Color, outline = 4) -> void:
 
 var draw_us = 0.0   # smoothed time spent drawing, read by the --perf test
 
+var decor_only = ""   # set: this view draws just that golden decor piece at its origin (the Golden Cloche's prize card)
+
 func _draw() -> void:
+	if decor_only != "":
+		_draw_gold_decor({"id": decor_only, "x": 0.0, "y": 50.0 if decor_only == "chandelier" else 0.0}); return
 	var t0 = Time.get_ticks_usec()
 	_draw_all()
 	draw_us = lerpf(draw_us, Time.get_ticks_usec() - t0, 0.05)
