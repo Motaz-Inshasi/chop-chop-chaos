@@ -1,8 +1,8 @@
 extends Node
 ## Sound effects exported from the web game's synth (tools/bake); music is HydroGene's CC0 chiptunes (assets/audio/MUSIC_LICENSE.txt).
 
-var music_lv = 3   # volume steps: 0 off, 1 low, 2 mid, 3 full
-var sfx_lv = 3
+var music_vol = 1.0   # Settings sliders: 0 (off) .. 1 (full)
+var sfx_vol = 1.0
 const BUS_DB = {"Music": -4.0, "SFX": 6.0}   # each bus's full volume
 var _sfx = {}
 var _last = {}
@@ -32,9 +32,11 @@ func _ready() -> void:
 	_music2 = AudioStreamPlayer.new(); _music2.bus = "Music"; add_child(_music2)
 	var cfg = ConfigFile.new()
 	if cfg.load("user://settings.cfg") == OK:
-		# older saves only had on/off: on means full
-		music_lv = cfg.get_value("audio", "music_lv", 3 if cfg.get_value("audio", "music", true) else 0)
-		sfx_lv = cfg.get_value("audio", "sfx_lv", 3 if cfg.get_value("audio", "sfx", true) else 0)
+		# older saves had 4 steps (music_lv 0..3), and before that on/off (on means full)
+		var m_lv = cfg.get_value("audio", "music_lv", 3 if cfg.get_value("audio", "music", true) else 0)
+		var s_lv = cfg.get_value("audio", "sfx_lv", 3 if cfg.get_value("audio", "sfx", true) else 0)
+		music_vol = clampf(float(cfg.get_value("audio", "music_vol", m_lv / 3.0)), 0.0, 1.0)
+		sfx_vol = clampf(float(cfg.get_value("audio", "sfx_vol", s_lv / 3.0)), 0.0, 1.0)
 	_apply()
 
 func _add_bus(name: String, db: float) -> void:
@@ -44,26 +46,26 @@ func _add_bus(name: String, db: float) -> void:
 	AudioServer.set_bus_name(i, name); AudioServer.set_bus_volume_db(i, db); AudioServer.set_bus_send(i, "Master")
 
 func _apply() -> void:
-	for b in [["Music", music_lv], ["SFX", sfx_lv]]:
+	for b in [["Music", music_vol], ["SFX", sfx_vol]]:
 		var i = AudioServer.get_bus_index(b[0])
-		AudioServer.set_bus_mute(i, b[1] == 0)
-		if b[1] > 0: AudioServer.set_bus_volume_db(i, BUS_DB[b[0]] + linear_to_db(b[1] / 3.0))
+		AudioServer.set_bus_mute(i, b[1] <= 0.0)
+		if b[1] > 0.0: AudioServer.set_bus_volume_db(i, BUS_DB[b[0]] + linear_to_db(b[1]))
 
-func set_music(lv: int) -> void:
-	music_lv = lv; _apply(); _save()
+func set_music(v: float) -> void:
+	music_vol = clampf(v, 0.0, 1.0); _apply(); _save()
 
-func set_sfx(lv: int) -> void:
-	sfx_lv = lv; _apply(); _save()
+func set_sfx(v: float) -> void:
+	sfx_vol = clampf(v, 0.0, 1.0); _apply(); _save()
 
 func _save() -> void:
 	var cfg = ConfigFile.new(); cfg.load("user://settings.cfg")
-	cfg.set_value("audio", "music_lv", music_lv); cfg.set_value("audio", "sfx_lv", sfx_lv); cfg.save("user://settings.cfg")
+	cfg.set_value("audio", "music_vol", music_vol); cfg.set_value("audio", "sfx_vol", sfx_vol); cfg.save("user://settings.cfg")
 
 func _stream(path: String) -> AudioStream:
 	return load(path) if ResourceLoader.exists(path) else null
 
 func sfx(name: String, vol_db = 0.0) -> void:
-	if sfx_lv == 0: return
+	if sfx_vol <= 0.0: return
 	var now = Time.get_ticks_msec()
 	if _last.get(name, -1000) > now - 40: return
 	_last[name] = now
@@ -74,7 +76,7 @@ func sfx(name: String, vol_db = 0.0) -> void:
 	p.stream = s; p.volume_db = vol_db; p.pitch_scale = randf_range(0.96, 1.04); p.play()
 
 func jingle(name: String) -> void:
-	if sfx_lv == 0: return
+	if sfx_vol <= 0.0: return
 	var s = _stream("res://assets/audio/jingle_%s.wav" % name)
 	if s == null: return
 	var p = _pool[_pi]; _pi = (_pi + 1) % _pool.size()

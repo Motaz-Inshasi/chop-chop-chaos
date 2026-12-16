@@ -3159,16 +3159,19 @@ func _test_hook(args: Array) -> void:
 			if r.type == "combat": g.enter_room(r, ""); r.pending_lock = false; break
 		await _wait(0.5)
 		var b = Button.new()
-		_set_opt(b, "music", 1)
-		var mi = AudioServer.get_bus_index("Music")
-		if AudioServer.is_bus_mute(mi) or absf(AudioServer.get_bus_volume_db(mi) - (Snd.BUS_DB.Music + linear_to_db(1 / 3.0))) > 0.01: bad.append("music Low not applied")
-		_set_opt(b, "music", 0)
-		if not AudioServer.is_bus_mute(mi): bad.append("music Off not muted")
-		var lit = func(): return b.get_node("Bars").get_children().filter(func(c): return c.color == menu.TOMATO).size()
-		if b.text != "Music" or lit.call() != 0: bad.append("Off: label %s, %d bars lit" % [b.text, lit.call()])
-		_set_opt(b, "music", 2)
-		if lit.call() != 2: bad.append("Mid lights %d bars" % lit.call())
-		_set_opt(b, "music", 0)   # back to Off: the checks below expect it
+		var vol0 = [Snd.music_vol, Snd.sfx_vol]
+		menu.show_settings()
+		await _wait(0.3)
+		var ms: HSlider = menu.find_child("MusicSlider", true, false)
+		if ms == null: bad.append("no music slider")
+		else:
+			ms.value = 40
+			var mi = AudioServer.get_bus_index("Music")
+			if AudioServer.is_bus_mute(mi) or absf(AudioServer.get_bus_volume_db(mi) - (Snd.BUS_DB.Music + linear_to_db(0.4))) > 0.01: bad.append("music 40% not applied")
+			_grab().save_png(out + "/sliders.png")
+			ms.value = 0
+			if not AudioServer.is_bus_mute(mi): bad.append("music 0 not muted")
+		menu.show_title()
 		_grab().save_png(out + "/gfx_high.png")
 		_set_opt(b, "graphics", 0)
 		await _wait(0.2)
@@ -3186,8 +3189,9 @@ func _test_hook(args: Array) -> void:
 		var saved = JSON.parse_string(FileAccess.get_file_as_string("user://meta.json"))
 		if saved.get("shake_on", true) or absf(saved.get("buttons", 1.0) - 1.2) > 0.01: bad.append("settings not saved: %s" % saved)
 		var cfg = ConfigFile.new(); cfg.load("user://settings.cfg")
-		if cfg.get_value("audio", "music_lv", -1) != 0: bad.append("music level not saved")
+		if absf(float(cfg.get_value("audio", "music_vol", -1.0))) > 0.001: bad.append("music volume not saved")
 		for id in was: _set_opt(b, id, was[id])
+		Snd.set_music(vol0[0]); Snd.set_sfx(vol0[1])
 		print("SETTINGS bad=", bad)
 		get_tree().quit()
 	if "--tuttest" in args:   # play the first-run tutorial through; --tuttest <dir> saves a shot of every step, --touch for phone wording

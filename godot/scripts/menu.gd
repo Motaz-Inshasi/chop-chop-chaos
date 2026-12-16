@@ -382,10 +382,9 @@ func _hm(sec: int) -> String:
 	if sec >= 86400: return "%dd %dh" % [sec / 86400, (sec % 86400) / 3600]
 	return "%dh %02dm" % [sec / 3600, (sec % 3600) / 60]
 
-const LEVELS = ["Off", "Low", "Mid", "High"]
 const BTN_SIZES = [0.85, 1.0, 1.2]
 const OPTS = {   # setting id -> [label, choices]; _opt_get reads the current choice, _opt_next stores the next one
-	"music": ["Music", LEVELS], "sound": ["Sound", LEVELS], "graphics": ["Graphics", ["Low", "High"]],
+	"graphics": ["Graphics", ["Low", "High"]],
 	"shake": ["Screen shake", ["Off", "On"]], "buttons": ["Buttons", ["Small", "Normal", "Large"]], "vibration": ["Vibration", ["Off", "On"]],
 }
 
@@ -416,7 +415,10 @@ func show_settings(from_pause = false) -> void:
 	_clear(); screen = "settings"; _scrim()
 	var v = _column(10)
 	v.add_child(label("Settings", 40, TOMATO, 10))
-	for pair in [["music", "sound"], ["graphics", "shake"], ["buttons", "vibration"]]:
+	var rv = _row(12)
+	rv.add_child(_volume_slider("Music", Snd.music_vol, Snd.set_music))
+	rv.add_child(_volume_slider("Sound", Snd.sfx_vol, Snd.set_sfx, true))
+	for pair in [["graphics", "shake"], ["buttons", "vibration"]]:
 		var r = _row(12)
 		for id in pair:
 			var b = button("", CREAM, 20, INK); b.custom_minimum_size.x = 250
@@ -437,8 +439,6 @@ func show_settings(from_pause = false) -> void:
 
 func _opt_get(id: String) -> int:
 	match id:
-		"music": return Snd.music_lv
-		"sound": return Snd.sfx_lv
 		"graphics": return 0 if Meta.gfx_low else 1
 		"shake": return int(Meta.shake_on)
 		"vibration": return int(Meta.vibration)
@@ -450,9 +450,6 @@ func _opt_get(id: String) -> int:
 func _opt_next(b: Button, id: String) -> void:
 	var i = (_opt_get(id) + 1) % OPTS[id][1].size()
 	match id:
-		"music": Snd.set_music(i)
-		"sound":
-			Snd.set_sfx(i); Snd.sfx("coin")
 		"graphics":
 			Meta.gfx_low = i == 0; Meta.save(); main.apply_gfx()
 		"shake":
@@ -465,27 +462,36 @@ func _opt_next(b: Button, id: String) -> void:
 	_opt_label(b, id)
 
 func _opt_label(b: Button, id: String) -> void:
-	if OPTS[id][1] == LEVELS:   # volume: the name and rising bars, one lit per level (Off: none)
-		b.text = OPTS[id][0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_level_bars(b, _opt_get(id), LEVELS.size() - 1)
-		return
 	b.text = "%s: %s" % [OPTS[id][0], OPTS[id][1][_opt_get(id)]]
 
-## Signal-style bars at the right end of a button: `lit` of `count` filled, the rest faint.
-func _level_bars(b: Button, lit: int, count: int) -> void:
-	var bars: HBoxContainer = b.get_node_or_null("Bars")
-	if bars == null:
-		bars = HBoxContainer.new(); bars.name = "Bars"; bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bars.alignment = BoxContainer.ALIGNMENT_END; bars.add_theme_constant_override("separation", 6)
-		bars.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE); bars.offset_left = -130; bars.offset_right = -22
-		bars.offset_top = 8; bars.offset_bottom = -10
-		b.add_child(bars)
-		for i in count:
-			var c = ColorRect.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			c.custom_minimum_size = Vector2(18, 8 + i * 8); c.size_flags_vertical = Control.SIZE_SHRINK_END
-			bars.add_child(c)
-	for i in count:
-		bars.get_child(i).color = TOMATO if i < lit else Color(INK, 0.18)
+## A volume slider on a cream card: the name, a bar to drag (0..100 %) and the percent. `apply` gets 0..1;
+## the sound slider plays a blip when let go, so the player hears the new level.
+func _volume_slider(title: String, value: float, apply: Callable, blip = false) -> PanelContainer:
+	var card = PanelContainer.new(); card.custom_minimum_size = Vector2(250, 0)
+	var sb = Art.box(); sb.bg_color = CREAM; sb.border_color = INK; sb.set_border_width_all(4); sb.set_corner_radius_all(6)
+	sb.shadow_color = INK; sb.shadow_size = 0; sb.shadow_offset = Vector2(0, 5)
+	sb.content_margin_left = 14; sb.content_margin_right = 14; sb.content_margin_top = 4; sb.content_margin_bottom = 6
+	card.add_theme_stylebox_override("panel", sb)
+	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 10); card.add_child(h)
+	var name_l = label(title, 20, INK, 0); name_l.autowrap_mode = TextServer.AUTOWRAP_OFF; h.add_child(name_l)
+	var s = HSlider.new(); s.name = title + "Slider"; s.min_value = 0; s.max_value = 100; s.step = 5
+	s.value = roundf(value * 100.0); s.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.custom_minimum_size = Vector2(120, 36); s.focus_mode = Control.FOCUS_ALL
+	var track = StyleBoxFlat.new(); track.bg_color = Color(INK, 0.25); track.set_corner_radius_all(4)
+	track.content_margin_top = 5; track.content_margin_bottom = 5
+	var fill = StyleBoxFlat.new(); fill.bg_color = TOMATO; fill.set_corner_radius_all(4)
+	fill.content_margin_top = 5; fill.content_margin_bottom = 5
+	s.add_theme_stylebox_override("slider", track)
+	s.add_theme_stylebox_override("grabber_area", fill); s.add_theme_stylebox_override("grabber_area_highlight", fill)
+	h.add_child(s)
+	var pct = label("%d%%" % int(s.value), 18, INK, 0); pct.autowrap_mode = TextServer.AUTOWRAP_OFF; pct.custom_minimum_size.x = 56
+	h.add_child(pct)
+	s.value_changed.connect(func(v):
+		pct.text = "Off" if v <= 0 else "%d%%" % int(v)
+		apply.call(v / 100.0))
+	if blip: s.drag_ended.connect(func(_changed): Snd.sfx("coin"))
+	pct.text = "Off" if s.value <= 0 else "%d%%" % int(s.value)
+	return card
 
 func _replay_tutorial(b: Button) -> void:
 	Meta.tutorial_done = false; Meta.save(); b.text = "Tutorial: on next run"
