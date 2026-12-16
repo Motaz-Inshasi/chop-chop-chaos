@@ -112,6 +112,8 @@ func _draw_all() -> void:
 		if Meta.resto.decor.has("plants"):
 			for x in [4.6, 14.4]: list.append([10.2 * T, 21, {"x": x * T, "y": 10.2 * T}])
 		list.append([r.hatch.y, 23, r.hatch])
+		for id in GOLD_AT:
+			if Meta.resto.decor.has(id): list.append([GOLD_AT[id].y * T, 25, {"id": id, "x": GOLD_AT[id].x * T, "y": GOLD_AT[id].y * T}])
 		for n in r.npcs: list.append([n.pos.y, 24, n])
 	for p in g.players:
 		list.append([p.pos.y, 4, p])
@@ -156,6 +158,7 @@ func _draw_all() -> void:
 			22: _draw_ghost(it[2])
 			23: _draw_fridge(it[2])
 			24: _draw_npc(it[2])
+			25: _draw_gold_decor(it[2])
 	_draw_telegraphs()
 	_draw_falling()
 	for fd in g.fin_drops:   # an evolution finisher's things falling on the boss
@@ -510,9 +513,13 @@ func _draw_plant(pl: Dictionary) -> void:
 	draw_rect(Rect2(p + Vector2(-11, -18), Vector2(22, 18)), Color("#c0623a")); draw_rect(Rect2(p + Vector2(-11, -18), Vector2(22, 18)), INK, false, 2.0)
 	for i in 5: Px.circle(self, p + Vector2(-10 + i * 5, -34 + absf(i - 2) * 4 + sin(game.t * 1.5 + i) * 1.5), 7, Color("#4caf50").lightened(0.1 * (i % 2)))
 
-## Decor on the back wall: string lights and the neon OPEN sign.
+## Decor on the back wall: string lights and the neon OPEN sign; the Golden Cloche's royal carpet on the floor.
 func _draw_decor() -> void:
 	var t: float = game.t
+	if Meta.resto.decor.has("carpet"):   # from the hatch down past the workbench
+		var cr = Rect2(Vector2(8.7, 3.2) * T, Vector2(1.6, 2.1) * T)
+		draw_rect(cr, Color("#b3243a")); draw_rect(cr.grow(-5), Color("#ffd23d"), false, 3.0)
+		for i in 3: Px.sparkle(self, cr.position + Vector2(cr.size.x * 0.5, 22 + i * 30), 3 + 2 * absf(sin(t * 2.0 + i)), Color("#fff6b0"))
 	if Meta.resto.decor.has("lights"):
 		var cols = [Color("#ff5a5a"), Color("#ffd23d"), Color("#5ad1ff"), Color("#8be36a")]
 		for i in 26:
@@ -524,11 +531,69 @@ func _draw_decor() -> void:
 		var on = 0.85 + 0.15 * sin(t * 9.0)
 		text(Vector2(13.5 * T, 1.6 * T), "OPEN", 22, Color(1.0, 0.35, 0.6, on))
 
+## Where each piece of golden decor stands in the lobby (tiles; the carpet lies on the floor in _draw_decor).
+const GOLD_AT = {"chandelier": Vector2(5.4, 2.4), "fountain": Vector2(17.2, 4.2), "statue": Vector2(1.8, 4.2), "piano": Vector2(16.6, 11.9),
+	"trophy": Vector2(7.3, 2.3)}
+
+## Golden Cloche decor (D.GOLD_DECOR), drawn in shapes: gold with a slow shine.
+func _draw_gold_decor(d: Dictionary) -> void:
+	var p = Vector2(d.x, d.y)
+	var t: float = game.t
+	var gold = Color("#ffc23d"); var deep = Color("#c98a1a"); var shine = Color("#fff6b0")
+	match d.id:
+		"chandelier":   # hangs over the dining room
+			var c = p + Vector2(0, -50)   # hangs off the back wall
+			draw_line(c + Vector2(0, -40), c, deep, 3.0)
+			Px.ellipse(self, c, 30, 9, INK); Px.ellipse(self, c, 27, 7, gold)
+			for i in 5:
+				var x = -24 + i * 12
+				Px.circle(self, c + Vector2(x, -10), 3, shine)
+				Px.flame(self, c + Vector2(x, -12), 5, 9 + sin(t * 8.0 + i) * 2, Color("#ffb52e"))
+			ellipse(p, 40, 12, Color(1.0, 0.85, 0.4, 0.12 + 0.04 * sin(t * 3.0)))   # its warm light on the floor
+		"fountain":
+			shadow(p, 30, 8)
+			Px.ellipse(self, p + Vector2(0, -8), 30, 12, INK); Px.ellipse(self, p + Vector2(0, -9), 27, 10, gold)
+			Px.ellipse(self, p + Vector2(0, -11), 21, 7, Color("#5ad1ff"))
+			draw_rect(Rect2(p + Vector2(-5, -40), Vector2(10, 30)), deep); Px.ellipse(self, p + Vector2(0, -40), 12, 5, gold)
+			for i in 6:   # water arcs, and a coin now and then
+				var k = fmod(t * 1.2 + i / 6.0, 1.0)
+				var a = i * TAU / 6.0
+				Px.circle(self, p + Vector2(cos(a) * 18 * k, -42 + 60 * k * k - 30 * k + sin(a) * 4 * k), 2.5, Color("#c8f4ff") if i % 3 else gold)
+		"statue":   # a chef in gold on a plinth
+			shadow(p, 20, 6)
+			draw_rect(Rect2(p + Vector2(-16, -16), Vector2(32, 16)), INK); draw_rect(Rect2(p + Vector2(-14, -14), Vector2(28, 12)), Color("#8a7f8c"))
+			Px.ellipse(self, p + Vector2(0, -36), 14, 19, INK); Px.ellipse(self, p + Vector2(0, -36), 12, 17, gold); Px.circle(self, p + Vector2(0, -60), 10, gold)
+			Px.ellipse(self, p + Vector2(-4, -40), 4, 9, shine)
+			Px.ellipse(self, p + Vector2(0, -74), 12, 8, shine); draw_rect(Rect2(p + Vector2(-8, -72), Vector2(16, 6)), gold)
+			Px.sparkle(self, p + Vector2(8, -66), 3 + 2 * absf(sin(t * 2.5)), shine)
+		"piano":
+			shadow(p, 34, 8)
+			draw_rect(Rect2(p + Vector2(-30, -36), Vector2(60, 30)), INK); draw_rect(Rect2(p + Vector2(-28, -34), Vector2(56, 26)), gold)
+			draw_rect(Rect2(p + Vector2(-26, -18), Vector2(52, 7)), Color("#fff4e0"))
+			for i in 7: draw_rect(Rect2(p + Vector2(-22 + i * 7, -18), Vector2(3, 4)), INK)
+			for i in 4: draw_rect(Rect2(p + Vector2(-26 + i * 16, -6), Vector2(4, 8)), deep)
+			var k = fmod(t * 0.7, 1.0)   # a note drifts up
+			var nc = Color(shine, 1.0 - k); var np = p + Vector2(10 + k * 14, -44 - k * 26)
+			Px.circle(self, np, 3, nc); draw_rect(Rect2(np + Vector2(2, -12), Vector2(2, 12)), nc)
+		"trophy":   # a giant golden cloche on a stand
+			shadow(p, 26, 7)
+			draw_rect(Rect2(p + Vector2(-4, -22), Vector2(8, 22)), deep)
+			Px.ellipse(self, p + Vector2(0, -22), 26, 6, INK)
+			var dome = PackedVector2Array()
+			for i in 13: dome.append(p + Vector2(0, -24) + Vector2(cos(PI + i * PI / 12.0) * 22, sin(PI + i * PI / 12.0) * 20))
+			draw_colored_polygon(dome, gold); draw_polyline(dome, INK, 2.0); Px.circle(self, p + Vector2(0, -46), 4, shine)
+			Px.sparkle(self, p + Vector2(-10, -38), 2 + 2 * absf(sin(t * 3.0)), shine)
+
 ## A lobby station with its name over it; the workbench shows the weapon waiting on it.
 func _draw_station(s: Dictionary) -> void:
 	var p = Vector2(s.x, s.y)
 	shadow(p + Vector2(0, -3), 46 if s.id == "bench" else 26, 7)
 	if s.id == "resto": _draw_jar(p)
+	elif s.id == "cloche":   # the Golden Cloche: the dish cloche in gold, bobbing, sparkling
+		var t: float = game.t
+		draw_rect(Rect2(p + Vector2(-16, -14), Vector2(32, 14)), INK); draw_rect(Rect2(p + Vector2(-14, -12), Vector2(28, 10)), Color("#b3243a"))
+		Art.draw(self, "cloche", p + Vector2(0, -12 - absf(sin(t * 2.4)) * 3), 0, false, 0, Vector2(0.75, 0.75), Color(1.2, 0.95, 0.42))
+		for i in 3: Px.sparkle(self, p + Vector2(-22 + i * 22, -40 - i % 2 * 12), 2 + 3 * absf(sin(t * 3.0 + i * 2.0)), Color("#fff6b0"))
 	else: Art.draw(self, "station_" + s.id, p)
 	var info: Dictionary = D.STATION_INFO[s.id]
 	text(p + Vector2(0, -84 if s.id == "wardrobe" else -76), info.name.to_upper(), 12, Color(info.col), 3)

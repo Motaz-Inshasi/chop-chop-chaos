@@ -399,6 +399,7 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	if not same_areas and Meta.tutorial_done: areas = D.SLOT_AREAS.map(func(sl): return sl[rng.randi_range(0, sl.size() - 1)])
 	stats = {"kills": 0, "coins": 0, "tips_earned": 0, "time": 0.0, "bosses": 0, "floor": 1, "dashes": 0, "ults": 0, "potions": 0, "buys": 0, "by": {}, "combo": 0, "spice": spice, "perks": {},
 		"pacts": 0, "secrets": 0, "maxed": 0, "clean": 0, "coop": 1 if chars.size() > 1 else 0}
+	var heads = []
 	for i in chars.size():
 		var p = _new_player(chars[i]); p.pid = i
 		var u: Dictionary = ups[i] if i < ups.size() and ups[i] is Dictionary else {}
@@ -412,6 +413,11 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 		var cw = str(u.get("craft", ""))
 		if D.WEAPONS.has(cw) and not p.weapons.has(cw): p.weapons.append(cw); p.wi = p.weapons.size() - 1   # built at the lobby's workbench
 		stats.coins += 15 * int(u.get("tips", 0))
+		match str(u.get("snack", "")):   # a Golden Cloche snack, eaten at the start (main._start_run)
+			"stew": p.max_hp += 2; p.hp += 2
+			"head": heads.append(p)   # its weapon lands at the chef's feet once the floor is built (a full kit can swap)
+			"tip": stats.snack = "tip"   # Meta.settle doubles the stars
+			"fork": stats.fork = true    # open_chest: the first chest's weapon is Epic or better
 		if mod == "glass":
 			p.max_hp = 2; p.hp = 2
 		elif mod == "brawl": p.dmg_mul *= 1.5
@@ -439,7 +445,9 @@ func new_run(chars: Array, my_pid: int, is_guest = false, ups = [], daily = {}, 
 	for p in players:
 		if D.PETS.has(p.pet): pets.append(Pets.make(p))
 	tex_team = players.any(func(q): return q.ch == "tex")
-	if not guest: start_floor(saved.get("fi", 0), saved.get("floor_n", 0), saved)
+	if guest: return
+	start_floor(saved.get("fi", 0), saved.get("floor_n", 0), saved)
+	for p in heads: room.pickups.append(_pickup("weapon", roll_weapon(2), p.pos + Vector2(0, 60), 260.0, Vector2.ZERO, 30.0))
 
 ## The Back Kitchen before a run: one room with a station for each menu, the workbench in the middle and the hatch
 ## down to floor 1. `at`: where the chef stands (back from a station's screen).
@@ -2258,6 +2266,9 @@ func open_chest(ch: Dictionary) -> void:
 	Meta.pity += 1
 	if rng.randf() < pity:
 		room.pickups.append(_pickup("weapon", roll_weapon(5, 0.0, [], true), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 2)
+	elif stats.get("fork", false) and not ch.get("cursed", false):   # the Lucky Fork snack: this first chest gives an Epic or better
+		stats.erase("fork")
+		room.pickups.append(_pickup("weapon", roll_weapon(3, _luck()), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 2)
 	elif ch.get("cursed", false):   # Cursed Chest: a legendary, now and then a mythic
 		room.pickups.append(_pickup("weapon", roll_weapon(5, 0.0, [], true) if rng.randf() < D.CURSED_MYTHIC else roll_weapon(4), wp, 260.0, Vector2.ZERO, 30.0)); drop_coins(cp + Vector2(0, 30), 3)
 		if rng.randf() < D.CURSED_CURSE: room.pickups.append(_pickup("weapon", D.WEAPONS.keys().filter(is_cursed).pick_random(), wp + Vector2(70, 0), 260.0, Vector2.ZERO, 30.0))   # ...and now and then a cursed one beside it

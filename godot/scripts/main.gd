@@ -170,6 +170,7 @@ func _on_station(id: String) -> void:
 		"trophies": menu.show_trophies()
 		"bench": menu.show_workbench()
 		"resto": menu.show_resto()
+		"cloche": menu.show_cloche()
 
 func _on_lobby_left() -> void:
 	_start_run()
@@ -261,6 +262,7 @@ func _start_run() -> void:
 	game.spice = D.STORY_LV[story_lv].spice if story_ch != "" else (0 if daily_run else Meta.spice)   # the daily has its own twist
 	var chars = [story_ch if story_ch != "" else my_char]
 	var ups = [_my_ups()]
+	if not daily_run and story_ch == "": ups[0]["snack"] = Meta.eat_snack()
 	if coop == "host":
 		chars.append(partner_char); ups.append(partner_up)
 		_run_msg = ["start", chars, ups, game.spice]; Lan.send(_run_msg)
@@ -1740,16 +1742,174 @@ func _test_hook(args: Array) -> void:
 		print("TRY bad=", bad)
 		get_tree().quit()
 		return
+	if "--gachatest" in args:   # the Golden Cloche: odds sum to 100 and come out as shown, stars are taken, a 10-pull holds an Epic,
+		# pity gives a skin by pull 40, a prize you own all of pays stars, free and ad pulls, snacks in a run, skins only by ticket,
+		# fewer run stars, the save keeps it all; <dir> gets shots
+		var out: String = args[args.find("--gachatest") + 1]
+		var bad = []
+		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
+		var sum = 0.0
+		for e in D.CLOCHE: sum += e.w
+		if absf(sum - 100.0) > 0.001: bad.append("odds sum to %.2f" % sum)
+		seed(7)
+		var n = {}
+		for i in 40000:   # each prize comes out about as often as the Odds screen says
+			Meta.cloche_pity = 0
+			var e = Meta._cloche_roll(false)
+			n[e.id] = int(n.get(e.id, 0)) + 1
+		for e in D.CLOCHE:
+			var got_pct = 100.0 * int(n.get(e.id, 0)) / 40000.0
+			if absf(got_pct - e.w) > maxf(0.5, e.w * 0.1): bad.append("%s came %.2f%%, shown %.1f%%" % [e.id, got_pct, e.w])
+		Meta.skins_owned = {}; Meta.pets_owned = {"peep": true}; Meta.resto = {"t": 0.0, "decor": {}}; Meta.snacks = {}; Meta.snack = ""
+		Meta.design_cards = 0; Meta.cloche_pity = 0; Meta.skin_tickets = 0
+		Meta.stars = 100
+		if not Meta.cloche_pull(1).is_empty() or Meta.stars != 100: bad.append("pulled with too few stars")
+		Meta.stars = 1000
+		var one = Meta.cloche_pull(1)
+		if one.size() != 1 or Meta.stars != 1000 - D.CLOCHE_COST + int(one[0].stars): bad.append("one pull: %d stars left" % Meta.stars)
+		for k in 300:   # every 10-pull holds an Epic or better, and costs CLOCHE_TEN
+			Meta.stars = D.CLOCHE_TEN
+			var ten = Meta.cloche_pull(10)
+			var back = 0
+			for g in ten: back += int(g.stars)
+			if ten.size() != 10 or Meta.stars != back: bad.append("10-pull cost: %d left, %d paid back" % [Meta.stars, back]); break
+			if not ten.any(func(g): return g.tier >= 3): bad.append("a 10-pull with no Epic"); break
+		var most = 0   # pity: never more than CLOCHE_PITY pulls between two skins
+		var since = 0
+		Meta.cloche_pity = 0
+		for i in 3000:
+			var g = Meta._cloche_give(Meta._cloche_roll(false))
+			since += 1
+			if g.id == "skin": most = maxi(most, since); since = 0
+		if most > D.CLOCHE_PITY: bad.append("%d pulls with no skin" % most)
+		Meta.cloche_pity = D.CLOCHE_PITY - 1
+		Meta.stars = D.CLOCHE_COST
+		var p40 = Meta.cloche_pull(1)
+		if p40.is_empty() or p40[0].id != "skin" or Meta.cloche_pity != 0: bad.append("pull %d was no skin" % D.CLOCHE_PITY)
+		for e in D.CLOCHE:   # own all of a kind: its stars instead
+			if not e.has("dup"): continue
+			for k in D.SKINS: Meta.skins_owned[k] = true
+			for k in D.PETS: Meta.pets_owned[k] = true
+			for k in D.GOLD_DECOR: Meta.resto.decor[k] = true
+			Meta.stars = 0
+			var g = Meta._cloche_give(e)
+			if g.stars != int(e.dup) or Meta.stars != int(e.dup): bad.append("a %s you have all of paid %d" % [e.id, Meta.stars])
+		Meta.skins_owned = {}; Meta.pets_owned = {"peep": true}; Meta.resto.decor = {}
+		var gs = Meta._cloche_give(D.CLOCHE[0]); var gp = Meta._cloche_give(D.CLOCHE[3]); var gd = Meta._cloche_give(D.CLOCHE[2])
+		if not Meta.skins_owned.get(gs.key, false) or not Meta.pets_owned.get(gp.key, false) or not Meta.resto.decor.has(gd.key): bad.append("a won prize isn't owned")
+		if Meta.resto_rate() <= 0.0 and not Meta.cookbook.is_empty(): bad.append("golden decor adds no tips")
+		var c0 = Meta.design_cards; Meta._cloche_give(D.CLOCHE[1])
+		if Meta.design_cards != c0 + 1: bad.append("no design card")
+		# skins: not for stars any more, a ticket still takes one
+		Meta.stars = 99999
+		var sk = D.SKINS.keys().filter(func(k): return not Meta.skins_owned.get(k, false))[0]
+		if Meta.pick_skin(D.SKINS[sk].chef, sk) or Meta.stars != 99999: bad.append("bought a skin for stars")
+		Meta.skin_tickets = 1
+		if not Meta.pick_skin(D.SKINS[sk].chef, sk) or Meta.skin_tickets != 0: bad.append("the ticket didn't take a skin")
+		# snacks: won ones pack themselves, eaten one a run, packing toggles
+		Meta.snacks = {}; Meta.snack = ""
+		var s3 = Meta._cloche_give(D.CLOCHE[4])
+		if int(Meta.snacks.get(s3.key, 0)) != 3 or Meta.snack != s3.key: bad.append("3 snacks: %s packed %s" % [Meta.snacks, Meta.snack])
+		Meta.pack_snack(s3.key)
+		if Meta.snack != "": bad.append("can't unpack")
+		Meta.pack_snack(s3.key)
+		for i in 3:
+			if Meta.eat_snack() != s3.key: bad.append("snack %d not eaten" % i)
+		if Meta.eat_snack() != "" or Meta.snack != "" or Meta.snacks.has(s3.key): bad.append("ate a snack that's gone")
+		var base = {}
+		game.new_run(["rosa"], 0, false, [{}])
+		base = {"hp": game.me.max_hp, "w": game.room.pickups.filter(func(k): return k.type == "weapon").size()}
+		game.new_run(["rosa"], 0, false, [{"snack": "stew"}])
+		if game.me.max_hp != base.hp + 2: bad.append("stew: max hp %d" % game.me.max_hp)
+		game.new_run(["rosa"], 0, false, [{"snack": "head"}])
+		var hw = game.room.pickups.filter(func(k): return k.type == "weapon")
+		if hw.size() != base.w + 1 or D.WEAPONS[hw[-1].id].tier < 2: bad.append("head start dropped no rare weapon")
+		game.new_run(["rosa"], 0, false, [{"snack": "fork"}])
+		if not game.stats.get("fork", false): bad.append("no lucky fork")
+		var ch = {"x": game.me.pos.x, "y": game.me.pos.y, "open": false, "t": 0.0, "tier": "room"}
+		game.open_chest(ch)
+		var fw = game.room.pickups.filter(func(k): return k.type == "weapon")
+		if game.stats.has("fork") or fw.is_empty() or D.WEAPONS[fw[-1].id].tier < 3: bad.append("the fork's chest gave no epic")
+		var st = {"kills": 150, "bosses": 1, "tips_earned": 400, "by": {}, "spice": 0, "time": 9000.0, "floor": 1}
+		Meta.guide = {}
+		Meta.stars = 0
+		var r0 = Meta.settle(st.duplicate(true), true)
+		var want = int(100 * D.RUN_STARS) + int(8 * D.RUN_STARS) + int(10 * D.RUN_STARS) + int(40 * D.RUN_STARS)
+		if r0.earned != want: bad.append("run stars %d, want %d" % [r0.earned, want])
+		var st2 = st.duplicate(true); st2["snack"] = "tip"
+		if Meta.settle(st2, true).earned != want * 2: bad.append("golden tip didn't double")
+		# free pull once a day, an ad pull every few hours, no stars taken
+		Meta.cloche_free_day = 0; Meta.cloche_ad_at = 0.0; Meta.stars = 0
+		menu.show_cloche()
+		menu._cloche_go(1, "free")
+		if Meta.cloche_free_ready(): bad.append("the free pull is still there")
+		var p0 = Meta.cloche_pity
+		menu._cloche_go(1, "free")
+		if Meta.cloche_pity != p0: bad.append("two free pulls a day")
+		Ads.fake = func(done: Callable): done.call_deferred(true)
+		menu._cloche_go(1, "ad")
+		await _wait(0.1)
+		if Meta.cloche_ad_wait() <= 0 or Meta.cloche_pity != p0 + 1: bad.append("ad pull: wait %d pity %d" % [Meta.cloche_ad_wait(), Meta.cloche_pity])
+		menu._cloche_go(1, "ad")
+		await _wait(0.1)
+		if Meta.cloche_pity != p0 + 1: bad.append("a second ad pull inside %d hours" % int(D.CLOCHE_AD_HOURS))
+		if Meta.stars < 0: bad.append("free pulls took stars")
+		# the save keeps it all (meta.json, mirrored to the cloud)
+		Meta.cloche_pity = 17; Meta.snacks = {"tip": 2}; Meta.snack = "tip"; Meta.cloche_free_day = 123; Meta.cloche_ad_at = 456.0
+		Meta.save()
+		var d = JSON.parse_string(FileAccess.get_file_as_string("user://meta.json"))
+		Meta.cloche_pity = 0; Meta.snacks = {}; Meta.snack = ""; Meta.cloche_free_day = 0; Meta.cloche_ad_at = 0.0
+		Meta._apply(d)
+		if Meta.cloche_pity != 17 or int(Meta.snacks.get("tip", 0)) != 2 or Meta.snack != "tip" or Meta.cloche_free_day != 123 or Meta.cloche_ad_at != 456.0: bad.append("the save lost the cloche: %s" % [[Meta.cloche_pity, Meta.snacks, Meta.snack, Meta.cloche_free_day, Meta.cloche_ad_at]])
+		# shots
+		Ads.fake = null
+		leave_to_title()
+		await _wait(0.3)
+		Meta.stars = 2480; Meta.cloche_pity = 26; Meta.cloche_free_day = 0; Meta.snacks = {"stew": 2, "tip": 1, "fork": 4}; Meta.snack = "fork"
+		Meta.resto.decor = {"carpet": true, "chandelier": true, "fountain": true, "statue": true, "piano": true, "trophy": true}
+		open_lobby()
+		await _wait(0.8)
+		_grab().save_png(out + "/cloche_lobby.png")
+		game.station_opened.emit("cloche")
+		await _wait(0.9)
+		if menu.screen != "cloche": bad.append("the station opened %s" % menu.screen)
+		_grab().save_png(out + "/cloche_screen.png")
+		menu.show_cloche_odds()
+		await _wait(0.9)
+		_grab().save_png(out + "/cloche_odds.png")
+		Meta.stars = 5000
+		Meta.cloche_pity = 0
+		seed(3)
+		menu._cloche_go(10, "paid")
+		await _wait(1.1)
+		_grab().save_png(out + "/cloche_shake.png")
+		await _wait(4.0)
+		_grab().save_png(out + "/cloche_ten.png")
+		Meta.cloche_pity = D.CLOCHE_PITY - 1
+		menu._cloche_go(1, "paid")
+		await _wait(4.0)
+		_grab().save_png(out + "/cloche_legendary.png")
+		Meta.resto.decor = {}
+		menu._cloche_results([Meta._cloche_give(D.CLOCHE[2])])
+		await _wait(1.2)
+		_grab().save_png(out + "/cloche_one.png")
+		menu.sel = "gusto"; Meta.skins_owned = {}; Meta.skin_tickets = 0; menu.show_wardrobe()
+		await _wait(0.8)
+		_grab().save_png(out + "/cloche_wardrobe.png")
+		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
+		print("GACHA bad=", bad)
+		get_tree().quit()
+		return
 	if "--skintest" in args:   # buy and wear a legendary skin: the run's chef is redrawn, its ult restyled, kept through save/continue; <dir> gets shots
 		var out: String = args[args.find("--skintest") + 1]
 		var bad = []
 		var keep_meta = FileAccess.get_file_as_string("user://meta.json")
-		Meta.stars = 1300; Meta.skins_owned = {}; Meta.skin = {}; Meta.tutorial_done = true
+		Meta.skin_tickets = 1; Meta.skins_owned = {}; Meta.skin = {}; Meta.tutorial_done = true   # skins come from the Golden Cloche or a ticket
 		if Meta.pick_skin("rosa", "gusto_knight"): bad.append("another chef wore it")
-		if not Meta.pick_skin("gusto", "gusto_knight") or Meta.stars != 100 or Meta.skin_for("gusto") != "gusto_knight": bad.append("buy: stars %d" % Meta.stars)
+		if not Meta.pick_skin("gusto", "gusto_knight") or Meta.skin_tickets != 0 or Meta.skin_for("gusto") != "gusto_knight": bad.append("ticket: %d left" % Meta.skin_tickets)
 		Meta.pick_skin("gusto", "")
 		if Meta.skin_for("gusto") != "": bad.append("can't take it off")
-		if not Meta.pick_skin("gusto", "gusto_knight") or Meta.stars != 100: bad.append("paid twice: stars %d" % Meta.stars)
+		if not Meta.pick_skin("gusto", "gusto_knight"): bad.append("can't wear it again")
 		for id in D.SKINS:
 			if Puppet.px_rig(id).is_empty(): bad.append("no rig for " + id)
 			for k in D.SKINS[id].get("art", {}): if not Art.has(D.SKINS[id].art[k]): bad.append("no sprite " + D.SKINS[id].art[k])
@@ -1781,8 +1941,8 @@ func _test_hook(args: Array) -> void:
 		leave_to_title()
 		for sid in D.SKINS.keys().filter(func(k): return k != "gusto_knight"):   # each other skin: its chef in a run, ult going
 			var chef: String = D.SKINS[sid].chef
-			Meta.stars = D.SKINS[sid].cost
-			if not Meta.pick_skin(chef, sid) or Meta.stars != 0: bad.append("buy " + sid)
+			Meta.skin_tickets = 1
+			if not Meta.pick_skin(chef, sid) or Meta.skin_tickets != 0: bad.append("ticket " + sid)
 			my_char = chef
 			_start_run()
 			await _wait(3.5)
@@ -1809,7 +1969,7 @@ func _test_hook(args: Array) -> void:
 		menu.show_chars("")
 		await _wait(0.8)
 		_grab().save_png(out + "/skin_chars.png")
-		Meta.stars = 2000; Meta.skins_owned = {}; Meta.skin = {}   # buying one opens its reveal
+		Meta.skin_tickets = 1; Meta.skins_owned = {}; Meta.skin = {}   # taking one opens its reveal
 		menu.sel = "gusto"; menu.show_wardrobe("")
 		await _wait(0.2)
 		menu._pick_skin("gusto_samurai", "")
@@ -3711,7 +3871,7 @@ func _test_hook(args: Array) -> void:
 		if g.room.type != "lobby" or g.room.stations.size() != D.STATIONS.size(): bad.append("no lobby with %d stations" % D.STATIONS.size())
 		if not World.box_free(g.room, g.me.pos, g.me.r): bad.append("the chef starts inside something")
 		_grab().save_png(out + "/lobby.png")
-		var screens = {"chefs": "chars", "wardrobe": "wardrobe", "pets": "pets", "kitchen": "kitchen", "codex": "codex", "trophies": "trophies", "bench": "bench", "resto": "resto"}
+		var screens = {"chefs": "chars", "wardrobe": "wardrobe", "pets": "pets", "kitchen": "kitchen", "codex": "codex", "trophies": "trophies", "bench": "bench", "resto": "resto", "cloche": "cloche"}
 		for s in g.room.stations:
 			g.me.pos = Vector2(s.x, s.y + 40); g.me.vel = Vector2.ZERO
 			await get_tree().create_timer(0.15).timeout

@@ -628,6 +628,210 @@ func show_resto() -> void:
 	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(_home); back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	(take if not take.disabled else back).grab_focus()
 
+# ------------------------------------------------------------------ the Golden Cloche (D.CLOCHE, Meta.cloche_pull)
+const GOLD_TINT = Color(1.2, 0.95, 0.42)   # the silver dish cloche, in gold
+
+func _cloche_pic(size: Vector2) -> TextureRect:
+	var pic = _pic("cloche", size); pic.modulate = GOLD_TINT
+	return pic
+
+## The lobby's Golden Cloche: a pull for stars (or ten, an Epic or better inside), the free pull of the day, a pull for
+## an ad every few hours, the odds, and the snacks to pack for the next run.
+func show_cloche() -> void:
+	_clear(); screen = "cloche"; _scrim(); _ready_ads()
+	var v = _column(6)
+	v.add_child(label("The Golden Cloche", 30, MUSTARD, 9))
+	var pic = _cloche_pic(Vector2(150, 84)); v.add_child(pic)
+	var tw = pic.create_tween().set_loops()
+	tw.tween_property(pic, "position:y", -4.0, 0.7).as_relative().set_trans(Tween.TRANS_SINE)
+	tw.tween_property(pic, "position:y", 4.0, 0.7).as_relative().set_trans(Tween.TRANS_SINE)
+	v.add_child(_stars_label())
+	var left: int = D.CLOCHE_PITY - Meta.cloche_pity
+	v.add_child(label("A legendary skin within %d pull%s, guaranteed" % [left, "" if left == 1 else "s"], 14, Color(D.RARITY[4].col), 4))
+	var r = _row(10)
+	var first: Button = null
+	if Meta.cloche_free_ready():
+		var fb = button("FREE pull\ntoday", MINT, 18, INK); r.add_child(fb); fb.pressed.connect(_cloche_go.bind(1, "free")); first = fb
+	var one = button("Pull x1\n★ %d" % D.CLOCHE_COST, TOMATO, 18); r.add_child(one); one.pressed.connect(_cloche_go.bind(1, "paid"))
+	one.disabled = Meta.stars < D.CLOCHE_COST
+	var ten = button("Pull x10\n★ %s" % _thousands(D.CLOCHE_TEN), Color("#c06bff"), 18); r.add_child(ten); ten.pressed.connect(_cloche_go.bind(10, "paid"))
+	ten.disabled = Meta.stars < D.CLOCHE_TEN
+	var wait = Meta.cloche_ad_wait()
+	if wait == 0 and Ads.can_show():
+		var ab = button("Watch ad\nfree pull", MUSTARD, 18, INK); r.add_child(ab); ab.pressed.connect(_cloche_go.bind(1, "ad"))
+	elif wait > 0 and Ads.can_show():
+		v.add_child(label("Next free pull for an ad in " + _hm(wait), 12, Color(CREAM, 0.7), 3))
+	v.add_child(label("Ten pulls hold an Epic or better.", 12, Color(D.RARITY[3].col).lightened(0.2), 3))
+	# Snacks: tap one to pack it (it's eaten at the start of each run while any are left)
+	var have = D.SNACKS.keys().filter(func(k): return int(Meta.snacks.get(k, 0)) > 0)
+	v.add_child(label("Snacks: tap one to eat it at the start of each run" if not have.is_empty() else "Snacks you win show here.", 13, MINT, 4))
+	if not have.is_empty():
+		var sr = _row(8)
+		for k in have:
+			var sd: Dictionary = D.SNACKS[k]
+			var b = button("%s x%d%s" % [sd.name, int(Meta.snacks[k]), "\nPACKED" if Meta.snack == k else ""], MUSTARD if Meta.snack == k else CREAM, 13, INK)
+			b.tooltip_text = sd.desc; sr.add_child(b)
+			b.pressed.connect(func(): Meta.pack_snack(k); show_cloche())
+		if Meta.snack != "": v.add_child(label(D.SNACKS[Meta.snack].desc, 12, Color(D.SNACKS[Meta.snack].col), 3))
+	var br = _row(10)
+	var odds = button("Odds", CREAM, 18, INK); br.add_child(odds); odds.pressed.connect(show_cloche_odds)
+	var back = button("Back", MINT, 18, INK); br.add_child(back); back.pressed.connect(_home)
+	if first == null: first = one if not one.disabled else back
+	first.grab_focus()
+
+func _thousands(n: int) -> String:
+	return "%d,%03d" % [n / 1000, n % 1000] if n >= 1000 else str(n)
+
+## Every prize and its chance, before any pull (Google Play asks for this on a paid loot box).
+func show_cloche_odds() -> void:
+	_clear(); screen = "cloche_odds"; _scrim()
+	var v = _column(5)
+	v.add_child(label("Golden Cloche: Odds", 28, MUSTARD, 8))
+	var grid = GridContainer.new(); grid.columns = 3; grid.add_theme_constant_override("h_separation", 26); grid.add_theme_constant_override("v_separation", 3)
+	v.add_child(grid)
+	for e in D.CLOCHE:
+		var rc: Color = D.RARITY[e.tier].col
+		var rl = label(D.RARITY[e.tier].name, 15, rc, 4); rl.autowrap_mode = TextServer.AUTOWRAP_OFF; grid.add_child(rl)
+		var what = {"skin": "A legendary skin you don't have", "card": "A Design Card", "decor": "Golden decor you don't have",
+			"pet": "A pet you don't have", "snack3": "3 of one snack", "snack": "1 snack"}[e.id]
+		if e.has("dup"): what += " (have them all: ★ %s)" % _thousands(int(e.dup))
+		var wl = label(what, 15, CREAM, 4); wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; wl.custom_minimum_size.x = 480; grid.add_child(wl)
+		var pl = label("%s%%" % String.num(e.w, 1), 15, rc, 4); pl.autowrap_mode = TextServer.AUTOWRAP_OFF; grid.add_child(pl)
+	for t in ["Each prize of a kind is equally likely: any skin, pet, decor or snack.",
+			"A 10-pull holds at least one Epic or better: if the first nine don't, the tenth is drawn from the Epic and Legendary prizes only.",
+			"Pity: a legendary skin is guaranteed by pull %d. The count goes back to 0 with each skin, and carries over between days." % D.CLOCHE_PITY,
+			"Snacks: Hearty Stew, Head Start, Golden Tip, Lucky Fork (1 in 4 each)."]:
+		var l = label(t, 12, Color(CREAM, 0.85), 3); l.custom_minimum_size.x = 700; v.add_child(l)
+	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(show_cloche)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; back.grab_focus()
+
+func _cloche_go(n: int, how: String) -> void:
+	if how == "ad":
+		Ads.play(func(watched: bool):
+			if not watched or Meta.cloche_ad_wait() > 0: return
+			Meta.cloche_ad_at = Time.get_unix_time_from_system()
+			show_cloche_reveal(Meta.cloche_pull(1, false)))
+		return
+	if how == "free":
+		if not Meta.cloche_free_ready(): return
+		Meta.cloche_free_day = Meta.today()
+	var got = Meta.cloche_pull(n, how == "paid")
+	if got.is_empty(): Snd.sfx("deny"); return
+	show_cloche_reveal(got)
+
+## The lid comes off: the cloche shakes (longer and harder the better the best prize), light in the best prize's
+## rarity colour leaks out from under it, it lifts away in a flash, and the prizes show. A legendary gets a full-screen
+## burst of gold first.
+func show_cloche_reveal(got: Array) -> void:
+	_clear(); screen = "cloche"; _scrim()
+	var best = 0
+	for g in got: best = maxi(best, int(g.tier))
+	var col: Color = D.RARITY[best].col
+	var stage = Control.new(); stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stage)
+	var mid = get_viewport_rect().size / 2 + Vector2(0, 20)
+	var glow = {"a": 0.0, "r": 60.0}
+	var rays = Control.new(); rays.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); rays.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rays.draw.connect(func():
+		var a0 = Time.get_ticks_msec() / 1000.0 * 0.6
+		for i in 12:
+			var a = a0 + i * TAU / 12
+			rays.draw_colored_polygon(PackedVector2Array([mid, mid + Vector2.from_angle(a - 0.1) * glow.r * 4, mid + Vector2.from_angle(a + 0.1) * glow.r * 4]), Color(col, 0.18 * glow.a))
+		rays.draw_circle(mid + Vector2(0, 40), glow.r, Color(col, 0.45 * glow.a)))
+	_anim_pics.append(rays); stage.add_child(rays)
+	var dome = _cloche_pic(Vector2(260, 230)); dome.size = Vector2(260, 230); dome.position = mid - Vector2(130, 130); dome.pivot_offset = Vector2(130, 200)
+	stage.add_child(dome)
+	var head = label("Lifting the lid...", 26, CREAM, 8); head.autowrap_mode = TextServer.AUTOWRAP_OFF; head.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); head.position.y = 30; stage.add_child(head)
+	var shake_t = 0.9 + 0.35 * best   # the wait grows with the prize
+	var tw = dome.create_tween()   # dies with the screen
+	tw.tween_method(func(k: float):
+		if not is_instance_valid(dome): return
+		var amp = 0.02 + 0.1 * k * (0.5 + best / 8.0)
+		dome.rotation = sin(k * 70.0) * amp
+		dome.position = mid - Vector2(130, 130) + Vector2(sin(k * 53.0) * 6 * k, 0)
+		glow.a = k; glow.r = 60.0 + 40.0 * k
+		if int(k * 12) != int((k - 0.02) * 12): Haptic.buzz(15 + int(25 * k)), 0.0, 1.0, shake_t)
+	tw.tween_callback(func():
+		Snd.sfx("legendary" if best >= 3 else "chest"); Haptic.buzz(60 + best * 30)
+		if best >= 3: _flash(col.lightened(0.6), 0.9 if best == 4 else 0.5))
+	tw.tween_property(dome, "position:y", -300.0, 0.55).as_relative().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(dome, "rotation", -0.3, 0.55)
+	tw.tween_callback(func():
+		if best == 4: _cloche_legendary(got)
+		else: _cloche_results(got))
+
+func _flash(c: Color, a: float) -> void:
+	var f = ColorRect.new(); f.color = Color(c, a); f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.offset_left = -200; f.offset_top = -200; f.offset_right = 200; f.offset_bottom = 200
+	add_child(f)
+	var tw = f.create_tween(); tw.tween_property(f, "color:a", 0.0, 0.7); tw.tween_callback(f.queue_free)
+
+## A legendary: gold everywhere and the word, big, before the prizes.
+func _cloche_legendary(got: Array) -> void:
+	_clear(); screen = "cloche"; _scrim()
+	var gold: Color = D.RARITY[4].col
+	var v = _column(6)
+	var g0 = got.filter(func(g): return g.tier == 4)[0]
+	var w = label("LEGENDARY!", 64, gold, 14); w.autowrap_mode = TextServer.AUTOWRAP_OFF; v.add_child(w)
+	if g0.key != "": v.add_child(_legend_pic(D.SKINS[g0.key].chef, g0.key, Vector2(300, 250), 3.4))
+	else: v.add_child(_glow(_perk_pic("star", Vector2(120, 120)), Vector2(200, 200), gold))
+	v.add_child(label(D.SKINS[g0.key].name if g0.key != "" else "You have every skin: ★ %s" % _thousands(g0.stars), 28, CREAM, 8))
+	if g0.key != "": v.add_child(label(D.SKINS[g0.key].title + "  ·  new ult: " + D.SKINS[g0.key].ult, 15, Color(D.SKINS[g0.key].col).lightened(0.2), 5))
+	var b = button("Awesome!", MUSTARD, 24, INK); v.add_child(b); b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(_cloche_results.bind(got) if got.size() > 1 else show_cloche); b.grab_focus()
+	_flash(Color("#fff6b0"), 0.9)
+	var tw = w.create_tween().set_loops(4)
+	tw.tween_callback(func(): w.pivot_offset = w.size / 2)
+	tw.tween_property(w, "scale", Vector2(1.12, 1.12), 0.18).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(w, "scale", Vector2.ONE, 0.18)
+
+## The prizes, a card each, turning over one after another.
+func _cloche_results(got: Array) -> void:
+	_clear(); screen = "cloche"; _scrim()
+	var v = _column(8)
+	v.add_child(label("You won!" if got.size() == 1 else "Your 10 prizes", 28, MUSTARD, 8))
+	var grid = GridContainer.new(); grid.columns = mini(got.size(), 5); grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8)
+	v.add_child(grid)
+	var big = got.size() == 1
+	for i in got.size():
+		var card = _prize_card(got[i], big)
+		grid.add_child(card); _flip_in(card, i)
+		if int(got[i].tier) >= 3: card.get_meta("frame").border_color = D.RARITY[got[i].tier].col
+	v.add_child(_stars_label())
+	var r = _row(10)
+	var again = button("Again x%d  ·  ★ %s" % [got.size(), _thousands(D.CLOCHE_TEN if got.size() == 10 else D.CLOCHE_COST)], TOMATO, 18); r.add_child(again)
+	again.disabled = Meta.stars < (D.CLOCHE_TEN if got.size() == 10 else D.CLOCHE_COST)
+	again.pressed.connect(_cloche_go.bind(got.size(), "paid"))
+	var ok = button("OK", MINT, 18, INK); r.add_child(ok); ok.pressed.connect(show_cloche); ok.grab_focus()
+
+func _prize_card(g: Dictionary, big: bool) -> PanelContainer:
+	var rc: Color = D.RARITY[g.tier].col
+	var w = 230.0 if big else 150.0
+	var card = PanelContainer.new(); card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb = Art.box(); sb.bg_color = Color(0.11, 0.08, 0.13, 0.95); sb.set_corner_radius_all(6); sb.set_border_width_all(3); sb.border_color = Color(rc, 0.7)
+	sb.content_margin_left = 6; sb.content_margin_right = 6; sb.content_margin_top = 4; sb.content_margin_bottom = 6
+	card.add_theme_stylebox_override("panel", sb); card.set_meta("frame", sb); card.custom_minimum_size.x = w + 12
+	var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 2); card.add_child(c)
+	c.add_child(label(D.RARITY[g.tier].name.to_upper(), 12 if not big else 16, rc, 3))
+	var ps = Vector2(w, 110 if big else 70)
+	var nm := ""
+	if g.stars > 0:
+		c.add_child(_perk_pic("star", ps)); nm = "★ %s (had them all)" % _thousands(g.stars)
+	else:
+		match g.id:
+			"skin": c.add_child(_legend_pic(D.SKINS[g.key].chef, g.key, ps, 1.4 if big else 0.9)); nm = D.SKINS[g.key].name
+			"pet": c.add_child(_pet_pic(g.key, ps, 1.6 if big else 1.0)); nm = "Pet: " + D.PETS[g.key].name
+			"decor": c.add_child(_cloche_pic(ps)); nm = D.GOLD_DECOR[g.key].name
+			"card": c.add_child(_pic("station_bench", ps)); nm = "Design Card"
+			_: c.add_child(_pic(D.SNACKS[g.key].icon, ps)); nm = "%s x%d" % [D.SNACKS[g.key].name, g.n]
+	var nl = label(nm, 16 if big else 12, CREAM, 4); nl.custom_minimum_size.x = w; c.add_child(nl)
+	if big:
+		var why = {"decor": "+%d%% tips in your restaurant" % int(D.DECOR_BONUS * 100), "card": "Unlock any weapon at the Workbench",
+			"pet": "Pick it in the Pet Basket", "skin": "Wear it from the Wardrobe"}.get(g.id, D.SNACKS[g.key].desc if D.SNACKS.has(g.key) else "")
+		if g.stars == 0 and why != "":
+			var wl = label(why, 12, Color(CREAM, 0.8), 3); wl.custom_minimum_size.x = w; c.add_child(wl)
+	return card
+
 ## The Store: real money through Google Play (Billing, D.STORE). Off a Play build it says it's closed.
 func show_store() -> void:
 	_clear(); screen = "store"; _scrim()
@@ -1043,9 +1247,12 @@ func show_wardrobe(coop_role = "") -> void:
 			if not owned and coop_role == "":
 				var tb = button("Try %ds" % int(D.TRY_T), Color(sd.col).lightened(0.3), 16, INK); row.add_child(tb)
 				tb.pressed.connect(main.try_skin.bind(id))
-			var b = button("Take off" if worn == id else ("Wear" if owned else ("Use ticket" if Meta.skin_tickets > 0 else "★ %d" % sd.cost)), MUSTARD if worn == id else (MINT if owned else CREAM), 16, INK)
-			b.disabled = not owned and Meta.skin_tickets <= 0 and Meta.stars < sd.cost
-			b.pressed.connect(_pick_skin.bind("" if worn == id else id, coop_role)); row.add_child(b)
+			var cloche = not owned and Meta.skin_tickets <= 0   # skins aren't sold for stars: the Golden Cloche, or a ticket
+			var b = button("Take off" if worn == id else ("Wear" if owned else ("Use ticket" if not cloche else "Golden Cloche")), MUSTARD if worn == id else (MINT if owned else (D.RARITY[4].col if cloche else CREAM)), 16, INK)
+			b.disabled = cloche and coop_role != ""
+			if cloche: b.pressed.connect(show_cloche)
+			else: b.pressed.connect(_pick_skin.bind("" if worn == id else id, coop_role))
+			row.add_child(b)
 			if focus_b == null and not b.disabled: focus_b = b
 	if worn != "": inner.add_child(label("Outfits show again when the skin is off.", 12, Color(CREAM, 0.7), 3))
 	var r = HBoxContainer.new(); r.alignment = BoxContainer.ALIGNMENT_CENTER; r.add_theme_constant_override("separation", 10); inner.add_child(r)

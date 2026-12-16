@@ -253,9 +253,9 @@ const MELEE_ENERGY = 4.0
 ## The Back Kitchen, the lobby before a run: [id, tile x, tile y, tiles wide] of each station (all solid). The hatch
 ## down to floor 1 is top centre; the workbench stands in the middle.
 ## Where each chef in D.CHAR_ORDER idles in the lobby (tile units, feet); the one being played leaves its spot empty.
-const LOBBY_SPOTS = [[6.4, 3.2], [12.6, 3.2], [5.6, 5.0], [13.4, 5.0], [5.6, 7.4], [13.4, 7.4], [1.6, 6.6], [17.4, 6.6], [2.0, 11.5], [17.0, 11.5]]
+const LOBBY_SPOTS = [[6.4, 3.2], [12.3, 6.5], [5.6, 5.0], [13.4, 5.0], [5.6, 7.4], [13.4, 7.4], [1.6, 6.6], [17.4, 6.6], [2.0, 11.5], [17.0, 11.5]]
 const STATIONS = [["chefs", 3, 3, 1], ["wardrobe", 3, 6, 1], ["pets", 3, 9, 1], ["kitchen", 15, 3, 1], ["codex", 15, 6, 1],
-	["trophies", 15, 9, 1], ["bench", 9, 6, 3], ["resto", 9, 10, 1]]
+	["trophies", 15, 9, 1], ["bench", 9, 6, 3], ["resto", 9, 10, 1], ["cloche", 11, 3, 1]]
 const STATION_INFO = {
 	"chefs": {"name": "Chef Board", "col": "#8fdcc8", "tag": "PICK YOUR CHEF", "desc": "Swap chefs, set the Spice, read their stories."},
 	"wardrobe": {"name": "Wardrobe", "col": "#ff8ad8", "tag": "OUTFITS", "desc": "Buy an outfit once, wear it on any chef."},
@@ -264,6 +264,7 @@ const STATION_INFO = {
 	"codex": {"name": "Codex", "col": "#ef4b3f", "tag": "WEAPONS, VEGGIES, DISHES", "desc": "Everything you've found so far."},
 	"trophies": {"name": "Trophies", "col": "#ffcf4a", "tag": "TROPHY SHELF", "desc": "Goals that pay stars."},
 	"resto": {"name": "Tip Jar", "col": "#ffd23d", "tag": "YOUR RESTAURANT", "desc": "Every dish you've cooked is on the menu. Ghosts eat here while you're away and leave stars."},
+	"cloche": {"name": "Golden Cloche", "col": "#ffd23d", "tag": "LIFT THE LID", "desc": "Spend stars on a pull: legendary skins, pets, golden decor and snacks."},
 	"bench": {"name": "Workbench", "col": "#ffc23d", "tag": "BUILD A WEAPON  ·  ONE RUN", "desc": "Build a weapon you've found for stars. Your next run starts with it."},
 }
 ## The restaurant (the lobby's dining room): every dish in the Cookbook is on the menu; ghost customers eat while
@@ -295,6 +296,42 @@ const STORE = {
 	"phoenix_heart": {"short": "Revive once every run, forever", "name": "Phoenix Heart", "price": "$4.99", "desc": "Forever: once every run, when you fall you rise again with full hearts.", "icon": "perk_second", "give": {"phoenix": true}, "once": true},
 }
 const STARTER_HOURS = 48
+
+## The Golden Cloche (lobby station, menu.show_cloche): spend stars to lift the lid on a prize. It's a paid loot box
+## (stars are sold), so every chance is shown on its Odds screen before a pull, a 10-pull holds an Epic or better, and a
+## legendary skin comes by pull CLOCHE_PITY at the latest. Legendary skins come only from here or a Skin Ticket (user).
+## "tier" indexes RARITY (its colour is the reveal's glow). A prize you already own all of pays "dup" stars instead.
+const CLOCHE_COST = 150
+const CLOCHE_TEN = 1350
+const CLOCHE_PITY = 40       # pulls since the last legendary skin: this one is a skin for sure
+const CLOCHE_AD_HOURS = 6.0  # a free pull for a rewarded ad, this often (and one free pull a day)
+const CLOCHE = [   # weights are percent: they sum to 100
+	{"id": "skin", "w": 2.0, "tier": 4, "name": "Legendary Skin", "dup": 1500},
+	{"id": "card", "w": 3.0, "tier": 3, "name": "Design Card"},
+	{"id": "decor", "w": 5.0, "tier": 3, "name": "Golden Decor", "dup": 300},
+	{"id": "pet", "w": 6.0, "tier": 2, "name": "Pet", "dup": 150},
+	{"id": "snack3", "w": 24.0, "tier": 2, "name": "3 Snacks"},
+	{"id": "snack", "w": 60.0, "tier": 0, "name": "1 Snack"},
+]
+## Snacks (from the Golden Cloche): one is eaten at the start of a run (not daily or story runs), the one packed in the
+## Cloche screen, while any are left.
+const SNACKS = {
+	"stew": {"name": "Hearty Stew", "desc": "+1 max heart this run.", "icon": "dish_stew", "col": "#ff8a9a"},
+	"head": {"name": "Head Start", "desc": "Start the run with a Rare weapon or better.", "icon": "dish_mixed_grill", "col": "#4fb3ff"},
+	"tip": {"name": "Golden Tip", "desc": "Double the stars at the end of this run.", "icon": "dish_layer_cake", "col": "#ffd23d"},
+	"fork": {"name": "Lucky Fork", "desc": "The first chest you open gives an Epic weapon or better.", "icon": "dish_ramen", "col": "#c06bff"},
+}
+## Golden decor for the restaurant: only from the Golden Cloche. Each adds DECOR_BONUS tips like the bought decor
+## (both live in Meta.resto.decor) and shows in the lobby (entity_view._draw_gold_decor).
+const GOLD_DECOR = {
+	"chandelier": {"name": "Golden Chandelier"},
+	"fountain": {"name": "Coin Fountain"},
+	"statue": {"name": "Golden Chef Statue"},
+	"carpet": {"name": "Royal Carpet"},
+	"piano": {"name": "Golden Piano"},
+	"trophy": {"name": "Giant Golden Cloche"},
+}
+const RUN_STARS = 0.75   # end-of-run stars, x this (user: stars should be worth more now they buy pulls)
 
 
 const CHAR_ORDER = ["gusto", "rosa", "brutus", "yuki", "nonna", "coco", "mei", "tex", "fizz", "pip"]

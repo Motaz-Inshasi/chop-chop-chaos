@@ -47,6 +47,11 @@ var missions = {"day": -1, "week": -1, "daily": [], "weekly": []}   # entries: {
 var daily = {"day": -1, "best": 0, "runs": 0, "streak": 0, "last": -1}
 var saved_at = 0.0   # unix s of the last save (Cloud compares it with the Google copy)
 var cloud_at = 0.0   # saved_at of the copy last uploaded to or loaded from Google Play Games on this phone (0: never)
+var cloche_pity = 0     # Golden Cloche pulls since the last legendary skin (D.CLOCHE_PITY)
+var cloche_free_day = 0 # the day (today()) the Cloche's free pull was last taken
+var cloche_ad_at = 0.0  # unix s of the Cloche's last ad pull (one every D.CLOCHE_AD_HOURS)
+var snacks = {}         # D.SNACKS id -> how many
+var snack = ""          # the snack packed for the next run ("" none)
 
 const PATH = "user://meta.json"
 const SAVE_V = 1   # meta.json's layout; a file without "v" (v 0) is from before, and loads as is: every field read has a default
@@ -75,6 +80,7 @@ func _apply(d: Dictionary) -> void:
 	codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
 	spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
 	achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", "")); lore_seen = bool(d.get("lore_seen", false)); pity = int(d.get("pity", 0)); evolved = d.get("evolved", {}); design_cards = int(d.get("design_cards", 0)); blueprints = d.get("blueprints", {}); phoenix_heart = bool(d.get("phoenix_heart", false)); skin_tickets = int(d.get("skin_tickets", 0)); bought = d.get("bought", {}); tokens = d.get("tokens", []); ad_gift_day = int(d.get("ad_gift_day", 0)); starter_until = float(d.get("starter_until", 0.0))
+	cloche_pity = int(d.get("cloche_pity", 0)); cloche_free_day = int(d.get("cloche_free_day", 0)); cloche_ad_at = float(d.get("cloche_ad_at", 0.0)); snacks = d.get("snacks", {}); snack = str(d.get("snack", ""))
 	outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
 	for o in outfits_owned.keys():   # a retired outfit pays its stars back
 		if not D.OUTFITS.has(o): stars += int(D.OLD_OUTFITS.get(o, 0)); outfits_owned.erase(o)
@@ -107,7 +113,7 @@ func save(stamp := true) -> void:
 
 ## Everything meta.json holds; also what goes up to Google Play Games.
 func to_dict() -> Dictionary:
-	return {"v": SAVE_V, "stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "tokens": tokens, "ad_gift_day": ad_gift_day, "starter_until": starter_until, "fpk": D.FLOORS_PER_KITCHEN,
+	return {"v": SAVE_V, "stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "tokens": tokens, "ad_gift_day": ad_gift_day, "starter_until": starter_until, "cloche_pity": cloche_pity, "cloche_free_day": cloche_free_day, "cloche_ad_at": cloche_ad_at, "snacks": snacks, "snack": snack, "fpk": D.FLOORS_PER_KITCHEN,
 		"saved_at": saved_at, "cloud_at": cloud_at}
 
 ## The Google copy wins (Cloud): its progress replaces this phone's, but this phone's own settings and the purchase
@@ -319,6 +325,7 @@ func set_vibration(on: bool) -> void:
 ## End-of-run reward: stars for tips, bosses, veggies and winning.
 func settle(stats: Dictionary, win: bool) -> Dictionary:
 	var parts = [["Tips earned", int(stats.get("tips_earned", 0) / 4)], ["Bosses", stats.bosses * 8], ["Veggies", int(stats.kills / D.KILLS_PER_STAR)], ["Victory", 40 if win else 0]]
+	for p in parts: p[1] = int(p[1] * D.RUN_STARS)
 	var fresh = 0
 	for k in stats.get("by", {}):
 		if not guide.has(k): fresh += GUIDE_STARS * (3 if k.begins_with("boss:") else 1)
@@ -329,6 +336,7 @@ func settle(stats: Dictionary, win: bool) -> Dictionary:
 	var sp = int(stats.get("spice", 0))
 	if sp > 0 and earned > 0:
 		parts.append(["Spice %d" % sp, int(earned * D.SPICE_STARS * sp)]); earned += parts[-1][1]
+	if stats.get("snack", "") == "tip" and earned > 0: parts.append(["Golden Tip", earned]); earned *= 2
 	var spice_up = 0
 	if win and mini(sp + 1, D.SPICE.size()) > spice_max:   # a win at your top level opens the next one
 		spice_max = mini(sp + 1, D.SPICE.size()); spice_up = spice_max
@@ -386,7 +394,6 @@ func skin_for(ch: String) -> String:
 	var s: String = str(skin.get(ch, ""))
 	return s if D.SKINS.has(s) and D.SKINS[s].chef == ch and skins_owned.get(s, false) else ""
 
-## Wardrobe: wear a skin on its chef, buying it with stars first ("" goes back to the chef's own look).
 ## Seconds left on the Starter Pack offer (0: not started, over, or bought). The first call after the first run
 ## starts the 48 hours.
 func starter_left() -> float:
@@ -395,15 +402,14 @@ func starter_left() -> float:
 	if starter_until <= 0: starter_until = now + D.STARTER_HOURS * 3600.0; save()
 	return maxf(0.0, starter_until - now)
 
-## False when stars are short or the skin is another chef's.
+## Wardrobe: wear a skin on its chef ("" goes back to the chef's own look). One not owned takes a Skin Ticket
+## (skins aren't sold for stars: they come from the Golden Cloche). False with no ticket, or another chef's skin.
 func pick_skin(ch: String, id: String) -> bool:
 	if id != "":
 		if not D.SKINS.has(id) or D.SKINS[id].chef != ch: return false
 		if not skins_owned.get(id, false):
-			if skin_tickets > 0: skin_tickets -= 1   # a Legendary Skin Ticket goes first
-			elif stars < D.SKINS[id].cost: return false
-			else: stars -= D.SKINS[id].cost
-			skins_owned[id] = true
+			if skin_tickets <= 0: return false
+			skin_tickets -= 1; skins_owned[id] = true
 	skin[ch] = id; save()
 	return true
 
@@ -429,3 +435,76 @@ func unlock_with_stars(id: String) -> bool:
 	if u == null or stars < u.cost: return false
 	stars -= u.cost; unlocked[id] = true; save()
 	return true
+
+# ------------------------------------------------------------------ the Golden Cloche (D.CLOCHE)
+## n pulls (1 or 10). paid false: the free or ad pull (no stars taken). Returns the prizes, each
+## {"id", "tier", "name", "key" (skin, pet, decor or snack id; "" for a card or stars), "n", "stars" (paid instead)},
+## or [] when stars are short. Saved at once.
+func cloche_pull(n: int, paid := true) -> Array:
+	var cost: int = D.CLOCHE_TEN if n == 10 else D.CLOCHE_COST * n
+	if paid:
+		if stars < cost: return []
+		stars -= cost
+	var got = []
+	for i in n:
+		got.append(_cloche_give(_cloche_roll(n == 10 and i == n - 1 and got.all(func(g): return g.tier < 3))))
+	save()
+	return got
+
+## One entry of D.CLOCHE by its weight; pity makes it the skin, epic_up keeps to Epic or better (a 10-pull's last).
+func _cloche_roll(epic_up: bool) -> Dictionary:
+	cloche_pity += 1
+	var pool = D.CLOCHE.filter(func(e): return e.tier >= 3) if epic_up else D.CLOCHE
+	if cloche_pity >= D.CLOCHE_PITY: pool = [D.CLOCHE[0]]
+	var total = 0.0
+	for e in pool: total += e.w
+	var r = randf() * total
+	for e in pool:
+		r -= e.w
+		if r <= 0: return e
+	return pool[-1]
+
+func _cloche_give(e: Dictionary) -> Dictionary:
+	var g = {"id": e.id, "tier": e.tier, "name": e.name, "key": "", "n": 1, "stars": 0}
+	var left = []   # what's still to own of this kind
+	match e.id:
+		"skin":
+			cloche_pity = 0
+			left = D.SKINS.keys().filter(func(k): return not skins_owned.get(k, false))
+		"pet": left = D.PETS.keys().filter(func(k): return not pets_owned.get(k, false))
+		"decor": left = D.GOLD_DECOR.keys().filter(func(k): return not resto.decor.has(k))
+		"card": design_cards += 1; return g
+		_:
+			g.key = D.SNACKS.keys().pick_random(); g.n = 3 if e.id == "snack3" else 1
+			snacks[g.key] = int(snacks.get(g.key, 0)) + g.n
+			if snack == "": snack = g.key   # the first snacks pack themselves
+			return g
+	if left.is_empty():
+		g.stars = int(e.dup); stars += g.stars; return g
+	g.key = left.pick_random()
+	match e.id:
+		"skin": skins_owned[g.key] = true
+		"pet": pets_owned[g.key] = true
+		"decor": resto.decor[g.key] = true
+	return g
+
+func cloche_free_ready() -> bool:
+	return cloche_free_day != today()
+
+## Seconds until the next ad pull (0: ready now).
+func cloche_ad_wait() -> int:
+	return maxi(0, int(cloche_ad_at + D.CLOCHE_AD_HOURS * 3600.0 - Time.get_unix_time_from_system()))
+
+## Pack a snack for the next run, or unpack it ("" or the packed one).
+func pack_snack(id: String) -> void:
+	snack = "" if id == snack or int(snacks.get(id, 0)) <= 0 else id
+	save()
+
+## A run starts: eat the packed snack (it stays packed while any are left). "" if none.
+func eat_snack() -> String:
+	var s = snack
+	if s == "" or int(snacks.get(s, 0)) <= 0: snack = ""; return ""
+	snacks[s] = int(snacks[s]) - 1
+	if snacks[s] <= 0: snacks.erase(s); snack = ""
+	save()
+	return s
