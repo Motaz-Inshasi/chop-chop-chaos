@@ -598,6 +598,9 @@ func _draw_station(s: Dictionary) -> void:
 		draw_rect(Rect2(p + Vector2(-16, -14), Vector2(32, 14)), INK); draw_rect(Rect2(p + Vector2(-14, -12), Vector2(28, 10)), Color("#b3243a"))
 		Art.draw(self, "cloche", p + Vector2(0, -12 - absf(sin(t * 2.4)) * 3), 0, false, 0, Vector2(0.75, 0.75), Color(1.2, 0.95, 0.42))
 		for i in 3: Px.sparkle(self, p + Vector2(-22 + i * 22, -40 - i % 2 * 12), 2 + 3 * absf(sin(t * 3.0 + i * 2.0)), Color("#fff6b0"))
+		if Meta.cloche_pull_ready():   # a free pull waits: a bouncing red dot
+			var dp = p + Vector2(24, -50 - absf(sin(t * 4.0)) * 4)
+			Px.circle(self, dp, 8, INK); Px.circle(self, dp, 6, Color("#ff3b3b")); Px.circle(self, dp + Vector2(-2, -2), 2, Color(1, 1, 1, 0.7))
 	else: Art.draw(self, "station_" + s.id, p)
 	var info: Dictionary = D.STATION_INFO[s.id]
 	text(p + Vector2(0, -84 if s.id == "wardrobe" else -76), info.name.to_upper(), 12, Color(info.col), 3)

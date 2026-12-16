@@ -297,6 +297,8 @@ const STORE = {
 	"phoenix_heart": {"short": "Revive once every run, forever", "name": "Phoenix Heart", "price": "$4.99", "desc": "Forever: once every run, when you fall you rise again with full hearts.", "icon": "perk_second", "give": {"phoenix": true}, "once": true},
 }
 const STARTER_HOURS = 48
+## The 7-day login calendar (menu.show_login, on the first lobby of a day): day i's gift; a missed day doesn't reset it.
+const LOGIN = [{"stars": 100}, {"snack": 1}, {"stars": 150}, {"snack": 2}, {"stars": 200}, {"stars": 250}, {"pull": 1}]
 const CARD_STARS = 100   # the Monthly Card: stars each day it runs (claimed in the lobby, main.open_lobby)
 ## Star packs (a STORE item giving stars, not "once") give double the first time each is bought (Meta.doubled).
 

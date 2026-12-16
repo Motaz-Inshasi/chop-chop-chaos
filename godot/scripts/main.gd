@@ -155,6 +155,8 @@ func open_lobby(at = null) -> void:
 	if not testing and not Meta.seen.has("starter_offer") and Meta.starter_left() > 0:   # once, back from the first run
 		Meta.seen["starter_offer"] = true; Meta.save()
 		paused = true; game.state = "pause"; menu.show_offer()
+	elif not testing and Meta.login_ready():   # the first lobby of the day: the calendar's gift
+		paused = true; game.state = "pause"; menu.show_login()
 
 ## Back from a station's screen: the lobby again, rebuilt so a new chef, outfit, pet or weapon shows.
 func back_to_lobby() -> void:
@@ -1861,6 +1863,28 @@ func _test_hook(args: Array) -> void:
 		menu._cloche_go(1, "card"); menu._cloche_go(1, "card")
 		if Meta.cloche_pity != p1 + 1 or Meta.stars < 0: bad.append("card pulls: %d" % (Meta.cloche_pity - p1))
 		Meta.card_until = 0.0
+		# the login calendar: seven gifts in turn, once a day, day 7 a bonus pull; and the red dot
+		Meta.runs = maxi(Meta.runs, 1); Meta.login_day = 0; Meta.login_last = 0; Meta.bonus_pulls = 0
+		var ls0 = Meta.stars; var sn0 = 0
+		for k in Meta.snacks: sn0 += int(Meta.snacks[k])
+		for i in 7:
+			Meta.login_last = 0
+			if Meta.login_claim().is_empty(): bad.append("login day %d gave nothing" % i)
+		var sn1 = 0
+		for k in Meta.snacks: sn1 += int(Meta.snacks[k])
+		if Meta.stars - ls0 != 700 or sn1 - sn0 != 3 or Meta.bonus_pulls != 1 or Meta.login_day != 0: bad.append("login week: +%d stars +%d snacks pulls %d day %d" % [Meta.stars - ls0, sn1 - sn0, Meta.bonus_pulls, Meta.login_day])
+		if not Meta.login_claim().is_empty(): bad.append("a second login gift today")
+		Meta.cloche_free_day = Meta.today(); Meta.cloche_ad_at = Time.get_unix_time_from_system()
+		if not Meta.cloche_pull_ready(): bad.append("no red dot with a bonus pull")
+		var p2 = Meta.cloche_pity
+		menu._cloche_go(1, "bonus"); menu._cloche_go(1, "bonus")
+		if Meta.bonus_pulls != 0 or Meta.cloche_pity != p2 + 1: bad.append("bonus pulls: left %d pity +%d" % [Meta.bonus_pulls, Meta.cloche_pity - p2])
+		if Meta.cloche_pull_ready(): bad.append("a red dot with nothing free")
+		if not Meta.to_dict().has("login_day") or not Meta.to_dict().has("bonus_pulls"): bad.append("the calendar isn't saved")
+		Meta.login_day = 3; Meta.login_last = 0; menu.show_login()
+		await _wait(0.8)
+		_grab().save_png(out + "/login.png")
+		Meta.bonus_pulls = 1; Meta.cloche_free_day = 0
 		# the save keeps it all (meta.json, mirrored to the cloud)
 		Meta.cloche_pity = 17; Meta.snacks = {"tip": 2}; Meta.snack = "tip"; Meta.cloche_free_day = 123; Meta.cloche_ad_at = 456.0
 		Meta.save()

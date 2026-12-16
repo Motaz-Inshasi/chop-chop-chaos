@@ -646,7 +646,11 @@ func show_cloche() -> void:
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 26); v.add_child(h)
 	# left: the dome, the pity road, the snacks
 	var l = VBoxContainer.new(); l.add_theme_constant_override("separation", 8); l.custom_minimum_size.x = 340; h.add_child(l)
-	l.add_child(_glow(_cloche_pic(Vector2(300, 200)), Vector2(340, 220), Color("#ffd23d")))
+	var show = _cloche_showcase()
+	var sh = HBoxContainer.new(); sh.alignment = BoxContainer.ALIGNMENT_CENTER; sh.add_theme_constant_override("separation", 0); l.add_child(sh)
+	if show.size() > 0: sh.add_child(_showcase_skin(show[0]))
+	sh.add_child(_glow(_cloche_pic(Vector2(260, 180)), Vector2(290 if show.size() else 340, 220), Color("#ffd23d")))
+	if show.size() > 1: sh.add_child(_showcase_skin(show[1]))
 	var leg: Color = D.RARITY[4].col
 	var bar = ProgressBar.new(); bar.show_percentage = false; bar.max_value = D.CLOCHE_PITY; bar.value = Meta.cloche_pity
 	bar.custom_minimum_size = Vector2(320, 30); bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -681,6 +685,7 @@ func show_cloche() -> void:
 		if first == null: first = b
 		return b
 	if Meta.cloche_free_ready(): wide.call("FREE PULL", MINT, INK, 1, "free")
+	if Meta.bonus_pulls > 0: wide.call("BONUS PULL  x%d" % Meta.bonus_pulls, Color("#ff8ad8"), INK, 1, "bonus")   # the calendar's day 7
 	if Meta.card_on() and Meta.cloche_card_day != Meta.today(): wide.call("CARD PULL", MUSTARD, INK, 1, "card")   # the Monthly Card's own
 	var wait = Meta.cloche_ad_wait()
 	if wait == 0 and Ads.can_show(): wide.call("AD PULL", Color("#4fc3ff"), INK, 1, "ad")
@@ -696,6 +701,56 @@ func show_cloche() -> void:
 	var back = button("Back", MINT, 16, INK); br.add_child(back); back.pressed.connect(_home)
 	if first == null: first = one if not one.disabled else back
 	first.grab_focus()
+
+## The login calendar: seven days of gifts, the ones taken ticked, today's lit; TAKE gives it and goes on to the lobby.
+func show_login() -> void:
+	_clear(); screen = "login"; _scrim()
+	var v = _column(12)
+	v.add_child(label("Daily Gifts", 32, MUSTARD, 8))
+	var r = _row(8)
+	var today: int = Meta.login_day
+	var tiles = []
+	for i in D.LOGIN.size():
+		var g: Dictionary = D.LOGIN[i]
+		var on = i == today
+		var col = Color("#ff8ad8") if g.has("pull") else MUSTARD
+		var card = PanelContainer.new(); card.custom_minimum_size = Vector2(104, 150) if not g.has("pull") else Vector2(124, 150)
+		var sb = Art.box(); sb.set_corner_radius_all(8); sb.set_border_width_all(4 if on else 3)
+		sb.bg_color = col.darkened(0.7) if on else Color("#2a1f30"); sb.border_color = col if on else Color(CREAM, 0.2)
+		sb.content_margin_top = 6; sb.content_margin_bottom = 8; card.add_theme_stylebox_override("panel", sb); r.add_child(card)
+		var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 2); card.add_child(c)
+		c.add_child(label("DAY %d" % (i + 1), 13, col if on else Color(CREAM, 0.6), 3))
+		var pic: Control = _cloche_pic(Vector2(70, 56)) if g.has("pull") else (_pic("dish_stew", Vector2(70, 56)) if g.has("snack") else _perk_pic("star", Vector2(56, 56)))
+		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		c.add_child(_glow(pic, Vector2(90, 64), col) if on else pic)
+		var what = "%d ★" % g.stars if g.has("stars") else ("%d Snack%s" % [g.snack, "" if g.snack == 1 else "s"] if g.has("snack") else "Free Pull")
+		c.add_child(label("TAKEN" if i < today else what, 14, MINT if i < today else CREAM, 4))
+		if i < today: pic.modulate = Color(1, 1, 1, 0.3)
+		tiles.append(card)
+	var take = button("TAKE", MINT, 26, INK); take.custom_minimum_size.x = 200; take.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(take)
+	take.pressed.connect(func():
+		var g = Meta.login_claim()
+		if g.is_empty(): _home(); return
+		Snd.sfx("legendary" if g.has("pull") else "chest"); Haptic.buzz(60)
+		var t = tiles[g.day]; t.pivot_offset = t.size / 2
+		var tw = t.create_tween(); tw.tween_property(t, "scale", Vector2(1.2, 1.2), 0.15).set_trans(Tween.TRANS_BACK); tw.tween_property(t, "scale", Vector2.ONE, 0.15)
+		tw.tween_interval(0.35); tw.tween_callback(_home))
+	take.grab_focus()
+
+## Two legendary skins the player doesn't have yet, the same all day (another pair tomorrow), shown beside the cloche.
+func _cloche_showcase() -> Array:
+	var pool = D.SKINS.keys().filter(func(k): return not Meta.skins_owned.get(k, false))
+	pool.sort()
+	var rng = RandomNumberGenerator.new(); rng.seed = Meta.today()
+	var out = []
+	while out.size() < 2 and pool.size() > 0: out.append(pool.pop_at(rng.randi() % pool.size()))
+	return out
+
+func _showcase_skin(k: String) -> Control:
+	var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 0); c.alignment = BoxContainer.ALIGNMENT_CENTER
+	c.add_child(_legend_pic(D.SKINS[k].chef, k, Vector2(110, 140), 1.5))
+	var n = label(D.SKINS[k].name, 13, Color(D.RARITY[4].col), 4); n.custom_minimum_size.x = 110; c.add_child(n)
+	return c
 
 func _thousands(n: int) -> String:
 	return "%d,%03d" % [n / 1000, n % 1000] if n >= 1000 else str(n)
@@ -736,6 +791,9 @@ func _cloche_go(n: int, how: String) -> void:
 	if how == "card":
 		if not Meta.card_on() or Meta.cloche_card_day == Meta.today(): return
 		Meta.cloche_card_day = Meta.today()
+	if how == "bonus":
+		if Meta.bonus_pulls <= 0: return
+		Meta.bonus_pulls -= 1
 	var got = Meta.cloche_pull(n, how == "paid")
 	if got.is_empty(): Snd.sfx("deny"); return
 	show_cloche_reveal(got)
