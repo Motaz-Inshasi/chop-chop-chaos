@@ -465,7 +465,27 @@ func _opt_next(b: Button, id: String) -> void:
 	_opt_label(b, id)
 
 func _opt_label(b: Button, id: String) -> void:
+	if OPTS[id][1] == LEVELS:   # volume: the name and rising bars, one lit per level (Off: none)
+		b.text = OPTS[id][0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_level_bars(b, _opt_get(id), LEVELS.size() - 1)
+		return
 	b.text = "%s: %s" % [OPTS[id][0], OPTS[id][1][_opt_get(id)]]
+
+## Signal-style bars at the right end of a button: `lit` of `count` filled, the rest faint.
+func _level_bars(b: Button, lit: int, count: int) -> void:
+	var bars: HBoxContainer = b.get_node_or_null("Bars")
+	if bars == null:
+		bars = HBoxContainer.new(); bars.name = "Bars"; bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bars.alignment = BoxContainer.ALIGNMENT_END; bars.add_theme_constant_override("separation", 6)
+		bars.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE); bars.offset_left = -130; bars.offset_right = -22
+		bars.offset_top = 8; bars.offset_bottom = -10
+		b.add_child(bars)
+		for i in count:
+			var c = ColorRect.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			c.custom_minimum_size = Vector2(18, 8 + i * 8); c.size_flags_vertical = Control.SIZE_SHRINK_END
+			bars.add_child(c)
+	for i in count:
+		bars.get_child(i).color = TOMATO if i < lit else Color(INK, 0.18)
 
 func _replay_tutorial(b: Button) -> void:
 	Meta.tutorial_done = false; Meta.save(); b.text = "Tutorial: on next run"

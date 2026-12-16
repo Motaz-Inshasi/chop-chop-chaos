@@ -3164,7 +3164,11 @@ func _test_hook(args: Array) -> void:
 		if AudioServer.is_bus_mute(mi) or absf(AudioServer.get_bus_volume_db(mi) - (Snd.BUS_DB.Music + linear_to_db(1 / 3.0))) > 0.01: bad.append("music Low not applied")
 		_set_opt(b, "music", 0)
 		if not AudioServer.is_bus_mute(mi): bad.append("music Off not muted")
-		if b.text != "Music: Off": bad.append("label says " + b.text)
+		var lit = func(): return b.get_node("Bars").get_children().filter(func(c): return c.color == menu.TOMATO).size()
+		if b.text != "Music" or lit.call() != 0: bad.append("Off: label %s, %d bars lit" % [b.text, lit.call()])
+		_set_opt(b, "music", 2)
+		if lit.call() != 2: bad.append("Mid lights %d bars" % lit.call())
+		_set_opt(b, "music", 0)   # back to Off: the checks below expect it
 		_grab().save_png(out + "/gfx_high.png")
 		_set_opt(b, "graphics", 0)
 		await _wait(0.2)
