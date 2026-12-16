@@ -635,50 +635,65 @@ func _cloche_pic(size: Vector2) -> TextureRect:
 	var pic = _pic("cloche", size); pic.modulate = GOLD_TINT
 	return pic
 
-## The lobby's Golden Cloche: a pull for stars (or ten, an Epic or better inside), the free pull of the day, a pull for
-## an ad every few hours, the odds, and the snacks to pack for the next run.
+## The lobby's Golden Cloche: the dome big in its glow with the road to the guaranteed legendary under it, the pulls
+## (free of the day, the Monthly Card's, stars, an ad's) beside it, and the snacks to pack for the next run.
 func show_cloche() -> void:
 	_clear(); screen = "cloche"; _scrim(); _ready_ads()
-	var v = _column(6)
-	v.add_child(label("The Golden Cloche", 30, MUSTARD, 9))
-	var pic = _cloche_pic(Vector2(150, 84)); v.add_child(pic)
-	var tw = pic.create_tween().set_loops()
-	tw.tween_property(pic, "position:y", -4.0, 0.7).as_relative().set_trans(Tween.TRANS_SINE)
-	tw.tween_property(pic, "position:y", 4.0, 0.7).as_relative().set_trans(Tween.TRANS_SINE)
-	v.add_child(_stars_label())
+	var v = _column(10)
+	var top = HBoxContainer.new(); top.alignment = BoxContainer.ALIGNMENT_CENTER; top.add_theme_constant_override("separation", 20); v.add_child(top)
+	var t = label("The Golden Cloche", 32, MUSTARD, 9); t.autowrap_mode = TextServer.AUTOWRAP_OFF; top.add_child(t)
+	top.add_child(_chip("★ " + _thousands(Meta.stars), Color("#3a2c42"), 18))
+	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 26); v.add_child(h)
+	# left: the dome, the pity road, the snacks
+	var l = VBoxContainer.new(); l.add_theme_constant_override("separation", 8); l.custom_minimum_size.x = 340; h.add_child(l)
+	l.add_child(_glow(_cloche_pic(Vector2(300, 200)), Vector2(340, 220), Color("#ffd23d")))
+	var leg: Color = D.RARITY[4].col
+	var bar = ProgressBar.new(); bar.show_percentage = false; bar.max_value = D.CLOCHE_PITY; bar.value = Meta.cloche_pity
+	bar.custom_minimum_size = Vector2(320, 30); bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for st in ["background", "fill"]:
+		var sb = Art.box(); sb.set_corner_radius_all(6); sb.border_color = INK; sb.set_border_width_all(3)
+		sb.bg_color = Color(leg, 0.85) if st == "fill" else Color("#2a1f30"); bar.add_theme_stylebox_override(st, sb)
 	var left: int = D.CLOCHE_PITY - Meta.cloche_pity
-	v.add_child(label("A legendary skin within %d pull%s, guaranteed" % [left, "" if left == 1 else "s"], 14, Color(D.RARITY[4].col), 4))
-	var r = _row(10)
-	var first: Button = null
-	if Meta.cloche_free_ready():
-		var fb = button("FREE pull\ntoday", MINT, 18, INK); r.add_child(fb); fb.pressed.connect(_cloche_go.bind(1, "free")); first = fb
-	if Meta.card_on() and Meta.cloche_card_day != Meta.today():   # the Monthly Card's own pull
-		var cb = button("CARD pull\ntoday", MUSTARD, 18, INK); r.add_child(cb); cb.pressed.connect(_cloche_go.bind(1, "card"))
-		if first == null: first = cb
-	var one = button("Pull x1\n★ %d" % D.CLOCHE_COST, TOMATO, 18); r.add_child(one); one.pressed.connect(_cloche_go.bind(1, "paid"))
-	one.disabled = Meta.stars < D.CLOCHE_COST
-	var ten = button("Pull x10\n★ %s" % _thousands(D.CLOCHE_TEN), Color("#c06bff"), 18); r.add_child(ten); ten.pressed.connect(_cloche_go.bind(10, "paid"))
-	ten.disabled = Meta.stars < D.CLOCHE_TEN
-	var wait = Meta.cloche_ad_wait()
-	if wait == 0 and Ads.can_show():
-		var ab = button("Watch ad\nfree pull", MUSTARD, 18, INK); r.add_child(ab); ab.pressed.connect(_cloche_go.bind(1, "ad"))
-	elif wait > 0 and Ads.can_show():
-		v.add_child(label("Next free pull for an ad in " + _hm(wait), 12, Color(CREAM, 0.7), 3))
-	v.add_child(label("Ten pulls hold an Epic or better.", 12, Color(D.RARITY[3].col).lightened(0.2), 3))
-	# Snacks: tap one to pack it (it's eaten at the start of each run while any are left)
+	var bl = label("LEGENDARY IN %d" % left, 15, CREAM, 5); bl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	bl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; bar.add_child(bl)
+	l.add_child(bar)
 	var have = D.SNACKS.keys().filter(func(k): return int(Meta.snacks.get(k, 0)) > 0)
-	v.add_child(label("Snacks: tap one to eat it at the start of each run" if not have.is_empty() else "Snacks you win show here.", 13, MINT, 4))
-	if not have.is_empty():
-		var sr = _row(8)
+	if not have.is_empty():   # tap one to pack it: it's eaten at the start of each run while any are left
+		var sr = HBoxContainer.new(); sr.alignment = BoxContainer.ALIGNMENT_CENTER; sr.add_theme_constant_override("separation", 8); l.add_child(sr)
 		for k in have:
 			var sd: Dictionary = D.SNACKS[k]
-			var b = button("%s x%d%s" % [sd.name, int(Meta.snacks[k]), "\nPACKED" if Meta.snack == k else ""], MUSTARD if Meta.snack == k else CREAM, 13, INK)
-			b.tooltip_text = sd.desc; sr.add_child(b)
+			var on = Meta.snack == k
+			var b = button("", MUSTARD if on else Color("#3a2c42"), 14, INK)
+			b.custom_minimum_size = Vector2(76, 80); b.tooltip_text = sd.name + ": " + sd.desc; sr.add_child(b)
+			var bv = VBoxContainer.new(); bv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); bv.alignment = BoxContainer.ALIGNMENT_CENTER
+			bv.add_theme_constant_override("separation", 0); bv.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(bv)
+			var sp = _pic(sd.icon, Vector2(64, 46)); sp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; bv.add_child(sp)
+			var n = label("x%d" % int(Meta.snacks[k]), 14, CREAM, 4); n.autowrap_mode = TextServer.AUTOWRAP_OFF; n.mouse_filter = Control.MOUSE_FILTER_IGNORE; bv.add_child(n)
 			b.pressed.connect(func(): Meta.pack_snack(k); show_cloche())
-		if Meta.snack != "": v.add_child(label(D.SNACKS[Meta.snack].desc, 12, Color(D.SNACKS[Meta.snack].col), 3))
-	var br = _row(10)
-	var odds = button("Odds", CREAM, 18, INK); br.add_child(odds); odds.pressed.connect(show_cloche_odds)
-	var back = button("Back", MINT, 18, INK); br.add_child(back); back.pressed.connect(_home)
+		if Meta.snack != "":
+			var sl = label(D.SNACKS[Meta.snack].name + ": " + D.SNACKS[Meta.snack].desc, 12, Color(D.SNACKS[Meta.snack].col).lightened(0.2), 3)
+			sl.custom_minimum_size.x = 340; l.add_child(sl)
+	# right: the pulls
+	var r = VBoxContainer.new(); r.add_theme_constant_override("separation", 12); r.alignment = BoxContainer.ALIGNMENT_CENTER; r.custom_minimum_size.x = 310; h.add_child(r)
+	var first: Button = null
+	var wide = func(txt: String, col: Color, fg: Color, n: int, how: String) -> Button:
+		var b = button(txt, col, 20, fg); b.custom_minimum_size = Vector2(310, 54); r.add_child(b); b.pressed.connect(_cloche_go.bind(n, how))
+		if first == null: first = b
+		return b
+	if Meta.cloche_free_ready(): wide.call("FREE PULL", MINT, INK, 1, "free")
+	if Meta.card_on() and Meta.cloche_card_day != Meta.today(): wide.call("CARD PULL", MUSTARD, INK, 1, "card")   # the Monthly Card's own
+	var wait = Meta.cloche_ad_wait()
+	if wait == 0 and Ads.can_show(): wide.call("AD PULL", Color("#4fc3ff"), INK, 1, "ad")
+	var pr = HBoxContainer.new(); pr.add_theme_constant_override("separation", 10); r.add_child(pr)
+	var one = button("x1\n★ %d" % D.CLOCHE_COST, TOMATO, 22); one.custom_minimum_size = Vector2(150, 84); pr.add_child(one)
+	one.pressed.connect(_cloche_go.bind(1, "paid")); one.disabled = Meta.stars < D.CLOCHE_COST
+	var ten = button("x10\n★ %s" % _thousands(D.CLOCHE_TEN), Color("#c06bff"), 22); ten.custom_minimum_size = Vector2(150, 84); pr.add_child(ten)
+	ten.pressed.connect(_cloche_go.bind(10, "paid")); ten.disabled = Meta.stars < D.CLOCHE_TEN
+	var epic = _chip("EPIC+", Color(D.RARITY[3].col).darkened(0.2), 12); epic.position = Vector2(96, -14); ten.add_child(epic)   # ten pulls hold an Epic or better
+	if wait > 0 and Ads.can_show(): r.add_child(label("Ad pull in " + _hm(wait), 13, Color(CREAM, 0.6), 3))
+	var br = HBoxContainer.new(); br.alignment = BoxContainer.ALIGNMENT_CENTER; br.add_theme_constant_override("separation", 10); r.add_child(br)
+	var odds = button("Odds", CREAM, 16, INK); br.add_child(odds); odds.pressed.connect(show_cloche_odds)
+	var back = button("Back", MINT, 16, INK); br.add_child(back); back.pressed.connect(_home)
 	if first == null: first = one if not one.disabled else back
 	first.grab_focus()
 
