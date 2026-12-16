@@ -859,60 +859,79 @@ func show_store() -> void:
 	_clear(); screen = "store"; _scrim()
 	if not Billing.changed.is_connected(_store_changed): Billing.changed.connect(_store_changed)
 	var v = _column(8)
-	v.add_child(label("The Store", 34, MUSTARD, 8))
-	v.add_child(label("★ %d   ·   Skin Tickets %d   ·   Design Cards %d" % [Meta.stars, Meta.skin_tickets, Meta.design_cards], 14, CREAM, 3))
-	var list = VBoxContainer.new(); list.add_theme_constant_override("separation", 10); _scroller(v, _safe_h() - 190).add_child(list)
-	var grid = GridContainer.new(); grid.columns = 3; grid.add_theme_constant_override("h_separation", 10); grid.add_theme_constant_override("v_separation", 10)
-	var first: Button = null
-	for id in D.STORE:   # the one-time offer as a wide card on top, then every item as an even card, three to a row
+	var top = HBoxContainer.new(); top.alignment = BoxContainer.ALIGNMENT_CENTER; top.add_theme_constant_override("separation", 12); v.add_child(top)
+	var t = label("The Store", 32, MUSTARD, 8); t.autowrap_mode = TextServer.AUTOWRAP_OFF; top.add_child(t)
+	top.add_child(_chip("★ " + _thousands(Meta.stars), Color("#3a2c42"), 16))
+	top.add_child(_chip("Skin Tickets %d" % Meta.skin_tickets, Color("#3a2c42"), 16))
+	top.add_child(_chip("Design Cards %d" % Meta.design_cards, Color("#3a2c42"), 16))
+	var list = VBoxContainer.new(); list.add_theme_constant_override("separation", 10); list.custom_minimum_size.x = 860
+	_scroller(v, _safe_h() - 150).add_child(list)
+	var first = []   # the first BUY button, focused
+	var ban = VBoxContainer.new(); ban.add_theme_constant_override("separation", 10); list.add_child(ban)   # the one-time offer and the Monthly Card, wide
+	var packs = HBoxContainer.new(); packs.add_theme_constant_override("separation", 12)
+	var more = HBoxContainer.new(); more.add_theme_constant_override("separation", 12)
+	for id in D.STORE:
 		var it: Dictionary = D.STORE[id]
-		var offer: bool = it.get("offer", false)
-		var left: float = Meta.starter_left() if offer else 1.0
-		if left <= 0: continue
-		var done: bool = it.get("once", false) and (Meta.bought.get(id, false) or (id == "phoenix_heart" and Meta.phoenix_heart))
-		var card = PanelContainer.new()
-		var sb = Art.box(); sb.bg_color = Color(0.25, 0.1, 0.06, 0.95) if offer else Color(0.14, 0.1, 0.17, 0.95); sb.set_corner_radius_all(8); sb.set_border_width_all(3)
-		sb.border_color = MUSTARD if offer or it.has("tag") else Color(CREAM, 0.25)
-		sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 8; sb.content_margin_bottom = 10
-		card.add_theme_stylebox_override("panel", sb)
-		card.tooltip_text = it.desc
-		var b = button("OWNED" if done else Billing.prices.get(id, it.price), MINT if done else TOMATO, 20, INK if done else CREAM)
-		b.custom_minimum_size.x = 130; b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.disabled = done
-		b.pressed.connect(Billing.buy.bind(id))
-		if first == null and not done: first = b
-		if offer:
-			list.add_child(card)
-			var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); card.add_child(h)
-			h.add_child(_perk_pic(it.icon, Vector2(96, 72)))
-			var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 4); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(c)
-			var top = HBoxContainer.new(); top.add_theme_constant_override("separation", 10); c.add_child(top)
-			var n = label(it.name, 22, MUSTARD, 5); n.autowrap_mode = TextServer.AUTOWRAP_OFF; top.add_child(n)
-			top.add_child(_chip(it.tag, Color("#d8402f"), 13))
-			c.add_child(label(it.short, 15, CREAM, 3))
-			c.add_child(label("ONE TIME ONLY  ·  ENDS IN " + _hours(left), 12, Color("#ff8a6a"), 3))
-			h.add_child(b)
-			list.add_child(grid)
-			continue
-		if grid.get_parent() == null: list.add_child(grid)
-		grid.add_child(card)
-		var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 4); c.custom_minimum_size = Vector2(196, 0); card.add_child(c)
-		var x2 = it.give.has("stars") and not it.get("once", false) and not Meta.doubled.get(id, false)   # Billing.grant doubles a pack's first buy
-		if x2: c.add_child(_chip("x2 FIRST BUY", Color("#d8402f"), 12))
-		elif it.has("tag"): c.add_child(_chip(it.tag, Color("#2f9e5a"), 12))
-		else:   # an unseen chip keeps the cards' pictures in line
-			var sp = _chip("-", Color.BLACK, 12); sp.modulate.a = 0.0; c.add_child(sp)
-		var pic = _perk_pic(it.icon, Vector2(80, 64)); pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; c.add_child(pic)
-		var n2 = label(it.name, 16, CREAM, 4); n2.autowrap_mode = TextServer.AUTOWRAP_OFF; c.add_child(n2)
-		var short: String = it.short
-		if x2: short = "%s ★ the first time" % _thousands(int(it.give.stars) * 2)
-		elif id == "monthly_card" and Meta.card_on(): short = "%d days left" % Meta.card_days_left()
-		c.add_child(label(short, 13, MUSTARD, 3))
-		c.add_child(b)
+		if it.get("offer", false) and Meta.starter_left() <= 0: continue
+		var wide: bool = it.get("offer", false) or it.give.has("card_days")
+		(ban if wide else packs if it.give.has("stars") else more).add_child(_store_card(id, wide, first))
+	for sec in [["STARS", packs], ["SPECIALS", more]]:
+		var h = label(sec[0], 15, Color(CREAM, 0.55), 4); h.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; list.add_child(h)
+		list.add_child(sec[1])
 	var msg = Billing.note if Billing.note != "" else ("" if Billing.available() else "The Store opens in the Google Play version of the game.")
 	if msg != "": v.add_child(label(msg, 14, MUSTARD, 4))
-	var back = button("Back", MINT, 22, INK); v.add_child(back); back.pressed.connect(_store_back)
+	var back = button("Back", MINT, 20, INK); v.add_child(back); back.pressed.connect(_store_back)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	(first if first else back).grab_focus()
+	(first[0] if first.size() else back).grab_focus()
+
+## Each Store item's colour: its card's glow and border.
+const STORE_COL = {"starter_pack": "#ff6a3d", "monthly_card": "#ffd23d", "stars_s": "#ffd23d", "stars_m": "#ffb43d", "stars_l": "#ff9a3d", "skin_ticket": "#c06bff", "design_card": "#4fc3ff", "phoenix_heart": "#ff5a4a"}
+
+## One Store item: wide (picture beside the words) or tall (picture over them), its tag or the first buy's x2, the price.
+func _store_card(id: String, wide: bool, first: Array) -> Control:
+	var it: Dictionary = D.STORE[id]
+	var offer: bool = it.get("offer", false)
+	var col = Color(STORE_COL.get(id, "#ffd23d"))
+	var done: bool = it.get("once", false) and (Meta.bought.get(id, false) or (id == "phoenix_heart" and Meta.phoenix_heart))
+	var x2: bool = it.give.has("stars") and not it.get("once", false) and not offer and not Meta.doubled.get(id, false)   # Billing.grant doubles a pack's first buy
+	var card = PanelContainer.new(); card.size_flags_horizontal = Control.SIZE_EXPAND_FILL; card.tooltip_text = it.desc
+	var sb = Art.box(); sb.bg_color = Color(0.25, 0.1, 0.06, 0.95) if offer else Color("#2a1f30", 0.97); sb.set_corner_radius_all(8); sb.set_border_width_all(3)
+	sb.border_color = col if offer or wide or it.has("tag") or x2 else Color(col, 0.35)
+	sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 10; sb.content_margin_bottom = 12
+	card.add_theme_stylebox_override("panel", sb)
+	var b = button("OWNED" if done else Billing.prices.get(id, it.price), MINT if done else TOMATO, 22, INK if done else CREAM)
+	b.custom_minimum_size.x = 150; b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; b.disabled = done
+	b.pressed.connect(Billing.buy.bind(id))
+	if first.is_empty() and not done: first.append(b)
+	var chip: Control = null
+	if x2: chip = _chip("x2 FIRST BUY", Color("#d8402f"), 13)
+	elif it.has("tag"): chip = _chip(it.tag, Color("#d8402f") if offer else Color("#2f9e5a"), 13)
+	var short: String = it.short
+	if x2: short = "%s ★ the first time" % _thousands(int(it.give.stars) * 2)
+	var art = _perk_pic(it.icon, Vector2(100, 80))
+	if it.icon == "cloche": art.modulate = GOLD_TINT
+	var pic = _glow(art, Vector2(130, 100) if wide else Vector2(170, 112), col)
+	var n = label(it.name, 22 if wide else 19, MUSTARD if wide else CREAM, 5); n.autowrap_mode = TextServer.AUTOWRAP_OFF
+	if wide:
+		var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 12); card.add_child(h)
+		h.add_child(pic)
+		var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 4); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; c.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(c)
+		var nr = HBoxContainer.new(); nr.add_theme_constant_override("separation", 10); c.add_child(nr)
+		nr.add_child(n)
+		if chip: nr.add_child(chip)
+		var sl = label(short, 16, CREAM, 3); sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; sl.custom_minimum_size.x = 480; c.add_child(sl)
+		var when = ("ONE TIME ONLY  ·  ENDS IN " + _hours(Meta.starter_left())) if offer else ("%d days left" % Meta.card_days_left() if Meta.card_on() else "")
+		if when != "":
+			var wl = label(when, 12, Color("#ff8a6a") if offer else MINT, 3); wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; c.add_child(wl)
+		h.add_child(b)
+		return card
+	var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 4); card.add_child(c)
+	if chip == null:   # an unseen chip keeps the cards' pictures in line
+		chip = _chip("-", Color.BLACK, 13); chip.modulate.a = 0.0
+	c.add_child(chip); c.add_child(pic); c.add_child(n)
+	c.add_child(label(short, 14, MUSTARD, 3))
+	c.add_child(b)
+	return card
 
 ## "47h 12m" (or "12m") left.
 func _hours(s: float) -> String:
