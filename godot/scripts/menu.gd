@@ -652,6 +652,9 @@ func show_cloche() -> void:
 	var first: Button = null
 	if Meta.cloche_free_ready():
 		var fb = button("FREE pull\ntoday", MINT, 18, INK); r.add_child(fb); fb.pressed.connect(_cloche_go.bind(1, "free")); first = fb
+	if Meta.card_on() and Meta.cloche_card_day != Meta.today():   # the Monthly Card's own pull
+		var cb = button("CARD pull\ntoday", MUSTARD, 18, INK); r.add_child(cb); cb.pressed.connect(_cloche_go.bind(1, "card"))
+		if first == null: first = cb
 	var one = button("Pull x1\n★ %d" % D.CLOCHE_COST, TOMATO, 18); r.add_child(one); one.pressed.connect(_cloche_go.bind(1, "paid"))
 	one.disabled = Meta.stars < D.CLOCHE_COST
 	var ten = button("Pull x10\n★ %s" % _thousands(D.CLOCHE_TEN), Color("#c06bff"), 18); r.add_child(ten); ten.pressed.connect(_cloche_go.bind(10, "paid"))
@@ -715,6 +718,9 @@ func _cloche_go(n: int, how: String) -> void:
 	if how == "free":
 		if not Meta.cloche_free_ready(): return
 		Meta.cloche_free_day = Meta.today()
+	if how == "card":
+		if not Meta.card_on() or Meta.cloche_card_day == Meta.today(): return
+		Meta.cloche_card_day = Meta.today()
 	var got = Meta.cloche_pull(n, how == "paid")
 	if got.is_empty(): Snd.sfx("deny"); return
 	show_cloche_reveal(got)
@@ -875,12 +881,17 @@ func show_store() -> void:
 		if grid.get_parent() == null: list.add_child(grid)
 		grid.add_child(card)
 		var c = VBoxContainer.new(); c.add_theme_constant_override("separation", 4); c.custom_minimum_size = Vector2(196, 0); card.add_child(c)
-		if it.has("tag"): c.add_child(_chip(it.tag, Color("#2f9e5a"), 12))
+		var x2 = it.give.has("stars") and not it.get("once", false) and not Meta.doubled.get(id, false)   # Billing.grant doubles a pack's first buy
+		if x2: c.add_child(_chip("x2 FIRST BUY", Color("#d8402f"), 12))
+		elif it.has("tag"): c.add_child(_chip(it.tag, Color("#2f9e5a"), 12))
 		else:   # an unseen chip keeps the cards' pictures in line
 			var sp = _chip("-", Color.BLACK, 12); sp.modulate.a = 0.0; c.add_child(sp)
 		var pic = _perk_pic(it.icon, Vector2(80, 64)); pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; c.add_child(pic)
 		var n2 = label(it.name, 16, CREAM, 4); n2.autowrap_mode = TextServer.AUTOWRAP_OFF; c.add_child(n2)
-		c.add_child(label(it.short, 13, MUSTARD, 3))
+		var short: String = it.short
+		if x2: short = "%s ★ the first time" % _thousands(int(it.give.stars) * 2)
+		elif id == "monthly_card" and Meta.card_on(): short = "%d days left" % Meta.card_days_left()
+		c.add_child(label(short, 13, MUSTARD, 3))
 		c.add_child(b)
 	var msg = Billing.note if Billing.note != "" else ("" if Billing.available() else "The Store opens in the Google Play version of the game.")
 	if msg != "": v.add_child(label(msg, 14, MUSTARD, 4))

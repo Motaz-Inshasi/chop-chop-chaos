@@ -150,6 +150,8 @@ func open_lobby(at = null) -> void:
 	game.autosave = false; game.spice = Meta.spice; game.opened = 99
 	game.start_lobby(my_char, _my_ups(), at)
 	playing = true; paused = false
+	var card = Meta.card_claim()
+	if card > 0: game.toast_for(null, "MONTHLY CARD", "+%d ★  ·  %d day%s left" % [card, Meta.card_days_left(), "" if Meta.card_days_left() == 1 else "s"], Color("#ffd23d"), 3.0)
 	if not testing and not Meta.seen.has("starter_offer") and Meta.starter_left() > 0:   # once, back from the first run
 		Meta.seen["starter_offer"] = true; Meta.save()
 		paused = true; game.state = "pause"; menu.show_offer()
@@ -1854,6 +1856,11 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.1)
 		if Meta.cloche_pity != p0 + 1: bad.append("a second ad pull inside %d hours" % int(D.CLOCHE_AD_HOURS))
 		if Meta.stars < 0: bad.append("free pulls took stars")
+		Meta.card_until = Time.get_unix_time_from_system() + 5 * 86400.0; Meta.cloche_card_day = 0   # the Monthly Card's pull, once a day
+		var p1 = Meta.cloche_pity
+		menu._cloche_go(1, "card"); menu._cloche_go(1, "card")
+		if Meta.cloche_pity != p1 + 1 or Meta.stars < 0: bad.append("card pulls: %d" % (Meta.cloche_pity - p1))
+		Meta.card_until = 0.0
 		# the save keeps it all (meta.json, mirrored to the cloud)
 		Meta.cloche_pity = 17; Meta.snacks = {"tip": 2}; Meta.snack = "tip"; Meta.cloche_free_day = 123; Meta.cloche_ad_at = 456.0
 		Meta.save()
@@ -1896,6 +1903,18 @@ func _test_hook(args: Array) -> void:
 		menu.sel = "gusto"; Meta.skins_owned = {}; Meta.skin_tickets = 0; menu.show_wardrobe()
 		await _wait(0.8)
 		_grab().save_png(out + "/cloche_wardrobe.png")
+		Meta.doubled = {"stars_l": true}; Meta.card_until = Time.get_unix_time_from_system() + 12.5 * 86400.0
+		menu.show_store()
+		await _wait(0.8)
+		_grab().save_png(out + "/store_card.png")
+		Meta.cloche_card_day = 0; menu.show_cloche()
+		await _wait(0.8)
+		_grab().save_png(out + "/cloche_card.png")
+		Meta.card_day = 0; var cs = Meta.stars
+		open_lobby()   # the card's stars for today, with a toast
+		await _wait(0.6)
+		_grab().save_png(out + "/card_lobby.png")
+		if Meta.stars != cs + D.CARD_STARS or Meta.card_day != Meta.today(): bad.append("the lobby didn't pay the card: +%d" % (Meta.stars - cs))
 		var f = FileAccess.open("user://meta.json", FileAccess.WRITE); f.store_string(keep_meta); f.close()
 		print("GACHA bad=", bad)
 		get_tree().quit()
@@ -6106,30 +6125,43 @@ func _test_hook(args: Array) -> void:
 		var bad = []
 		var fake = FakePlay.new()
 		Billing.client = fake; Billing._waiting.clear()
-		Meta.tokens = []; Meta.bought.erase("phoenix_heart"); Meta.phoenix_heart = false
+		Meta.tokens = []; Meta.bought.erase("phoenix_heart"); Meta.phoenix_heart = false; Meta.doubled = {}; Meta.card_until = 0.0; Meta.card_day = 0
 		var ok = BillingClient.BillingResponseCode.OK
 		var buy = func(id: String, tok: String, state = BillingClient.PurchaseState.PURCHASED, acked = false):
 			Billing._on_purchases({"response_code": ok, "purchases": [{"purchase_state": state, "product_ids": [id], "purchase_token": tok, "is_acknowledged": acked}]})
 		var s0: int = Meta.stars
 		buy.call("stars_s", "t1")
-		if Meta.stars != s0 + 300 or not Meta.tokens.has("t1") or fake.consumed != ["t1"]: bad.append("first: stars +%d tokens %s consumed %s" % [Meta.stars - s0, Meta.tokens, fake.consumed])
+		if Meta.stars != s0 + 600 or not Meta.tokens.has("t1") or fake.consumed != ["t1"]: bad.append("first: stars +%d tokens %s consumed %s" % [Meta.stars - s0, Meta.tokens, fake.consumed])
 		if not FileAccess.get_file_as_string(Meta.PATH).contains("\"t1\""): bad.append("the token isn't in meta.json before the consume")
 		buy.call("stars_s", "t1")   # Play tells us again while the consume is on its way
-		if Meta.stars != s0 + 300 or fake.consumed.size() != 1: bad.append("again: stars +%d consumed %s" % [Meta.stars - s0, fake.consumed])
+		if Meta.stars != s0 + 600 or fake.consumed.size() != 1: bad.append("again: stars +%d consumed %s" % [Meta.stars - s0, fake.consumed])
 		Billing._on_consumed({"response_code": 6, "token": "t1"})   # the consume failed
 		buy.call("stars_s", "t1")   # the next query hands it back: consumed again, not granted again
-		if Meta.stars != s0 + 300 or fake.consumed != ["t1", "t1"]: bad.append("after a failed consume: stars +%d consumed %s" % [Meta.stars - s0, fake.consumed])
+		if Meta.stars != s0 + 600 or fake.consumed != ["t1", "t1"]: bad.append("after a failed consume: stars +%d consumed %s" % [Meta.stars - s0, fake.consumed])
 		Billing._waiting.clear()   # an app that died after saving the token, before the consume: the restart only consumes
 		buy.call("stars_s", "t1")
-		if Meta.stars != s0 + 300 or fake.consumed.size() != 3: bad.append("after a restart: stars +%d consumed %s" % [Meta.stars - s0, fake.consumed])
+		if Meta.stars != s0 + 600 or fake.consumed.size() != 3: bad.append("after a restart: stars +%d consumed %s" % [Meta.stars - s0, fake.consumed])
 		buy.call("stars_s", "t3", BillingClient.PurchaseState.PENDING)
-		if Meta.stars != s0 + 300 or fake.consumed.size() != 3 or Meta.tokens.has("t3"): bad.append("a pending payment gave something")
+		if Meta.stars != s0 + 600 or fake.consumed.size() != 3 or Meta.tokens.has("t3"): bad.append("a pending payment gave something")
 		buy.call("stars_s", "t3")   # ...until Play confirms it
-		if Meta.stars != s0 + 600 or fake.consumed.back() != "t3": bad.append("the confirmed payment: stars +%d" % (Meta.stars - s0))
+		if Meta.stars != s0 + 900 or fake.consumed.back() != "t3": bad.append("the confirmed payment: stars +%d" % (Meta.stars - s0))
+		if not Meta.doubled.get("stars_s", false): bad.append("the first buy wasn't marked doubled")
+		var s1: int = Meta.stars
+		buy.call("stars_l", "t6")   # each pack doubles once, on its own
+		if Meta.stars != s1 + 8400: bad.append("first big pack: +%d" % (Meta.stars - s1))
 		buy.call("phoenix_heart", "t2")
 		if not Meta.phoenix_heart or fake.acked != ["t2"] or fake.consumed.has("t2"): bad.append("heart: %s acked %s" % [Meta.phoenix_heart, fake.acked])
 		buy.call("phoenix_heart", "t2", BillingClient.PurchaseState.PURCHASED, true)   # the restore at every start
 		if fake.acked.size() != 1: bad.append("an acknowledged heart was acknowledged again")
+		# the Monthly Card: 30 days, 100 stars a day once, buying again adds 30 days
+		buy.call("monthly_card", "t4")
+		if not Meta.card_on() or Meta.card_days_left() != 30 or fake.consumed.back() != "t4": bad.append("card: on %s days %d" % [Meta.card_on(), Meta.card_days_left()])
+		var s2: int = Meta.stars
+		if Meta.card_claim() != D.CARD_STARS or Meta.card_claim() != 0 or Meta.stars != s2 + D.CARD_STARS: bad.append("card claim: +%d" % (Meta.stars - s2))
+		buy.call("monthly_card", "t5")
+		if Meta.card_days_left() != 60: bad.append("a second card: %d days" % Meta.card_days_left())
+		Meta.card_until = Time.get_unix_time_from_system() - 1.0; Meta.card_day = 0
+		if Meta.card_on() or Meta.card_claim() != 0: bad.append("a run-out card still pays")
 		# back from the background: query when connected, else connect; a dropped connection retries after 5 s, then 10
 		fake.up = true; Billing._notification(NOTIFICATION_APPLICATION_RESUMED)
 		if fake.queries != 1: bad.append("no query on resume")
@@ -6200,8 +6232,9 @@ func _test_hook(args: Array) -> void:
 		var s0: int = Meta.stars
 		Billing.grant("starter_pack"); Billing.grant("starter_pack")   # a restore never gives it twice
 		if Meta.stars != s0 + 500 or Meta.skin_tickets != 1 or Meta.starter_left() > 0: bad.append("starter: stars +%d tickets %d left %d" % [Meta.stars - s0, Meta.skin_tickets, Meta.starter_left()])
-		Billing.grant("stars_m")
-		if Meta.stars != s0 + 2300: bad.append("the bag gave %d" % (Meta.stars - s0 - 500))
+		Meta.doubled.erase("stars_m")
+		Billing.grant("stars_m"); Billing.grant("stars_m")   # the first bag gives double, the next one as is
+		if Meta.stars != s0 + 500 + 3600 + 1800: bad.append("two bags gave %d" % (Meta.stars - s0 - 500))
 		var sk: String = D.SKINS.keys().filter(func(x): return not Meta.skins_owned.get(x, false))[0]
 		var st0: int = Meta.stars
 		if not Meta.pick_skin(D.SKINS[sk].chef, sk) or Meta.skin_tickets != 0 or Meta.stars != st0: bad.append("the ticket didn't take %s" % sk)

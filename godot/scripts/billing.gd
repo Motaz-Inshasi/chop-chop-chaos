@@ -95,8 +95,11 @@ func grant(id: String) -> void:
 		if Meta.bought.get(id, false): return   # Play restores kept items at every start
 		Meta.bought[id] = true
 	var g: Dictionary = it.give
-	Meta.stars += int(g.get("stars", 0)); Meta.design_cards += int(g.get("cards", 0)); Meta.skin_tickets += int(g.get("tickets", 0))
+	var x2 = g.has("stars") and not it.get("once", false) and not Meta.doubled.get(id, false)   # a star pack's first buy gives double
+	if x2: Meta.doubled[id] = true
+	Meta.stars += int(g.get("stars", 0)) * (2 if x2 else 1); Meta.design_cards += int(g.get("cards", 0)); Meta.skin_tickets += int(g.get("tickets", 0))
 	if g.get("phoenix", false): Meta.phoenix_heart = true
+	if g.has("card_days"): Meta.card_add(int(g.card_days))
 	_say(it.name + ": it's yours!")
 	Meta.save()
 	Snd.sfx("legendary")

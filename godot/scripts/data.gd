@@ -288,6 +288,7 @@ const CRAFT_FINDS = [1, 2, 3, 4, 5, 6, 99]   # runs a weapon must be found in be
 ## cosmetics at $2.99; the Phoenix Heart down from $9.99 (too much for one thing).
 const STORE = {
 	"starter_pack": {"short": "500 ★ + Skin Ticket + Design Card", "name": "Starter Pack", "price": "$1.99", "desc": "500 stars, a Legendary Skin Ticket and a Design Card. Once only, for 48 hours.", "icon": "chest_treasure", "give": {"stars": 500, "tickets": 1, "cards": 1}, "once": true, "tag": "WORTH $6", "offer": true},
+	"monthly_card": {"short": "100 ★ a day + a free pull", "name": "Monthly Card", "price": "$4.99", "desc": "For 30 days: 100 stars each day you open the lobby, and an extra free pull at the Golden Cloche each day. Buying again adds 30 days.", "icon": "cloche", "give": {"card_days": 30}, "tag": "3,000 ★ + 30 PULLS"},
 	"stars_s": {"short": "300 ★", "name": "Pocket of Stars", "price": "$0.99", "desc": "300 stars for chefs, upgrades and skins.", "icon": "slot_star", "give": {"stars": 300}},
 	"stars_m": {"short": "1,800 ★", "name": "Bag of Stars", "price": "$4.99", "desc": "1,800 stars: 20% more per dollar.", "icon": "chest_room", "give": {"stars": 1800}, "tag": "MOST POPULAR"},
 	"stars_l": {"short": "4,200 ★", "name": "Chest of Stars", "price": "$9.99", "desc": "4,200 stars: 40% more per dollar.", "icon": "chest_boss", "give": {"stars": 4200}, "tag": "BEST VALUE"},
@@ -296,6 +297,8 @@ const STORE = {
 	"phoenix_heart": {"short": "Revive once every run, forever", "name": "Phoenix Heart", "price": "$4.99", "desc": "Forever: once every run, when you fall you rise again with full hearts.", "icon": "perk_second", "give": {"phoenix": true}, "once": true},
 }
 const STARTER_HOURS = 48
+const CARD_STARS = 100   # the Monthly Card: stars each day it runs (claimed in the lobby, main.open_lobby)
+## Star packs (a STORE item giving stars, not "once") give double the first time each is bought (Meta.doubled).
 
 ## The Golden Cloche (lobby station, menu.show_cloche): spend stars to lift the lid on a prize. It's a paid loot box
 ## (stars are sold), so every chance is shown on its Odds screen before a pull, a 10-pull holds an Epic or better, and a
