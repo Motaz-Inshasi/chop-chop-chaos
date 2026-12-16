@@ -1778,6 +1778,48 @@ func show_perks(ids: Array, can_pick: bool) -> void:
 		if first == null: first = b
 	if first and can_pick: first.grab_focus()
 
+## A weapon levelled up: three attachments to pick from, the weapon with its slots (fitted ones filled) on top.
+func show_mods(wk: String, ids: Array, can_pick: bool) -> void:
+	_clear(); screen = "mods"; _scrim()
+	var v = _column(10)
+	var w: Dictionary = D.WEAPONS[wk]
+	var on: Array = main.game.me.mods.get(wk, []) if can_pick else []
+	var top = HBoxContainer.new(); top.alignment = BoxContainer.ALIGNMENT_CENTER; top.add_theme_constant_override("separation", 14); v.add_child(top)
+	if Art.info.has("weapon_" + wk): top.add_child(_glow(_pic("weapon_" + wk, Vector2(90, 60)), Vector2(110, 76), Color(D.RARITY[w.tier].col)))
+	var tv = VBoxContainer.new(); tv.alignment = BoxContainer.ALIGNMENT_CENTER; top.add_child(tv)
+	var t = label(w.name, 30, Color(D.RARITY[w.tier].col), 9); t.autowrap_mode = TextServer.AUTOWRAP_OFF; tv.add_child(t)
+	var slots = HBoxContainer.new(); slots.add_theme_constant_override("separation", 6); tv.add_child(slots)
+	for i in D.WEAPON_MAX_LV:   # the attachment slots: fitted, the one being filled (lit), empty
+		var sp = PanelContainer.new(); sp.custom_minimum_size = Vector2(44, 44)
+		var sb = Art.box(); sb.set_corner_radius_all(6); sb.set_border_width_all(3); sb.bg_color = Color("#2a1f30")
+		sb.border_color = MUSTARD if i == on.size() else (Color(D.MODS[on[i]].col) if i < on.size() else Color(CREAM, 0.2))
+		sp.add_theme_stylebox_override("panel", sb); slots.add_child(sp)
+		if i < on.size(): sp.add_child(_perk_pic(D.MODS[on[i]].icon, Vector2(36, 36)))
+	if not can_pick: v.add_child(label("Your partner is picking...", 16, CREAM, 5))
+	var r = _row(14)
+	var first: Button = null
+	for id in ids:
+		var d: Dictionary = D.MODS[id]
+		var c = Color(d.col)
+		var b = Button.new(); b.custom_minimum_size = Vector2(230, 270); b.disabled = not can_pick
+		for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+			var sb = Art.box(); sb.bg_color = c.darkened(0.78) if st != "hover" else c.darkened(0.7)
+			sb.border_color = MUSTARD if st == "focus" or st == "hover" else c; sb.set_border_width_all(5); sb.set_corner_radius_all(8)
+			b.add_theme_stylebox_override(st, sb)
+		var col = VBoxContainer.new(); col.set_anchors_preset(Control.PRESET_FULL_RECT); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_theme_constant_override("separation", 4); col.offset_left = 8; col.offset_right = -8; col.offset_top = 10; col.offset_bottom = -8
+		col.add_child(_glow_pic(d.icon, Vector2(200, 100), c))
+		var nm = label(d.name, 20, CREAM, 5); nm.mouse_filter = Control.MOUSE_FILTER_IGNORE; col.add_child(nm)
+		col.add_child(_chip(d.chip, c.darkened(0.25), 15))
+		var ds = label(d.desc, 13, Color(CREAM, 0.75), 3); ds.mouse_filter = Control.MOUSE_FILTER_IGNORE; ds.custom_minimum_size = Vector2(205, 0); col.add_child(ds)
+		b.add_child(col)
+		b.pressed.connect(main.pick_mod.bind(id))
+		r.add_child(b)
+		_springy(b, 1.05)
+		_flip_in.call_deferred(b, r.get_child_count() - 1)
+		if first == null: first = b
+	if first and can_pick: first.grab_focus()
+
 ## A coloured strip with a word in it (the tier on a perk card, the kind on a reward card).
 func _band(txt: String, c: Color) -> Control:
 	var p = PanelContainer.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -847,6 +847,23 @@ const COMBO_TIME = 2.2
 const WEAPON_MAX_LV = 3
 const LV_DMG = 0.25
 const LV_RATE = 0.10
+## Attachments: each level a weapon gains (a copy picked up, Sharpening Stone, a level prize, the Silence pact) lets its
+## chef fit one of three on it (game._offer_mod), up to WEAPON_MAX_LV, never the same twice. "shots": only on weapons
+## that fire shots (game.shoots). v: how much. Levels fitted before attachments existed keep LV_DMG / LV_RATE (game.lv_dmg).
+const MODS = {
+	"whetstone": {"name": "Whetstone", "chip": "+35% DAMAGE", "desc": "This weapon hits 35% harder.", "icon": "perk_sharpen", "col": "#ff6a4a", "v": 0.35},
+	"gears": {"name": "Greased Gears", "chip": "+30% FIRE RATE", "desc": "This weapon fires 30% faster.", "icon": "perk_hands", "col": "#ffb43d", "v": 0.3},
+	"eco": {"name": "Eco Burner", "chip": "-40% ENERGY", "desc": "Shots from this weapon cost 40% less energy.", "icon": "perk_saver", "col": "#4fc3ff", "v": 0.4},
+	"twin": {"name": "Twin Nozzle", "chip": "+1 SHOT", "desc": "One more full-power shot every time it fires.", "icon": "perk_portion", "col": "#ffdf5a", "v": 1, "shots": true},
+	"hot": {"name": "Hot Sauce Tip", "chip": "SETS ON FIRE", "desc": "Its shots set veggies on fire.", "icon": "perk_chili", "col": "#ff3d2e", "v": 1.5, "shots": true},
+	"frost": {"name": "Frost Coil", "chip": "SLOWS", "desc": "Its shots slow veggies down.", "icon": "power_freeze", "col": "#9fe8ff", "v": 1.2, "shots": true},
+	"skewer": {"name": "Skewer Tip", "chip": "+1 PIERCE", "desc": "Its shots go through one more veggie.", "icon": "weapon_skewer", "col": "#e8c48a", "v": 1, "shots": true},
+	"rubber": {"name": "Rubber Rim", "chip": "+2 BOUNCES", "desc": "Its shots bounce off walls twice.", "icon": "weapon_chicken", "col": "#ff8ad8", "v": 2, "shots": true},
+	"lucky": {"name": "Lucky Charm", "chip": "+20% DOUBLE HIT", "desc": "Its shots have 20% more chance to hit for double.", "icon": "perk_strike", "col": "#5ee07a", "v": 0.2, "shots": true},
+	"barrel": {"name": "Long Barrel", "chip": "+30% SIZE & RANGE", "desc": "Bigger shots that fly further.", "icon": "perk_splash", "col": "#c06bff", "v": 0.3},
+	"clip": {"name": "Battery Clip", "chip": "KILLS GIVE ENERGY", "desc": "Each veggie its shots chop gives 4 energy back.", "icon": "perk_battery", "col": "#4fe0c0", "v": 4.0, "shots": true},
+	"spice": {"name": "Spice Rack", "chip": "ULT +30% FASTER", "desc": "Your ultimate charges 30% faster while you hold it.", "icon": "perk_charge", "col": "#ff9a3d", "v": 0.3},
+}
 ## Mythic EVOLUTION (user: the old awakening came every few rooms and did nothing that lasted). Each mythic fills
 ## its own bar its own way (game.evo_add, "how"); full, it evolves once a run, for good: a new name and look
 ## (weapon_<id>_evo), a lasting power ("power") and a finisher the chef can unleash once in every boss fight ("fin").

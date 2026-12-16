@@ -8,6 +8,7 @@ signal ended(win: bool)
 signal recipes_offered(ids: Array)
 signal stove_opened
 signal perks_offered(ids: Array)
+signal mods_offered(pid: int, wk: String, ids: Array)   # a weapon levelled up: its chef picks one of three attachments
 signal station_opened(id: String)   # the lobby: a station's screen
 signal lobby_left                   # the lobby: pulled into the cursed fridge
 signal chef_met(id: String)         # the lobby: walked up to another chef
@@ -89,6 +90,7 @@ class Player:
 	var hot = false      # a perfect reload: the next shot is a sure crit
 	var pet = ""         # D.PETS id of the pet following this chef
 	var wlv = {}         # weapon key -> upgrade level, 0..D.WEAPON_MAX_LV
+	var mods = {}        # weapon key -> the attachments (D.MODS) fitted on it, one per level
 	var outfit = ""      # D.OUTFITS id this chef wears (looks only)
 	var skin = ""        # D.SKINS id: a legendary skin redraws the chef and restyles its ult (looks only)
 	var mitt = false      # Oven Mitts perk: blocks the first hit of a fight
@@ -324,7 +326,7 @@ var tut_n = 0.0      # progress inside the step (distance walked, dashes/ults wh
 var story = {}       # this run's story mission {ch, lv, key, need, n} (D.STORIES); {} in a normal run
 var story_src = ""   # the shot landing right now ("bank" once it bounced), for story missions
 const TUT = ["move", "shoot", "dash", "weapon", "ult", "go"]
-const RUN_FIELDS = ["evo", "evolved", "pages", "hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv", "outfit", "skin", "second_used", "phoenix_used", "heart_used", "ad_used", "stonks", "aura"]   # the chef's kit a saved run keeps
+const RUN_FIELDS = ["evo", "evolved", "pages", "hp", "max_hp", "speed", "dmg_mul", "rate_mul", "multishot", "pierce", "bullet_scale", "dash_cd_max", "weapons", "wi", "belt", "buffs", "ult", "energy", "max_energy", "pet", "wlv", "mods", "outfit", "skin", "second_used", "phoenix_used", "heart_used", "ad_used", "stonks", "aura"]   # the chef's kit a saved run keeps
 var daily_seed = 0   # daily runs reseed every floor from this, so everyone gets the same floors
 var t = 0.0
 var hitstop = 0.0
@@ -914,6 +916,9 @@ func _process(delta: float) -> void:
 		if trans != null and trans.t >= trans.dur: trans = null
 		_fx_step(dt)
 		return
+	if mod_queue.size():   # a weapon levelled up: its chef picks an attachment (the world waits)
+		_offer_mod()
+		if state != "play": return
 	for p in players: update_player(p, dt)
 	Pets.update(self, dt)
 	if combo > 0:
@@ -1422,11 +1427,11 @@ func max_weapons(p: Player) -> int:
 ## The free starter fires only from the hand (user: Rosa's Cream Piper kept firing on empty from the bag).
 func shot_weapon(p: Player) -> String:
 	var k: String = p.weapons[p.wi]
-	return k if p.energy >= shot_cost(k) and (not D.WEAPONS[k].has("tip") or stats.coins >= 1) else ""
+	return k if p.energy >= shot_cost(k, p) and (not D.WEAPONS[k].has("tip") or stats.coins >= 1) else ""
 
-## Energy per shot after the Energy Saver perk.
-func shot_cost(k: String) -> float:
-	return D.shot_cost(k) * pow(0.8, perk("saver"))
+## Energy per shot after the Energy Saver perk (and chef p's Eco Burner on it).
+func shot_cost(k: String, p = null) -> float:
+	return D.shot_cost(k) * pow(0.8, perk("saver")) * (1.0 - D.MODS.eco.v if has_mod(p, k, "eco") else 1.0)
 
 ## Melee: with nothing to shoot, the fire button swings the chef's kitchen tool (D.MELEE) at the nearest veggie or
 ## boss in reach (at the air where it aims if none is); each hit gives back D.MELEE_ENERGY. The host swings for every chef.
@@ -1476,21 +1481,22 @@ func fire_weapon(p: Player, page := "") -> void:
 			if not p.pages.has(pk): p.pages[pk] = true; evo_add(p, "cookbook", 1.0)
 			fire_weapon(p, pk)
 		return
-	var lv = int(p.wlv.get(p.weapons[p.wi] if page != "" else wk, 0))
-	var cost = (D.ENERGY_PER_SEC[5] / w.rate * pow(0.8, perk("saver")) / (2.0 if evolved(p, "cookbook") else 1.0)) if page != "" else shot_cost(wk)
+	var mk: String = p.weapons[p.wi] if page != "" else wk   # the weapon whose level and attachments count (a page: the book)
+	var cost = (D.ENERGY_PER_SEC[5] / w.rate * pow(0.8, perk("saver")) / (2.0 if evolved(p, "cookbook") else 1.0)) if page != "" else shot_cost(wk, p)
 	p.energy = maxf(0.0, p.energy - cost)   # a slow Chaos Cookbook page can cost more than the book showed
 	if cost > 0 and p.energy < cost:
 		float_text(p.pos + Vector2(0, -84), "OUT OF ENERGY!", Color("#4fc3ff"), 1.2, 17); sfx("deny")
 	if w.has("tip"): stats.coins -= 1   # Tip Flipper: the shot is a tip (it lands where it stops, to pick back up)
 	var spin_k: float = lerpf(w.spin.min, 1.0, p.spin) if w.has("spin") else 1.0
-	p.fire_cd = 1.0 / (w.rate * spin_k * p.rate_mul * (1.0 + D.LV_RATE * lv) * (2.0 if pw(p, "rapid") else 1.0) * (3.0 if p.ult_kind == "sugar" else 1.0) * (1.0 + w.crepe.rate * mini(p.crepe_n, w.crepe.n - 1) if w.has("crepe") else 1.0))
+	p.fire_cd = 1.0 / (w.rate * spin_k * p.rate_mul * lv_rate(p, mk) * (2.0 if pw(p, "rapid") else 1.0) * (3.0 if p.ult_kind == "sugar" else 1.0) * (1.0 + w.crepe.rate * mini(p.crepe_n, w.crepe.n - 1) if w.has("crepe") else 1.0))
 	var extra = 2 if pw(p, "spread") else 0
 	var n: int = w.count + p.multishot + extra
 	var luck: float = float(w.count) / n
 	var fan: float = w.get("fan", 0.0) + p.multishot * 0.2 + extra * 0.16   # wide enough that both rarely hit one veggie
-	var dmul: float = p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * (1.0 + D.LV_DMG * lv) * (D.WEAPONS.cookbook.chaos.mul if page != "" else 1.0)
+	var dmul: float = p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * lv_dmg(p, mk) * (D.WEAPONS.cookbook.chaos.mul if page != "" else 1.0)
 	if n > w.count: dmul *= (w.count + D.EXTRA_SHOT_DMG * (n - w.count)) / float(n)   # extra projectiles share the damage
-	var rmul: float = p.bullet_scale * (1.25 if pw(p, "power") else 1.0)
+	var rmul: float = p.bullet_scale * (1.25 if pw(p, "power") else 1.0) * (1.0 + D.MODS.barrel.v if has_mod(p, mk, "barrel") else 1.0)
+	if has_mod(p, mk, "twin"): n += D.MODS.twin.v; fan += 0.2   # after the share above: a full-power shot
 	if holds_mythic(p): dmul *= D.MYTHIC_DMG; rmul *= D.MYTHIC_SIZE
 	var hand: Vector2 = muzzle(p)
 	if w.has("heat"):   # espresso: hotter shots hit harder; full heat jams it
@@ -1574,6 +1580,7 @@ func fire_weapon(p: Player, page := "") -> void:
 			b.dmg = w.dmg * dmul; b.dmg_mul = dmul; b.luck = luck; b.life = w.life * rng.randf_range(0.9, 1.1); b.kind = w.kind; b.key = wk; b.w = w
 			b.col = Color(D.SPRINKLES[p.sprinkle_i % D.SPRINKLES.size()]) if w.kind == "sprinkle" else Color(w.col)   # one colour a shot, in order (user: random ones hardly ever made a rainbow)
 			b.pierce = w.get("pierce", 0) + p.pierce; b.bounce = w.get("bounce", 0) + (1 if p.ch == "mei" else 0); b.rot = a; b.ang = a; b.owner = p
+			if p.mods.has(mk): _mod_shot(p, mk, b)
 			if p.skin != "" and wk == D.CHARS[p.ch].weapon: b.skin = p.skin; b.col = D.skin_col(p, b.col)
 			if w.has("duo"):   # salt, pepper, salt, pepper...
 				p.duo_n += 1
@@ -1962,6 +1969,7 @@ func _emit_end(win: bool) -> void:
 func add_ult(p, v: float) -> void:
 	if p == null or p.ult_t > 0 or p.ult_seq != null or state != "play" or p.ult >= 1: return
 	if int(stats.get("silence", 0)) > 0: return   # Altar of Silence
+	if p is Player and p.wi < p.weapons.size() and has_mod(p, p.weapons[p.wi], "spice"): v *= 1.0 + D.MODS.spice.v
 	p.ult = minf(1.0, p.ult + v * pow(1.25, perk("charge")) / D.CHARS[p.ch].ult_cost)   # v in ult points (see D.ULT_*)
 	if p.ult >= 1:
 		sfx("ready"); float_text(p.pos + Vector2(0, -92), "ULTIMATE READY!", Color(D.CHARS[p.ch].col), 1.4, 20)
@@ -2127,7 +2135,7 @@ func take_pact(p: Player) -> void:
 			stats.wind = true; p.speed *= 1.25; p.dash_cd_max *= 0.5
 		"silence":
 			stats.silence = D.PACT_FLOORS
-			for w in p.weapons: p.wlv[w] = mini(D.WEAPON_MAX_LV, int(p.wlv.get(w, 0)) + 1)
+			for w in p.weapons: queue_mod(p, w)
 		"cursed":
 			al.wave = true
 			for i in D.CURSED_WAVE:
@@ -2176,15 +2184,12 @@ func equip_weapon(p: Player, id: String) -> void:
 	var col: Color = D.RARITY[d.tier].col
 	if p.weapons.has(id):   # a copy: level it up, or cash it in once it's maxed
 		_switch(p, p.weapons.find(id))
-		var lv = int(p.wlv.get(id, 0))
-		if lv >= D.WEAPON_MAX_LV:
+		if not queue_mod(p, id):
 			stats.coins += D.MAXED_TIPS; stats.tips_earned += D.MAXED_TIPS; sfx("coin")
 			float_text(p.pos + Vector2(0, -88), "MAXED!  +%d TIPS" % D.MAXED_TIPS, Color("#ffdf5a"), 1.4, 20)
 			return
-		p.wlv[id] = lv + 1
-		if lv + 1 >= D.WEAPON_MAX_LV: stats.maxed = 1
 		sfx("powerup"); buzz_for(p, 40)
-		float_text(p.pos + Vector2(0, -88), "%s +%d!" % [d.name.to_upper(), lv + 1], Color("#ffdf5a"), 1.6, 22)
+		float_text(p.pos + Vector2(0, -88), "%s UPGRADE!" % d.name.to_upper(), Color("#ffdf5a"), 1.6, 22)
 		add_part({"pos": p.pos, "type": "wave", "size": 120.0, "life": 0.45, "col": Color("#ffdf5a")})
 		for i in 16: add_part({"pos": p.pos + Vector2(0, -24), "vel": Vector2(rng.randf_range(-170, 170), rng.randf_range(-200, 40)), "type": "star", "size": rng.randf_range(3, 7), "life": 0.6, "col": Color("#ffdf5a"), "drag": 3.0})
 		return
@@ -2220,7 +2225,7 @@ func roll_weapon(min_tier: int, bonus = 0.0, avoid = [], mythic = false) -> Stri
 		var held = []
 		for p in players:
 			for w in p.weapons:
-				if D.WEAPONS[w].tier >= min_tier and int(p.wlv.get(w, 0)) < D.WEAPON_MAX_LV and not avoid.has(w): held.append(w)
+				if D.WEAPONS[w].tier >= min_tier and pending_lv(p, w) < D.WEAPON_MAX_LV and not avoid.has(w): held.append(w)
 		if held.size():
 			var pick: String = held[rng.randi_range(0, held.size() - 1)]
 			if D.WEAPONS[pick].tier < 3 or rng.randf() < 0.4: return pick   # epic and legendary copies are rarer still
@@ -2512,9 +2517,10 @@ func _challenge_prize(ch: Dictionary, n: int) -> void:
 		"level":
 			for q in players:
 				var wk: String = q.weapons[q.wi]
-				var lv: int = int(q.wlv.get(wk, 0))
-				if lv >= D.WEAPON_MAX_LV: drop_coins(at, 15 * n)
-				else: q.wlv[wk] = mini(D.WEAPON_MAX_LV, lv + n); float_text(q.pos + Vector2(0, -88), "%s +%d!" % [D.WEAPONS[wk].name.to_upper(), q.wlv[wk]], Color("#ffdf5a"), 1.6, 20)
+				if pending_lv(q, wk) >= D.WEAPON_MAX_LV: drop_coins(at, 15 * n)
+				else:
+					for i in n: queue_mod(q, wk)
+					float_text(q.pos + Vector2(0, -88), "%s UPGRADE!" % D.WEAPONS[wk].name.to_upper(), Color("#ffdf5a"), 1.6, 20)
 			sfx("powerup")
 		"chest": room.chest = {"x": ch.x, "y": ch.y + 74, "open": false, "t": 0.0, "tier": "boss" if n > 1 else "treasure"}
 
@@ -2575,7 +2581,7 @@ func take_perk(id: String) -> void:
 	for p in players:
 		match id:
 			"sharpen":
-				for w in p.weapons: p.wlv[w] = mini(D.WEAPON_MAX_LV, int(p.wlv.get(w, 0)) + 1)
+				for w in p.weapons: queue_mod(p, w)
 			"battery": p.max_energy += 50.0; p.energy = p.max_energy
 			"apron": p.max_hp += 2; p.hp += 2
 			"lunch":
@@ -3899,6 +3905,7 @@ func _bullet_hit(b: Bullet, tg, is_boss: bool) -> void:
 			b.owner.dough += 1
 			if b.owner.dough * w.feed.per <= w.feed.max: float_text(tg.pos + Vector2(0, -tg.r * 2 - 30), "+DOUGH", Color("#f0e0b8"), 0.7, 14)
 		if w.has("juice") and not is_boss and tg.dead and b.owner != null: _juice_kill(b.owner, w.juice.n)
+		if w.has("clip") and not is_boss and tg.dead and b.owner is Player: b.owner.energy = minf(b.owner.max_energy, b.owner.energy + w.clip)   # Battery Clip
 		if w.has("haunt") and not is_boss and tg.dead and b.owner != null:   # Ghost Pepper Spirits: the veggie comes back as a friendly ghost
 			ally(b.owner, tg.pos, "skin_ghost", w.haunt)
 		if w.has("spill") and not is_boss and tg.dead and tg.hp < 0: _spill(tg, -tg.hp, w.spill.n, w.spill.r, b.owner)
@@ -4934,7 +4941,7 @@ func _snapshot() -> Array:
 	var pl = []
 	for p in players:
 		pl.append([p.pid, p.ch, p.pos, p.vel, p.hp, p.max_hp, p.aim, p.facing, p.moving, p.walk_t, p.dash_t, p.iframes, p.recoil, p.muzzle_t, p.dead, p.ko_t, p.revive_t,
-			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir, p.spin, p.heat, p.jam_t, p.marks, p.held_shots, p.ammo, p.reload_t, p.dough, _q(p.wind), p.juice, p.evo, p.evolved, p.fin_spent, p.stars])
+			p.weapons, p.wi, p.dash_cd, p.dash_cd_max, p.act, p.pw, p.shield_hits, p.belt, p.ult, p.ult_t, p.ult_dur, p.ult_kind, p.ult_seq != null, p.buffs, p.beam_t, p.beam_len, p.charge, p.energy, p.max_energy, p.wlv, p.speed, p.warp, p.enter_t, p.enter_dir, p.spin, p.heat, p.jam_t, p.marks, p.held_shots, p.ammo, p.reload_t, p.dough, _q(p.wind), p.juice, p.evo, p.evolved, p.fin_spent, p.stars, p.mods])
 	var en = []
 	for e in enemies: en.append([e.uid, e.type, e.pos, _q(e.r), e.state, _q(e.st), _q(e.flash), e.look, e.elite, _q(e.hit_t), _q(e.pop_t), _q(e.dir), _q(e.aim_a), e.burn_t > 0, e.slow_t > 0, e.stun_t > 0, e.charm_t > 0, _q(e.gum_t), snappedf(e.heat, 1), e.glaze_t > 0, e.frost_t > 0, e.jelly, e.salt, e.spore_t > 0,
 		_q(e.air_t), roundi(e.shred / D.WEAPONS.grater.shred.step) if e.shred_t > 0 else 0, _q(e.timer_t), e.fear_t > 0, e.etrait, e.shield, e.rage])
@@ -5079,6 +5086,7 @@ func apply_snapshot(s: Array) -> void:
 				for k in a[52]:
 					if not Meta.evolved.has(k): Meta.evolved[k] = true; Meta.save()
 			p.evo = a[51]; p.evolved = a[52]; p.fin_spent = a[53]; p.stars = a[54]
+		if a.size() > 55: p.mods = a[55]
 		if p.pid == Lan.my_pid(): me = p
 	var by_id = {}
 	for e in enemies: by_id[e.uid] = e
@@ -5232,3 +5240,95 @@ func guest_step(dt: float) -> void:
 	if banner: banner.t += dt
 	if cine: cine.t += dt
 	if me: _fx_step(dt)
+
+# ================================================================ attachments (D.MODS)
+var mod_queue = []   # [pid, weapon key]: levels waiting for their chef to pick an attachment
+var mod_for = []     # the [pid, weapon key] being picked for now (state "mod")
+var mod_opts = []    # the three on offer
+const NO_SHOTS = ["strike", "beam", "whip", "guard", "katana", "swing", "slam", "rush", "flail", "drone", "turret", "cooker", "decoy", "vac", "brush", "chaos"]
+
+func has_mod(p, wk: String, id: String) -> bool:
+	return p is Player and p.mods.has(wk) and p.mods[wk].has(id)
+
+## A weapon that fires plain shots (the projectile loop in fire_weapon): the "shots" attachments work on it.
+func shoots(wk: String) -> bool:
+	var w: Dictionary = D.WEAPONS[wk]
+	return NO_SHOTS.all(func(k): return not w.has(k))
+
+## Damage and fire-rate multipliers from a weapon's level: its attachments, and the old flat bonus for a level with none.
+func lv_dmg(p, wk: String) -> float:
+	var bare: int = maxi(0, int(p.wlv.get(wk, 0)) - p.mods.get(wk, []).size())
+	return (1.0 + D.LV_DMG * bare) * (1.0 + D.MODS.whetstone.v if has_mod(p, wk, "whetstone") else 1.0)
+
+func lv_rate(p, wk: String) -> float:
+	var bare: int = maxi(0, int(p.wlv.get(wk, 0)) - p.mods.get(wk, []).size())
+	return (1.0 + D.LV_RATE * bare) * (1.0 + D.MODS.gears.v if has_mod(p, wk, "gears") else 1.0)
+
+## The level a weapon will have once the picks waiting for it are made.
+func pending_lv(p, wk: String) -> int:
+	return int(p.wlv.get(wk, 0)) + mod_queue.filter(func(q): return q[0] == p.pid and q[1] == wk).size()
+
+## A level for weapon wk: an attachment to pick next frame. False if it's already at the top.
+func queue_mod(p, wk: String) -> bool:
+	if pending_lv(p, wk) >= D.WEAPON_MAX_LV: return false
+	mod_queue.append([p.pid, wk])
+	return true
+
+func _mod_player(pid: int):
+	for x in players:
+		if x.pid == pid: return x
+	return null
+
+## Three attachments that fit the weapon and aren't on it yet.
+func roll_mods(p, wk: String) -> Array:
+	var on: Array = p.mods.get(wk, [])
+	var pool = D.MODS.keys().filter(func(id): return not on.has(id) and (shoots(wk) or not D.MODS[id].get("shots", false)) and (id != "eco" or D.shot_cost(wk) > 0))
+	var out = []
+	while out.size() < 3 and pool.size() > 0: out.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	return out
+
+func _offer_mod() -> void:
+	var q: Array = mod_queue.pop_front()
+	var p = _mod_player(q[0])
+	if p == null or not p.weapons.has(q[1]) or int(p.wlv.get(q[1], 0)) >= D.WEAPON_MAX_LV: return   # dropped before its turn
+	mod_opts = roll_mods(p, q[1])
+	if mod_opts.is_empty():
+		p.wlv[q[1]] = int(p.wlv.get(q[1], 0)) + 1; return   # nothing left that fits: a plain level, as before
+	mod_for = q; state = "mod"
+	for x in players: x.inp.fire = false
+	mods_offered.emit(q[0], q[1], mod_opts)
+
+func choose_mod(id: String) -> void:
+	if state != "mod" or not mod_opts.has(id): return
+	state = "play"
+	var p = _mod_player(mod_for[0])
+	if p == null: return
+	var wk: String = mod_for[1]
+	if not p.mods.has(wk): p.mods[wk] = []
+	p.mods[wk].append(id); p.wlv[wk] = int(p.wlv.get(wk, 0)) + 1
+	if p.wlv[wk] >= D.WEAPON_MAX_LV: stats.maxed = 1
+	var col = Color(D.MODS[id].col)
+	sfx("powerup"); buzz_for(p, 40)
+	float_text(p.pos + Vector2(0, -88), D.MODS[id].name.to_upper() + "!", col, 1.6, 22)
+	add_part({"pos": p.pos, "type": "wave", "size": 120.0, "life": 0.45, "col": col})
+
+## Test helper: every waiting pick made, the first option each time.
+func auto_mods() -> void:
+	while mod_queue.size() or state == "mod":
+		if state != "mod": _offer_mod()
+		if state == "mod": choose_mod(mod_opts[0])
+
+## A shot from a weapon with attachments: what they add to it.
+func _mod_shot(p, wk: String, b) -> void:
+	var add = {}
+	for id in p.mods[wk]:
+		var v = D.MODS[id].v
+		match id:
+			"skewer": b.pierce += v
+			"rubber": b.bounce += v
+			"barrel": b.life *= 1.0 + v
+			"hot": add.burn = {"t": 2.5, "dps": v}
+			"frost": add.slow = v
+			"lucky": add.crit = b.w.get("crit", 0.0) + v
+			"clip": add.clip = v
+	if not add.is_empty(): b.w = b.w.merged(add, true)

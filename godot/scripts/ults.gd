@@ -294,7 +294,7 @@ static func _shaker_tick(g, tt: Dictionary) -> void:
 		return
 	tt.cd = 1.0 / w.turret.rate; tt.recoil = 1.0
 	var o = tt.owner
-	var dm: float = o.dmg_mul * (1.0 + D.LV_DMG * int(o.wlv.get("salt", 0)))
+	var dm: float = o.dmg_mul * g.lv_dmg(o, "salt")
 	var a0 = (tg - muzzle).angle()
 	for i in w.count:
 		var a = a0 + w.fan * (float(i) / (w.count - 1) - 0.5) + g.rng.randf_range(-w.spread, w.spread)
@@ -311,7 +311,7 @@ static func _cooker_tick(g, tt: Dictionary, dt: float) -> void:
 	if tt.cd > 0: return
 	tt.cd = w.cooker.tick
 	var o = tt.owner
-	var dm: float = o.dmg_mul * (1.0 + D.LV_DMG * int(o.wlv.get("cooker", 0)))
+	var dm: float = o.dmg_mul * g.lv_dmg(o, "cooker")
 	for e in g.enemies.duplicate():
 		if not e.dead and e.state != "spawn" and e.pos.distance_to(tt.pos) < w.cooker.r: g.damage_enemy(e, w.dmg * dm, Vector2.ZERO, false, o, true)
 
@@ -382,7 +382,7 @@ static func update_turrets(g, dt: float) -> void:
 		if drone:
 			var w: Dictionary = D.WEAPONS.drone
 			tt.cd = 1.0 / w.drone.rate
-			b.vel = Vector2.from_angle(a) * w.speed; b.r = w.r; b.dmg = w.dmg * o.dmg_mul * (1.0 + D.LV_DMG * int(o.wlv.get("drone", 0))); b.life = w.life; b.kind = w.kind; b.key = "drone"; b.col = Color(w.col); b.w = w
+			b.vel = Vector2.from_angle(a) * w.speed; b.r = w.r; b.dmg = w.dmg * o.dmg_mul * g.lv_dmg(o, "drone"); b.life = w.life; b.kind = w.kind; b.key = "drone"; b.col = Color(w.col); b.w = w
 		else:
 			tt.cd = 0.22
 			b.vel = Vector2.from_angle(a) * 520; b.r = 7.0; b.dmg = 1.6 * o.dmg_mul

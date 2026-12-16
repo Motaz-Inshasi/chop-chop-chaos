@@ -42,6 +42,7 @@ func _ready() -> void:
 	game.recipes_offered.connect(_on_recipes)
 	game.stove_opened.connect(_on_stove)
 	game.perks_offered.connect(_on_perks)
+	game.mods_offered.connect(_on_mods)
 	game.station_opened.connect(_on_station)
 	game.lobby_left.connect(_on_lobby_left)
 	game.chef_met.connect(_on_chef_met)
@@ -309,7 +310,7 @@ func leave_to_title() -> void:
 
 func toggle_pause() -> void:
 	if in_lobby and paused and menu.screen != "pause": back_to_lobby(); return   # Esc closes a station's screen
-	if not playing or game.state == "recipe" or game.state == "perk" or game.state == "cook" or game.state == "info" or game.state == "adoffer" or waiting or rejoin_t > 0: return
+	if not playing or game.state == "recipe" or game.state == "perk" or game.state == "mod" or game.state == "cook" or game.state == "info" or game.state == "adoffer" or waiting or rejoin_t > 0: return
 	if coop == "guest": Lan.send(["pause", not paused]); return
 	_set_paused(not paused)
 
@@ -395,6 +396,17 @@ func _end_trial(id: String) -> void:
 func _on_perks(ids: Array) -> void:
 	menu.show_perks(ids, coop != "guest")
 	if coop == "host": Lan.send(["perks", ids])
+
+## A weapon levelled up: its chef picks an attachment (in co-op the other one waits; the guest's pick goes to the host).
+func _on_mods(pid: int, wk: String, ids: Array) -> void:
+	menu.show_mods(wk, ids, pid == game.me.pid)
+	if coop == "host": Lan.send(["mods", pid, wk, ids])
+
+func pick_mod(id: String) -> void:
+	menu.hide_all()
+	if coop == "guest": Lan.send(["mod_pick", id]); return
+	game.choose_mod(id)
+	if coop == "host": Lan.send(["mod_done"])
 
 func pick_perk(id: String) -> void:
 	if coop == "guest": return
@@ -542,6 +554,11 @@ func _on_packet(m: Array) -> void:
 		"s": if coop == "guest": game.apply_snapshot(m[1])
 		"in": if coop == "host": game.host_input(1, m)
 		"a": if coop == "host": game.host_action(1, m[1])
+		"mods": if coop == "guest": menu.show_mods(m[2], m[3], int(m[1]) == Lan.my_pid())
+		"mod_done": if coop == "guest" and menu.screen == "mods": menu.hide_all()
+		"mod_pick":
+			if coop == "host" and game.state == "mod" and game.mod_for[0] != game.me.pid:
+				menu.hide_all(); game.choose_mod(m[1]); Lan.send(["mod_done"])
 		"pause":
 			if coop == "host": _set_paused(m[1])
 			else:
@@ -1091,7 +1108,7 @@ func _test_hook(args: Array) -> void:
 			if r.has("holster") or r.has("vip"): bad.append("a capped perk came back: %s" % [r]); break
 		var w0: String = p.weapons[0]
 		var l0 = int(p.wlv.get(w0, 0))
-		g.take_perk("sharpen")
+		g.take_perk("sharpen"); g.auto_mods()
 		if int(p.wlv.get(w0, 0)) != mini(D.WEAPON_MAX_LV, l0 + 1): bad.append("sharpen")
 		p.ult = 0.0; p.ult_t = 0.0; g.add_ult(p, 10.0)
 		var u1: float = p.ult
@@ -2223,7 +2240,7 @@ func _test_hook(args: Array) -> void:
 					ok = g.stats.horde == D.PACT_FLOORS and g.room.pickups.filter(func(q): return q.type == "coin").size() == 6
 				"wind": ok = g.stats.wind and absf(p.speed - sp0 * 1.25) < 0.01 and absf(p.dash_cd_max - 0.4) < 0.001
 				"silence":
-					g.add_ult(p, 500.0)
+					g.auto_mods(); g.add_ult(p, 500.0)
 					ok = g.stats.silence == D.PACT_FLOORS and int(p.wlv.get("ketchup", 0)) == 1 and p.ult == 0.0
 				"cursed":
 					var wave: int = g.enemies.size()
@@ -2252,6 +2269,66 @@ func _test_hook(args: Array) -> void:
 		g.room.altar = null
 		print("ALTAR bad=", bad, " altar floors=", altars)
 		get_tree().quit()
+	if "--modtest" in args:   # attachments: a copy offers three that fit, picking fits one, each does its job, 3 at most, sync and save
+		var out: String = args[args.find("--modtest") + 1]
+		var bad = []
+		_start_run()
+		await _wait(0.5)
+		var g = game
+		var p = g.me
+		var wk: String = D.WEAPONS.keys().filter(func(k): return D.WEAPONS[k].tier == 1 and g.shoots(k) and D.shot_cost(k) > 0 and D.WEAPONS[k].kind != "sprinkle" and not D.WEAPONS[k].has("lob") and not D.WEAPONS[k].has("charge") and D.WEAPONS[k].keys().size() < 20)[0]
+		p.weapons = [wk, "katana"]; p.wi = 0; p.wlv = {}; p.mods = {}; p.energy = 9999.0; p.max_energy = 9999.0
+		g.equip_weapon(p, wk); g.equip_weapon(p, wk)
+		if g.mod_queue.size() != 2: bad.append("two copies queued %d" % g.mod_queue.size())
+		await _wait(0.4)
+		if g.state != "mod" or menu.screen != "mods" or g.mod_opts.size() != 3: bad.append("no choice: state %s screen %s opts %s" % [g.state, menu.screen, g.mod_opts])
+		await _wait(1.0)   # the cards turn over
+		_grab().save_png(out + "/mod_pick.png")
+		var pick: String = g.mod_opts[0]
+		pick_mod(pick)
+		if g.state != "play" or p.mods.get(wk, []) != [pick] or int(p.wlv.get(wk, 0)) != 1: bad.append("picked: %s lv %d" % [p.mods.get(wk, []), int(p.wlv.get(wk, 0))])
+		await _wait(0.4)
+		if g.state != "mod" or g.mod_opts.has(pick): bad.append("the second pick: %s %s" % [g.state, g.mod_opts])
+		pick_mod(g.mod_opts[0])
+		await _wait(0.2)
+		if g.queue_mod(p, wk) == false: bad.append("a third level refused")
+		g.auto_mods()
+		if g.queue_mod(p, wk) or p.mods[wk].size() != 3: bad.append("past the top: %s" % [p.mods[wk]])
+		for i in 200:
+			for m in g.roll_mods(p, "katana"):
+				if D.MODS[m].get("shots", false): bad.append("katana offered %s" % m); break
+		# each one's effect, on a fresh weapon
+		var shot = func(mods: Array) -> Array:
+			p.mods = {wk: mods}; p.wlv = {wk: mods.size()}; p.wi = 0; g.pbul.clear(); p.fire_cd = 0.0; p.heat = 0.0
+			g.fire_weapon(p)
+			return g.pbul.duplicate()
+		var b0: Array = shot.call([])
+		var base = b0[0]
+		var e0 = p.energy; shot.call([]); var c0 = e0 - p.energy
+		if absf(shot.call(["whetstone"])[0].dmg - base.dmg * 1.35) > 0.01: bad.append("whetstone")
+		shot.call(["gears"])
+		if absf(p.fire_cd * (1.0 + D.MODS.gears.v) - 1.0 / (D.WEAPONS[wk].rate * p.rate_mul)) > 0.002: bad.append("gears: cd %.3f" % p.fire_cd)
+		e0 = p.energy; shot.call(["eco"])
+		if absf((e0 - p.energy) - c0 * 0.6) > 0.01: bad.append("eco: %.2f vs %.2f" % [e0 - p.energy, c0])
+		if shot.call(["twin"]).size() != b0.size() + 1: bad.append("twin")
+		if not shot.call(["hot"])[0].w.has("burn"): bad.append("hot")
+		if shot.call(["frost"])[0].w.get("slow", 0.0) < 1.0: bad.append("frost")
+		if shot.call(["skewer"])[0].pierce != base.pierce + 1: bad.append("skewer")
+		if shot.call(["rubber"])[0].bounce != base.bounce + 2: bad.append("rubber")
+		if shot.call(["lucky"])[0].w.get("crit", 0.0) < 0.2: bad.append("lucky")
+		var bb = shot.call(["barrel"])[0]
+		if bb.r <= base.r * 1.2: bad.append("barrel")
+		if not shot.call(["clip"])[0].w.has("clip"): bad.append("clip")
+		p.mods = {wk: ["spice"]}; p.wi = 0; p.ult = 0.0; p.ult_t = 0.0; g.add_ult(p, 1.0); var u1 = p.ult
+		p.mods = {}; p.ult = 0.0; g.add_ult(p, 1.0)
+		if absf(u1 - p.ult * 1.3) > 0.0001: bad.append("spice: %.4f vs %.4f" % [u1, p.ult])
+		p.mods = {}; p.wlv = {wk: 2}
+		if absf(g.lv_dmg(p, wk) - (1.0 + 2 * D.LV_DMG)) > 0.001: bad.append("an old save's levels lost their damage")
+		p.mods = {wk: ["whetstone", "eco"]}; p.wlv = {wk: 2}
+		var snap: Array = g._snapshot()
+		if not "mods" in g.RUN_FIELDS or str(snap).find("whetstone") < 0: bad.append("attachments not synced or saved")
+		print("MOD bad=", bad)
+		get_tree().quit()
 	if "--upgradetest" in args:   # copies level a weapon to +3 with stronger shots, a maxed copy pays tips, drops offer copies, saves keep levels
 		var out: String = args[args.find("--upgradetest") + 1]
 		var bad = []
@@ -2261,15 +2338,16 @@ func _test_hook(args: Array) -> void:
 		var p = g.me
 		p.energy = 9999.0
 		for i in 4: g.equip_weapon(p, "honey")
-		if int(p.wlv.get("honey", 0)) != 3: bad.append("honey is +%d after 3 copies" % p.wlv.get("honey", 0))
+		g.auto_mods()
+		if int(p.wlv.get("honey", 0)) != 3 or p.mods.get("honey", []).size() != 3: bad.append("honey is +%d after 3 copies" % p.wlv.get("honey", 0))
 		var c0 = g.stats.coins
 		g.equip_weapon(p, "honey")
 		if int(p.wlv.honey) != 3 or g.stats.coins != c0 + D.MAXED_TIPS: bad.append("maxed copy: +%d, tips +%d" % [p.wlv.honey, g.stats.coins - c0])
 		p.wi = p.weapons.find("honey"); g.pbul.clear(); p.fire_cd = 0.0
 		g.fire_weapon(p)
-		var want = D.WEAPONS.honey.dmg * p.dmg_mul * (1.0 + D.LV_DMG * 3)
+		var want = D.WEAPONS.honey.dmg * p.dmg_mul * g.lv_dmg(p, "honey")
 		if g.pbul.is_empty() or absf(g.pbul[0].dmg - want) > 0.01: bad.append("+3 shot dmg %s, want %s" % [g.pbul[0].dmg if g.pbul.size() else -1, want])
-		if absf(p.fire_cd - 1.0 / (D.WEAPONS.honey.rate * p.rate_mul * (1.0 + D.LV_RATE * 3))) > 0.001: bad.append("+3 fire rate not faster")
+		if absf(p.fire_cd - 1.0 / (D.WEAPONS.honey.rate * p.rate_mul * g.lv_rate(p, "honey"))) > 0.001: bad.append("+3 fire rate off")
 		var copies = 0
 		var maxed = 0
 		for i in 400:
@@ -2284,7 +2362,7 @@ func _test_hook(args: Array) -> void:
 		_grab().save_png(out + "/upgrade.png")
 		g.save_run()
 		var sv = Meta.load_run()
-		if sv.is_empty() or int(sv.wlv.get("honey", 0)) != 3: bad.append("level not saved")
+		if sv.is_empty() or int(sv.wlv.get("honey", 0)) != 3 or sv.mods.get("honey", []).size() != 3: bad.append("level or attachments not saved")
 		print("UPGRADE bad=", bad)
 		get_tree().quit()
 	if "--secrettest" in args:   # find a floor with a cracked wall, shoot it open, step into the treasure room
@@ -3310,6 +3388,7 @@ func _test_hook(args: Array) -> void:
 		var p = g.me
 		if p.ch != "rosa" or p.weapons != ["salt", "katana", "pizza"]: bad.append("kit: %s %s" % [p.ch, p.weapons])
 		if p.skin != want or p.outfit != "gold" or Meta.skins_owned != skins0: bad.append("look: skin %s outfit %s, owned %s" % [p.skin, p.outfit, Meta.skins_owned])
+		g.auto_mods()
 		if g.perk("knives") != 1 or int(p.wlv.get("katana", 0)) != 1: bad.append("perks: knives %d, katana level %d" % [g.perk("knives"), int(p.wlv.get("katana", 0))])
 		p.energy = 0.0
 		var kinds = []
@@ -6502,6 +6581,11 @@ func _playtest(out: String) -> void:
 			var pk: String = g.perk_opts.pick_random()
 			perks.append(pk); lines.append("  PERK %s from %s" % [pk, g.perk_opts])
 			pick_perk(pk); continue
+		if g.state == "mod":
+			await _wait(0.5)
+			var mo: String = g.mod_opts.pick_random()
+			lines.append("  ATTACH %s on %s from %s" % [mo, g.mod_for[1], g.mod_opts])
+			pick_mod(mo); continue
 		if g.state == "recipe":
 			await _wait(0.5)
 			if recipes.is_empty(): snap.call("recipe_screen")

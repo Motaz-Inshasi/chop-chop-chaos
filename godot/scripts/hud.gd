@@ -741,7 +741,9 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		if d.has("curse"): body.append("CURSE: " + d.curse)
 		if me.weapons.has(wid):
 			var lv = int(me.wlv.get(wid, 0))
-			body.append("MAXED: trade it for %d tips" % D.MAXED_TIPS if lv >= D.WEAPON_MAX_LV else "UPGRADE +%d: +25%% DMG, +10%% RATE" % (lv + 1))
+			var on: Array = me.mods.get(wid, [])
+			if on.size(): body.append("FITTED: " + ", ".join(on.map(func(m): return D.MODS[m].name)))
+			body.append("MAXED: trade it for %d tips" % D.MAXED_TIPS if lv >= D.WEAPON_MAX_LV else "ANOTHER ONE: PICK AN ATTACHMENT (%d/%d)" % [lv + 1, D.WEAPON_MAX_LV])
 	else:
 		var inf = D.item_info(a.id)
 		title = inf.name; tcol = Color(inf.col); tag = "INSTANT" if a.id == "heart" else "BELT ITEM"
