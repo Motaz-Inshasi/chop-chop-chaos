@@ -156,7 +156,7 @@ static func _px_frames(kind: String) -> Dictionary:
 	for fr in ["idle", "move", "block"]:
 		var path = "res://assets/pixel/pets/%s_%s.png" % [kind, fr]
 		if not ResourceLoader.exists(path): continue
-		var img = (load(path) as Texture2D).get_image()
+		var img = (load(path) as Image).duplicate()
 		img.convert(Image.FORMAT_RGBA8)
 		a[fr] = Veggies._px_set(img)
 		var st = img.duplicate()

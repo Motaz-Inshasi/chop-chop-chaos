@@ -38,7 +38,7 @@ static func _px_tex(name: String) -> Dictionary:
 	var d = {}
 	var path = "res://assets/pixel/bosses/%s.png" % name
 	if ResourceLoader.exists(path):
-		var img = (load(path) as Texture2D).get_image()
+		var img = (load(path) as Image).duplicate()
 		img.convert(Image.FORMAT_RGBA8)
 		d = Veggies._px_set(img)
 	_px[name] = d

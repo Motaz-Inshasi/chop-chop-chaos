@@ -58,7 +58,7 @@ static func _px_frames(type: String) -> Dictionary:
 	for fr in ["idle", "idle2", "act"]:
 		var path = "res://assets/pixel/veggies/%s_%s.png" % [type, fr]
 		if not ResourceLoader.exists(path): continue
-		var img = (load(path) as Texture2D).get_image()
+		var img = (load(path) as Image).duplicate()   # imported as an Image: no texture read back from the GPU (a phone crashed doing that mid-draw)
 		img.convert(Image.FORMAT_RGBA8)
 		var w = img.get_width()
 		var h = img.get_height()

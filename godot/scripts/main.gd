@@ -2076,6 +2076,13 @@ func _test_hook(args: Array) -> void:
 		menu._guide_show("mimic")
 		await _wait(0.5)
 		_grab().save_png(out + "/guide_mimic.png")
+		for k in D.GUIDE: Meta.guide[k] = 1   # a save with every page filled (a phone crashed opening it)
+		menu.show_guide()
+		await _wait(0.6)
+		_grab().save_png(out + "/guide_all.png")
+		for k in D.GUIDE:
+			menu._guide_show(k)
+			await _wait(0.05)
 		menu.show_codex()
 		await _wait(0.5)
 		_grab().save_png(out + "/codex.png")
