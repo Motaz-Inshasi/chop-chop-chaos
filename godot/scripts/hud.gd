@@ -208,6 +208,9 @@ func _draw() -> void:
 	var wfx = D.effects(D.WEAPONS[wk])
 	for i in mini(wfx.size(), 3): Px.fx_icon(self, wfx[i], Vector2(wx + 1 + i * 15, wy + 31), 1.6)   # its effects along the slot's foot
 	var sx = wx + 52
+	var on: Array = me.mods.get(wk, [])
+	for i in on.size(): _mod_icon(Vector2(wx + 59, wy + 8 + i * 15), on[i])   # its attachments, stacked beside it
+	if on.size(): sx += 20
 	for i in me.weapons.size():
 		if i == me.wi: continue
 		var r = Rect2(sx, wy + 5, 36, 36)
@@ -883,6 +886,15 @@ func _combo(s: Vector2) -> void:
 	if k > 0.02: _shape(Rect2(at.x - 96 + 1, at.y + 39, 94 * k, 6), Color(col, 0.95), Color(col, 0.0), 0, 3)
 
 ## A gold "+N" coin on an upgraded weapon's slot.
+## A fitted attachment (D.MODS): its icon in a small box edged in its colour, centred on c.
+func _mod_icon(c: Vector2, id: String) -> void:
+	var d: Dictionary = D.MODS[id]
+	_shape(Rect2(c - Vector2(7, 7), Vector2(14, 14)), Color(0.11, 0.08, 0.13, 0.85), Color(d.col), 1.5, 3)
+	var a = Art.info.get(d.icon)
+	if a == null: return
+	var k = 11.0 / maxf(a.w, a.h)
+	Art.draw(self, d.icon, c + (Vector2(a.ox, a.oy) - Vector2(a.w, a.h) / 2.0) * k, 0, false, 0, Vector2(k, k))
+
 func _lv_badge(c: Vector2, lv: int) -> void:
 	if lv <= 0: return
 	Px.circle(self, c, 9, INK); Px.circle(self, c, 7.5, Color("#ffdf5a"))

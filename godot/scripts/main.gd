@@ -2301,6 +2301,8 @@ func _test_hook(args: Array) -> void:
 		if g.queue_mod(p, wk) == false: bad.append("a third level refused")
 		g.auto_mods()
 		if g.queue_mod(p, wk) or p.mods[wk].size() != 3: bad.append("past the top: %s" % [p.mods[wk]])
+		await _wait(0.3)
+		_grab().save_png(out + "/hud_mods.png")   # the three beside the weapon in the HUD
 		for i in 200:
 			for m in g.roll_mods(p, "katana"):
 				if D.MODS[m].get("shots", false): bad.append("katana offered %s" % m); break
