@@ -202,10 +202,10 @@ func show_title(msg = "") -> void:
 	if Ads.can_show() and Meta.ad_gift_day != Meta.today():   # once a day, the player's choice, beside PLAY (the column is full)
 		var gift = button("Free gift: watch an ad\n100 ★, or 1 in 10 a Design Card", MUSTARD, 14, INK); pr.add_child(gift); gift.pressed.connect(_ad_gift)
 	if cont: v.add_child(label("Continue: %s  ·  floor %s%s" % [D.CHARS[saved.ch].name, D.floor_name(saved.fi * D.FLOORS_PER_KITCHEN + saved.floor_n + 1), "  ·  daily" if saved.daily else ("  ·  spice %d" % saved.stats.spice if int(saved.stats.get("spice", 0)) > 0 else "")], 14, MINT, 4))
-	var r = _row(8)
+	var r = _row(4)
 	for t in [["Daily!" if not Meta.daily_played_today() else "Daily", "cloche", MUSTARD, show_daily], ["Co-op", "station_chefs", MINT, show_coop],
 			["Kitchen", "station_kitchen", MUSTARD, show_kitchen], ["Codex", "station_codex", MINT, show_codex], ["Pets", "station_pets", MUSTARD, show_pets],
-			["Trophies", "station_trophies", MINT, show_trophies], ["Store", "perk_second", TOMATO, show_store], ["Settings", "perk_combo", CREAM, show_settings]]:
+			["Trophies", "station_trophies", MINT, show_trophies], ["Pass", "chest_boss", Color("#ffb52e"), show_pass], ["Store", "perk_second", TOMATO, show_store], ["Settings", "perk_combo", CREAM, show_settings]]:
 		var tile = _tile(t[0], t[1], t[2]); r.add_child(tile); tile.pressed.connect(t[3])
 	var best = "★ %d stars  ·  best floor %s  ·  wins %d" % [Meta.stars, D.floor_name(int(Meta.best.floor)), Meta.best.wins]
 	if Meta.best.wins > 0 and Meta.best.fastest > 0: best += "  ·  fastest %d:%02d" % [int(Meta.best.fastest) / 60, int(Meta.best.fastest) % 60]
@@ -215,10 +215,10 @@ func show_title(msg = "") -> void:
 
 ## A square button with a picture over its name (the title's row of places to go).
 func _tile(txt: String, icon: String, col: Color) -> Button:
-	var b = button("", col, 20, INK); b.custom_minimum_size = Vector2(108, 92)
+	var b = button("", col, 20, INK); b.custom_minimum_size = Vector2(100, 88)
 	var c = VBoxContainer.new(); c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_theme_constant_override("separation", 0); b.add_child(c)
-	c.add_child(_perk_pic(icon, Vector2(96, 50)))
+	c.add_child(_perk_pic(icon, Vector2(84, 46)))
 	var l = label(txt, 20, INK, 0); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.autowrap_mode = TextServer.AUTOWRAP_OFF; c.add_child(l)
 	return b
 
@@ -953,7 +953,7 @@ func show_store() -> void:
 	for id in D.STORE:
 		var it: Dictionary = D.STORE[id]
 		if it.get("offer", false) and Meta.starter_left() <= 0: continue
-		var wide: bool = it.get("offer", false) or it.give.has("card_days")
+		var wide: bool = it.get("offer", false) or it.give.has("card_days") or it.give.has("pass")
 		(ban if wide else packs if it.give.has("stars") else more).add_child(_store_card(id, wide, first))
 	for sec in [["STARS", packs], ["SPECIALS", more]]:
 		var h = label(sec[0], 15, Color(CREAM, 0.55), 4); h.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; list.add_child(h)
@@ -965,14 +965,14 @@ func show_store() -> void:
 	(first[0] if first.size() else back).grab_focus()
 
 ## Each Store item's colour: its card's glow and border.
-const STORE_COL = {"starter_pack": "#ff6a3d", "monthly_card": "#ffd23d", "stars_s": "#ffd23d", "stars_m": "#ffb43d", "stars_l": "#ff9a3d", "skin_ticket": "#c06bff", "design_card": "#4fc3ff", "phoenix_heart": "#ff5a4a"}
+const STORE_COL = {"starter_pack": "#ff6a3d", "monthly_card": "#ffd23d", "stars_s": "#ffd23d", "stars_m": "#ffb43d", "stars_l": "#ff9a3d", "skin_ticket": "#c06bff", "design_card": "#4fc3ff", "phoenix_heart": "#ff5a4a", "chef_pass": "#ffb52e"}
 
 ## One Store item: wide (picture beside the words) or tall (picture over them), its tag or the first buy's x2, the price.
 func _store_card(id: String, wide: bool, first: Array) -> Control:
 	var it: Dictionary = D.STORE[id]
 	var offer: bool = it.get("offer", false)
 	var col = Color(STORE_COL.get(id, "#ffd23d"))
-	var done: bool = it.get("once", false) and (Meta.bought.get(id, false) or (id == "phoenix_heart" and Meta.phoenix_heart))
+	var done: bool = (it.get("once", false) and (Meta.bought.get(id, false) or (id == "phoenix_heart" and Meta.phoenix_heart))) or (id == "chef_pass" and Meta.pass_gold())
 	var x2: bool = it.give.has("stars") and not it.get("once", false) and not offer and not Meta.doubled.get(id, false)   # Billing.grant doubles a pack's first buy
 	var card = PanelContainer.new(); card.size_flags_horizontal = Control.SIZE_EXPAND_FILL; card.tooltip_text = it.desc
 	var sb = Art.box(); sb.bg_color = Color(0.25, 0.1, 0.06, 0.95) if offer else Color("#2a1f30", 0.97); sb.set_corner_radius_all(8); sb.set_border_width_all(3)
@@ -988,7 +988,8 @@ func _store_card(id: String, wide: bool, first: Array) -> Control:
 	elif it.has("tag"): chip = _chip(it.tag, Color("#d8402f") if offer else Color("#2f9e5a"), 13)
 	var short: String = it.short
 	if x2: short = "%s ★ the first time" % _thousands(int(it.give.stars) * 2)
-	var art = _perk_pic(it.icon, Vector2(100, 80))
+	var sk = D.pass_skin(Meta.pass_season())
+	var art = _legend_pic(D.SKINS[sk].chef, sk, Vector2(100, 80), 0.75) if id == "chef_pass" else _perk_pic(it.icon, Vector2(100, 80))
 	if it.icon == "cloche": art.modulate = GOLD_TINT
 	var pic = _glow(art, Vector2(130, 100) if wide else Vector2(170, 112), col)
 	var n = label(it.name, 22 if wide else 19, MUSTARD if wide else CREAM, 5); n.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -1001,6 +1002,7 @@ func _store_card(id: String, wide: bool, first: Array) -> Control:
 		if chip: nr.add_child(chip)
 		var sl = label(short, 16, CREAM, 3); sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; sl.custom_minimum_size.x = 480; c.add_child(sl)
 		var when = ("ONE TIME ONLY  ·  ENDS IN " + _hours(Meta.starter_left())) if offer else ("%d days left" % Meta.card_days_left() if Meta.card_on() else "")
+		if id == "chef_pass": when = "SEASON ENDS IN %d DAYS  ·  TIER %d/%d" % [Meta.pass_days_left(), Meta.pass_tier(), D.PASS_TIERS]
 		if when != "":
 			var wl = label(when, 12, Color("#ff8a6a") if offer else MINT, 3); wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; c.add_child(wl)
 		h.add_child(b)
@@ -1012,6 +1014,91 @@ func _store_card(id: String, wide: bool, first: Array) -> Control:
 	c.add_child(label(short, 14, MUSTARD, 3))
 	c.add_child(b)
 	return card
+
+## The Chef's Pass: the season's skin on the left, the 30 tiers (free gift over gold gift) to scroll, the XP to the
+## next tier, and the gold track to buy.
+func show_pass() -> void:
+	_clear(); screen = "pass"; _scrim()
+	if not Billing.changed.is_connected(_store_changed): Billing.changed.connect(_store_changed)
+	var tier = Meta.pass_tier(); var gold = Meta.pass_gold()
+	var v = _column(8)
+	var top = _row(12)
+	var t = label("Chef's Pass", 32, MUSTARD, 8); t.autowrap_mode = TextServer.AUTOWRAP_OFF; top.add_child(t)
+	top.add_child(_chip("ENDS IN %d DAYS" % Meta.pass_days_left(), Color("#3a2c42"), 16))
+	if gold: top.add_child(_chip("GOLD", Color("#c98a12"), 16))
+	var mid = _row(16)
+	var sk = D.pass_skin(Meta.pass_season())
+	var left = VBoxContainer.new(); left.add_theme_constant_override("separation", 2); mid.add_child(left)
+	left.add_child(_legend_pic(D.SKINS[sk].chef, sk, Vector2(150, 170), 1.2))
+	left.add_child(label(D.SKINS[sk].name, 16, Color(D.RARITY[4].col), 4))
+	left.add_child(label("GOLD TIER %d" % D.PASS_TIERS, 13, Color(CREAM, 0.7), 3))
+	var right = VBoxContainer.new(); right.add_theme_constant_override("separation", 6); mid.add_child(right)
+	var xp = int(Meta.chef_pass.xp) % D.PASS_XP
+	right.add_child(label("TIER %d / %d" % [tier, D.PASS_TIERS] + ("" if tier >= D.PASS_TIERS else "   ·   %d / %d XP" % [xp, D.PASS_XP]), 18, CREAM, 5))
+	var bar = Control.new(); bar.custom_minimum_size = Vector2(680, 12); right.add_child(bar)
+	var fill = 1.0 if tier >= D.PASS_TIERS else float(xp) / D.PASS_XP
+	bar.draw.connect(func():
+		bar.draw_rect(Rect2(Vector2.ZERO, bar.size), Color("#2a1f30"))
+		bar.draw_rect(Rect2(Vector2.ZERO, Vector2(bar.size.x * fill, bar.size.y)), Color(D.RARITY[4].col))
+		bar.draw_rect(Rect2(Vector2.ZERO, bar.size), INK, false, 2.0))
+	var sc = ScrollContainer.new(); sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.custom_minimum_size = Vector2(680, 0); right.add_child(sc)
+	var strip = HBoxContainer.new(); strip.add_theme_constant_override("separation", 6); sc.add_child(strip)
+	for i in D.PASS_TIERS:
+		var col = VBoxContainer.new(); col.add_theme_constant_override("separation", 4); strip.add_child(col)
+		col.add_child(label(str(i + 1), 14, MUSTARD if i + 1 == tier + 1 else (MINT if i < tier else Color(CREAM, 0.5)), 4))
+		col.add_child(_pass_cell(false, i + 1, i < tier, true))
+		col.add_child(_pass_cell(true, i + 1, i < tier and gold, gold))
+	sc.set_deferred("scroll_horizontal", maxi(0, tier - 3) * 90)   # the tiers just reached in sight
+	var r = _row(14)
+	var back = button("Back", MINT, 20, INK)
+	if not gold:
+		var buy = button("Unlock Gold  ·  " + Billing.prices.get("chef_pass", D.STORE.chef_pass.price), TOMATO, 24); r.add_child(buy)
+		buy.pressed.connect(Billing.buy.bind("chef_pass"))
+		buy.grab_focus()
+	r.add_child(back); back.pressed.connect(_store_back)
+	if gold: back.grab_focus()
+	if Billing.note != "": v.add_child(label(Billing.note, 14, MUSTARD, 4))
+
+## One gift on the Pass: its picture and what it is, lit once it's yours (got), faded while the gold track is shut.
+func _pass_cell(gold: bool, t: int, got: bool, open: bool) -> Control:
+	var g = D.pass_gift(gold, t)
+	var col = Color(D.RARITY[4].col) if gold else MINT
+	var card = PanelContainer.new(); card.custom_minimum_size = Vector2(84, 80)
+	var sb = Art.box(); sb.set_corner_radius_all(8); sb.set_border_width_all(3)
+	sb.bg_color = col.darkened(0.7) if got else Color("#2a1f30"); sb.border_color = col if got else Color(col, 0.3)
+	card.add_theme_stylebox_override("panel", sb)
+	var c = VBoxContainer.new(); c.alignment = BoxContainer.ALIGNMENT_CENTER; c.add_theme_constant_override("separation", 0); card.add_child(c)
+	var ps = Vector2(44, 34)
+	var sk = D.pass_skin(Meta.pass_season())
+	var pic: Control
+	if g.has("skin"): pic = _legend_pic(D.SKINS[sk].chef, sk, Vector2(52, 44), 0.45)
+	elif g.has("pull"): pic = _cloche_pic(ps)
+	elif g.has("snack"): pic = _pic("dish_stew", ps)
+	elif g.has("card"): pic = _perk_pic("station_bench", ps)
+	else: pic = _perk_pic("star", ps)
+	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	if not open: pic.modulate = Color(1, 1, 1, 0.35)
+	c.add_child(pic)
+	var tl = label("Card" if g.has("card") else ("Skin" if g.has("skin") else _gift_text(g)), 10, CREAM if open else Color(CREAM, 0.45), 3)
+	tl.autowrap_mode = TextServer.AUTOWRAP_OFF; c.add_child(tl)
+	return card
+
+## A gift in a few words (D.pass_gift's or Meta.give's).
+func _gift_text(g: Dictionary) -> String:
+	if g.has("stars"): return "%d ★" % g.stars
+	if g.has("pull"): return "%d Pull%s" % [g.pull, "" if g.pull == 1 else "s"]
+	if g.has("card"): return "Design Card"
+	if g.has("ticket"): return "Skin Ticket"
+	if g.has("skin"): return D.SKINS[g.skin].name if g.skin is String else "Legendary Skin"
+	return "Snack"
+
+## A run's Pass XP and the gifts its tiers paid, as end-screen lines.
+func _pass_lines(v: Control, ps: Dictionary) -> void:
+	if ps.is_empty() or int(ps.xp) <= 0: return
+	v.add_child(label("CHEF'S PASS  +%d XP  ·  TIER %d" % [ps.xp, ps.tier], 17, Color(D.RARITY[4].col), 6))
+	if ps.gifts.size():
+		var l = label(", ".join(ps.gifts.map(func(x): return ("GOLD " if x[0] else "") + _gift_text(x[2]))), 15, CREAM, 4)
+		l.custom_minimum_size.x = 760; v.add_child(l)
 
 ## "47h 12m" (or "12m") left.
 func _hours(s: float) -> String:
@@ -1038,6 +1125,7 @@ func show_offer() -> void:
 
 func _store_changed() -> void:
 	if screen == "store": show_store()
+	elif screen == "pass": show_pass()
 	elif screen == "offer": show_offer() if Meta.starter_left() > 0 else _store_back()
 
 func _store_back() -> void:
@@ -2178,6 +2266,7 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 		v.add_child(dl)
 		_count_up(dl, "Daily score %d%s", dr.score, ["   NEW BEST!" if dr.new_best else "   (best %d)" % dr.best])
 		if dr.bonus > 0: v.add_child(label("★ +%d for today's run  ·  %d-day streak" % [dr.bonus, dr.streak], 15, CREAM, 4))
+	_pass_lines(v, reward.get("pass", {}))
 	for a in reward.get("achs", []):
 		v.add_child(label("TROPHY: %s   ★ +%d" % [a.name, a.stars], 17, Color("#ffdf5a"), 6))
 	for m in reward.get("missions", []):
@@ -2204,6 +2293,7 @@ func show_overtime_end(ot: Dictionary) -> void:
 	_count_up(wl, "Waves cleared %d%s", ot.waves, ["   NEW BEST!" if ot.new_best else "   (best %d)" % ot.best])
 	v.add_child(label("★ +%d stars" % ot.earned, 20, MUSTARD, 6))
 	var have = label("You have ★ %d" % Meta.stars, 14, CREAM, 4); v.add_child(have)
+	_pass_lines(v, ot.get("pass", {}))
 	if ot.earned > 0 and Ads.can_show():
 		var dbl = button("Watch ad: double to ★ +%d" % (ot.earned * 2), MUSTARD, 18, INK); v.add_child(dbl)
 		dbl.pressed.connect(_ad_double.bind(dbl, have, int(ot.earned)))

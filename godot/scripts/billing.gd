@@ -100,6 +100,7 @@ func grant(id: String) -> void:
 	Meta.stars += int(g.get("stars", 0)) * (2 if x2 else 1); Meta.design_cards += int(g.get("cards", 0)); Meta.skin_tickets += int(g.get("tickets", 0))
 	if g.get("phoenix", false): Meta.phoenix_heart = true
 	if g.has("card_days"): Meta.card_add(int(g.card_days))
+	if g.get("pass", false): Meta.pass_buy()
 	_say(it.name + ": it's yours!")
 	Meta.save()
 	Snd.sfx("legendary")

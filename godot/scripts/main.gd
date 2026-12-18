@@ -326,6 +326,7 @@ func _on_ended(win: bool) -> void:
 	if game.arena.has("overtime"):   # Overtime's fall: its waves are the score
 		var ot = Meta.finish_overtime(int(game.arena.done))
 		Cloud.submit(Cloud.BOARD_OVERTIME, ot.waves)
+		ot.pass = Meta.pass_add(ot.earned)
 		menu.show_overtime_end(ot)
 		return
 	if game.arena.has("trial"): _end_trial(game.arena.skin); return   # a skin tried on: back to the Wardrobe
@@ -338,6 +339,7 @@ func _on_ended(win: bool) -> void:
 	if solo_daily:
 		reward.daily = Meta.finish_daily(game.stats, win)
 		Cloud.submit(Cloud.BOARD_DAILY, reward.daily.score)
+	reward.pass = Meta.pass_add(reward.earned)
 	reward.missions = Meta.track_run(game.stats, win, solo_daily)
 	reward.achs = Meta.check_achievements(game.stats, win, true)
 	reward.overtime = win and coop == "" and st.is_empty() and game.players.size() == 1
@@ -2299,6 +2301,54 @@ func _test_hook(args: Array) -> void:
 		g.room.altar = null
 		print("ALTAR bad=", bad, " altar floors=", altars)
 		get_tree().quit()
+	if "--passtest" in args:   # Chef's Pass: run stars as XP, tiers pay at once, gold bought mid-season pays back, the skin at 30, a new season resets
+		var out: String = args[args.find("--passtest") + 1]
+		var bad = []
+		Meta.tutorial_done = true
+		var sk = D.pass_skin(Meta.pass_season())
+		Meta.skins_owned.erase(sk)
+		Meta.chef_pass = {"season": Meta.pass_season() - 1, "xp": 500, "gold": true}
+		if Meta.pass_tier() != 0 or Meta.pass_gold(): bad.append("a new season didn't reset: %s" % [Meta.chef_pass])
+		var s0 = Meta.stars; var p0 = Meta.bonus_pulls; var c0 = Meta.design_cards
+		var r1 = Meta.pass_add(250)
+		if r1.tier != 2 or r1.gifts.size() != 2 or Meta.stars != s0 + 80: bad.append("free tiers: %s stars +%d" % [r1, Meta.stars - s0])
+		var bg = Meta.pass_buy()
+		if bg.size() != 2 or Meta.stars != s0 + 80 + 240 or not Meta.pass_gold(): bad.append("gold back-pay: %s" % [bg])
+		if not Meta.pass_buy().is_empty(): bad.append("gold paid twice")
+		var r2 = Meta.pass_add(99999)
+		if r2.tier != D.PASS_TIERS or r2.gifts.size() != 2 * (D.PASS_TIERS - 2): bad.append("to the top: %s gifts" % r2.gifts.size())
+		if Meta.bonus_pulls - p0 != 14 or Meta.design_cards - c0 != 2 or not Meta.skins_owned.get(sk, false): bad.append("gold: pulls %d cards %d skin %s" % [Meta.bonus_pulls - p0, Meta.design_cards - c0, Meta.skins_owned.get(sk, false)])
+		var t0 = Meta.skin_tickets
+		Meta.chef_pass.xp = (D.PASS_TIERS - 1) * D.PASS_XP   # tier 30 again, its skin owned now: a ticket
+		Meta.pass_add(D.PASS_XP)
+		if Meta.skin_tickets != t0 + 1: bad.append("owned skin gave no ticket")
+		Meta.chef_pass = {"season": Meta.pass_season(), "xp": 0, "gold": false}
+		Billing.grant("chef_pass")
+		if not Meta.pass_gold(): bad.append("the Store didn't open gold")
+		# screens
+		Meta.chef_pass = {"season": Meta.pass_season(), "xp": 740, "gold": false}
+		menu.show_pass()
+		await _wait(0.6)
+		_grab().save_png(out + "/pass.png")
+		Meta.chef_pass.gold = true; menu.show_pass()
+		await _wait(0.6)
+		_grab().save_png(out + "/pass_gold.png")
+		Meta.chef_pass.gold = false
+		menu.show_store(); await _wait(0.5)
+		_grab().save_png(out + "/pass_store.png")
+		menu.show_title(); await _wait(0.5)
+		_grab().save_png(out + "/pass_title.png")
+		Meta.chef_pass.xp = 760
+		_start_run()
+		await _wait(0.5)
+		game.stats.kills = 120; game.stats.bosses = 2; game.stats.tips_earned = 90
+		game._over()
+		await _wait(3.5)
+		if int(Meta.chef_pass.xp) <= 760: bad.append("a run gave no XP")
+		_grab().save_png(out + "/pass_end.png")
+		print("PASS bad=", bad)
+		get_tree().quit()
+		return
 	if "--overtimetest" in args:   # Overtime: offered after a win, waves at the last kitchen's strength that grow, no run save, the fall scores
 		var out: String = args[args.find("--overtimetest") + 1]
 		var bad = []

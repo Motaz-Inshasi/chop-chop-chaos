@@ -294,11 +294,31 @@ const STORE = {
 	"stars_l": {"short": "4,200 ★", "name": "Chest of Stars", "price": "$9.99", "desc": "4,200 stars: 40% more per dollar.", "icon": "chest_boss", "give": {"stars": 4200}, "tag": "BEST VALUE"},
 	"skin_ticket": {"short": "Any legendary skin, free", "name": "Legendary Skin Ticket", "price": "$2.99", "desc": "Take any legendary skin in the Wardrobe for free.", "icon": "station_wardrobe", "give": {"tickets": 1}},
 	"design_card": {"short": "Unlock any weapon for good", "name": "Design Card", "price": "$0.99", "desc": "Unlocks one weapon at the Workbench for good, even one you've never found. Then build it for stars whenever you like.", "icon": "station_bench", "give": {"cards": 1}},
+	"chef_pass": {"short": "This season's gold track", "name": "Chef's Pass", "price": "$4.99", "desc": "This season's gold track: a legendary skin at tier 30, 14 Golden Cloche pulls, 2 Design Cards and 1,920 stars as you play. Gifts on tiers already reached come at once.", "icon": "station_wardrobe", "give": {"pass": true}, "tag": "WORTH $15"},
 	"phoenix_heart": {"short": "Revive once every run, forever", "name": "Phoenix Heart", "price": "$4.99", "desc": "Forever: once every run, when you fall you rise again with full hearts.", "icon": "perk_second", "give": {"phoenix": true}, "once": true},
 }
 const STARTER_HOURS = 48
 ## The 7-day login calendar (menu.show_login, on the first lobby of a day): day i's gift; a missed day doesn't reset it.
 const LOGIN = [{"stars": 100}, {"snack": 1}, {"stars": 150}, {"snack": 2}, {"stars": 200}, {"stars": 250}, {"pull": 1}]
+## The Chef's Pass (menu.show_pass): a PASS_DAYS season (UTC days) of PASS_TIERS tiers. Every star a run earns (before an
+## ad doubles it) is Pass XP, PASS_XP a tier. Each tier gives a free gift and, with the season's "chef_pass" bought, a
+## gold one, paid the moment it's reached (Meta.pass_add). The last gold gift is the season's legendary skin (pass_skin,
+## an existing one in turn: user, no new art), or a Skin Ticket when that skin is owned.
+const PASS_DAYS = 30
+const PASS_TIERS = 30
+const PASS_XP = 100
+static func pass_gift(gold: bool, t: int) -> Dictionary:   # t: 1..PASS_TIERS
+	if not gold: return {"snack": 1} if t % 5 == 0 else {"stars": 40 + 10 * (t / 10)}
+	if t == PASS_TIERS: return {"skin": true}
+	if t % 10 == 0: return {"card": 1}
+	if t % 5 == 0: return {"pull": 2}
+	if t % 3 == 0: return {"pull": 1}
+	return {"stars": 120}
+
+static func pass_skin(season: int) -> String:
+	var ks: Array = SKINS.keys(); ks.sort()
+	return ks[season % ks.size()]
+
 const CARD_STARS = 100   # the Monthly Card: stars each day it runs (claimed in the lobby, main.open_lobby)
 ## Star packs (a STORE item giving stars, not "once") give double the first time each is bought (Meta.doubled).
 

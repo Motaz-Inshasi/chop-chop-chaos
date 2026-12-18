@@ -59,6 +59,7 @@ var cloche_card_day = 0 # the day its extra Golden Cloche pull was last taken
 var login_day = 0       # the login calendar's next gift (0-6, D.LOGIN)
 var login_last = 0      # the day (today()) the calendar's gift was last taken
 var bonus_pulls = 0     # free Golden Cloche pulls waiting (the calendar's day 7)
+var chef_pass = {"season": -1, "xp": 0, "gold": false}   # the Chef's Pass this season (pass_*)
 
 const PATH = "user://meta.json"
 const SAVE_V = 1   # meta.json's layout; a file without "v" (v 0) is from before, and loads as is: every field read has a default
@@ -89,7 +90,7 @@ func _apply(d: Dictionary) -> void:
 	achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", "")); lore_seen = bool(d.get("lore_seen", false)); pity = int(d.get("pity", 0)); evolved = d.get("evolved", {}); design_cards = int(d.get("design_cards", 0)); blueprints = d.get("blueprints", {}); phoenix_heart = bool(d.get("phoenix_heart", false)); skin_tickets = int(d.get("skin_tickets", 0)); bought = d.get("bought", {}); tokens = d.get("tokens", []); ad_gift_day = int(d.get("ad_gift_day", 0)); starter_until = float(d.get("starter_until", 0.0))
 	cloche_pity = int(d.get("cloche_pity", 0)); cloche_free_day = int(d.get("cloche_free_day", 0)); cloche_ad_at = float(d.get("cloche_ad_at", 0.0)); snacks = d.get("snacks", {}); snack = str(d.get("snack", ""))
 	doubled = d.get("doubled", {}); card_until = float(d.get("card_until", 0.0)); card_day = int(d.get("card_day", 0)); cloche_card_day = int(d.get("cloche_card_day", 0))
-	login_day = int(d.get("login_day", 0)); login_last = int(d.get("login_last", 0)); bonus_pulls = int(d.get("bonus_pulls", 0))
+	login_day = int(d.get("login_day", 0)); login_last = int(d.get("login_last", 0)); bonus_pulls = int(d.get("bonus_pulls", 0)); chef_pass = d.get("chef_pass", chef_pass)
 	outfits_owned = d.get("outfits_owned", outfits_owned); outfit = d.get("outfit", {}); story = d.get("story", {})
 	for o in outfits_owned.keys():   # a retired outfit pays its stars back
 		if not D.OUTFITS.has(o): stars += int(D.OLD_OUTFITS.get(o, 0)); outfits_owned.erase(o)
@@ -122,7 +123,7 @@ func save(stamp := true) -> void:
 
 ## Everything meta.json holds; also what goes up to Google Play Games.
 func to_dict() -> Dictionary:
-	return {"v": SAVE_V, "stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "tokens": tokens, "ad_gift_day": ad_gift_day, "starter_until": starter_until, "cloche_pity": cloche_pity, "cloche_free_day": cloche_free_day, "cloche_ad_at": cloche_ad_at, "snacks": snacks, "snack": snack, "doubled": doubled, "card_until": card_until, "card_day": card_day, "cloche_card_day": cloche_card_day, "login_day": login_day, "login_last": login_last, "bonus_pulls": bonus_pulls, "fpk": D.FLOORS_PER_KITCHEN,
+	return {"v": SAVE_V, "stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "tokens": tokens, "ad_gift_day": ad_gift_day, "starter_until": starter_until, "cloche_pity": cloche_pity, "cloche_free_day": cloche_free_day, "cloche_ad_at": cloche_ad_at, "snacks": snacks, "snack": snack, "doubled": doubled, "card_until": card_until, "card_day": card_day, "cloche_card_day": cloche_card_day, "login_day": login_day, "login_last": login_last, "bonus_pulls": bonus_pulls, "chef_pass": chef_pass, "fpk": D.FLOORS_PER_KITCHEN,
 		"saved_at": saved_at, "cloud_at": cloud_at}
 
 ## The Google copy wins (Cloud): its progress replaces this phone's, but this phone's own settings and the purchase
@@ -552,14 +553,63 @@ func login_ready() -> bool:
 ## Today's calendar gift, given and saved: {day, stars | snack + n | pull}.
 func login_claim() -> Dictionary:
 	if not login_ready(): return {}
-	var g: Dictionary = D.LOGIN[login_day].duplicate(); g.day = login_day
-	stars += int(g.get("stars", 0)); bonus_pulls += int(g.get("pull", 0))
+	var g: Dictionary = give(D.LOGIN[login_day]); g.day = login_day
+	login_last = today(); login_day = (login_day + 1) % D.LOGIN.size(); save()
+	return g
+
+## Pays a gift ({"stars"|"pull"|"card"|"snack": n} or {"skin": true}, the Pass's skin) without saving; returns it as
+## given: a snack's kind in "snack" and its count in "n", a skin's id in "skin", or "ticket" when that skin was owned.
+func give(gift: Dictionary) -> Dictionary:
+	var g = gift.duplicate()
+	stars += int(g.get("stars", 0)); bonus_pulls += int(g.get("pull", 0)); design_cards += int(g.get("card", 0))
 	if g.has("snack"):
 		g.n = g.snack; g.snack = D.SNACKS.keys().pick_random()
 		snacks[g.snack] = int(snacks.get(g.snack, 0)) + g.n
 		if snack == "": snack = g.snack
-	login_last = today(); login_day = (login_day + 1) % D.LOGIN.size(); save()
+	if g.has("skin"):
+		g.skin = D.pass_skin(int(chef_pass.season))
+		if skins_owned.get(g.skin, false): g.erase("skin"); g.ticket = 1; skin_tickets += 1
+		else: skins_owned[g.skin] = true
 	return g
+
+# ------------------------------------------------------------------ the Chef's Pass (D.PASS_*)
+func pass_season() -> int:
+	return today() / D.PASS_DAYS
+
+func pass_days_left() -> int:
+	return (pass_season() + 1) * D.PASS_DAYS - today()
+
+## A new season starts the Pass over (gold too: it's bought per season).
+func pass_sync() -> void:
+	if int(chef_pass.season) != pass_season(): chef_pass = {"season": pass_season(), "xp": 0, "gold": false}
+
+func pass_tier() -> int:
+	pass_sync()
+	return mini(D.PASS_TIERS, int(chef_pass.xp) / D.PASS_XP)
+
+func pass_gold() -> bool:
+	pass_sync()
+	return bool(chef_pass.gold)
+
+## A run's stars as Pass XP: every tier it reaches pays its gifts at once. Returns {"tier", "xp", "gifts": [[gold, tier, gift]]}.
+func pass_add(xp: int) -> Dictionary:
+	var t0 = pass_tier()
+	chef_pass.xp = int(chef_pass.xp) + maxi(0, xp)
+	var gifts = []
+	for t in range(t0 + 1, pass_tier() + 1):
+		gifts.append([false, t, give(D.pass_gift(false, t))])
+		if chef_pass.gold: gifts.append([true, t, give(D.pass_gift(true, t))])
+	save()
+	return {"tier": pass_tier(), "xp": xp, "gifts": gifts}
+
+## The gold track bought (Billing.grant): the gold gifts of tiers already reached come now.
+func pass_buy() -> Array:
+	if pass_gold(): return []
+	chef_pass.gold = true
+	var gifts = []
+	for t in range(1, pass_tier() + 1): gifts.append([true, t, give(D.pass_gift(true, t))])
+	save()
+	return gifts
 
 ## A Golden Cloche pull costs nothing right now (the lobby puts a red dot on it).
 func cloche_pull_ready() -> bool:
