@@ -352,12 +352,19 @@ func show_daily() -> void:
 	v.add_child(label("Best today: %d   ·   Streak: %d day%s   ·   New one in %s" % [best, int(Meta.daily.streak), "" if int(Meta.daily.streak) == 1 else "s", _hm(Meta.seconds_to_reset())], 14, CREAM, 4))
 	var r = _row(14)
 	var play = button("Play today's run", TOMATO, 22); r.add_child(play); play.pressed.connect(main.open_daily)
+	_board_button(r)
 	var back = button("Back", CREAM, 18, INK); r.add_child(back); back.pressed.connect(show_title)
 	v.add_child(label("Today's missions", 17, MINT, 5))
 	for m in Meta.missions.daily: v.add_child(_mission_row(m))
 	v.add_child(label("This week  (resets in %s)" % _hm(Meta.seconds_to_reset(true)), 17, MINT, 5))
 	for m in Meta.missions.weekly: v.add_child(_mission_row(m))
 	play.grab_focus()
+
+## The daily leaderboard (Google's own screen), where Play Games is (tests show it too, to be seen).
+func _board_button(r: Control) -> void:
+	if not (Cloud.available() and Cloud.BOARD_DAILY != "") and not main.testing: return
+	var b = button("Leaderboard", MUSTARD, 18, INK); r.add_child(b)
+	b.pressed.connect(Cloud.show_board.bind(Cloud.BOARD_DAILY))
 
 func _mission_row(m: Dictionary) -> Control:
 	var d = Meta.mission_def(m.id)
@@ -2179,6 +2186,7 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 	again.disabled = not can_again
 	again.pressed.connect(main.again_pressed)
 	var menu = button("Menu", MINT, 22, INK); r.add_child(menu); menu.pressed.connect(main.leave_to_title)
+	if reward.has("daily"): _board_button(r)
 	if can_again: again.grab_focus()
 	else: menu.grab_focus()
 

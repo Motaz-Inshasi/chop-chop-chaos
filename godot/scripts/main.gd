@@ -330,7 +330,9 @@ func _on_ended(win: bool) -> void:
 	win = win and not done   # a won mission is not a won run (no spice level, no "win a run" goals)
 	var reward = Meta.settle(game.stats, win)
 	var solo_daily = daily_run and coop == ""
-	if solo_daily: reward.daily = Meta.finish_daily(game.stats, win)
+	if solo_daily:
+		reward.daily = Meta.finish_daily(game.stats, win)
+		Cloud.submit(Cloud.BOARD_DAILY, reward.daily.score)
 	reward.missions = Meta.track_run(game.stats, win, solo_daily)
 	reward.achs = Meta.check_achievements(game.stats, win, true)
 	if not st.is_empty():
@@ -880,7 +882,13 @@ func _test_hook(args: Array) -> void:
 		await get_tree().create_timer(2.5).timeout
 		print("DAILY end daily=", Meta.daily, " stars ", stars0, "->", Meta.stars)
 		for mm in Meta.missions.daily + Meta.missions.weekly: print("  mission ", mm)
-		_grab().save_png(args[args.find("--dailytest") + 1])
+		var shot: String = args[args.find("--dailytest") + 1]
+		_grab().save_png(shot)
+		var sent = int(Cloud.last_sent.get(Cloud.BOARD_DAILY, -1))
+		menu.show_daily()
+		await get_tree().create_timer(0.6).timeout
+		_grab().save_png(shot.get_basename() + "_menu.png")
+		print("DAILY board sent=", sent, " best=", Meta.daily.best, " bad=", [] if sent == int(Meta.daily.best) and sent > 0 else ["score not sent"])
 		get_tree().quit()
 		return
 	if "--perf" in args:   # 30 veggies on screen: how long drawing them takes (smoothed), for puppet regressions

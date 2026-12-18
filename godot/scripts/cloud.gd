@@ -5,6 +5,7 @@ extends Node
 
 const SLOT = "meta"
 const PUSH_DELAY = 20.0   # seconds after a save before it goes up, so a burst of saves is one upload
+const BOARD_DAILY = "CgkImZfvnqQNEAIQAw"    # Play Games leaderboard for daily challenge scores (Play Console > Play Games services > Leaderboards)
 
 signal resolved   # the menu should look at `pending` (a Google copy to take, or a choice to ask)
 
@@ -47,6 +48,19 @@ func sign_in() -> void:
 func _on_auth(ok: bool) -> void:
 	signed_in = ok
 	if ok: pgs.loadGame(SLOT, false)
+	if ok and int(Meta.daily.day) == Meta.today() and int(Meta.daily.best) > 0: submit(BOARD_DAILY, int(Meta.daily.best))   # a score made while signed out
+
+## A score for a leaderboard (Google keeps each player's best). Nothing off Android, signed out, or with no board yet.
+var last_sent = {}   # board -> score, for tests
+func submit(board: String, score: int) -> void:
+	last_sent[board] = score
+	if pgs and signed_in and board != "": pgs.submitScore(board, score)
+
+## Google's own leaderboard screen, today's scores first. Signed out: sign in first (the player taps again after).
+func show_board(board: String) -> void:
+	if not pgs or board == "": return
+	if not signed_in: pgs.signIn(); return
+	pgs.showLeaderboardForTimeSpan(board, 0)
 
 func push() -> void:
 	_push_at = 0.0
