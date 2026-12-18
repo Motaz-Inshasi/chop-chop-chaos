@@ -5,7 +5,7 @@ extends Node
 
 const SLOT = "meta"
 const PUSH_DELAY = 20.0   # seconds after a save before it goes up, so a burst of saves is one upload
-const BOARD_OVERTIME = ""   # not made in Play Console yet: set its id here once it is (the owner's OK first); empty = no button, nothing sent
+const BOARD_OVERTIME = "CgkImZfvnqQNEAIQBA"    # Play Games leaderboard for the best Overtime waves
 const BOARD_DAILY = "CgkImZfvnqQNEAIQAw"    # Play Games leaderboard for daily challenge scores (Play Console > Play Games services > Leaderboards)
 
 signal resolved   # the menu should look at `pending` (a Google copy to take, or a choice to ask)
