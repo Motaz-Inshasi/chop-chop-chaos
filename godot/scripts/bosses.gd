@@ -97,7 +97,9 @@ static func _after(g) -> void:
 	g.room.cleared = true; g.room.locked = false
 	g.revive_all()
 	g.boss = null
-	if not g.arena.is_empty(): return   # the Test Kitchen: no chest, no dish, no win; the next wave just comes
+	if not g.arena.is_empty():   # the Test Kitchen: no chest, no dish, no win; the next wave just comes
+		if g.arena.has("ramp"): g.later(0.4, _chest.bind(g, g.room))   # a fresh Overtime: a boss chest to grow the kit
+		return
 	if g.fi >= D.SLOT_AREAS.size() - 1:   # the last kitchen slot, whichever area it got
 		g.later(0.6, g.victory)
 		return
@@ -106,11 +108,14 @@ static func _after(g) -> void:
 
 static func _rewards(g, rr) -> void:
 	rr.cloche = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T, "open": false, "t": 0.0}
+	_chest(g, rr)
+	for i in 12: g.puff(Vector2((D.CX + 0.5) * T + g.rng.randf_range(-40, 40), (D.CY + 0.5) * T + g.rng.randf_range(-14, 14)), Color.WHITE, 1.4)
+	if g.room == rr: g.save_run()   # a beaten boss stays beaten
+
+static func _chest(g, rr) -> void:
 	rr.chest = {"x": (D.CX - 2.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "boss"}
 	g.sfx("chest")
-	for i in 12: g.puff(Vector2((D.CX + 0.5) * T + g.rng.randf_range(-40, 40), (D.CY + 0.5) * T + g.rng.randf_range(-14, 14)), Color.WHITE, 1.4)
 	for i in 10: g.puff(Vector2(rr.chest.x + g.rng.randf_range(-30, 30), rr.chest.y - 10 + g.rng.randf_range(-10, 10)), Color("#ffdf5a"), 1.2)
-	if g.room == rr: g.save_run()   # a beaten boss stays beaten
 
 ## Boss armor: a boss loses at most ~5.5% of its max health per second, and phase 1 can't be skipped.
 ## `raw` (an evolution finisher) goes through the leaves and the cap.

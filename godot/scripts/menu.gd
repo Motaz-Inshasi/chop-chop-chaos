@@ -197,9 +197,13 @@ func show_title(msg = "") -> void:
 		cont = button("CONTINUE", MINT, 30, INK); pr.add_child(cont); cont.pressed.connect(main.continue_run)
 		cont.custom_minimum_size.x = 300
 	var play = button("NEW RUN" if cont else "PLAY", TOMATO, 30 if cont else 40); pr.add_child(play); play.pressed.connect(_play)
-	play.custom_minimum_size.x = 300 if cont else 420
+	var ot = button("Overtime", Color("#c06bff"), 26); pr.add_child(ot); ot.pressed.connect(main.overtime_title)
 	_ready_ads()
-	if Ads.can_show() and Meta.ad_gift_day != Meta.today():   # once a day, the player's choice, beside PLAY (the column is full)
+	var gift_on = Ads.can_show() and Meta.ad_gift_day != Meta.today()
+	play.custom_minimum_size.x = (200 if gift_on else 250) if cont else 340
+	if cont: cont.custom_minimum_size.x = play.custom_minimum_size.x
+	ot.custom_minimum_size.x = 170
+	if gift_on:   # once a day, the player's choice, beside PLAY (the column is full)
 		var gift = button("Free gift: watch an ad\n100 ★, or 1 in 10 a Design Card", MUSTARD, 14, INK); pr.add_child(gift); gift.pressed.connect(_ad_gift)
 	if cont: v.add_child(label("Continue: %s  ·  floor %s%s" % [D.CHARS[saved.ch].name, D.floor_name(saved.fi * D.FLOORS_PER_KITCHEN + saved.floor_n + 1), "  ·  daily" if saved.daily else ("  ·  spice %d" % saved.stats.spice if int(saved.stats.get("spice", 0)) > 0 else "")], 14, MINT, 4))
 	var r = _row(4)

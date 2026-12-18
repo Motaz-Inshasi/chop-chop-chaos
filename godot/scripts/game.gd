@@ -495,9 +495,11 @@ func start_arena(ch: String, kit: Array, perks: Dictionary, god: bool, energy: b
 
 ## Overtime (offered on a won run's end screen): the same chef, weapons and perks, healed, in one closed room; waves
 ## at the last kitchen's strength that grow tougher (ot_mul) until the first fall. The win is already settled; "done"
-## (waves cleared) is the score.
-func start_overtime() -> void:
+## (waves cleared) is the score. From the title (fresh, a new chef's kit) the waves climb a kitchen after each boss
+## first ("ramp" waves), and each boss leaves a chest and a perk pick.
+func start_overtime(fresh := false) -> void:
 	arena = {"wave": 0, "done": 0, "t": 2.0, "god": false, "energy": false, "overtime": true}
+	if fresh: arena.ramp = 4 * (D.SLOT_AREAS.size() - 1)
 	var r = World.Room.new(); r.type = "arena"; r.cleared = true; r.locked = true
 	World.build_room(r, rng)
 	rooms = [r]; boss = null; state = "play"
@@ -510,7 +512,7 @@ func start_overtime() -> void:
 
 ## Overtime's veggies and bosses: tougher with every wave cleared.
 func ot_mul() -> float:
-	return 1.0 + D.OVERTIME_HP * int(arena.done) if arena.has("overtime") else 1.0
+	return 1.0 + D.OVERTIME_HP * maxi(0, int(arena.done) - int(arena.get("ramp", 0))) if arena.has("overtime") else 1.0
 
 func _arena_tick(dt: float) -> void:
 	if arena.has("trial"):   # trying a skin on: its ult always ready, and the clock runs out
@@ -523,13 +525,18 @@ func _arena_tick(dt: float) -> void:
 	if arena.energy:
 		for p in players: p.energy = p.max_energy
 	if boss or not enemies.is_empty(): return
-	if arena.has("done"): arena.done = arena.wave   # Overtime: this wave is cleared
+	if arena.has("done"):   # Overtime: this wave is cleared
+		if arena.has("ramp") and arena.wave > int(arena.done) and arena.wave % 4 == 0:   # a boss down: pick a perk, staying here
+			perk_stay = 1
+			if not _offer_perks(): perk_stay = 0
+		arena.done = arena.wave
 	arena.t -= dt
 	if arena.t > 0: return
 	arena.wave += 1; arena.t = 1.2
 	var n: int = arena.wave
 	var a = (n - 1) / 4 % D.THEMES.size()   # waves 1-3 area 0's veggies, wave 4 its boss, waves 5-7 area 1's... all 15 areas
-	fi = D.SLOT_AREAS.size() - 1 if arena.has("overtime") else D.slot_of(a)   # Overtime stays at the last kitchen's strength
+	fi = D.slot_of(a)
+	if arena.has("overtime"): fi = mini((n - 1) / 4, D.SLOT_AREAS.size() - 1) if arena.has("ramp") else D.SLOT_AREAS.size() - 1   # the last kitchen's strength (fresh: climbing to it)
 	areas[fi] = a; theme = D.THEMES[a]
 	banner = {"title": "WAVE %d" % n, "sub": theme.name + ("  ·  BOSS" if n % 4 == 0 else ""), "t": 0.0, "dur": 1.4}
 	if n % 4 == 0:

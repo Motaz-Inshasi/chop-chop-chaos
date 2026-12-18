@@ -353,6 +353,17 @@ func overtime_pressed() -> void:
 	menu.hide_all(); game.start_overtime()
 	playing = true; paused = false
 
+## The title's Overtime: the chosen chef's starting kit, straight into the waves (game.start_overtime fresh).
+func overtime_title() -> void:
+	coop = ""; daily_run = false; story_ch = ""; in_lobby = false
+	menu.hide_all()
+	game.spice = 0; game.autosave = true; game.opened = Meta.runs   # autosave: the ad revive; an arena run never saves
+	game.new_run([my_char], 0, false, [_my_ups()])
+	game.cards = not testing
+	for k in game.me.weapons: Meta.discover(k)
+	game.start_overtime(true)
+	playing = true; paused = false
+
 ## Overtime ended from the pause menu: it counts as the fall.
 func end_overtime() -> void:
 	menu.hide_all(); paused = false
@@ -2387,6 +2398,52 @@ func _test_hook(args: Array) -> void:
 		await _wait(1.0)   # the count-up
 		_grab().save_png(out + "/ot_end.png")
 		print("OVERTIME bad=", bad)
+		get_tree().quit()
+		return
+	if "--otfreshtest" in args:   # Overtime from the title: the chef's kit, waves climbing a kitchen per boss, a chest and a perk per boss, then +12%/wave
+		var out: String = args[args.find("--otfreshtest") + 1]
+		var bad = []
+		Meta.tutorial_done = true
+		menu.show_title()
+		await _wait(0.5)
+		var obs = menu.find_children("*", "Button", true, false).filter(func(b): return b.text == "Overtime" and b.is_visible_in_tree())
+		if obs.is_empty(): bad.append("no Overtime on the title")
+		elif obs[0].get_parent().size.x > 940: bad.append("title row too wide: %d" % obs[0].get_parent().size.x)
+		_grab().save_png(out + "/ot_title.png")
+		var runs0 = Meta.runs
+		obs[0].pressed.emit()
+		await _wait(0.3)
+		var g = game
+		if g.state != "play" or not g.arena.has("ramp") or g.me.weapons.is_empty() or Meta.runs != runs0: bad.append("start: %s %s %s runs %d" % [g.state, g.arena, g.me.weapons, Meta.runs])
+		await _wait(2.5)
+		if g.enemies.is_empty() or g.fi != 0: bad.append("wave 1: %d veggies, fi %d" % [g.enemies.size(), g.fi])
+		_grab().save_png(out + "/ot_fresh_wave.png")
+		g.me.iframes = 999.0
+		for w in 3:
+			g.enemies.clear(); await _wait(1.6)
+		if g.boss == null or g.arena.wave != 4: bad.append("no boss at wave 4 (wave %d)" % g.arena.wave)
+		else:
+			Bosses._kill(g)
+			for i in 40:
+				await _wait(0.25)
+				if g.state == "perk": break
+		if g.state != "perk" or menu.screen != "perks": bad.append("no perk pick after the boss: %s %s" % [g.state, menu.screen])
+		_grab().save_png(out + "/ot_fresh_perk.png")
+		var nperks = g.stats.get("perks", {}).size()
+		if g.state == "perk": g.choose_perk(g.perk_opts[0]); menu.hide_all()
+		await _wait(0.3)
+		if g.state != "play" or g.stats.get("perks", {}).size() != nperks + 1 or g.rooms.size() != 1: bad.append("after the perk: %s %s rooms %d" % [g.state, g.stats.get("perks"), g.rooms.size()])
+		await _wait(1.6)
+		if g.room.chest == null: bad.append("no boss chest")
+		if g.arena.wave != 5 or g.fi != 1 or absf(g.ot_mul() - 1.0) > 0.001: bad.append("wave 5: wave %d fi %d mul %.2f" % [g.arena.wave, g.fi, g.ot_mul()])
+		_grab().save_png(out + "/ot_fresh_chest.png")
+		g.arena.done = g.arena.ramp + 2
+		if absf(g.ot_mul() - (1.0 + 2 * D.OVERTIME_HP)) > 0.001: bad.append("past the ramp: mul %.2f" % g.ot_mul())
+		g.arena.done = 4
+		g._over()
+		await _wait(1.8)
+		if menu.screen != "end" or int(Cloud.last_sent.get(Cloud.BOARD_OVERTIME, -1)) != 4: bad.append("end: %s sent %s" % [menu.screen, Cloud.last_sent])
+		print("OTFRESH bad=", bad)
 		get_tree().quit()
 		return
 	if "--pairtest" in args:   # weapon pairings: matching traits pair, each fx lands on the shots, attachments count, the HUD and the card show them
