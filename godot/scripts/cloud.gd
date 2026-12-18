@@ -5,7 +5,8 @@ extends Node
 
 const SLOT = "meta"
 const PUSH_DELAY = 20.0   # seconds after a save before it goes up, so a burst of saves is one upload
-const BOARD_OVERTIME = "CgkImZfvnqQNEAIQBA"    # Play Games leaderboard for the best Overtime waves
+const BOARD_OVERTIME = "CgkImZfvnqQNEAIQBA"    # Play Games leaderboard for the best Overtime waves after a win
+const BOARD_OVERTIME_FRESH = "CgkImZfvnqQNEAIQBQ"    # ...and for Overtime started from the title ("Overtime: Fresh Start")
 const BOARD_DAILY = "CgkImZfvnqQNEAIQAw"    # Play Games leaderboard for daily challenge scores (Play Console > Play Games services > Leaderboards)
 
 signal resolved   # the menu should look at `pending` (a Google copy to take, or a choice to ask)

@@ -361,14 +361,15 @@ func settle(stats: Dictionary, win: bool) -> Dictionary:
 	save()
 	return {"earned": earned, "parts": parts, "spice_up": spice_up, "record": record, "wins": int(best.wins)}
 
-## Overtime over after `waves` cleared: stars for each, and the best kept.
-func finish_overtime(waves: int) -> Dictionary:
-	var old = int(best.get("overtime", 0))
-	best["overtime"] = maxi(old, waves)
+## Overtime over after `waves` cleared: stars for each, and the best kept (apart for one started from the title).
+func finish_overtime(waves: int, fresh := false) -> Dictionary:
+	var key = "overtime_fresh" if fresh else "overtime"
+	var old = int(best.get(key, 0))
+	best[key] = maxi(old, waves)
 	var earned = waves * D.OVERTIME_STARS
 	stars += earned
 	save()
-	return {"waves": waves, "earned": earned, "best": int(best.overtime), "new_best": waves > old}
+	return {"waves": waves, "earned": earned, "best": int(best[key]), "new_best": waves > old, "fresh": fresh}
 
 ## Trophies newly earned by this run's stats (paid and saved at once), at most `limit` of them.
 ## counted: the run's kills are already in total_kills (after settle).

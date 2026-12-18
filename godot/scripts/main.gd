@@ -324,8 +324,8 @@ func _set_paused(on: bool) -> void:
 func _on_ended(win: bool) -> void:
 	playing = false
 	if game.arena.has("overtime"):   # Overtime's fall: its waves are the score
-		var ot = Meta.finish_overtime(int(game.arena.done))
-		Cloud.submit(Cloud.BOARD_OVERTIME, ot.waves)
+		var ot = Meta.finish_overtime(int(game.arena.done), game.arena.has("ramp"))
+		Cloud.submit(Cloud.BOARD_OVERTIME_FRESH if ot.fresh else Cloud.BOARD_OVERTIME, ot.waves)
 		ot.pass = Meta.pass_add(ot.earned)
 		menu.show_overtime_end(ot)
 		return
@@ -2440,9 +2440,16 @@ func _test_hook(args: Array) -> void:
 		g.arena.done = g.arena.ramp + 2
 		if absf(g.ot_mul() - (1.0 + 2 * D.OVERTIME_HP)) > 0.001: bad.append("past the ramp: mul %.2f" % g.ot_mul())
 		g.arena.done = 4
+		var ot_best0 = int(Meta.best.get("overtime", 0)); Cloud.last_sent.erase(Cloud.BOARD_OVERTIME)
 		g._over()
 		await _wait(1.8)
-		if menu.screen != "end" or int(Cloud.last_sent.get(Cloud.BOARD_OVERTIME, -1)) != 4: bad.append("end: %s sent %s" % [menu.screen, Cloud.last_sent])
+		if menu.screen != "end" or int(Cloud.last_sent.get(Cloud.BOARD_OVERTIME_FRESH, -1)) != 4 or Cloud.last_sent.has(Cloud.BOARD_OVERTIME): bad.append("end: %s sent %s" % [menu.screen, Cloud.last_sent])
+		if int(Meta.best.get("overtime_fresh", 0)) < 4 or int(Meta.best.get("overtime", 0)) != ot_best0: bad.append("best: %s" % [Meta.best])
+		var again_b = menu.find_children("*", "Button", true, false).filter(func(b): return b.text == "Cook again")
+		if again_b.is_empty(): bad.append("no Cook again")
+		else:
+			again_b[0].pressed.emit(); await _wait(0.3)
+			if not g.arena.has("ramp") or g.state != "play": bad.append("Cook again didn't restart Overtime: %s" % [g.arena])
 		print("OTFRESH bad=", bad)
 		get_tree().quit()
 		return

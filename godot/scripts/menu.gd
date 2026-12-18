@@ -2302,9 +2302,9 @@ func show_overtime_end(ot: Dictionary) -> void:
 		var dbl = button("Watch ad: double to ★ +%d" % (ot.earned * 2), MUSTARD, 18, INK); v.add_child(dbl)
 		dbl.pressed.connect(_ad_double.bind(dbl, have, int(ot.earned)))
 	var r = _row(14)
-	var again = button("Cook again", TOMATO, 26); r.add_child(again); again.pressed.connect(main.again_pressed)
+	var again = button("Cook again", TOMATO, 26); r.add_child(again); again.pressed.connect(main.overtime_title if ot.fresh else main.again_pressed)
 	var menu = button("Menu", MINT, 22, INK); r.add_child(menu); menu.pressed.connect(main.leave_to_title)
-	_board_button(r, Cloud.BOARD_OVERTIME)
+	_board_button(r, Cloud.BOARD_OVERTIME_FRESH if ot.fresh else Cloud.BOARD_OVERTIME)
 	again.grab_focus()
 
 func _ad_double(b: Button, have: Label, earned: int) -> void:
