@@ -345,7 +345,7 @@ var rare_seen = {}   # legendary and mythic weapons already revealed this run: e
 var cine = null
 var state = "play"           # play | pause | recipe | perk | cook | info | over | win
 var cards = false            # first-time cards on (main: solo runs only, never the title, lobby or tests)
-var arena = {}               # the Test Kitchen's endless waves (start_arena); empty in every other run
+var arena = {}               # the Test Kitchen's endless waves (start_arena), or Overtime's (start_overtime, "overtime" set); empty in every other run
 var opened = 99              # runs a new player started before this one (D.OPEN_AT); main sets it before new_run, 99 = all open
 var flow_t = 0.0
 var _uid = 0
@@ -493,6 +493,25 @@ func start_arena(ch: String, kit: Array, perks: Dictionary, god: bool, energy: b
 	Pets.regroup(self); snap_camera()
 	skin_entrance(me)
 
+## Overtime (offered on a won run's end screen): the same chef, weapons and perks, healed, in one closed room; waves
+## at the last kitchen's strength that grow tougher (ot_mul) until the first fall. The win is already settled; "done"
+## (waves cleared) is the score.
+func start_overtime() -> void:
+	arena = {"wave": 0, "done": 0, "t": 2.0, "god": false, "energy": false, "overtime": true}
+	var r = World.Room.new(); r.type = "arena"; r.cleared = true; r.locked = true
+	World.build_room(r, rng)
+	rooms = [r]; boss = null; state = "play"
+	banner = {"title": "OVERTIME!", "sub": "How long can you last?", "t": 0.0, "dur": 2.0, "col": Color("#c06bff")}
+	enter_room(r, "")
+	me.hp = me.max_hp; me.spoil_hp = me.hp; me.iframes = 2.0
+	me.pos = Vector2((D.CX + 0.5) * T, (D.CY + 2.5) * T)
+	Pets.regroup(self); snap_camera()
+	sfx("legendary")
+
+## Overtime's veggies and bosses: tougher with every wave cleared.
+func ot_mul() -> float:
+	return 1.0 + D.OVERTIME_HP * int(arena.done) if arena.has("overtime") else 1.0
+
 func _arena_tick(dt: float) -> void:
 	if arena.has("trial"):   # trying a skin on: its ult always ready, and the clock runs out
 		for p in players:
@@ -504,12 +523,14 @@ func _arena_tick(dt: float) -> void:
 	if arena.energy:
 		for p in players: p.energy = p.max_energy
 	if boss or not enemies.is_empty(): return
+	if arena.has("done"): arena.done = arena.wave   # Overtime: this wave is cleared
 	arena.t -= dt
 	if arena.t > 0: return
 	arena.wave += 1; arena.t = 1.2
 	var n: int = arena.wave
 	var a = (n - 1) / 4 % D.THEMES.size()   # waves 1-3 area 0's veggies, wave 4 its boss, waves 5-7 area 1's... all 15 areas
-	fi = D.slot_of(a); areas[fi] = a; theme = D.THEMES[a]
+	fi = D.SLOT_AREAS.size() - 1 if arena.has("overtime") else D.slot_of(a)   # Overtime stays at the last kitchen's strength
+	areas[fi] = a; theme = D.THEMES[a]
 	banner = {"title": "WAVE %d" % n, "sub": theme.name + ("  ·  BOSS" if n % 4 == 0 else ""), "t": 0.0, "dur": 1.4}
 	if n % 4 == 0:
 		Snd.play(boss_song()); Bosses.spawn(self)
@@ -676,7 +697,7 @@ func end_tutorial() -> void:
 
 ## Solo runs are saved at every door, room clear and dish, so closing the app costs at most the room you're in.
 func save_run() -> void:
-	if not autosave or guest or Lan.role != "" or players.size() != 1 or not state in ["play", "pause"]: return   # pause: the app left from the pause menu
+	if not autosave or guest or Lan.role != "" or players.size() != 1 or not state in ["play", "pause"] or not arena.is_empty(): return   # pause: the app left from the pause menu
 	var rs = []
 	for r in rooms: rs.append([r.seen, r.visited, r.cleared, r.tiles, r.props, r.chest, r.hatch, r.cloche, r.shop, r.type, r.secret, r.altar, r.challenge, r.stove])
 	var d = {"v": 4, "day": Meta.today(), "daily": daily_seed != 0, "seed": daily_seed, "mod": mod, "fi": fi, "floor_n": floor_n,
@@ -1918,7 +1939,7 @@ func _update_revive(dt: float) -> void:
 
 func game_over() -> void:
 	if state != "play": return
-	if players.size() == 1 and autosave and not guest and Lan.role == "" and arena.is_empty() and not me.ad_used and Ads.can_show():
+	if players.size() == 1 and autosave and not guest and Lan.role == "" and (arena.is_empty() or arena.has("overtime")) and not me.ad_used and Ads.can_show():
 		state = "adoffer"; Meta.clear_run()   # cleared now: closing the app on the offer is no way out of the fall
 		add_shake(12); buzz_all(260)
 		ad_offer.emit()
@@ -4562,7 +4583,7 @@ func spawn_enemy(type: String, p: Vector2, elite = false) -> Enemy:
 
 ## How much tougher veggies are here (and in a Brawl daily, or with Spice) than on floor 1-1.
 func hp_scale() -> float:
-	return D.VEG_HP * (1 + 0.5 * fi + 0.05 * floor_n) * (1.5 if mod == "brawl" else 1.0) * (1.25 if spice >= 1 else 1.0) * (1.15 if perk("greedy") > 0 else 1.0)
+	return D.VEG_HP * (1 + 0.5 * fi + 0.05 * floor_n) * (1.5 if mod == "brawl" else 1.0) * (1.25 if spice >= 1 else 1.0) * (1.15 if perk("greedy") > 0 else 1.0) * ot_mul()
 
 func move_e(e, d: Vector2) -> bool:
 	var res = World.move_box(room, e.pos, d, e.r)

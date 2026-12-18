@@ -323,6 +323,11 @@ func _set_paused(on: bool) -> void:
 
 func _on_ended(win: bool) -> void:
 	playing = false
+	if game.arena.has("overtime"):   # Overtime's fall: its waves are the score
+		var ot = Meta.finish_overtime(int(game.arena.done))
+		Cloud.submit(Cloud.BOARD_OVERTIME, ot.waves)
+		menu.show_overtime_end(ot)
+		return
 	if game.arena.has("trial"): _end_trial(game.arena.skin); return   # a skin tried on: back to the Wardrobe
 	if not game.arena.is_empty(): open_test(); return   # nothing to settle: back to the Test Kitchen's screen
 	var st: Dictionary = game.story
@@ -335,11 +340,21 @@ func _on_ended(win: bool) -> void:
 		Cloud.submit(Cloud.BOARD_DAILY, reward.daily.score)
 	reward.missions = Meta.track_run(game.stats, win, solo_daily)
 	reward.achs = Meta.check_achievements(game.stats, win, true)
+	reward.overtime = win and coop == "" and st.is_empty() and game.players.size() == 1
 	if not st.is_empty():
 		if done: Meta.finish_story(st.ch, st.lv)
 		reward.story = st
 	if done: menu.show_chapter(st.ch, st.lv, menu.show_end.bind(win, game.stats, true, reward))
 	else: menu.show_end(win, game.stats, coop != "guest", reward)
+
+func overtime_pressed() -> void:
+	menu.hide_all(); game.start_overtime()
+	playing = true; paused = false
+
+## Overtime ended from the pause menu: it counts as the fall.
+func end_overtime() -> void:
+	menu.hide_all(); paused = false
+	game._over()
 
 ## Out of hearts with an ad ready (game.game_over): watch it to get back up, or let the fall stand.
 func _on_ad_offer() -> void:
@@ -2284,6 +2299,46 @@ func _test_hook(args: Array) -> void:
 		g.room.altar = null
 		print("ALTAR bad=", bad, " altar floors=", altars)
 		get_tree().quit()
+	if "--overtimetest" in args:   # Overtime: offered after a win, waves at the last kitchen's strength that grow, no run save, the fall scores
+		var out: String = args[args.find("--overtimetest") + 1]
+		var bad = []
+		var btn = func(txt: String) -> Array: return menu.find_children("*", "Button", true, false).filter(func(b): return b.text == txt and b.is_visible_in_tree())
+		Meta.tutorial_done = true
+		_start_run()
+		await _wait(0.5)
+		var g = game
+		g.me.hp = 1; g.stats.bosses = 3
+		g.victory()
+		await _wait(4.5)
+		if menu.screen != "end" or btn.call("Overtime").is_empty(): bad.append("no Overtime on the win screen (%s)" % menu.screen)
+		_grab().save_png(out + "/ot_win.png")
+		var stars0 = Meta.stars; var best0 = int(Meta.best.get("overtime", 0))
+		overtime_pressed()
+		await _wait(0.3)
+		if g.state != "play" or not g.arena.has("overtime") or g.me.hp != g.me.max_hp: bad.append("start: %s %s hp %d/%d" % [g.state, g.arena, g.me.hp, g.me.max_hp])
+		await _wait(2.5)
+		if g.enemies.is_empty() or g.fi != D.SLOT_AREAS.size() - 1: bad.append("wave 1: %d veggies, fi %d" % [g.enemies.size(), g.fi])
+		var s1 = g.hp_scale()
+		_grab().save_png(out + "/ot_wave.png")
+		g.enemies.clear()
+		await _wait(1.6)
+		if int(g.arena.done) != 1 or g.arena.wave != 2: bad.append("after wave 1: done %s wave %d" % [g.arena.done, g.arena.wave])
+		if absf(g.hp_scale() - s1 * (1.0 + D.OVERTIME_HP)) > 0.001: bad.append("no tougher: %.3f vs %.3f" % [g.hp_scale(), s1])
+		g.save_run()
+		if FileAccess.file_exists(Meta.RUN_PATH): bad.append("a run save written in Overtime")
+		menu.show_pause()
+		if btn.call("End overtime").is_empty() or not btn.call("Change weapons").is_empty(): bad.append("pause menu")
+		menu.hide_all()
+		g.enemies.clear(); await _wait(1.6)   # wave 2 cleared too
+		g._over()
+		await _wait(1.8)
+		if menu.screen != "end" or int(Meta.best.get("overtime", 0)) != maxi(best0, 2) or Meta.stars != stars0 + 2 * D.OVERTIME_STARS: bad.append("end: %s best %s stars %d->%d" % [menu.screen, Meta.best.get("overtime"), stars0, Meta.stars])
+		if int(Cloud.last_sent.get(Cloud.BOARD_OVERTIME, -1)) != 2: bad.append("score not sent: %s" % [Cloud.last_sent])
+		await _wait(1.0)   # the count-up
+		_grab().save_png(out + "/ot_end.png")
+		print("OVERTIME bad=", bad)
+		get_tree().quit()
+		return
 	if "--pairtest" in args:   # weapon pairings: matching traits pair, each fx lands on the shots, attachments count, the HUD and the card show them
 		var out: String = args[args.find("--pairtest") + 1]
 		var bad = []

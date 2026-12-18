@@ -360,11 +360,11 @@ func show_daily() -> void:
 	for m in Meta.missions.weekly: v.add_child(_mission_row(m))
 	play.grab_focus()
 
-## The daily leaderboard (Google's own screen), where Play Games is (tests show it too, to be seen).
-func _board_button(r: Control) -> void:
-	if not (Cloud.available() and Cloud.BOARD_DAILY != "") and not main.testing: return
+## A leaderboard button (Google's own screen), where Play Games is and the board exists (tests show it too, to be seen).
+func _board_button(r: Control, board := Cloud.BOARD_DAILY) -> void:
+	if not (Cloud.available() and board != "") and not main.testing: return
 	var b = button("Leaderboard", MUSTARD, 18, INK); r.add_child(b)
-	b.pressed.connect(Cloud.show_board.bind(Cloud.BOARD_DAILY))
+	b.pressed.connect(Cloud.show_board.bind(board))
 
 func _mission_row(m: Dictionary) -> Control:
 	var d = Meta.mission_def(m.id)
@@ -2121,10 +2121,13 @@ func show_pause() -> void:
 	var res = button("Resume", TOMATO, 28); v.add_child(res); res.pressed.connect(main.toggle_pause)
 	if main.game.tut_step >= 0:
 		var sk = button("Skip tutorial", MUSTARD, 20, INK); v.add_child(sk); sk.pressed.connect(main.skip_tutorial)
-	if not main.game.arena.is_empty():
+	if not main.game.arena.is_empty() and not main.game.arena.has("overtime"):
 		var tk = button("Change weapons", MUSTARD, 20, INK); v.add_child(tk); tk.pressed.connect(main.open_test)
 	var st = button("Settings", CREAM, 20, INK); v.add_child(st); st.pressed.connect(show_settings.bind(true))
-	var quit = button("Save & quit" if main.coop == "" and main.story_ch == "" and main.game.arena.is_empty() else "Quit run", MINT, 20, INK); v.add_child(quit); quit.pressed.connect(main.leave_to_title)
+	if main.game.arena.has("overtime"):
+		var eo = button("End overtime", MINT, 20, INK); v.add_child(eo); eo.pressed.connect(main.end_overtime)
+	else:
+		var quit = button("Save & quit" if main.coop == "" and main.story_ch == "" and main.game.arena.is_empty() else "Quit run", MINT, 20, INK); v.add_child(quit); quit.pressed.connect(main.leave_to_title)
 	res.grab_focus()
 
 func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> void:
@@ -2182,6 +2185,8 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 	var r = _row(14)
 	var again_txt = "Cook again" if can_again else "Waiting for host…"
 	if not st.is_empty(): again_txt = ("Next chapter" if st.lv + 1 < D.STORY_LV.size() else "Play again") if won_story else "Try again"
+	if reward.get("overtime", false):
+		var ot = button("Overtime", Color("#c06bff"), 26); r.add_child(ot); ot.pressed.connect(main.overtime_pressed)
 	var again = button(again_txt, TOMATO, 26); r.add_child(again)
 	again.disabled = not can_again
 	again.pressed.connect(main.again_pressed)
@@ -2189,6 +2194,24 @@ func show_end(win: bool, stats: Dictionary, can_again: bool, reward = {}) -> voi
 	if reward.has("daily"): _board_button(r)
 	if can_again: again.grab_focus()
 	else: menu.grab_focus()
+
+## After Overtime's fall: waves cleared (the score), the best, the stars.
+func show_overtime_end(ot: Dictionary) -> void:
+	_clear(); screen = "end"; _scrim()
+	var v = _column(8)
+	v.add_child(label("OVERTIME OVER", 42, Color("#c06bff").lightened(0.25), 10))
+	var wl = label("Waves cleared 0", 26, CREAM, 6); v.add_child(wl)
+	_count_up(wl, "Waves cleared %d%s", ot.waves, ["   NEW BEST!" if ot.new_best else "   (best %d)" % ot.best])
+	v.add_child(label("★ +%d stars" % ot.earned, 20, MUSTARD, 6))
+	var have = label("You have ★ %d" % Meta.stars, 14, CREAM, 4); v.add_child(have)
+	if ot.earned > 0 and Ads.can_show():
+		var dbl = button("Watch ad: double to ★ +%d" % (ot.earned * 2), MUSTARD, 18, INK); v.add_child(dbl)
+		dbl.pressed.connect(_ad_double.bind(dbl, have, int(ot.earned)))
+	var r = _row(14)
+	var again = button("Cook again", TOMATO, 26); r.add_child(again); again.pressed.connect(main.again_pressed)
+	var menu = button("Menu", MINT, 22, INK); r.add_child(menu); menu.pressed.connect(main.leave_to_title)
+	_board_button(r, Cloud.BOARD_OVERTIME)
+	again.grab_focus()
 
 func _ad_double(b: Button, have: Label, earned: int) -> void:
 	b.disabled = true

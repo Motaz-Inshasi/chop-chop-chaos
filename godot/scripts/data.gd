@@ -336,6 +336,8 @@ const GOLD_DECOR = {
 	"piano": {"name": "Golden Piano"},
 	"trophy": {"name": "Giant Golden Cloche"},
 }
+const OVERTIME_HP = 0.12      # Overtime: veggie and boss health +x for each wave cleared
+const OVERTIME_STARS = 3      # Overtime: stars for each wave cleared
 const RUN_STARS = 0.75   # end-of-run stars, x this (user: stars should be worth more now they buy pulls)
 
 
