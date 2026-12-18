@@ -977,6 +977,47 @@ const ENERGY_ORB = 6.0
 
 ## Energy one shot of weapon k costs: priced so weapons of a rarity drain alike per second of fire. Starters are free.
 ## A weapon's effects, as Px.FX_ICON keys in a fixed order (the little icons on its slot, its info box and the Codex).
+## Weapon pairings: two held weapons whose traits match (pair_tags: their effect icons, plus melee, rapid fire and heavy
+## hits) give both of them "fx" while held. fx keys: dmg, rate (+x), energy (-x cost), size (+x), burn (dps), slow,
+## pierce, bounce (+n), crit (+x double hit), clip (energy a kill). Attachments count: Hot Sauce Tip makes a weapon "burn".
+const PAIRS = {
+	"steam": {"name": "Steam", "a": "burn", "b": "ice", "col": "#bfeaff", "desc": "Both burn and slow. +15% damage", "fx": {"dmg": 0.15, "burn": 1.5, "slow": 1.2}},
+	"flambe": {"name": "Flambe", "a": "burn", "b": "explode", "col": "#ff7a3d", "desc": "+30% damage", "fx": {"dmg": 0.3}},
+	"hot_pot": {"name": "Hot Pot", "a": "burn", "b": "rapid", "col": "#ff4a3a", "desc": "Both burn. +15% fire rate", "fx": {"burn": 1.5, "rate": 0.15}},
+	"flash_freeze": {"name": "Flash Freeze", "a": "ice", "b": "chain", "col": "#7fe8ff", "desc": "Both slow. +25% fire rate", "fx": {"slow": 1.2, "rate": 0.25}},
+	"surf_turf": {"name": "Surf & Turf", "a": "melee", "b": "heavy", "col": "#ff8a6a", "desc": "+25% damage", "fx": {"dmg": 0.25}},
+	"knife_fork": {"name": "Knife & Fork", "a": "melee", "b": "pierce", "col": "#dfe5ec", "desc": "+15% damage. Kills give energy", "fx": {"dmg": 0.15, "clip": 4.0}},
+	"dual_blades": {"name": "Dual Blades", "a": "melee", "b": "melee", "col": "#e8eef4", "desc": "+25% swing rate", "fx": {"rate": 0.25}},
+	"fast_food": {"name": "Fast Food", "a": "rapid", "b": "rapid", "col": "#ffdf5a", "desc": "-35% energy cost", "fx": {"energy": 0.35}},
+	"skewers": {"name": "Skewers", "a": "pierce", "b": "heavy", "col": "#e8c48a", "desc": "+1 pierce. +15% damage", "fx": {"pierce": 1, "dmg": 0.15}},
+	"popcorn": {"name": "Popcorn", "a": "explode", "b": "split", "col": "#fff3c4", "desc": "+25% damage. Bigger shots", "fx": {"dmg": 0.25, "size": 0.2}},
+	"meatballs": {"name": "Meatballs", "a": "bounce", "b": "pierce", "col": "#ff8ad8", "desc": "+2 bounces", "fx": {"bounce": 2}},
+	"sweet_sour": {"name": "Sweet & Sour", "a": "homing", "b": "split", "col": "#ffb52e", "desc": "+20% double hit", "fx": {"crit": 0.2}},
+	"tenderizer": {"name": "Tenderizer", "a": "knock", "b": "heavy", "col": "#c06bff", "desc": "+20% damage. Bigger shots", "fx": {"dmg": 0.2, "size": 0.2}},
+}
+
+## A weapon's traits for pairings (D.PAIRS); `mods` are the attachments fitted on it.
+static func pair_tags(wk: String, mods: Array = []) -> Array:
+	var w: Dictionary = WEAPONS[wk]
+	var t = effects(w)
+	if w.has("melee"): t.append("melee")
+	if float(w.rate) >= 7.0: t.append("rapid")
+	if float(w.dmg) >= 3.0: t.append("heavy")
+	for m in mods:
+		var add = {"hot": "burn", "frost": "ice", "skewer": "pierce", "rubber": "bounce"}.get(m, "")
+		if add != "" and not t.has(add): t.append(add)
+	return t
+
+## The pairings among weapons wks (tags[i] their pair_tags): [[pair id, weapon a, weapon b], ...].
+static func pairs_for(wks: Array, tags: Array) -> Array:
+	var out = []
+	for i in wks.size():
+		for j in range(i + 1, wks.size()):
+			for id in PAIRS:
+				var pr: Dictionary = PAIRS[id]
+				if (tags[i].has(pr.a) and tags[j].has(pr.b)) or (tags[i].has(pr.b) and tags[j].has(pr.a)): out.append([id, wks[i], wks[j]])
+	return out
+
 static func effects(w: Dictionary) -> Array:
 	var out = []
 	if w.has("burn"): out.append("burn")

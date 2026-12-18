@@ -91,6 +91,8 @@ class Player:
 	var pet = ""         # D.PETS id of the pet following this chef
 	var wlv = {}         # weapon key -> upgrade level, 0..D.WEAPON_MAX_LV
 	var mods = {}        # weapon key -> the attachments (D.MODS) fitted on it, one per level
+	var pairs = []       # the weapon pairings (D.PAIRS) held now: [[id, weapon a, weapon b], ...] (game.pairs)
+	var pair_key = ""    # the weapons and attachments `pairs` was worked out for
 	var outfit = ""      # D.OUTFITS id this chef wears (looks only)
 	var skin = ""        # D.SKINS id: a legendary skin redraws the chef and restyles its ult (looks only)
 	var mitt = false      # Oven Mitts perk: blocks the first hit of a fight
@@ -1301,6 +1303,7 @@ func _steer(p: Player, dt: float) -> void:
 		if rng.randf() < dt * 7: puff(p.pos + Vector2(rng.randf_range(-6, 6), 0), Color(theme.dust), 0.5, coast)
 
 func update_player(p: Player, dt: float) -> void:
+	pairs(p)
 	if p.dead:
 		p.moving = false; p.vel = Vector2.ZERO; p.act = null
 		p.inp.dash = false; p.inp.swap = false; p.inp.use = false; p.inp.ult = false; p.inp.item = -1; p.inp.wi = -1
@@ -1431,7 +1434,7 @@ func shot_weapon(p: Player) -> String:
 
 ## Energy per shot after the Energy Saver perk (and chef p's Eco Burner on it).
 func shot_cost(k: String, p = null) -> float:
-	return D.shot_cost(k) * pow(0.8, perk("saver")) * (1.0 - D.MODS.eco.v if has_mod(p, k, "eco") else 1.0)
+	return D.shot_cost(k) * pow(0.8, perk("saver")) * (1.0 - D.MODS.eco.v if has_mod(p, k, "eco") else 1.0) * (1.0 - pair_v(p, k, "energy"))
 
 ## Melee: with nothing to shoot, the fire button swings the chef's kitchen tool (D.MELEE) at the nearest veggie or
 ## boss in reach (at the air where it aims if none is); each hit gives back D.MELEE_ENERGY. The host swings for every chef.
@@ -1495,7 +1498,7 @@ func fire_weapon(p: Player, page := "") -> void:
 	var fan: float = w.get("fan", 0.0) + p.multishot * 0.2 + extra * 0.16   # wide enough that both rarely hit one veggie
 	var dmul: float = p.dmg_mul * (2.0 if pw(p, "power") else 1.0) * lv_dmg(p, mk) * (D.WEAPONS.cookbook.chaos.mul if page != "" else 1.0)
 	if n > w.count: dmul *= (w.count + D.EXTRA_SHOT_DMG * (n - w.count)) / float(n)   # extra projectiles share the damage
-	var rmul: float = p.bullet_scale * (1.25 if pw(p, "power") else 1.0) * (1.0 + D.MODS.barrel.v if has_mod(p, mk, "barrel") else 1.0)
+	var rmul: float = p.bullet_scale * (1.25 if pw(p, "power") else 1.0) * (1.0 + D.MODS.barrel.v if has_mod(p, mk, "barrel") else 1.0) * (1.0 + pair_v(p, mk, "size"))
 	if has_mod(p, mk, "twin"): n += D.MODS.twin.v; fan += 0.2   # after the share above: a full-power shot
 	if holds_mythic(p): dmul *= D.MYTHIC_DMG; rmul *= D.MYTHIC_SIZE
 	var hand: Vector2 = muzzle(p)
@@ -1581,6 +1584,7 @@ func fire_weapon(p: Player, page := "") -> void:
 			b.col = Color(D.SPRINKLES[p.sprinkle_i % D.SPRINKLES.size()]) if w.kind == "sprinkle" else Color(w.col)   # one colour a shot, in order (user: random ones hardly ever made a rainbow)
 			b.pierce = w.get("pierce", 0) + p.pierce; b.bounce = w.get("bounce", 0) + (1 if p.ch == "mei" else 0); b.rot = a; b.ang = a; b.owner = p
 			if p.mods.has(mk): _mod_shot(p, mk, b)
+			_pair_shot(p, mk, b)
 			if p.skin != "" and wk == D.CHARS[p.ch].weapon: b.skin = p.skin; b.col = D.skin_col(p, b.col)
 			if w.has("duo"):   # salt, pepper, salt, pepper...
 				p.duo_n += 1
@@ -5258,11 +5262,35 @@ func shoots(wk: String) -> bool:
 ## Damage and fire-rate multipliers from a weapon's level: its attachments, and the old flat bonus for a level with none.
 func lv_dmg(p, wk: String) -> float:
 	var bare: int = maxi(0, int(p.wlv.get(wk, 0)) - p.mods.get(wk, []).size())
-	return (1.0 + D.LV_DMG * bare) * (1.0 + D.MODS.whetstone.v if has_mod(p, wk, "whetstone") else 1.0)
+	return (1.0 + D.LV_DMG * bare) * (1.0 + D.MODS.whetstone.v if has_mod(p, wk, "whetstone") else 1.0) * (1.0 + pair_v(p, wk, "dmg"))
 
 func lv_rate(p, wk: String) -> float:
 	var bare: int = maxi(0, int(p.wlv.get(wk, 0)) - p.mods.get(wk, []).size())
-	return (1.0 + D.LV_RATE * bare) * (1.0 + D.MODS.gears.v if has_mod(p, wk, "gears") else 1.0)
+	return (1.0 + D.LV_RATE * bare) * (1.0 + D.MODS.gears.v if has_mod(p, wk, "gears") else 1.0) * (1.0 + pair_v(p, wk, "rate"))
+
+## Weapon pairings (D.PAIRS) chef p holds now, worked out again when its weapons or attachments change; a new one is announced.
+func pairs(p) -> Array:
+	if not p is Player: return []
+	var key = str(p.weapons) + str(p.mods)
+	if p.pair_key == key: return p.pairs
+	var had: Array = p.pairs.map(func(x): return x[0])
+	p.pair_key = key
+	p.pairs = D.pairs_for(p.weapons, p.weapons.map(func(wk): return D.pair_tags(wk, p.mods.get(wk, []))))
+	for x in p.pairs:
+		if had.has(x[0]) or p.pos == Vector2.ZERO: continue
+		var pr: Dictionary = D.PAIRS[x[0]]
+		sfx("powerup"); buzz_for(p, 30)
+		float_text(p.pos + Vector2(0, -110), pr.name.to_upper() + " PAIRING!", Color(pr.col), 1.8, 22)
+		float_text(p.pos + Vector2(0, -84), pr.desc, Color(pr.col).lightened(0.3), 1.8, 14)
+		add_part({"pos": p.pos, "type": "wave", "size": 140.0, "life": 0.5, "col": Color(pr.col)})
+	return p.pairs
+
+## What weapon wk gets from the pairings it's in: the sum of their fx[k].
+func pair_v(p, wk: String, k: String) -> float:
+	var v = 0.0
+	for x in pairs(p):
+		if x[1] == wk or x[2] == wk: v += float(D.PAIRS[x[0]].fx.get(k, 0.0))
+	return v
 
 ## The level a weapon will have once the picks waiting for it are made.
 func pending_lv(p, wk: String) -> int:
@@ -5317,6 +5345,20 @@ func auto_mods() -> void:
 	while mod_queue.size() or state == "mod":
 		if state != "mod": _offer_mod()
 		if state == "mod": choose_mod(mod_opts[0])
+
+## A shot from a weapon in a pairing: what the pairing adds to it.
+func _pair_shot(p, wk: String, b) -> void:
+	var add = {}
+	var crit = 0.0
+	for x in pairs(p):
+		if x[1] != wk and x[2] != wk: continue
+		var fx: Dictionary = D.PAIRS[x[0]].fx
+		b.pierce += int(fx.get("pierce", 0)); b.bounce += int(fx.get("bounce", 0)); crit += float(fx.get("crit", 0.0))
+		if fx.has("burn") and not b.w.has("burn"): add.burn = {"t": 2.5, "dps": fx.burn}
+		if fx.has("slow") and not b.w.has("slow"): add.slow = fx.slow
+		if fx.has("clip"): add.clip = fx.clip
+	if crit > 0: add.crit = b.w.get("crit", 0.0) + crit
+	if not add.is_empty(): b.w = b.w.merged(add, true)
 
 ## A shot from a weapon with attachments: what they add to it.
 func _mod_shot(p, wk: String, b) -> void:

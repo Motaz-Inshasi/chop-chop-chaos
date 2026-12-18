@@ -2284,6 +2284,84 @@ func _test_hook(args: Array) -> void:
 		g.room.altar = null
 		print("ALTAR bad=", bad, " altar floors=", altars)
 		get_tree().quit()
+	if "--pairtest" in args:   # weapon pairings: matching traits pair, each fx lands on the shots, attachments count, the HUD and the card show them
+		var out: String = args[args.find("--pairtest") + 1]
+		var bad = []
+		Meta.tutorial_done = true
+		_start_run()
+		await _wait(0.5)
+		var g = game
+		var p = g.me
+		var only = func(tags: Array) -> String:   # a plain shooter whose traits are exactly these
+			for k in D.WEAPONS:
+				var w: Dictionary = D.WEAPONS[k]
+				if D.pair_tags(k) == tags and g.shoots(k) and D.shot_cost(k) > 0 and w.count == 1 and not w.has("lob") and not w.has("charge") and not w.has("curse") and w.keys().size() < 20: return k
+			return ""
+		var fire: String = only.call(["burn"]); var ice: String = only.call(["ice"]); var plain: String = only.call([])
+		var rapid: Array = D.WEAPONS.keys().filter(func(k): return D.pair_tags(k) == ["rapid"] and g.shoots(k) and D.shot_cost(k) > 0 and D.WEAPONS[k].count == 1 and not D.WEAPONS[k].has("spin"))
+		print("PAIR weapons fire=", fire, " ice=", ice, " plain=", plain, " rapid=", rapid.slice(0, 2))
+		if "" in [fire, ice, plain] or rapid.size() < 2: bad.append("no test weapons")
+		var hold = func(wks: Array, mods = {}) -> Array:
+			p.weapons = wks; p.wi = 0; p.wlv = {}; p.mods = mods; p.energy = 9999.0; p.max_energy = 9999.0
+			return g.pairs(p).map(func(x): return x[0])
+		var shot = func() -> Object:
+			g.pbul.clear(); p.fire_cd = 0.0; p.heat = 0.0
+			g.fire_weapon(p)
+			return g.pbul[0]
+		# no pairing: the baseline
+		hold.call([ice, plain])
+		var b0 = shot.call()
+		# Steam: fire + ice; the ice weapon's shots now burn too, and hit 15% harder
+		var ids: Array = hold.call([ice, fire])
+		if ids != ["steam"]: bad.append("fire+ice gave %s" % [ids])
+		var b1 = shot.call()
+		if not b1.w.has("burn"): bad.append("steam: no burn")
+		if absf(b1.dmg - b0.dmg * 1.15) > 0.01: bad.append("steam: dmg %.2f vs %.2f" % [b1.dmg, b0.dmg])
+		# an attachment counts: Hot Sauce Tip makes the plain weapon a fire weapon
+		ids = hold.call([ice, plain], {plain: ["hot"]})
+		if not ids.has("steam"): bad.append("hot tip + ice gave %s" % [ids])
+		# Fast Food: two rapid weapons cost 35% less energy
+		hold.call([rapid[0], plain])
+		var c0 = g.shot_cost(rapid[0], p)
+		ids = hold.call([rapid[0], rapid[1]])
+		if not ids.has("fast_food") or absf(g.shot_cost(rapid[0], p) - c0 * 0.65) > 0.001: bad.append("fast food: %s cost %.3f vs %.3f" % [ids, g.shot_cost(rapid[0], p), c0])
+		# Meatballs and Skewers: bounce and pierce reach the shot
+		var bnc: String = only.call(["bounce"]); var prc: String = only.call(["pierce"])
+		if bnc != "" and prc != "":
+			hold.call([prc, plain]); var bp0 = shot.call().pierce
+			hold.call([bnc, plain]); var bb0 = shot.call().bounce
+			ids = hold.call([bnc, prc])
+			if not ids.has("meatballs") or shot.call().bounce != bb0 + 2: bad.append("meatballs: %s" % [ids])
+			p.wi = 1
+			if shot.call().pierce != bp0: bad.append("meatballs changed pierce")
+		# every pairing can happen, and how often two random weapons pair
+		var hits = {}
+		var n = 0; var paired = 0
+		var keys: Array = D.WEAPONS.keys().filter(func(k): return D.WEAPONS[k].tier < 6)
+		var tags: Array = keys.map(func(k): return D.pair_tags(k))
+		for i in keys.size():
+			for j in range(i + 1, keys.size()):
+				n += 1
+				var got = D.pairs_for([keys[i], keys[j]], [tags[i], tags[j]])
+				if got.size(): paired += 1
+				for x in got: hits[x[0]] = int(hits.get(x[0], 0)) + 1
+		for id in D.PAIRS:
+			if not hits.has(id): bad.append("%s never happens" % id)
+		print("PAIR odds two random weapons pair: %.1f%%  per pairing: %s" % [100.0 * paired / n, hits])
+		# the HUD and the announcement, then a weapon on the floor that would pair
+		hold.call([plain])
+		p.pos += Vector2(0, 300)   # clear of the first room's painted tips
+		await _wait(4.0)   # the floor's title gone
+		p.weapons = [ice, fire]; p.wi = 0
+		await _wait(0.5)
+		_grab().save_png(out + "/pair_hud.png")
+		p.weapons = [ice]; p.wi = 0
+		g.room.pickups.append(g._pickup("weapon", fire, p.pos + Vector2(30, 0), 260.0, Vector2.ZERO, 30.0))
+		await _wait(1.2)
+		_grab().save_png(out + "/pair_card.png")
+		print("PAIR bad=", bad)
+		get_tree().quit()
+		return
 	if "--modtest" in args:   # attachments: a copy offers three that fit, picking fits one, each does its job, 3 at most, sync and save
 		var out: String = args[args.find("--modtest") + 1]
 		var bad = []
@@ -2339,7 +2417,7 @@ func _test_hook(args: Array) -> void:
 		p.mods = {wk: ["spice"]}; p.wi = 0; p.ult = 0.0; p.ult_t = 0.0; g.add_ult(p, 1.0); var u1 = p.ult
 		p.mods = {}; p.ult = 0.0; g.add_ult(p, 1.0)
 		if absf(u1 - p.ult * 1.3) > 0.0001: bad.append("spice: %.4f vs %.4f" % [u1, p.ult])
-		p.mods = {}; p.wlv = {wk: 2}
+		p.mods = {}; p.wlv = {wk: 2}; p.weapons = [wk]   # alone, so no pairing adds to it
 		if absf(g.lv_dmg(p, wk) - (1.0 + 2 * D.LV_DMG)) > 0.001: bad.append("an old save's levels lost their damage")
 		p.mods = {wk: ["whetstone", "eco"]}; p.wlv = {wk: 2}
 		var snap: Array = g._snapshot()

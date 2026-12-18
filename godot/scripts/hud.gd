@@ -221,6 +221,14 @@ func _draw() -> void:
 		sx += 42
 	var lvk = int(me.wlv.get(wk, 0))
 	if not touch: otext(Vector2(sx + 4, wy + 23), (D.EVOLVE[wk].name if me.evolved.has(wk) else D.WEAPONS[wk].name) + (" +%d" % lvk if lvk > 0 else ""), 13, rc, -1, 3)
+	var prs: Array = g.pairs(me)
+	if prs.size():   # the pairings held: their names in their colours
+		var px = sx + 4
+		for x in prs:
+			var pr: Dictionary = D.PAIRS[x[0]]
+			var txt = ("+ " if px > sx + 4 else "") + pr.name.to_upper()
+			otext(Vector2(px, wy + 23 if touch else wy + 40), txt, 12, Color(pr.col), -1, 3)
+			px += font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, Art.fs(12)).x + 8
 	# energy: blinks red when the held weapon can't afford a shot (the free starter fires instead, or only melee is left)
 	var ey = wy + 52
 	var dry = g.shot_weapon(me) != wk
@@ -747,6 +755,14 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 			var on: Array = me.mods.get(wid, [])
 			if on.size(): body.append("FITTED: " + ", ".join(on.map(func(m): return D.MODS[m].name)))
 			body.append("MAXED: trade it for %d tips" % D.MAXED_TIPS if lv >= D.WEAPON_MAX_LV else "ANOTHER ONE: PICK AN ATTACHMENT (%d/%d)" % [lv + 1, D.WEAPON_MAX_LV])
+		else:   # what it would pair with, kept beside the weapons that stay
+			var keep: Array = me.weapons.duplicate()
+			if a.verb == "SWAP": keep.remove_at(g.swap_slot(me))
+			var wks: Array = keep + [wid]
+			for x in D.pairs_for(wks, wks.map(func(k): return D.pair_tags(k, me.mods.get(k, [])))):
+				if x[1] == wid or x[2] == wid:
+					var pr: Dictionary = D.PAIRS[x[0]]
+					body.append("PAIRS WITH %s: %s! %s" % [D.WEAPONS[x[1] if x[2] == wid else x[2]].name.to_upper(), pr.name.to_upper(), pr.desc])
 	else:
 		var inf = D.item_info(a.id)
 		title = inf.name; tcol = Color(inf.col); tag = "INSTANT" if a.id == "heart" else "BELT ITEM"
