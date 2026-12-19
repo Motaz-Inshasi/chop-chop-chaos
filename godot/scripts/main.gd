@@ -25,6 +25,7 @@ var _rejoin_try = 0.0
 var _run_msg = []           # host: the run's start message, sent again to a returning guest
 
 func _ready() -> void:
+	get_tree().quit_on_go_back = false   # Android's back gesture steps back (_go_back); quitting on it crashed the engine
 	var env = WorldEnvironment.new()
 	var e = Environment.new()
 	e.background_mode = Environment.BG_CANVAS
@@ -74,6 +75,7 @@ func _ready() -> void:
 ## the bars show, hide them the way the engine does when the app resumes.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN: _hide_bars()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST: _go_back()
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:   # Android may kill a backgrounded app without a word
 		if game: game.save_run()
 		Meta.save()
@@ -103,6 +105,12 @@ func _hide_bars() -> void:
 		var ins = act.getWindow().getDecorView().getRootWindowInsets()
 		if ins != null and ins.isVisible(7): act.getGodot().enableImmersiveMode(true, true)   # 7 = WindowInsets.Type.systemBars()
 	))
+
+## The phone's back gesture: the open screen's Back button, else pause / resume like Esc.
+func _go_back() -> void:
+	var b = menu.find_children("*", "Button", true, false).filter(func(c): return c.is_visible_in_tree() and c.text == "Back" and not c.disabled)
+	if b.size(): b[-1].pressed.emit()
+	else: toggle_pause()
 
 func in_play() -> bool:
 	return playing and not paused
@@ -2341,6 +2349,10 @@ func _test_hook(args: Array) -> void:
 		menu.show_pass()
 		await _wait(0.6)
 		_grab().save_png(out + "/pass.png")
+		propagate_notification(NOTIFICATION_WM_GO_BACK_REQUEST)   # the phone's back gesture
+		await _wait(0.3)
+		if menu.screen != "title": bad.append("back gesture on the Pass didn't go back (%s)" % menu.screen)
+		menu.show_pass(); await _wait(0.3)
 		# a finger slides the tier strip sideways (a phone sends touches)
 		var strip = menu.find_children("*", "ScrollContainer", true, false).filter(func(c): return c.is_visible_in_tree() and c.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED)
 		if strip.is_empty(): bad.append("no tier strip")
