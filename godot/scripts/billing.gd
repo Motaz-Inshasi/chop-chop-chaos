@@ -19,13 +19,16 @@ func available() -> bool:
 func _ready() -> void:
 	if not Engine.has_singleton("GodotGooglePlayBilling"): return
 	client = BillingClient.new(); add_child(client)
-	client.connected.connect(_on_connected)
-	client.connect_error.connect(func(_c, msg): _say("Google Play isn't reachable: " + msg))
-	client.query_product_details_response.connect(_on_details)
-	client.query_purchases_response.connect(_on_purchases)
-	client.on_purchase_updated.connect(_on_purchases)
-	client.consume_purchase_response.connect(_on_consumed)
-	client.disconnected.connect(_reconnect_later)
+	# deferred: Play answers while its purchase sheet is still over the game, and the Store/Pass screens are rebuilt
+	# from these; done on the game's next frame instead, once it is back in front
+	var D_ = CONNECT_DEFERRED
+	client.connected.connect(_on_connected, D_)
+	client.connect_error.connect(func(_c, msg): _say("Google Play isn't reachable: " + msg), D_)
+	client.query_product_details_response.connect(_on_details, D_)
+	client.query_purchases_response.connect(_on_purchases, D_)
+	client.on_purchase_updated.connect(_on_purchases, D_)
+	client.consume_purchase_response.connect(_on_consumed, D_)
+	client.disconnected.connect(_reconnect_later, D_)
 	client.start_connection()
 
 ## Back in the game: a payment that went through while it was in the background (a pending one, say) is picked up

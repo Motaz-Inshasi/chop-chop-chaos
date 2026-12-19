@@ -2341,6 +2341,19 @@ func _test_hook(args: Array) -> void:
 		menu.show_pass()
 		await _wait(0.6)
 		_grab().save_png(out + "/pass.png")
+		# a finger slides the tier strip sideways (a phone sends touches)
+		var strip = menu.find_children("*", "ScrollContainer", true, false).filter(func(c): return c.is_visible_in_tree() and c.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED)
+		if strip.is_empty(): bad.append("no tier strip")
+		else:
+			var sc: ScrollContainer = strip[0]; var x0 = sc.scroll_horizontal
+			var xf = get_tree().root.get_final_transform(); var at = sc.get_global_rect().get_center()
+			var t = InputEventScreenTouch.new(); t.index = 0; t.pressed = true; t.position = xf * at; Input.parse_input_event(t)
+			for i in 10:
+				await get_tree().process_frame
+				var d = InputEventScreenDrag.new(); d.index = 0; d.position = xf * (at - Vector2(30 * (i + 1), 0)); d.relative = xf.basis_xform(Vector2(-30, 0)); Input.parse_input_event(d)
+			var u = InputEventScreenTouch.new(); u.index = 0; u.pressed = false; u.position = xf * (at - Vector2(300, 0)); Input.parse_input_event(u)
+			await _wait(0.2)
+			if sc.scroll_horizontal < x0 + 200: bad.append("a finger didn't slide the tier strip (%d -> %d)" % [x0, sc.scroll_horizontal])
 		Meta.chef_pass.gold = true; menu.show_pass()
 		await _wait(0.6)
 		_grab().save_png(out + "/pass_gold.png")
@@ -3720,6 +3733,20 @@ func _test_hook(args: Array) -> void:
 			_grab().save_png(out + "/sliders.png")
 			ms.value = 0
 			if not AudioServer.is_bus_mute(mi): bad.append("music 0 not muted")
+			ms.value = 100
+			# a phone sends touches, not mouse events: a finger down at a quarter of the bar, slid to three quarters
+			var xf = get_tree().root.get_final_transform()
+			var r = ms.get_global_rect(); var y = r.get_center().y
+			var t = InputEventScreenTouch.new(); t.index = 0; t.pressed = true; t.position = xf * Vector2(r.position.x + r.size.x * 0.25, y)
+			Input.parse_input_event(t); await get_tree().process_frame
+			if absf(ms.value - 25) > 6: bad.append("a finger on the bar didn't move it (%d)" % ms.value)
+			for i in 5:
+				var d = InputEventScreenDrag.new(); d.index = 0; d.position = xf * Vector2(r.position.x + r.size.x * (0.35 + 0.1 * i), y); d.relative = xf.basis_xform(Vector2(r.size.x * 0.1, 0))
+				Input.parse_input_event(d); await get_tree().process_frame
+			var u = InputEventScreenTouch.new(); u.index = 0; u.pressed = false; u.position = xf * Vector2(r.position.x + r.size.x * 0.75, y)
+			Input.parse_input_event(u); await get_tree().process_frame
+			if absf(ms.value - 75) > 6 or absf(Snd.music_vol - ms.value / 100.0) > 0.001: bad.append("dragging a finger didn't move it (%d, vol %.2f)" % [ms.value, Snd.music_vol])
+			ms.value = 0   # the saved-volume check below reads 0
 		menu.show_title()
 		_grab().save_png(out + "/gfx_high.png")
 		_set_opt(b, "graphics", 0)

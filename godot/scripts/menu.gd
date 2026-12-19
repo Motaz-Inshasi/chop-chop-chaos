@@ -37,6 +37,7 @@ func _process(_dt: float) -> void:
 var _drag_sc: ScrollContainer   # the list the finger went down on
 var _drag_from = Vector2.ZERO
 var _drag_y0 = 0
+var _drag_x0 = 0   # a sideways strip (the Pass) slides too
 var _dragged = false   # the finger slid: its lift is not a tap (read by _test_weapon and the perk buttons)
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch and ev.index == 0:
@@ -48,11 +49,12 @@ func _input(ev: InputEvent) -> void:
 		_dragged = false
 		for sc in find_children("*", "ScrollContainer", true, false):
 			if sc.is_visible_in_tree() and sc.get_global_rect().has_point(ev.position):
-				_drag_sc = sc; _drag_from = ev.position; _drag_y0 = sc.scroll_vertical
+				_drag_sc = sc; _drag_from = ev.position; _drag_y0 = sc.scroll_vertical; _drag_x0 = sc.scroll_horizontal
 	elif ev is InputEventScreenDrag and ev.index == 0 and is_instance_valid(_drag_sc):
 		if not _dragged and ev.position.distance_to(_drag_from) < 12: return   # a shaky tap stays a tap
 		_dragged = true
 		_drag_sc.scroll_vertical = _drag_y0 - int(ev.position.y - _drag_from.y)
+		_drag_sc.scroll_horizontal = _drag_x0 - int(ev.position.x - _drag_from.x)
 		get_viewport().set_input_as_handled()
 
 ## The screen's height less a notch or rounded corners at the top or bottom: how tall a list may grow.
@@ -501,6 +503,10 @@ func _volume_slider(title: String, value: float, apply: Callable, blip = false) 
 		pct.text = "Off" if v <= 0 else "%d%%" % int(v)
 		apply.call(v / 100.0))
 	if blip: s.drag_ended.connect(func(_changed): Snd.sfx("coin"))
+	s.gui_input.connect(func(ev):   # a phone sends touches, and HSlider only follows the mouse (emulate_mouse_from_touch is off)
+		if (ev is InputEventScreenTouch and ev.pressed) or ev is InputEventScreenDrag:
+			s.value = clampf(ev.position.x / maxf(1.0, s.size.x), 0.0, 1.0) * 100.0; s.accept_event()
+		elif ev is InputEventScreenTouch and blip: Snd.sfx("coin"))
 	pct.text = "Off" if s.value <= 0 else "%d%%" % int(s.value)
 	return card
 
