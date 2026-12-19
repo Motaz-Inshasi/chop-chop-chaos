@@ -11,15 +11,12 @@ var _pi = 0
 var _music: AudioStreamPlayer    # the song playing now
 var _music2: AudioStreamPlayer   # the one before it, fading out
 var _song = ""   # the song the scene asked for
-var cur = ""     # the song playing now: when one ends, the next song of its album fades in
+var cur = ""     # the song playing now
 var _tw: Tween
 var _at = {}     # song -> where it was when another took over, so coming back carries on instead of starting over (user)
 var _lp: AudioEffectLowPassFilter   # the shop muffles the floor's song (muffle)
 var _lp_tw: Tween
-const XFADE = 2.5
 const SWAP = 1.5   # seconds a scene's song change crossfades
-## Songs never loop: each runs out into another song of the same mood.
-const ALBUMS = [["menu", "diner", "pantry", "grill", "sushi", "banquet"], ["cabbage", "sundae", "chili", "kraken", "fromage", "boss_p2"]]
 
 func _ready() -> void:
 	_add_bus("Music", BUS_DB.Music)
@@ -95,38 +92,28 @@ func muffle(on: bool) -> void:
 	_lp_tw = create_tween()
 	_lp_tw.tween_property(_lp, "cutoff_hz", 900.0 if on else 20000.0, 0.8).set_trans(Tween.TRANS_SINE)
 
-## Fades `name` in over `fade` s while the song before it fades out.
+## Crossfades to `name` over `fade` s. The songs are seamless loops (full volume to their last note), so a song
+## loops for as long as its scene lasts; equal-power curves keep the loudness steady through the swap.
 func _start(name: String, fade: float, resume := false) -> void:
 	var path = "res://assets/audio/music_%s.mp3" % name
 	if not ResourceLoader.exists(path): return
 	var m: AudioStreamMP3 = load(path)
-	m.loop = false
+	m.loop = true
 	if cur != "" and _music.playing: _at[cur] = _music.get_playback_position()
 	var from: float = _at.get(name, 0.0) if resume else 0.0
-	if from > m.get_length() - XFADE * 2: from = 0.0
 	_at.erase(name)
 	var old = _music; _music = _music2; _music2 = old
 	cur = name
-	_music.stream = m; _music.volume_db = -30.0; _music.play(from)
 	if _tw: _tw.kill()
-	_tw = create_tween().set_parallel()
-	_tw.tween_property(_music, "volume_db", 0.0, fade)
-	if _music2.playing:
-		_tw.tween_property(_music2, "volume_db", -40.0, fade)
-		_tw.chain().tween_callback(_music2.stop)
+	var out_db: float = _music2.volume_db if _music2.playing else -80.0   # a swap cut short fades out from where it was
+	_music.stream = m; _music.volume_db = -80.0; _music.play(from)
+	_tw = create_tween()
+	_tw.tween_method(_xfade.bind(_music, _music2, db_to_linear(out_db)), 0.0, 1.0, fade)
+	_tw.tween_callback(_music2.stop)
 
-## Near a song's end the next one of its album (never the same one again) crossfades in.
-func _process(_dt: float) -> void:
-	if cur == "" or not _music.playing or _music.stream == null: return
-	if _music.stream.get_length() - _music.get_playback_position() < XFADE: next_song()
-
-func next_song() -> void:
-	for al in ALBUMS:
-		if al.has(cur):
-			var pick = al.filter(func(s): return s != cur and s != "boss_p2").pick_random()
-			_start(pick, XFADE)
-			return
-	_start(cur, XFADE)
+func _xfade(t: float, inn: AudioStreamPlayer, out: AudioStreamPlayer, out_from: float) -> void:
+	inn.volume_db = linear_to_db(maxf(sin(t * PI / 2), 0.0001))
+	out.volume_db = linear_to_db(maxf(cos(t * PI / 2) * out_from, 0.0001))
 
 ## Any boss's second phase switches to the same frantic loop.
 func boss_phase2() -> void:

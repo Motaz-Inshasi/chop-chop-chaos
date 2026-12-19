@@ -3220,16 +3220,24 @@ func _test_hook(args: Array) -> void:
 		Meta.lore_seen = seen0; Meta.save()
 		print("LORE bad=", bad)
 		get_tree().quit()
-	if "--musictest" in args:   # a song never loops: near its end the next song of its album fades in
+	if "--musictest" in args:   # a scene's song loops for as long as the scene lasts; a song change never dips the loudness
 		var bad = []
-		for pair in [["diner", 0], ["chili", 1], ["boss_p2", 1]]:
-			Snd.play(pair[0])
-			if Snd.cur != pair[0]: bad.append("%s did not start" % pair[0])
-			var pl: AudioStreamPlayer = Snd._music
-			pl.seek(pl.stream.get_length() - 1.0)
-			await _wait(0.3)
-			if Snd.cur == pair[0] or not Snd.ALBUMS[pair[1]].has(Snd.cur) or Snd.cur == "boss_p2": bad.append("%s ran out into %s" % [pair[0], Snd.cur])
-			if not Snd._music.playing: bad.append("nothing playing after " + pair[0])
+		Snd.play("diner")
+		await _wait(Snd.SWAP + 0.3)
+		var pl: AudioStreamPlayer = Snd._music
+		pl.seek(pl.stream.get_length() - 0.5)
+		await _wait(1.0)
+		if Snd.cur != "diner" or Snd._music != pl or not pl.playing or pl.get_playback_position() > 2.0: bad.append("diner didn't loop (%s at %.1f)" % [Snd.cur, pl.get_playback_position()])
+		Snd.play("chili")
+		var low = 9.0
+		for i in 20:   # summed power of the two songs through the crossfade
+			await _wait(Snd.SWAP / 20.0)
+			var pw = pow(db_to_linear(Snd._music.volume_db), 2) + (pow(db_to_linear(Snd._music2.volume_db), 2) if Snd._music2.playing else 0.0)
+			low = minf(low, pw)
+		await _wait(0.3)
+		if low < 0.8: bad.append("the swap dipped (power %.2f)" % low)
+		if Snd.cur != "chili" or not Snd._music.playing or absf(Snd._music.volume_db) > 0.1: bad.append("chili not at full volume (%s %.1f dB)" % [Snd.cur, Snd._music.volume_db])
+		if Snd._music2.playing: bad.append("diner still playing after the swap")
 		Snd.play("menu"); Snd.play("menu")
 		if Snd.cur != "menu": bad.append("asking twice restarted the song")
 		print("MUSIC bad=", bad)
