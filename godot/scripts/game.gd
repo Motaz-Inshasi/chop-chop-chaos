@@ -836,7 +836,9 @@ func spawn_wave() -> void:
 		var type: String = pool[rng.randi_range(0, pool.size() - 1)]
 		if type == "cone":
 			cones += 1
-			if cones > 2: type = "tomato"
+			if cones > 2:   # at most two cones a wave: the rest come as another of this area's veggies (a tomato was off-theme past the first kitchen)
+				var others = pool.filter(func(t): return t != "cone")
+				type = others[rng.randi_range(0, others.size() - 1)]
 		var p = World.random_floor_spot(room, me.pos, 220, rng)
 		spawn_enemy(type, p, rng.randf() < D.ELITE_CHANCE[fi] * (2.0 if spice >= 2 else 1.0))
 		if type == "mouse":

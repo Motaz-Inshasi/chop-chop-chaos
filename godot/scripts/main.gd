@@ -3452,6 +3452,11 @@ func _test_hook(args: Array) -> void:
 			if out != "": _grab().save_png(out + "/area_%s.png" % D.THEMES[a].key)
 			print("AREAT ", a, " ", Time.get_ticks_msec())
 			for e in g.enemies.duplicate(): g.kill_enemy(e)
+			if D.FLOOR_POOL[a].has("cone"):   # a big wave rolls 3+ cones: the extra ones stay in this area's pool
+				g.enemies.clear(); g.room.left = 40; g.room.waves = 1; g.room.wave = 0; g.spawn_wave()
+				var big = g.enemies.map(func(e): return e.type)
+				if big.count("cone") > 2 or big.any(func(ty): return not D.FLOOR_POOL[a].has(ty) and not ["peaMini", "mimic"].has(ty)): bad.append("area %d big wave: %s" % [a, big])
+				for e in g.enemies.duplicate(): g.kill_enemy(e)
 			await _wait(1.2)
 			for e in g.enemies.duplicate(): g.kill_enemy(e)
 			g.enemies.clear(); g.ebul.clear()
