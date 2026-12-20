@@ -79,7 +79,7 @@ func jingle(name: String) -> void:
 	var p = _pool[_pi]; _pi = (_pi + 1) % _pool.size()
 	p.stream = s; p.volume_db = 0.0; p.pitch_scale = 1.0; p.play()
 
-## The scene's song (music_<name>.mp3); asking again for the song already asked for changes nothing.
+## The scene's song (music_<name>.ogg); asking again for the song already asked for changes nothing.
 func play(name: String) -> void:
 	if name == _song: return
 	_song = name; muffle(false)
@@ -95,9 +95,9 @@ func muffle(on: bool) -> void:
 ## Crossfades to `name` over `fade` s. The songs are seamless loops (full volume to their last note), so a song
 ## loops for as long as its scene lasts; equal-power curves keep the loudness steady through the swap.
 func _start(name: String, fade: float, resume := false) -> void:
-	var path = "res://assets/audio/music_%s.mp3" % name
+	var path = "res://assets/audio/music_%s.ogg" % name
 	if not ResourceLoader.exists(path): return
-	var m: AudioStreamMP3 = load(path)
+	var m: AudioStreamOggVorbis = load(path)
 	m.loop = true
 	if cur != "" and _music.playing: _at[cur] = _music.get_playback_position()
 	var from: float = _at.get(name, 0.0) if resume else 0.0

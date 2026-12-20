@@ -3407,7 +3407,7 @@ func _test_hook(args: Array) -> void:
 				if not ResourceLoader.exists("res://assets/pixel/bosses/%s_%s.png" % [bd.kind, fr]): bad.append("%s: no %s frame" % [bd.kind, fr])
 			if not ResourceLoader.exists("res://assets/pixel/sprites/eb_%s.png" % bd.bullet): bad.append("%s: no eb_%s" % [bd.kind, bd.bullet])
 			for song in [th.song, bd.get("song", bd.kind)]:
-				if not ResourceLoader.exists("res://assets/audio/music_%s.mp3" % song): bad.append("no music " + song)
+				if not ResourceLoader.exists("res://assets/audio/music_%s.ogg" % song): bad.append("no music " + song)
 			if not D.GUIDE.has("boss:" + bd.kind) or not D.INGREDIENT_OF.has("boss:" + bd.kind) or D.BOSS_LINES.get(bd.name, "") == "": bad.append(bd.kind + ": no guide/ingredient/line")
 			for ty in D.FLOOR_POOL[a].filter(func(t): return D.VEG_AS.has(t)):   # (old ones like the mouse never had all of these)
 				if not D.ENEMY.has(ty) or not D.GUIDE.has(ty) or not D.INGREDIENT_OF.has(ty): bad.append(ty + ": no stats/guide/ingredient")
