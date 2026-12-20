@@ -399,6 +399,7 @@ const BTN_SIZES = [0.85, 1.0, 1.2]
 const OPTS = {   # setting id -> [label, choices]; _opt_get reads the current choice, _opt_next stores the next one
 	"graphics": ["Graphics", ["Low", "High"]],
 	"shake": ["Screen shake", ["Off", "On"]], "buttons": ["Buttons", ["Small", "Normal", "Large"]], "vibration": ["Vibration", ["Off", "On"]],
+	"stick": ["Joystick", ["Floating", "Fixed"]],
 }
 
 ## Settings, from the title or from the pause menu (Back returns there).
@@ -431,7 +432,7 @@ func show_settings(from_pause = false) -> void:
 	var rv = _row(12)
 	rv.add_child(_volume_slider("Music", Snd.music_vol, Snd.set_music))
 	rv.add_child(_volume_slider("Sound", Snd.sfx_vol, Snd.set_sfx, true))
-	for pair in [["graphics", "shake"], ["buttons", "vibration"]]:
+	for pair in [["graphics", "shake"], ["buttons", "vibration"], ["stick"]]:
 		var r = _row(12)
 		for id in pair:
 			var b = button("", CREAM, 20, INK); b.custom_minimum_size.x = 250
@@ -455,6 +456,7 @@ func _opt_get(id: String) -> int:
 		"graphics": return 0 if Meta.gfx_low else 1
 		"shake": return int(Meta.shake_on)
 		"vibration": return int(Meta.vibration)
+		"stick": return int(Meta.stick_fixed)
 	var best = 0   # buttons: the closest size
 	for j in BTN_SIZES.size():
 		if absf(BTN_SIZES[j] - Meta.buttons) < absf(BTN_SIZES[best] - Meta.buttons): best = j
@@ -469,6 +471,8 @@ func _opt_next(b: Button, id: String) -> void:
 			Meta.shake_on = i == 1; Meta.save()
 		"buttons":
 			Meta.buttons = BTN_SIZES[i]; Meta.save()
+		"stick":
+			Meta.stick_fixed = i == 1; Meta.save()
 		"vibration":
 			Meta.set_vibration(i == 1)
 			if i == 1: Haptic.buzz(40)

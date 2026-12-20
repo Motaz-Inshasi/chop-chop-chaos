@@ -12,6 +12,7 @@ var tutorial_done = false
 var gfx_low = false   # Settings > Graphics: Low drops glow, the screen shader, light shadows and some particles
 var shake_on = true
 var buttons = 1.0     # touch button scale: 0.85 / 1.0 / 1.2
+var stick_fixed = false   # touch stick: false floats under the finger, true sits still in the bottom-left corner
 var codex = {}       # Weapon Codex: weapon key -> runs it was picked up in
 var run_found = {}   # weapons counted this run: once a run each (user); game.new_run clears it
 var pet = "peep"     # the pet that comes along on runs
@@ -84,7 +85,7 @@ func _apply(d: Dictionary) -> void:
 	total_kills = int(d.get("total_kills", 0)); best = d.get("best", best); vibration = d.get("vibration", true)
 	missions = d.get("missions", missions); daily = d.get("daily", daily)
 	tutorial_done = d.get("tutorial_done", total_kills > 0)   # players from before the tutorial skip it
-	gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0))
+	gfx_low = d.get("gfx_low", false); shake_on = d.get("shake_on", true); buttons = float(d.get("buttons", 1.0)); stick_fixed = bool(d.get("stick_fixed", false))
 	codex = d.get("codex", {}); pet = d.get("pet", "peep"); pets_owned = d.get("pets_owned", pets_owned)
 	spice_max = clampi(int(d.get("spice_max", 0)), 0, D.SPICE.size()); spice = clampi(int(d.get("spice", 0)), 0, spice_max)
 	achs = d.get("achs", {}); guide = d.get("guide", {}); cookbook = d.get("cookbook", {}); seen = d.get("seen", {}); resto = d.get("resto", resto); runs = int(d.get("runs", 99)); craft = str(d.get("craft", "")); lore_seen = bool(d.get("lore_seen", false)); pity = int(d.get("pity", 0)); evolved = d.get("evolved", {}); design_cards = int(d.get("design_cards", 0)); blueprints = d.get("blueprints", {}); phoenix_heart = bool(d.get("phoenix_heart", false)); skin_tickets = int(d.get("skin_tickets", 0)); bought = d.get("bought", {}); tokens = d.get("tokens", []); ad_gift_day = int(d.get("ad_gift_day", 0)); starter_until = float(d.get("starter_until", 0.0))
@@ -123,13 +124,13 @@ func save(stamp := true) -> void:
 
 ## Everything meta.json holds; also what goes up to Google Play Games.
 func to_dict() -> Dictionary:
-	return {"v": SAVE_V, "stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "tokens": tokens, "ad_gift_day": ad_gift_day, "starter_until": starter_until, "cloche_pity": cloche_pity, "cloche_free_day": cloche_free_day, "cloche_ad_at": cloche_ad_at, "snacks": snacks, "snack": snack, "doubled": doubled, "card_until": card_until, "card_day": card_day, "cloche_card_day": cloche_card_day, "login_day": login_day, "login_last": login_last, "bonus_pulls": bonus_pulls, "chef_pass": chef_pass, "fpk": D.FLOORS_PER_KITCHEN,
+	return {"v": SAVE_V, "stars": stars, "unlocked": unlocked, "up": up, "total_kills": total_kills, "best": best, "vibration": vibration, "missions": missions, "daily": daily, "tutorial_done": tutorial_done, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "stick_fixed": stick_fixed, "codex": codex, "pet": pet, "pets_owned": pets_owned, "spice": spice, "spice_max": spice_max, "achs": achs, "guide": guide, "cookbook": cookbook, "outfits_owned": outfits_owned, "outfit": outfit, "skins_owned": skins_owned, "skin": skin, "story": story, "craft": craft, "lore_seen": lore_seen, "seen": seen, "resto": resto, "runs": runs, "pity": pity, "evolved": evolved, "design_cards": design_cards, "blueprints": blueprints, "phoenix_heart": phoenix_heart, "skin_tickets": skin_tickets, "bought": bought, "tokens": tokens, "ad_gift_day": ad_gift_day, "starter_until": starter_until, "cloche_pity": cloche_pity, "cloche_free_day": cloche_free_day, "cloche_ad_at": cloche_ad_at, "snacks": snacks, "snack": snack, "doubled": doubled, "card_until": card_until, "card_day": card_day, "cloche_card_day": cloche_card_day, "login_day": login_day, "login_last": login_last, "bonus_pulls": bonus_pulls, "chef_pass": chef_pass, "fpk": D.FLOORS_PER_KITCHEN,
 		"saved_at": saved_at, "cloud_at": cloud_at}
 
 ## The Google copy wins (Cloud): its progress replaces this phone's, but this phone's own settings and the purchase
 ## tokens it already granted stay. Saved without a new stamp, so both copies read as the same save.
 func use_cloud(d: Dictionary) -> void:
-	var keep = {"vibration": vibration, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons}
+	var keep = {"vibration": vibration, "gfx_low": gfx_low, "shake_on": shake_on, "buttons": buttons, "stick_fixed": stick_fixed}
 	var toks = tokens.duplicate()
 	_apply(d)
 	for k in keep: set(k, keep[k])

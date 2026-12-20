@@ -73,6 +73,10 @@ func move_vec() -> Vector2:
 	if L < 6: return Vector2.ZERO
 	return d / maxf(L, 56.0)
 
+## Where the fixed stick sits (Settings > Joystick: Fixed): the bottom-left corner, grown with the buttons.
+func stick_home() -> Vector2:
+	return Vector2(120 * Meta.buttons, size.y - 120 * Meta.buttons)
+
 func _buttons() -> Dictionary:
 	var s = size
 	var k: float = Meta.buttons   # Settings > Buttons: each button grows or shrinks from its corner
@@ -111,7 +115,9 @@ func _input(ev: InputEvent) -> void:
 					elif k == "fire": fire_id = ev.index
 					else: taps.append(k)
 					return
-			if p.x < size.x * 0.6 and joy_id < 0:
+			if Meta.stick_fixed and joy_id < 0:   # a fixed stick: only a touch on or near it takes it, and it stays put
+				if p.distance_to(stick_home()) < 56 * 2 * Meta.buttons: joy_id = ev.index; joy_o = stick_home(); joy_p = p
+			elif p.x < size.x * 0.6 and joy_id < 0:
 				joy_id = ev.index; joy_o = p; joy_p = p
 		else:
 			if ev.index == joy_id: joy_id = -1
@@ -124,7 +130,7 @@ func _input(ev: InputEvent) -> void:
 		if ev.index == joy_id:
 			joy_p = ev.position
 			var d = joy_p - joy_o
-			if d.length() > 56: joy_o = joy_p - d.normalized() * 56
+			if d.length() > 56 and not Meta.stick_fixed: joy_o = joy_p - d.normalized() * 56   # a floating stick follows the finger
 	elif ev is InputEventKey or ev is InputEventMouseMotion:
 		if ev is InputEventMouseMotion and ev.relative.length() < 0.5: return
 		touch = false
@@ -967,6 +973,9 @@ func _touch_controls(s: Vector2) -> void:
 			Px.circle(self, c + Vector2(0, 3 if pressed else 0), r - 2, Color(CREAM if use else b[k][3], 0.92))
 			if use: Px.arc(self, c, r + 5 + 2 * sin(game.t * 6), 0, TAU, 40, Color(CREAM, 0.7), 3)
 		_btn_icon("use" if use else k, c + Vector2(0, 3 if pressed else 0), r)
-	if joy_id >= 0:
-		Px.circle(self, joy_o, 56, Color(1, 0.96, 0.88, 0.16)); Px.arc(self, joy_o, 56, 0, TAU, 40, Color(1, 0.96, 0.88, 0.55), 3)
-		Px.circle(self, joy_p, 26, Color(CREAM, 0.9)); Px.arc(self, joy_p, 26, 0, TAU, 32, INK, 3)
+	if joy_id >= 0 or Meta.stick_fixed:   # the fixed stick shows even when nobody holds it, so the thumb knows where it is
+		var o: Vector2 = joy_o if joy_id >= 0 else stick_home()
+		var kp: Vector2 = o + (joy_p - o).limit_length(56) if joy_id >= 0 else o
+		var a: float = 1.0 if joy_id >= 0 else 0.6
+		Px.circle(self, o, 56, Color(1, 0.96, 0.88, 0.16 * a)); Px.arc(self, o, 56, 0, TAU, 40, Color(1, 0.96, 0.88, 0.55 * a), 3)
+		Px.circle(self, kp, 26, Color(CREAM, 0.9 * a)); Px.arc(self, kp, 26, 0, TAU, 32, Color(INK, a), 3)

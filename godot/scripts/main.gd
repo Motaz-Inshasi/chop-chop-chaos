@@ -3787,6 +3787,31 @@ func _test_hook(args: Array) -> void:
 		if g.cam.offset != Vector2.ZERO: bad.append("camera shook with shake off")
 		_set_opt(b, "buttons", 2)
 		if absf(hud._buttons().fire[1] - 60.0) > 0.01: bad.append("Large buttons not bigger")
+		# Settings > Joystick: Fixed only takes a touch near its corner and stays there; Floating follows the finger
+		var hx = hud.get_global_transform_with_canvas()
+		var pl = [playing, paused]; playing = true; paused = false
+		var tch = func(i: int, at: Vector2, down: bool):
+			var e = InputEventScreenTouch.new(); e.index = i; e.pressed = down; e.position = hx * at; hud._input(e)
+		var drg = func(i: int, at: Vector2):
+			var e = InputEventScreenDrag.new(); e.index = i; e.position = hx * at; hud._input(e)
+		_set_opt(b, "stick", 1)
+		if not JSON.parse_string(FileAccess.get_file_as_string("user://meta.json")).get("stick_fixed", false): bad.append("Fixed stick not saved")
+		var home = hud.stick_home(); var far = Vector2(hud.size.x * 0.3, hud.size.y * 0.3)
+		tch.call(5, far, true)
+		if hud.joy_id != -1: bad.append("a touch far from the fixed stick took it")
+		tch.call(5, far, false)
+		tch.call(5, home + Vector2(10, 0), true); drg.call(5, home + Vector2(200, 0))
+		if hud.joy_o != home or hud.move_vec().distance_to(Vector2(1, 0)) > 0.01: bad.append("fixed stick moved: %s %s" % [hud.joy_o, hud.move_vec()])
+		menu.visible = false; await get_tree().process_frame; await get_tree().process_frame
+		_grab().save_png(out + "/stick_fixed.png"); menu.visible = true
+		tch.call(5, home + Vector2(200, 0), false)
+		if hud.joy_id != -1: bad.append("fixed stick still held after the lift")
+		_set_opt(b, "stick", 0)
+		var p0 = Vector2(300, 300)
+		tch.call(5, p0, true); drg.call(5, p0 + Vector2(200, 0))
+		if hud.joy_o.distance_to(p0 + Vector2(144, 0)) > 0.5: bad.append("floating stick didn't follow: %s" % hud.joy_o)
+		tch.call(5, p0 + Vector2(200, 0), false)
+		playing = pl[0]; paused = pl[1]
 		var saved = JSON.parse_string(FileAccess.get_file_as_string("user://meta.json"))
 		if saved.get("shake_on", true) or absf(saved.get("buttons", 1.0) - 1.2) > 0.01: bad.append("settings not saved: %s" % saved)
 		var cfg = ConfigFile.new(); cfg.load("user://settings.cfg")
