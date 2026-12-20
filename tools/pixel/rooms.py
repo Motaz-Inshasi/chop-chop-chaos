@@ -50,23 +50,23 @@ TH = {
               "wall": ("#6a2a1c", "#5a2418", "#3a160e", "#8a4a2a"), "ctop": "#6a6470", "cfront": "#3e3a44", "cdark": "#2a2630"},
     "sushi": {"fa": ("#8a5c3a", "#744c30", "#a06c46", "#5e3c24"), "fb": ("#7e5434", "#6a462c", "#946440", "#563620"),
               "wall": ("#2c4664", "#26405c", "#16283c", "#efe6d4"), "ctop": "#ecd6a8", "cfront": "#8a5a36", "cdark": "#5e3a22"},
-    "banquet": {"fa": ("#f4e8d0", "#e0d0b0", "#fff6e4", "#d4b880"), "fb": ("#7a2a3a", "#64202e", "#8e3a4a", "#561a26"),
+    "banquet": {"fa": ("#dccab0", "#cab89c", "#e8d8c0", "#c0a478"), "fb": ("#8e4a52", "#7c3e48", "#9e5a60", "#6a323c"),
                 "wall": ("#5a1a2e", "#4c1626", "#300c18", "#ffcf5a"), "ctop": "#fff8ee", "cfront": "#e8d8b8", "cdark": "#c8a860"},
     "bakery": {"fa": ("#f6e6c6", "#e6d0aa", "#fff6e0", "#c8784a"), "fb": ("#d08860", "#b87048", "#e4a07a", "#9a5634"),
                "wall": ("#a8583a", "#b8603c", "#6a2e1a", "#ffb04a"), "ctop": "#d8a868", "cfront": "#a86d36", "cdark": "#7a4a20"},
-    "taco": {"fa": ("#2ab0a4", "#1e968a", "#5ad0c4", "#146a62"), "fb": ("#ff8a4a", "#e8703a", "#ffb07a", "#c85a2a"),
+    "taco": {"fa": ("#4a9e94", "#3e8a82", "#68b4aa", "#2e6a64"), "fb": ("#d8895a", "#c47850", "#e8a47a", "#a8603a"),
              "wall": ("#1e8a80", "#2ab0a4", "#146058", "#ffd24a"), "ctop": "#dfe5ec", "cfront": "#a8b2c0", "cdark": "#7a8494"},
     "market": {"fa": ("#a89c8c", "#8c8070", "#c4b8a8", "#5e564a"), "fb": ("#b8a48a", "#9c8870", "#d0bea4", "#64563e"),
                "wall": ("#8a5a32", "#c8a070", "#5a3a20", "#e83a3a"), "ctop": "#d29a62", "cfront": "#b37a46", "cdark": "#8a5a32"},
     "candy": {"fa": ("#ffc4dc", "#f4a8c8", "#ffe4f0", "#ff6a9a"), "fb": ("#b8f0d8", "#98dcc0", "#e0fff2", "#4ac890"),
               "wall": ("#ff8ab8", "#ffd0e4", "#c84a80", "#ffffff"), "ctop": "#ffe8f4", "cfront": "#ff7ab0", "cdark": "#c84a80"},
-    "pizza": {"fa": ("#f4ece0", "#e0d4c0", "#fffaf0", "#c8b8a0"), "fb": ("#c83a2e", "#a82e24", "#e05a48", "#8a2018"),
+    "pizza": {"fa": ("#e4d8c6", "#d2c4ae", "#f0e6d6", "#bcaa90"), "fb": ("#a85a4c", "#944e42", "#ba6c5e", "#7a3c32"),
               "wall": ("#7a6a5a", "#a08c78", "#4a3c30", "#e8c890"), "ctop": "#f2eeec", "cfront": "#d8d0cc", "cdark": "#a8a09c"},
-    "curry": {"fa": ("#f0a830", "#d8901e", "#ffc860", "#8a2a34"), "fb": ("#8a2a34", "#721e28", "#a43c48", "#f0a830"),
+    "curry": {"fa": ("#d89c4c", "#c48a3e", "#e6b46a", "#b06a42"), "fb": ("#8a4040", "#783636", "#9a5050", "#b8804a"),
               "wall": ("#1e5a60", "#24707a", "#123c40", "#e8b84a"), "ctop": "#e8c060", "cfront": "#c8963a", "cdark": "#8a6020"},
     "noodle": {"fa": ("#5a3a28", "#4a2e20", "#6e4a34", "#2a1a12"), "fb": ("#523424", "#442a1c", "#664430", "#2a1a12"),
                "wall": ("#2a1c18", "#e8dcc0", "#1a100c", "#c83a2a"), "ctop": "#3a2622", "cfront": "#2a1a18", "cdark": "#140c0a"},
-    "dimsum": {"fa": ("#3aa878", "#2e9064", "#6ac89c", "#1e6a48"), "fb": ("#c8302e", "#a82424", "#e0504a", "#ffcf5a"),
+    "dimsum": {"fa": ("#4a9a78", "#3e8668", "#68b094", "#2e6a50"), "fb": ("#a84a44", "#943e3a", "#b85a54", "#d0a860"),
                "wall": ("#b02a2a", "#c83a34", "#6a1414", "#ffcf5a"), "ctop": "#e8cc8a", "cfront": "#c8a060", "cdark": "#8a6a30"},
     "wedding": {"fa": ("#faf6f4", "#ece4e4", "#ffffff", "#d8ccd0"), "fb": ("#f8d8dc", "#ecc4ca", "#ffeaee", "#e0a8b4"),
                 "wall": ("#ece4e0", "#fffaf6", "#d8ccc8", "#e8b84a"), "ctop": "#ffffff", "cfront": "#f6f2f2", "cdark": "#ddd4d8"},
@@ -111,13 +111,13 @@ def floor(th, ab, var):
         if var == 1: p.speck(12, "#ffffff", seed + 2, 2, 2, 21, 21); p.speck(5, "#fff8ec", seed + 4, 4, 4, 19, 19)   # spilt flour
         elif var == 2: p.speck(4, "#8a5a30", seed + 5, 4, 4, 19, 19)   # crumbs
     elif th == "taco":   # tiles with a big diamond (yellow / orange), teal diamonds where four tiles meet
-        dia = "#ffd24a" if ab == 0 else TH[th]["fb"][0]
+        dia = "#e2c26a" if ab == 0 else TH[th]["fb"][0]
         for y in range(24):
             for x in range(24):
                 d = abs(2 * x - 23) // 2 + abs(2 * y - 23) // 2
                 if d <= 9: p.put(x, y, dia)
                 elif d == 10: p.put(x, y, mark)
-        p.patch(10, 10, ["W..W", ".PP.", ".PP.", "W..W"] if var == 1 else [".WW.", "WPPW", "WPPW", ".WW."], {"W": "#ffffff", "P": "#ff5a8a" if ab == 0 else "#2ab0a4"})
+        p.patch(10, 10, ["W..W", ".PP.", ".PP.", "W..W"] if var == 1 else [".WW.", "WPPW", "WPPW", ".WW."], {"W": "#f4ead8", "P": "#e07a90" if ab == 0 else "#4a9e94"})
         if var == 2: p.speck(5, "#ffffff", seed, 5, 5, 18, 18)
         p.put(0, 0, shade); p.put(23, 23, shade)
     elif th == "market":   # cobblestones in offset rows, rounded, each a little different
@@ -136,7 +136,7 @@ def floor(th, ab, var):
         if ab == 0:
             for y in range(24):
                 for x in range(24):
-                    if 30 <= x + y <= 36: p.put(x, y, "#ff3a5a" if ((x - y) // 3) % 2 else "#ffffff")
+                    if 30 <= x + y <= 36: p.put(x, y, "#f08aa0" if ((x - y) // 3) % 2 else "#ffeef2")
                     elif x + y in (29, 37): p.put(x, y, mark)
         elif var == 1:
             p.patch(7, 7, ["..OOOOOO..", ".OWRWWRWO.", "OWRRWWRRWO", "ORWWRRWWRO", "OWWRRRRWWO", "OWWRRRRWWO", "ORWWRRWWRO", "OWRRWWRRWO", ".OWRWWRWO.", "..OOOOOO.."],
@@ -157,7 +157,7 @@ def floor(th, ab, var):
         elif var == 2:
             for (x, y) in [(13, 5), (12, 6), (12, 7), (11, 8), (11, 9), (12, 10), (10, 9)]: p.put(x, y, mark)
     elif th == "curry":   # a mosaic: diamond medallion in a dotted square, gold-cored diamonds where the tiles meet
-        gold = "#ffe080" if var != 1 else "#3ac8c0"
+        gold = "#e8c478" if var != 1 else "#5ab0a8"
         for y in range(24):
             for x in range(24):
                 dx, dy = abs(2 * x - 23) // 2, abs(2 * y - 23) // 2
@@ -166,7 +166,7 @@ def floor(th, ab, var):
                 elif d <= 3: p.put(x, y, mark)
                 elif d == 6: p.put(x, y, mark)
                 elif max(dx, dy) == 9 and d % 2 == 0: p.put(x, y, light)
-                elif d >= 21: p.put(x, y, "#ffe080")
+                elif d >= 21: p.put(x, y, "#e8c478")
                 elif d >= 18: p.put(x, y, mark)
         if var == 2: p.speck(4, shade, seed, 2, 2, 21, 21)
     elif th == "noodle":   # narrow dark planks running up the room, nailed end joints, long grain
@@ -193,7 +193,7 @@ def floor(th, ab, var):
                 for x in range(24):
                     dx, dy = abs(2 * x - 23) // 2, abs(2 * y - 23) // 2
                     if (max(dx, dy) == 8) or dx + dy == 6 or (dx == 0 and dy <= 8) or (dy == 0 and dx <= 8): p.put(x, y, G)
-            p.rect(11, 11, 12, 12, "#ffffff" if var == 1 else base)
+            p.rect(11, 11, 12, 12, "#f0dca8" if var == 1 else base)
     elif th == "wedding":   # polished marble with soft veins; a gold fleck or a rose petal now and then
         p.hline(0, 23, 0, light); p.vline(0, 0, 23, light); p.hline(0, 23, 23, shade); p.vline(23, 0, 23, shade)
         g = random.Random(seed)
