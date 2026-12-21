@@ -2161,6 +2161,7 @@ func _test_hook(args: Array) -> void:
 		g.room.altar = null
 		var wk: String = g.me.weapons[0]
 		for i in D.WEAPON_MAX_LV: g.equip_weapon(g.me, wk)
+		g.auto_mods()   # each level waits for its attachment pick
 		await _wait(1.8)
 		g.next_floor()
 		await _wait(1.5)
