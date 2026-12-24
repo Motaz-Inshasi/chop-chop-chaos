@@ -115,10 +115,21 @@ func _go_back() -> void:
 func in_play() -> bool:
 	return playing and not paused
 
-## Settings > Graphics: Low drops the bloom, the screen shader and light shadows (see game.apply_gfx).
+## Settings > Graphics: Low drops the bloom, the screen shader and light shadows (see game.apply_gfx), and draws at
+## 540 lines blown up to the screen: the art and the font sit on a 2-unit pixel grid, so a 1080p phone draws a
+## quarter of the pixels for nearly the same picture.
 func apply_gfx() -> void:
+	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT if Meta.gfx_low else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	env_e.glow_enabled = not Meta.gfx_low; post_rect.visible = not Meta.gfx_low
 	game.apply_gfx()
+
+## A phone that spends 5 s more under 45 fps than over it in play goes to Low by itself, unless the player picked High.
+var _slow_t = 0.0
+func _watch_fps(dt: float) -> void:
+	if Meta.gfx_low or Meta.gfx_set or not in_play(): return
+	dt = minf(dt, 0.1)   # one long hitch (a load, coming back to the app) says nothing
+	_slow_t = maxf(0.0, _slow_t + (dt if dt > 1.0 / 45.0 else -dt))
+	if _slow_t > 5.0: Meta.gfx_low = true; Meta.save(); apply_gfx()
 
 func _title_scene() -> void:
 	game.autosave = false; game.opened = 99
@@ -659,6 +670,7 @@ func _act(a: String) -> void:
 
 func _process(dt: float) -> void:
 	_net_watch(dt)
+	if not testing: _watch_fps(dt)
 	_bars_t -= dt
 	if _bars_t <= 0: _bars_t = 1.0; _hide_bars()
 	if playing and coop == "host" and Lan.is_live(): game.host_tick(dt)
@@ -666,6 +678,7 @@ func _process(dt: float) -> void:
 	post.set_shader_parameter("aberration", clampf(game.shake / 6.0, 0, 3) if Meta.shake_on else 0.0)
 	var lamp: bool = game.me != null and game.carries(game.me, "lantern") and game.state == "play"   # Blackout Lantern: dark all round
 	post.set_shader_parameter("dark", 1.0 if lamp else 0.0)
+	if Meta.gfx_low: post_rect.visible = lamp   # its darkness is the weapon's curse, so Low keeps it
 	if lamp:
 		var vs: Vector2 = get_viewport().get_visible_rect().size
 		var ct: Transform2D = game.get_viewport().get_canvas_transform()
@@ -939,6 +952,28 @@ func _test_hook(args: Array) -> void:
 		for i in 30: game.spawn_enemy(types[i % types.size()], game.me.pos + Vector2(-300 + (i % 10) * 65, -200 + int(i / 10) * 70), i % 5 == 0)
 		await get_tree().create_timer(4.0).timeout
 		print("PERF enemies=", game.enemies.size(), " draw_ms=", snappedf(game.ent_view.draw_us / 1000.0, 0.01), " fps=", Engine.get_frames_per_second())
+		# what each effect costs: the same crowd with one thing off at a time (run it with --gpu-index for the weak GPU)
+		var g = game
+		var vp = get_viewport().get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(vp, true)
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0
+		var lights = [g.me_light, g.boss_light] + g.flash_lights + g.grate_lights
+		var cfg = {"high": func(): pass, "no glow": func(): env_e.glow_enabled = false, "no shader": func(): post_rect.visible = false,
+			"no shadows": func(): g.me_light.shadow_enabled = false, "no lights": func(): lights.map(func(l): l.enabled = false),
+			"no hud": func(): hud.visible = false, "low": func(): Meta.gfx_low = true; apply_gfx(),
+			"low, full res": func(): Meta.gfx_low = true; apply_gfx(); get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS}
+		for id in cfg:
+			Meta.gfx_low = false; apply_gfx(); hud.visible = true
+			for l in lights: l.enabled = true
+			cfg[id].call()
+			await _wait(0.5)
+			var n = 0; var gpu = 0.0; var cpu = 0.0; var proc = 0.0; var t0 = Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t0 < 1500:
+				await get_tree().process_frame
+				g.me.hp = 999; n += 1
+				gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp); cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
+				proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+			print("PERF %-15s gpu %.2f ms  render cpu %.2f  scripts %.2f  frame %.2f  draws %d  veggies %d" % [id, gpu / n, cpu / n, proc / n, 1500.0 / n, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), g.enemies.size()])
 		get_tree().quit()
 	if "--challengetest" in args:   # challenge rooms: found on some floors; ring, win (chest) or lose; Knife Fight turns guns off; <dir> gets shots
 		var out: String = args[args.find("--challengetest") + 1]
@@ -3779,9 +3814,25 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.2)
 		if env_e.glow_enabled or post_rect.visible or g.me_light.shadow_enabled or g.occluders.get_child_count() > 0: bad.append("Low graphics still has glow/shader/shadows")
 		_grab().save_png(out + "/gfx_low.png")
+		var was_on = [playing, paused, menu.visible]; playing = true; paused = false; menu.visible = false
+		if DisplayServer.get_name() != "headless" and get_viewport().get_texture().get_size().y != 540: bad.append("Low doesn't draw at 540 lines (%s)" % get_viewport().get_texture().get_size())
+		var ft = InputEventScreenTouch.new(); ft.index = 6; ft.pressed = true   # half the resolution: a finger still lands where it is on the screen
+		ft.position = get_tree().root.get_final_transform() * hud.get_global_transform_with_canvas() * Vector2(300, 300)
+		Input.parse_input_event(ft); await get_tree().process_frame
+		if hud.joy_id != 6 or hud.joy_o.distance_to(Vector2(300, 300)) > 1.5: bad.append("a touch on Low landed at %s (id %d)" % [hud.joy_o, hud.joy_id])
+		ft = ft.duplicate(); ft.pressed = false; Input.parse_input_event(ft); await get_tree().process_frame
+		_grab().save_png(out + "/play_low.png")
+		if not Meta.gfx_set: bad.append("picking Graphics didn't count as the player's choice")
+		for c in [[false, 0.016, false], [true, 0.03, false], [false, 0.03, true]]:   # [player's choice, frame time, goes to Low]
+			Meta.gfx_low = false; Meta.gfx_set = c[0]; _slow_t = 0.0
+			for i in 400: _watch_fps(c[1])
+			if Meta.gfx_low != c[2]: bad.append("auto Low wrong for %s" % [c])
+		playing = was_on[0]; paused = was_on[1]; menu.visible = was_on[2]
 		_set_opt(b, "graphics", 1)
 		await _wait(0.2)
 		if not env_e.glow_enabled or not post_rect.visible or g.occluders.get_child_count() == 0: bad.append("High graphics not restored")
+		menu.visible = false; await get_tree().process_frame; await get_tree().process_frame
+		_grab().save_png(out + "/play_high.png"); menu.visible = true
 		_set_opt(b, "shake", 0)
 		g.add_shake(12)
 		await get_tree().process_frame
@@ -6397,6 +6448,10 @@ func _test_hook(args: Array) -> void:
 		await frames.call(3)
 		if post.get_shader_parameter("dark") != 1.0: bad.append("lantern: the room isn't dark")
 		_grab().save_png(out + "/curse_lantern.png")
+		Meta.gfx_low = true; apply_gfx(); await _wait(0.1)
+		if not post_rect.visible: bad.append("lantern: no darkness on Low graphics")
+		_grab().save_png(out + "/curse_lantern_low.png")
+		Meta.gfx_low = false; apply_gfx()
 		# Possessed Peeler: fires by itself; a TANTRUM throws peels in at the chef
 		arm.call(["peeler", "ketchup"]); p.inp.fire = false
 		var tv = veg.call(home + Vector2(300, 30), 1e5, false)

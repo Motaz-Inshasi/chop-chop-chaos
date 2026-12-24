@@ -466,7 +466,7 @@ func _opt_next(b: Button, id: String) -> void:
 	var i = (_opt_get(id) + 1) % OPTS[id][1].size()
 	match id:
 		"graphics":
-			Meta.gfx_low = i == 0; Meta.save(); main.apply_gfx()
+			Meta.gfx_low = i == 0; Meta.gfx_set = true; Meta.save(); main.apply_gfx()
 		"shake":
 			Meta.shake_on = i == 1; Meta.save()
 		"buttons":
