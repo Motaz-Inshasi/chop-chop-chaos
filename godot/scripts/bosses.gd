@@ -158,7 +158,8 @@ static func damage(g, dmg: float, crit: bool, dot = false, owner = null, raw = f
 
 # ---------------------------------------------------------------- King Cabbage: leaf armour
 const LEAVES = 4         # layers wrapped round him; while any is left, hits only tear at the outer one
-const LEAF_HP = 0.07     # each layer, as a share of his health
+const LEAF_HP = 0.04     # each layer, as a share of his health
+const REGROW = 2         # ...and how many grow back
 const BARE_T = [15.0, 12.0]   # (user: 3x slower to grow back) seconds bare (phase 1, 2) before the leaves grow back...
 const BARE_MUL = 2.0     # ...taking double damage
 
@@ -180,9 +181,9 @@ static func _peel(g, b, dmg: float) -> void:
 	g.float_text(c + Vector2(0, -b.r * 1.7), "PEELED! x2 DAMAGE", Color("#ffdf5a"), 1.4, 24)
 	g.sfx("roar"); b.roar_t = 0.6
 
-## Bare time over: the leaves grow back all at once.
+## Bare time over: half the leaves grow back.
 static func _regrow(g, b) -> void:
-	b.leaves = LEAVES; b.leaf_hp = _leaf_hp(b)
+	b.leaves = REGROW; b.leaf_hp = _leaf_hp(b)
 	var c = Vector2(b.pos.x, b.pos.y - b.r)
 	for i in 14: g.puff(c + Vector2.from_angle(i * TAU / 14) * b.r, Color("#78c060"), 1.0)
 	g.float_text(c + Vector2(0, -b.r * 1.7), "LEAVES GROW BACK", Color("#86cf6a"), 1.0, 18); g.sfx("summon")
@@ -270,7 +271,7 @@ static func update(g, dt: float) -> void:
 		var s = 1.0 if d > 220 else -0.6
 		b.pos = World.move_box(g.room, b.pos, dv / d * b.speed * s * dt, b.cr)[0]
 		if b.st <= 0: _start(g)
-	else: _run(g, dt * (1.4 if b.phase2 else 1.2), tg)   # every attack plays out faster than it is written
+	else: _run(g, dt * _pace(g, RUN_X), tg)
 	if b.z < 20 and b.state != "intro": g.hurt_near(Vector2(b.pos.x, b.pos.y - b.r), b.r * 0.85 + 8, 2, 14)
 
 static func _start(g) -> void:
@@ -283,9 +284,17 @@ static func _start(g) -> void:
 	if a == "roll": b.roar_t = maxf(b.roar_t, 0.55)
 	b.atk = a; b.at = 0.0; b.n = 0; b.sub = 0; b.cool = 0.0; b.state = "attack"
 
+## How fast attacks play out and how long the rests between them are, in the first kitchen and in the later ones: [phase 1, phase 2].
+## The first boss was a wall (test bots of average skill beat King Cabbage 1 time in 18), so there he takes his time.
+const RUN_X = [[1.0, 1.15], [1.2, 1.4]]
+const REST_X = [[1.6, 1.0], [0.7, 0.35]]
+
+static func _pace(g, by: Array) -> float:
+	return by[mini(g.fi, 1)][1 if g.boss.phase2 else 0]
+
 static func _end(g, rest = 0.9) -> void:
 	var b = g.boss
-	b.state = "idle"; b.st = rest * (0.35 if b.phase2 else 0.7); b.atk = ""; b.z = 0.0
+	b.state = "idle"; b.st = rest * _pace(g, REST_X); b.atk = ""; b.z = 0.0
 
 static func _move(g, b, d: Vector2) -> bool:
 	var res = World.move_box(g.room, b.pos, d, b.cr)

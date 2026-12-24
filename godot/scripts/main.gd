@@ -3319,7 +3319,7 @@ func _test_hook(args: Array) -> void:
 		if cstep > step * 1.5: bad.append("the screen moved %.1f px a frame while the chef walked %.1f" % [cstep, step])
 		print("HALL bad=", bad, " step=%.1f cam=%.1f" % [step, cstep])
 		get_tree().quit()
-	if "--infotest" in args:   # first-time cards: the kitchen, a veggie, an elite, a boss and an altar each stop the game once
+	if "--infotest" in args:   # first-time cards: the kitchen, a veggie, an elite, a boss and an altar each stop the game once, one card a room
 		# for a card, never twice; every card (all INFO and GUIDE ids) builds; test launches keep them off; <dir> gets shots
 		var out: String = args[args.find("--infotest") + 1]
 		var bad = []
@@ -3344,15 +3344,20 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.6)
 		if g.state != "play": bad.append("a card came with nothing new around")
 		var e = g.spawn_enemy("tomato", g.me.pos + Vector2(160, 0)); e.state = "idle"; e.tame = true
+		await _wait(0.6)
+		if g.state != "play": bad.append("a second card in the same room")
+		g.card_room = null   # the next room
 		await card.call("tomato", 1.0)
 		var e2 = g.spawn_enemy("tomato", g.me.pos + Vector2(-160, 0), true); e2.state = "idle"; e2.tame = true
+		g.card_room = null
 		await card.call("elite", 1.0)
+		g.card_room = null
 		await _wait(0.6)
 		if g.state != "play": bad.append("the same veggie got a second card")
 		g.enemies.clear()
 		Bosses.spawn(g)
 		await card.call("boss:cabbage", 6.0)   # after the drop-in show
-		g.boss = null; g.cine = null
+		g.boss = null; g.cine = null; g.card_room = null
 		g.room.altar = {"x": (D.CX + 0.5) * D.TILE, "y": (D.CY + 0.5) * D.TILE, "pact": "kind", "used": false}
 		await card.call("altar", 1.0)
 		g.room.altar = null
@@ -5438,7 +5443,7 @@ func _test_hook(args: Array) -> void:
 		print("MECH bad=", bad)
 		get_tree().quit()
 		return
-	if "--powercheck" in args:   # every weapon for 6 s at pinned dummy veggies: damage per second on one, then on a crowd of 7
+	if "--powercheck" in args:   # every weapon for 6 s at pinned dummy veggies: damage per second on one, then on a crowd of 7; and the DPS its card shows against the most it does to one
 		_start_run()
 		var cr: World.Room = null
 		for r in game.rooms:
@@ -5454,11 +5459,12 @@ func _test_hook(args: Array) -> void:
 		var rows = []
 		for k in D.WEAPONS:
 			var row = {"k": k, "tier": D.WEAPONS[k].tier}
-			for crowd in [false, true]:
+			for col in ["solo", "crowd", "near", "mid"]:
+				var crowd = col == "crowd"
 				game.pbul.clear(); game.strikes.clear(); game.turrets.clear(); game.enemies.clear()
 				var near: bool = D.WEAPONS[k].has("melee")   # melee weapons are measured up close
 				var c0 = home + Vector2(75 if near else 120, 0)
-				var spots = [home + Vector2(70 if near else 200, 0)]
+				var spots = [home + Vector2({"near": 75, "mid": 130}.get(col, 70 if near else 200), 0)]
 				if crowd: spots = [c0] + range(6).map(func(i): return c0 + Vector2(45, 0).rotated(i * TAU / 6))
 				var dum = []
 				for s in spots:
@@ -5471,7 +5477,7 @@ func _test_hook(args: Array) -> void:
 					for j in dum.size(): dum[j].pos = spots[j]   # knockback and lassos don't carry them out of reach
 					await get_tree().process_frame
 				test_fire = false
-				row["crowd" if crowd else "solo"] = dum.reduce(func(a, e): return a + (1e5 - e.hp), 0.0) / 6.0
+				row[col] = dum.reduce(func(a, e): return a + (1e5 - e.hp), 0.0) / 6.0
 			rows.append(row)
 		var med = {}
 		for t in D.RARITY.size():
@@ -5486,6 +5492,11 @@ func _test_hook(args: Array) -> void:
 			if tag == "WEAK": weak.append(r.k)
 			print("POWER %s %d %.1f %.1f %.2f %.2f %s" % [r.k, r.tier, r.solo, r.crowd, rs, rc, tag])
 		for t in D.RARITY.size(): print("MEDIAN %d %.1f %.1f" % [t, med[[t, "solo"]], med[[t, "crowd"]]])
+		var off = []   # cards more than a third off: give them their number in D.DPS (not the drum: that is up to the player's rhythm)
+		for r in rows.filter(func(x): return x.k != "drum"):
+			var real: float = maxf(r.solo, maxf(r.near, r.mid)) * D.NUM_X
+			if absf(game.dps(r.k) - real) > maxf(real, 10.0) * 0.34: off.append("%s %d->%d" % [r.k, game.dps(r.k), roundi(real / 5.0) * 5])
+		print("CARD DPS off: ", off)
 		print("POWERCHECK op=", op, " weak=", weak)
 		get_tree().quit()
 	if "--allweapons" in args:
@@ -5548,7 +5559,7 @@ func _test_hook(args: Array) -> void:
 		_grab().save_png(out + "/boss_cabbage_bare.png")
 		b.bare_t = 0.05
 		await _wait(0.2)
-		if b.leaves != Bosses.LEAVES: bad.append("cabbage leaves did not grow back")
+		if b.leaves != Bosses.REGROW: bad.append("cabbage: %d leaves grew back" % b.leaves)
 		# Sundae Supreme: at 75% she melts into scoops (untouchable meanwhile); one home heals her; all chopped freezes her
 		b = await fight.call(1)
 		b.hp = b.max_hp * 0.74

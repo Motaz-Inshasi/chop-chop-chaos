@@ -748,9 +748,9 @@ func _tooltip(s: Vector2, a: Dictionary) -> void:
 		var d: Dictionary = D.WEAPONS[wid]
 		title = d.name; tcol = D.RARITY[d.tier].col; tag = D.RARITY[d.tier].name.to_upper()
 		var cost = D.shot_cost(wid)
-		stats = [["DMG", str(roundi(d.dmg * D.NUM_X)) + ("x%d" % d.count if d.count > 1 else ""), Color("#ff8a6a")],
+		stats = [["DMG", g.dmg_text(d).replace(" ", ""), Color("#ff8a6a")],
 			["TIPS" if d.has("tip") or d.has("coin") else "ENERGY", "1" if d.has("tip") or d.has("coin") else ("FREE" if cost == 0 else "%d/s" % roundi(D.ENERGY_PER_SEC[d.tier])), Color("#ffd23d") if d.has("tip") or d.has("coin") else Color("#4fc3ff")],
-			["DPS", str(g.dps(d)), Color("#ffdf5a")],
+			["DPS", str(g.dps(wid)), Color("#ffdf5a")],
 			["CRIT", "%d%%" % roundi(100 * (d.get("crit", 0.0) + 0.1 * g.perk("strike"))), Color("#ffb03a")],
 			["MELEE" if d.has("melee") else "RANGED", "", CREAM]]
 		chips = Array(d.chip.split("|"))

@@ -879,10 +879,14 @@ func check_exit(p: Player) -> void:
 	if dir != "" and room.doors.has(dir): enter_room(room.doors[dir], dir, p)
 
 ## The first time a player meets something (a kitchen, a veggie, an elite, a boss, a room's special thing) the game
-## stops for a card about it (main._on_info -> menu.show_info). One card at a time; the next waits for the next check.
+## stops for a card about it (main._on_info -> menu.show_info). One card a room: the first fight stopped four times in a second.
+var card_room = null   # the room that already had its card
+
 func _new_thing() -> void:
+	if room == card_room: return
 	var id = _unseen()
 	if id == "": return
+	card_room = room
 	Meta.seen[id] = true; Meta.save()
 	state = "info"
 	for p in players: p.inp.fire = false
@@ -4855,8 +4859,14 @@ func fmt(v: float) -> String:
 	return str(maxi(1, roundi(v * D.NUM_X)))
 
 ## A weapon's damage a second as the stat screens show it (shots x count x damage, x10).
-func dps(d: Dictionary) -> int:
-	return roundi(d.dmg * d.count * d.rate * D.NUM_X)
+## The DMG a weapon's card shows ("-" where the shot itself does none: the Ramen Tornado, the Soda Geyser Mines).
+func dmg_text(d: Dictionary) -> String:
+	return "-" if d.dmg <= 0 else str(roundi(d.dmg * D.NUM_X)) + (" x%d" % d.count if d.count > 1 else "")
+
+## The DPS a weapon's card shows, on one veggie: its own shots, or D.DPS where most of its damage comes from something else.
+func dps(id: String) -> int:
+	var d: Dictionary = D.WEAPONS[id]
+	return D.DPS.get(id, roundi(d.dmg * d.count * d.rate * D.NUM_X))
 
 ## Story run: the chef's mission, counted by story_add; reaching the goal wins it (and ends the run).
 func start_story(ch: String, lv: int) -> void:

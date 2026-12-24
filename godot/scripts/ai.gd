@@ -331,7 +331,7 @@ static func puffer_burst(g, e) -> void:
 	g.sfx("pop"); g.add_shake(3)
 
 # ------------------------------------------------------- one of a kind per kitchen
-## Garlic (the pantry): circles you, winds up, then spins on the spot spraying a two-armed spiral of cloves.
+## Garlic (the pantry): circles you, winds up, then spins on the spot spraying a two-armed spiral of cloves (one arm in the first kitchen).
 static func _garlic(g, e, dt: float, tg, d: float) -> void:
 	if e.state == "idle":
 		strafe(g, e, dt, tg, 220); e.cd -= dt * tempo(g)
@@ -346,7 +346,7 @@ static func _garlic(g, e, dt: float, tg, d: float) -> void:
 		if e.dir <= 0:
 			e.dir = 0.09
 			var sp: Vector2 = e.pos + Vector2(0, -14)
-			for k in 2: g.eshoot(sp, e.aim_a + k * PI, 170 + g.fi * 12, "rice")
+			for k in (2 if g.fi > 0 else 1): g.eshoot(sp, e.aim_a + k * PI, 170 + g.fi * 12, "rice")
 			e.aim_a += 0.42 if e.wob > PI else -0.42
 		if e.st <= 0:
 			e.state = "idle"; e.cd = g.rng.randf_range(2.4, 3.4)

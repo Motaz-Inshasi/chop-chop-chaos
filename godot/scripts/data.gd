@@ -632,7 +632,7 @@ const INFO = {
 
 const FLOOR_POOL = [
 	["tomato", "tomato", "onion", "egg", "sausage"],
-	["broccoli", "broccoli", "cone", "pea", "pea", "garlic", "garlic"],
+	["peaMini", "peaMini", "peaMini", "peaMini", "pea", "pea", "broccoli", "cone", "garlic"],   # mostly peas: it was twice as hard as the other first kitchens
 	["carrot", "carrot", "jalapeno", "jalapeno", "burger", "cob", "cob"],
 	["maki", "maki", "shrimp", "shrimp", "octopus", "puffer"],
 	["mouse", "mouse", "bubbly", "bubbly", "lobster", "lobster"],
@@ -994,6 +994,16 @@ static func ult_speed(c: Dictionary) -> String:
 # Energy: every weapon except a chef's starter spends it per shot; veggies drop orbs, each new floor refills half.
 const ENERGY_MAX = 200.0
 const ENERGY_PER_SEC = [2.0, 3.0, 4.0, 5.0, 7.0, 8.0, 7.0]   # what holding fire drains per second, by rarity (whole: the stat screens show it; was 5.5 and 8.5)
+## The DPS on a weapon's card (Game.dps) where shots x rate is far off: bursts, pools, orbits, helpers, charged shots. What it really does
+## to one veggie from its best distance, measured by --powercheck, which lists any card more than a third off.
+const DPS = {
+	"egg": 65, "pizza": 75, "ladle": 135, "blender": 150, "sprinkle": 330, "salt": 65, "noodle": 50, "garlic": 75, "jelly": 50, "kebab": 60,
+	"dumpling": 60, "rocket": 70, "ice": 45, "spoon": 70, "mortar": 55, "cherry": 120, "ramen": 45, "cloves": 130, "wok": 150, "fondue": 95,
+	"crepe": 365, "goldegg": 160, "meteor": 190, "soda": 35, "microwave": 60, "pressure": 35, "fortune": 65, "drone": 60, "squidink": 95, "onigiri": 55,
+	"sashimi": 85, "santoku": 60, "katana": 230, "revolver": 65, "toaster": 55, "cookbook": 220, "grilled": 140, "brush": 170, "michelin": 290, "yesterday": 195,
+	"bolas": 90, "cooker": 35, "gingerbread": 200, "stinkbomb": 30, "cutter": 75, "boiler": 70, "cutout": 35, "coinop": 195, "portal": 85,
+	"fusion": 105,
+}
 const NUM_X = 10   # every damage number the player sees is x10, so all are whole (a tomato takes 30, Ketchup hits 10); the data underneath stays small
 const ENERGY_ORB = 6.0
 

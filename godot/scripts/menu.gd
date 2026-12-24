@@ -1231,7 +1231,7 @@ func _codex_show(k: String, reveal := false) -> void:
 	var lines = [[d.name if known else "???", 22, rc], [D.RARITY[d.tier].name.to_upper(), 12, rc]]
 	if known:
 		var cost = D.shot_cost(k)
-		lines.append(["DMG %s%s   ·   DPS %d" % [str(roundi(d.dmg * D.NUM_X)), (" x%d" % d.count) if d.count > 1 else "", main.game.dps(d)], 14, CREAM])
+		lines.append(["DMG %s   ·   DPS %d" % [main.game.dmg_text(d), main.game.dps(k)], 14, CREAM])
 		lines.append(["COST  1 tip per shot" if d.has("tip") or d.has("coin") else ("ENERGY  free (it fires itself)" if d.has("possessed") else "ENERGY  free (a chef's starter)" if cost == 0 else "ENERGY  %d a second of fire" % roundi(D.ENERGY_PER_SEC[d.tier])), 14, Color("#9fe0ff")])
 		lines.append([d.chip.replace("|", "  ·  "), 15, Color("#6fdc6a")])
 		var fx = D.effects(d)
