@@ -496,7 +496,7 @@ func start_arena(ch: String, kit: Array, perks: Dictionary, god: bool, energy: b
 ## Overtime (offered on a won run's end screen): the same chef, weapons and perks, healed, in one closed room; waves
 ## at the last kitchen's strength that grow tougher (ot_mul) until the first fall. The win is already settled; "done"
 ## (waves cleared) is the score. From the title (fresh, a new chef's kit) the waves climb a kitchen after each boss
-## first ("ramp" waves), and each boss leaves a chest and a perk pick.
+## first ("ramp" waves), and the kit grows as in a run (_ot_loot).
 func start_overtime(fresh := false) -> void:
 	arena = {"wave": 0, "done": 0, "t": 2.0, "god": false, "energy": false, "overtime": true}
 	if fresh: arena.ramp = 4 * (D.SLOT_AREAS.size() - 1)
@@ -514,6 +514,22 @@ func start_overtime(fresh := false) -> void:
 func ot_mul() -> float:
 	return 1.0 + D.OVERTIME_HP * maxi(0, int(arena.done) - int(arena.get("ramp", 0))) if arena.has("overtime") else 1.0
 
+## A fresh Overtime's first bosses are lighter (D.OVERTIME_BOSS).
+func ot_boss() -> float:
+	var i: int = int(arena.get("wave", 0)) / 4 - 1
+	return D.OVERTIME_BOSS[i] if arena.has("ramp") and i >= 0 and i < D.OVERTIME_BOSS.size() else 1.0
+
+## A fresh Overtime grows the kit the way a run does: a cleared wave leaves a room's chest (a boss, its own) and a heart,
+## and every second one a perk pick, staying here. Without them average chefs all fell to the first boss.
+func _ot_loot() -> void:
+	arena.t = D.OVERTIME_REST
+	room.pickups.append(_pickup("heart", "", Vector2((D.CX + 1.5) * T, (D.CY + 0.5) * T), 200.0))
+	if arena.wave % 4 != 0:
+		room.chest = {"x": (D.CX + 0.5) * T, "y": (D.CY + 0.5) * T + 14, "open": false, "t": 0.0, "tier": "room"}; sfx("pop")
+	if arena.wave % 2 == 0:
+		perk_stay = 1
+		if not _offer_perks(): perk_stay = 0
+
 func _arena_tick(dt: float) -> void:
 	if arena.has("trial"):   # trying a skin on: its ult always ready, and the clock runs out
 		for p in players:
@@ -526,9 +542,7 @@ func _arena_tick(dt: float) -> void:
 		for p in players: p.energy = p.max_energy
 	if boss or not enemies.is_empty(): return
 	if arena.has("done"):   # Overtime: this wave is cleared
-		if arena.has("ramp") and arena.wave > int(arena.done) and arena.wave % 4 == 0:   # a boss down: pick a perk, staying here
-			perk_stay = 1
-			if not _offer_perks(): perk_stay = 0
+		if arena.has("ramp") and arena.wave > int(arena.done): _ot_loot()
 		arena.done = arena.wave
 	arena.t -= dt
 	if arena.t > 0: return
@@ -536,6 +550,7 @@ func _arena_tick(dt: float) -> void:
 	var n: int = arena.wave
 	var a = (n - 1) / 4 % D.THEMES.size()   # waves 1-3 area 0's veggies, wave 4 its boss, waves 5-7 area 1's... all 15 areas
 	fi = D.slot_of(a)
+	if arena.has("ramp") and (n - 1) / 4 < D.SLOT_AREAS.size(): a = areas[(n - 1) / 4]   # fresh: a run's three kitchens first (always the Pantry second was a wall)
 	if arena.has("overtime"): fi = mini((n - 1) / 4, D.SLOT_AREAS.size() - 1) if arena.has("ramp") else D.SLOT_AREAS.size() - 1   # the last kitchen's strength (fresh: climbing to it)
 	areas[fi] = a; theme = D.THEMES[a]
 	banner = {"title": "WAVE %d" % n, "sub": theme.name + ("  ·  BOSS" if n % 4 == 0 else ""), "t": 0.0, "dur": 1.4}
@@ -3465,9 +3480,10 @@ func _evolve(p, k: String) -> void:
 		for q in turrets:
 			if q.get("kind", "") == "puppet" and q.owner == p: q.t = 9999.0; q.max = 9999.0
 
-## The finisher button lights up: the held mythic has evolved, a boss can be hit, and this fight's is still unused.
+## The finisher button lights up: the held mythic has evolved, a boss is in its second half (it opened the fight and skipped
+## the first half) and can be hit, and this fight's is still unused.
 func fin_ready(p) -> bool:
-	return not p.dead and not p.fin_spent and evolved(p) and boss_hittable() and cine == null
+	return not p.dead and not p.fin_spent and evolved(p) and boss_hittable() and boss.phase2 and cine == null
 
 ## Unleashes the held evolved mythic's finisher (D.EVOLVE fin): about D.FIN_PCT of the boss's health, once a boss fight.
 func finisher(p) -> void:

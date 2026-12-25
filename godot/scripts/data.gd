@@ -357,6 +357,8 @@ const GOLD_DECOR = {
 	"trophy": {"name": "Giant Golden Cloche"},
 }
 const OVERTIME_HP = 0.12      # Overtime: veggie and boss health +x for each wave cleared
+const OVERTIME_REST = 3.5     # Overtime from the title: seconds to loot after each wave
+const OVERTIME_BOSS = [0.35, 0.55, 0.8]   # ...and its first bosses' health, x a run's: they come after 3 waves, not 3 floors
 const OVERTIME_STARS = 3      # Overtime: stars for each wave cleared
 const RUN_STARS = 0.75   # end-of-run stars, x this (user: stars should be worth more now they buy pulls)
 
@@ -857,7 +859,7 @@ const BOSS_LINES = {
 }
 const LORE_END = "The last kitchen is won, and with its boss gone the spell fades. The veggies are just veggies again: a little confused, a little sorry. The kitchens are open, the stoves are hot, and tonight, dinner is served."
 const QUIPS_LOSE = ["The broccoli sends its regards.", "Back to dish duty.", "Even the onion is crying for you.", "Tough crowd tonight."]
-const BOSS_DPS_CAP = 0.045
+const BOSS_DPS_CAP = [0.045, 0.035, 0.02]   # share of its health a boss can lose in a second, by kitchen: an evolved mythic ended the last boss in half a minute, faster than the first one
 # Each kitchen is 3 floors: 2 normal floors that end at an exit hatch, then a 3rd floor with the boss.
 const FLOORS_PER_KITCHEN = 3
 

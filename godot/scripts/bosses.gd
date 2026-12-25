@@ -8,7 +8,7 @@ const T = D.TILE
 static func spawn(g) -> void:
 	var d: Dictionary = D.BOSS_DEF[g.area()]
 	var by = (D.CY - 0.5) * T if g.me.pos.y > (D.CY + 0.5) * T else (D.CY + 1.5) * T
-	var hp: float = D.BOSS_HP[mini(g.fi, D.BOSS_HP.size() - 1)] * 1.2 * (1.5 if g.players.size() > 1 else 1.0) * (1.5 if g.mod == "brawl" else 1.0) * (1.3 if g.spice >= 4 else 1.0) * g.ot_mul()
+	var hp: float = D.BOSS_HP[mini(g.fi, D.BOSS_HP.size() - 1)] * 1.2 * (1.5 if g.players.size() > 1 else 1.0) * (1.5 if g.mod == "brawl" else 1.0) * (1.3 if g.spice >= 4 else 1.0) * g.ot_boss() * g.ot_mul()
 	g.boss = {"name": d.name, "title": d.title, "kind": d.kind, "color": d.color, "bullet": d.bullet, "r": d.r, "cr": d.r * 0.8, "speed": d.speed,
 		"pos": Vector2((D.CX + 0.5) * T, by), "hp": hp, "max_hp": hp, "state": "drop", "st": 0.7, "vz": 0.0, "z": 620.0, "t": 0.0, "flash": 0.0,
 		"queue": [], "atk": "", "at": 0.0, "n": 0, "sub": 0, "phase2": false, "spin": 0.0, "cool": 0.0, "land_t": 0.0, "roar_t": 0.0,
@@ -117,8 +117,10 @@ static func _chest(g, rr) -> void:
 	g.sfx("chest")
 	for i in 10: g.puff(Vector2(rr.chest.x + g.rng.randf_range(-30, 30), rr.chest.y - 10 + g.rng.randf_range(-10, 10)), Color("#ffdf5a"), 1.2)
 
-## Boss armor: a boss loses at most ~5.5% of its max health per second, and phase 1 can't be skipped.
+## Boss armor: a boss loses at most D.BOSS_DPS_CAP of its max health per second, and phase 1 can't be skipped.
 ## `raw` (an evolution finisher) goes through the leaves and the cap.
+const RESIST = 0.4   # a hit cut below this share of itself shows as armour (ARMOR UP, grey numbers)
+
 static func damage(g, dmg: float, crit: bool, dot = false, owner = null, raw = false) -> void:
 	var b = g.boss
 	if b == null or b.dead or b.dying or b.state in ["melt", "dive"]: return
@@ -139,21 +141,21 @@ static func damage(g, dmg: float, crit: bool, dot = false, owner = null, raw = f
 	if g.tex_team and b.burn_t > 0: dmg *= 1.25
 	if b.get("shred_t", 0.0) > 0: dmg *= 1.0 + b.shred   # Cheese Grater
 	if b.get("timer_t", 0.0) > 0: b.timer_dmg += dmg   # Kitchen Timer
-	var cap: float = b.max_hp * D.BOSS_DPS_CAP
+	var cap: float = b.max_hp * D.BOSS_DPS_CAP[mini(g.fi, D.BOSS_DPS_CAP.size() - 1)]
 	b.recent += dmg
 	var mult: float = cap / b.recent if b.recent > cap else 1.0
 	var eff = dmg * mult
 	if not b.phase2 and b.hp - eff < b.max_hp * 0.5: eff = maxf(0, b.hp - b.max_hp * 0.5 + 0.01)
-	if mult < 0.6: b.resist_t = 1.2
+	if mult < RESIST: b.resist_t = 1.2
 	b.hp -= eff
 	if owner is Game.Player and owner.wi < owner.weapons.size() and D.EVOLVE.has(owner.weapons[owner.wi]):
 		g.evo_add(owner, owner.weapons[owner.wi], eff / b.max_hp / D.EVO_BOSS_DMG, true)   # hurting a boss with a mythic evolves it too
 	if b.flash < -0.2: b.flash = 0.03 if dot else 0.07   # at most one flash every ~0.3 s: steady fire blinks, not a white glow
-	if not dot: g.sfx("tink" if mult < 0.6 else "hit")
-	var col = Color("#b9c4d0") if mult < 0.6 else (Color("#ffa04a") if dot else Color.WHITE)
+	if not dot: g.sfx("tink" if mult < RESIST else "hit")
+	var col = Color("#b9c4d0") if mult < RESIST else (Color("#ffa04a") if dot else Color.WHITE)
 	var tp: Vector2 = b.pos + Vector2(g.rng.randf_range(-20, 20), -b.r * 2.3)
 	if crit: g.float_text(tp, "CRIT " + g.fmt(eff), Color("#ffdf5a"), 0.7, 20)
-	elif eff >= 1 or g.rng.randf() < 0.3: g.float_text(tp, g.fmt(eff), col, 0.5, 13.0 if mult < 0.6 else 15.0)
+	elif eff >= 1 or g.rng.randf() < 0.3: g.float_text(tp, g.fmt(eff), col, 0.5, 13.0 if mult < RESIST else 15.0)
 	if b.hp <= 0: _kill(g)
 
 # ---------------------------------------------------------------- King Cabbage: leaf armour

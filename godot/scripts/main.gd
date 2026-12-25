@@ -1615,10 +1615,12 @@ func _test_hook(args: Array) -> void:
 		var e0: float = g.evo_charge(g.me, "mirror")
 		Bosses.damage(g, g.boss.max_hp * 0.02, false, true, g.me)
 		if g.me.evo.mirror <= e0: bad.append("boss damage did not feed the mythic's evolution")
-		# every evolved mythic's finisher: the button shows while a boss is up, and it takes ~FIN_PCT of the boss once
+		# every evolved mythic's finisher: the button shows in a boss's second half, and it takes ~FIN_PCT of the boss once
 		for k in D.EVOLVE:
 			g.me.weapons = [k]; g.me.wi = 0; g.me.evolved = {k: true}; g.me.fin_spent = false; g.me.hp = g.me.max_hp
 			g.boss.hp = g.boss.max_hp; g.boss.phase2 = false; g.boss.leaves = 0; g.boss.state = "idle"; g.boss.z = 0.0; g.boss.bare_t = 0.0; g.cine = null
+			if g.fin_ready(g.me): bad.append("finisher %s: offered in the first half" % k)
+			g.boss.phase2 = true
 			if not g.fin_ready(g.me) or not hud._buttons().has("fin"): bad.append("finisher %s: not offered" % k)
 			_act("fin")
 			for f in 60:
@@ -2159,6 +2161,12 @@ func _test_hook(args: Array) -> void:
 		menu.show_guide()
 		await _wait(0.6)
 		_grab().save_png(out + "/guide_all.png")
+		var gbs = menu.find_children("*", "Button", true, false)
+		gbs.filter(func(b): return b.custom_minimum_size == Vector2(76, 76))[-1].grab_focus()   # the last page, at the bottom of the grid
+		await _wait(0.3)
+		_grab().save_png(out + "/guide_end.png")
+		for c in gbs.filter(func(b): return b.text == "Back") + [menu._guide_info, get_viewport().gui_get_focus_owner()]:
+			if not get_viewport().get_visible_rect().encloses(c.get_global_rect()): bad.append("off the screen: %s %s" % [c, c.get_global_rect()])
 		for k in D.GUIDE:
 			menu._guide_show(k)
 			await _wait(0.05)
@@ -2461,7 +2469,7 @@ func _test_hook(args: Array) -> void:
 		print("OVERTIME bad=", bad)
 		get_tree().quit()
 		return
-	if "--otfreshtest" in args:   # Overtime from the title: the chef's kit, waves climbing a kitchen per boss, a chest and a perk per boss, then +12%/wave
+	if "--otfreshtest" in args:   # Overtime from the title: the chef's kit, waves climbing a kitchen per boss, a chest and a heart per wave, a perk every second one, then +12%/wave
 		var out: String = args[args.find("--otfreshtest") + 1]
 		var bad = []
 		Meta.tutorial_done = true
@@ -2481,8 +2489,15 @@ func _test_hook(args: Array) -> void:
 		_grab().save_png(out + "/ot_fresh_wave.png")
 		g.me.iframes = 999.0
 		for w in 3:
-			g.enemies.clear(); await _wait(1.6)
+			g.room.chest = null; g.room.pickups.clear(); g.enemies.clear(); await _wait(0.3)
+			if g.room.chest == null or not g.room.pickups.any(func(k): return k.type == "heart"): bad.append("wave %d left no chest or heart" % (w + 1))
+			if (g.state == "perk") != (w == 1): bad.append("wave %d: state %s" % [w + 1, g.state])
+			if w == 0: _grab().save_png(out + "/ot_fresh_loot.png")
+			if g.state == "perk": g.choose_perk(g.perk_opts[0]); menu.hide_all()
+			g.auto_mods()
+			await _wait(D.OVERTIME_REST + 0.3)
 		if g.boss == null or g.arena.wave != 4: bad.append("no boss at wave 4 (wave %d)" % g.arena.wave)
+		elif absf(g.boss.max_hp - D.BOSS_HP[0] * 1.2 * D.OVERTIME_BOSS[0]) > 0.1: bad.append("first boss: %.0f health" % g.boss.max_hp)
 		else:
 			Bosses._kill(g)
 			for i in 40:
@@ -2494,7 +2509,7 @@ func _test_hook(args: Array) -> void:
 		if g.state == "perk": g.choose_perk(g.perk_opts[0]); menu.hide_all()
 		await _wait(0.3)
 		if g.state != "play" or g.stats.get("perks", {}).size() != nperks + 1 or g.rooms.size() != 1: bad.append("after the perk: %s %s rooms %d" % [g.state, g.stats.get("perks"), g.rooms.size()])
-		await _wait(1.6)
+		await _wait(D.OVERTIME_REST + 0.6)
 		if g.room.chest == null: bad.append("no boss chest")
 		if g.arena.wave != 5 or g.fi != 1 or absf(g.ot_mul() - 1.0) > 0.001: bad.append("wave 5: wave %d fi %d mul %.2f" % [g.arena.wave, g.fi, g.ot_mul()])
 		_grab().save_png(out + "/ot_fresh_chest.png")
@@ -3759,7 +3774,7 @@ func _test_hook(args: Array) -> void:
 		if p.energy < p.max_energy: bad.append("energy %.0f of %.0f" % [p.energy, p.max_energy])
 		var hp0 = p.hp
 		if g.hurt_player(p, 1, p.pos) or p.hp != hp0: bad.append("can't-die let a hit through")
-		if not kinds.has("cabbage") or not kinds.has("sundae") or not kinds.has("tomato") or not kinds.has("broccoli"): bad.append("met only %s" % [kinds])
+		if not kinds.has("cabbage") or not kinds.has("sundae") or not kinds.has("tomato") or not kinds.any(func(k): return k.begins_with("pea")): bad.append("met only %s" % [kinds])
 		_set_paused(true)
 		await get_tree().process_frame
 		if not menu._box.get_children().any(func(c): return c is Button and c.text == "Change weapons"): bad.append("pause has no Change weapons")
@@ -6364,7 +6379,7 @@ func _test_hook(args: Array) -> void:
 		await _wait(0.3)
 		Bosses.spawn(g)
 		g.boss.state = "idle"; g.boss.z = 0.0; g.cine = null; g.boss.leaves = 0
-		p.weapons = ["ohio"]; p.wi = 0; p.evolved = {"ohio": true}; p.fin_spent = false
+		p.weapons = ["ohio"]; p.wi = 0; p.evolved = {"ohio": true}; p.fin_spent = false; g.boss.phase2 = true
 		_act("fin")
 		for f in 50:
 			p.hp = p.max_hp; p.iframes = 1.0

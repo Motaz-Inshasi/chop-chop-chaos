@@ -1354,7 +1354,8 @@ func show_guide() -> void:
 	v.add_child(label("%d / %d chopped   ·   ★ %d for each new one (bosses ★ %d)" % [found, D.GUIDE.size(), Meta.GUIDE_STARS, Meta.GUIDE_STARS * 3], 14, CREAM, 4))
 	var h = HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h)
 	var grid = GridContainer.new(); grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4); h.add_child(grid)
+	grid.add_theme_constant_override("h_separation", 4); grid.add_theme_constant_override("v_separation", 4)
+	_scroller(h, _safe_h() - 222).add_child(grid)   # the grid scrolls on its own: the page ran off the screen, its Back button and the veggie's page with it
 	_guide_info = VBoxContainer.new(); _guide_info.custom_minimum_size = Vector2(300, 0); _guide_info.add_theme_constant_override("separation", 2); h.add_child(_guide_info)
 	var first = null
 	for k in D.GUIDE:
